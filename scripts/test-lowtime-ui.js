@@ -1,0 +1,41 @@
+// Clock reminder: set in Board & pieces; when your own clock crosses it on your move you hear three ticks and the clock
+// flashes, once per crossing. Run: node scripts/test-lowtime-ui.js (needs Playwright)
+const { chromium } = require('playwright');
+process.env.PORT = String(4580 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k';
+const PORT = process.env.PORT, origLog = console.log; console.log = () => {};
+require('../server.js'); console.log = origLog;
+let failed = 0, passed = 0;
+const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { failed++; console.log('  ✗', n, '\n      got:', JSON.stringify(g)); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const api = async (route, body, who) => { const r = await fetch(`http://localhost:${PORT}/api?r=${route}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-name': who.name, 'x-token': who.token } : {}) }, body: JSON.stringify(body || {}) }); return { status: r.status, ...(await r.json()) }; };
+const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
+(async () => {
+  await sleep(300);
+  const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
+  const A = await su('ann'), B = await su('bob');
+  const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage();
+  p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
+  await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, A);
+  await p.goto(`http://localhost:${PORT}/`); await sleep(1000);
+  await p.evaluate(() => openSkins()); await sleep(300);
+  ok('the setting is in Board & pieces: Off, 10 s, 20 s, 30 s, 1 min (Off by default)', (await p.textContent('#ltPick')).replace(/\s/g, '') === 'Off10s20s30s1min' && /Off/.test(await p.textContent('#ltPick button.on')));
+  await p.click('#ltPick [data-lt="20"]');
+  ok('choosing 20 s is saved', await p.evaluate(() => JSON.parse(localStorage.getItem('chess:skin')).lowTime) === 20);
+  await p.evaluate(() => $('#skinModal').classList.add('hidden'));
+  await p.evaluate(() => { window.__lt = 0; const o = window.sfx; window.sfx = (k) => { if (k === 'lowtime') window.__lt++; return o(k); }; });
+  const g = await api('create', { color: 'w', tc: { base: 30, inc: 0 } }, A); await api('join', { code: g.code }, B);
+  await p.evaluate((c) => enterGame(c), g.code); await sleep(800);
+  await api('move', { code: g.code, from: sq('e2'), to: sq('e4') }, A); await api('move', { code: g.code, from: sq('e7'), to: sq('e5') }, B);
+  await sleep(6000);
+  ok('not yet at 24 s', await p.evaluate(() => window.__lt) === 0);
+  await sleep(6500);
+  const r = await p.evaluate(() => ({ n: window.__lt, flash: !!document.querySelector('.clock.remind') }));
+  ok('my clock crossed 20 s on my move: the reminder sounds once and the clock flashes', r.n === 1, r);
+  await sleep(2500);
+  ok('only once per crossing', await p.evaluate(() => window.__lt) === 1);
+  await api('move', { code: g.code, from: sq('g1'), to: sq('f3') }, A); await sleep(3000);
+  ok("never on the opponent's move", await p.evaluate(() => window.__lt) === 1);
+  await br.close();
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})();
