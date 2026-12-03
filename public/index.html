@@ -2522,7 +2522,16 @@ async function challenge(name) {
   challengeSending = false;
   if (!r.ok) { localOut = null; $('#err').textContent = r.error; syncChallenges(curInbox, null); return; }
   if (localOut) localOut.id = r.id;
+  if (r.tour) tourStakes(r.tour);
   pollLobby(false);
+}
+// You challenged someone you have a tournament match with: offer to play that instead (more is at stake, and it moves the tournament on)
+function tourStakes(t) {
+  sfx('challenge');
+  showToast('🏆', `<span class="ct-n">${esc(t.opp)}</span> <span class="ct-t">is your opponent in ${esc(t.name)} (${esc(t.stage)}) too. Raise the stakes and play the tournament match instead?</span>
+    <div class="ct-acts"><button class="small primary" data-tst="play">Play the tournament match</button><button class="small" data-tst="keep">Keep it friendly</button></div>`, 'Your friendly challenge is still sent until you choose');
+  const el = $('#chatToast'); el.dataset.tst = JSON.stringify({ id: t.id, fx: t.fx });
+  clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 30000);
 }
 $('#chBtn').onclick = () => challenge($('#chName').value);
 $('#chName').addEventListener('keydown', (e) => e.key === 'Enter' && $('#chBtn').click());
@@ -3365,6 +3374,7 @@ async function rvChallenge(s, series) {
   const r = await api('challenge', { to: s.name, tc: s.last.tc === undefined ? { base: 300, inc: 0 } : s.last.tc, match: series ? { fmt: 'bo', n: 3 } : null });   // an old game with no time control recorded: 5 + 0
   RV.sending = null;
   if (!r.ok) { RV.notice[k] = { kind: 'error', text: r.error || 'Could not send the challenge.', at: Date.now() }; rvRepaintActions(); return; }
+  if (r.tour) tourStakes(r.tour);
   await rvPing();                                                          // shown as sent only once the server has it
 }
 
@@ -4553,7 +4563,7 @@ function chatToast(m, awayCode) {
 }
 function showToast(icon, html, more, awayCode) {
   const t = $('#chatToast');
-  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.ch = ''; t.classList.remove('shbig');
+  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.classList.remove('shbig');
   t.innerHTML = `<span class="ct-i">${icon}</span><div>${html}<div class="ct-more">${more}</div></div>`;
   t.classList.add('show');
   clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 5000);
@@ -4571,7 +4581,13 @@ function turnAlert(opp, awayCode) {
 }
 function hideChatToast() { clearTimeout(chatToastTimer); $('#chatToast').classList.remove('show'); }
 $('#chatToast').onclick = (e) => {
-  const ca = e && e.target.closest('[data-tca]');
+  const ts = e && e.target.closest('button[data-tst]');
+  if (ts) {
+    const t = JSON.parse($('#chatToast').dataset.tst || 'null'); hideChatToast();
+    if (ts.dataset.tst === 'play' && t) { if (curOut && curOut.id) hiddenOut.add(curOut.id); localOut = null; curOut = null; bannerSig = ''; renderBanners(); paintChallengeButtons(); api('cancel'); tourPlay(t.id, t.fx); }
+    return;
+  }
+  const ca = e && e.target.closest('button[data-tca]');
   if (ca) { const id = ca.dataset.id; if (ca.dataset.tca === 'accept') { ca.disabled = true; ca.textContent = 'Joining…'; acceptChallenge(id); } else declineChallenge(id); return; }
   hideChatToast();
   const code = $('#chatToast').dataset.code;

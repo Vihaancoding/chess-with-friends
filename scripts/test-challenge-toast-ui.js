@@ -38,6 +38,35 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await p.evaluate(() => enterLobby()); await sleep(800);
   await api('challenge', { to: 'ann', tc: { base: 180, inc: 2 } }, B); await sleep(2500);
   ok('not on the lobby (the banner shows it there)', !(await p.evaluate(() => $('#chatToast').classList.contains('show') && !!$('#chatToast [data-tca]'))) && /bob/.test(await p.textContent('#banners')));
+  // RAISE THE STAKES: challenging someone you have a tournament match with offers that match instead
+  console.log('tournament: raise the stakes');
+  await api('resign', { code: g.code }, A); await sleep(300);
+  const D = await su('dan');
+  await api('admin_claim', { key: 'k' }, A);
+  let t = await api('tour_create', { name: 'Winter Cup', tc: { base: 300, inc: 0 }, cfg: { kind: 'gko', size: 4, adv: 2, gn: 1, kn: 1, max: 8 } }, A);
+  const tid = t.tour.id;
+  for (const w of [B, C, D]) await api('tour_join', { id: tid }, w);
+  t = await api('tour_start', { id: tid }, A);
+  const fx = t.tour.groups.flatMap((x) => x.fixtures).find((f) => (f.a === 'ann' || f.b === 'ann'));
+  const opp = fx.a === 'ann' ? fx.b : fx.a;
+  await p.evaluate(() => enterReels()); await sleep(600);
+  await p.evaluate((o) => challenge(o), opp);
+  await p.waitForSelector('#chatToast.show [data-tst="play"]', { timeout: 10000 }).catch(() => {});
+  const st = await p.evaluate(() => ($('#chatToast').classList.contains('show') ? $('#chatToast').textContent : ''));
+  ok('challenging your tournament opponent: "raise the stakes" on your screen, in the same style as the other pop-ups, with the tournament, the stage and both choices', /Raise the stakes/.test(st) && st.includes(opp) && /Winter Cup/.test(st) && /Play the tournament match/.test(st) && /Keep it friendly/.test(st), st);
+  if (process.env.SHOT2) { await sleep(500); await p.screenshot({ path: process.env.SHOT2, clip: { x: 340, y: 0, width: 600, height: 170 } }); }
+  const who = { bob: B, cat: C, dan: D }[opp];
+  ok('the friendly challenge was still sent meanwhile', (await api('ping', {}, who)).inbox.some((c) => c.from === 'ann'));
+  await p.click('#chatToast [data-tst="play"]'); await sleep(1500);
+  const tg = await p.evaluate(() => ({ view, code: gameCode }));
+  const room = tg.code ? await api('room', { code: tg.code }, A) : null;
+  ok('"Play the tournament match": the friendly challenge is withdrawn and the tournament match opens', tg.view === 'game' && room && room.tour && room.tour.fx === fx.id && !(await api('ping', {}, who)).inbox.some((c) => c.from === 'ann'), { tg, tour: room && room.tour });
+  const other = ['bob', 'cat', 'dan'].find((n) => n !== opp && !t.tour.groups.flatMap((x) => x.fixtures).some((f) => [f.a, f.b].includes('ann') && [f.a, f.b].includes(n)));
+  if (other) {
+    await p.evaluate(() => enterReels()); await sleep(500);
+    await p.evaluate((o) => challenge(o), other); await sleep(1500);
+    ok('no tournament match between you: no stakes pop-up', !(await p.evaluate(() => !!$('#chatToast.show [data-tst]'))));
+  }
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
