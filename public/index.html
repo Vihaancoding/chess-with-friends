@@ -2528,7 +2528,7 @@ async function challenge(name) {
 // You challenged someone you have a tournament match with: offer to play that instead (more is at stake, and it moves the tournament on)
 function tourStakes(t) {
   sfx('challenge');
-  showToast('🏆', `<span class="ct-n">RAISE THE STAKES.</span> <span class="ct-t">You and <b>${esc(t.opp)}</b> have a tournament match waiting in ${esc(t.name)} (${esc(t.stage)}). Play that instead?</span>
+  showToast('🏆', `<span class="ct-n">${esc(t.opp)}</span> <span class="ct-t">is your opponent in ${esc(t.name)} (${esc(t.stage)}) too. Raise the stakes and play the tournament match instead?</span>
     <div class="ct-acts"><button class="small primary" data-tst="play">Play the tournament match</button><button class="small" data-tst="keep">Keep it friendly</button></div>`, 'Your friendly challenge is still sent until you choose');
   const el = $('#chatToast'); el.dataset.tst = JSON.stringify({ id: t.id, fx: t.fx });
   clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 30000);

@@ -53,8 +53,8 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await p.evaluate((o) => challenge(o), opp);
   await p.waitForSelector('#chatToast.show [data-tst="play"]', { timeout: 10000 }).catch(() => {});
   const st = await p.evaluate(() => ($('#chatToast').classList.contains('show') ? $('#chatToast').textContent : ''));
-  ok('challenging your tournament opponent: "RAISE THE STAKES" on your screen, with the tournament, the stage and both choices', /RAISE THE STAKES/.test(st) && st.includes(opp) && /Winter Cup/.test(st) && /Play the tournament match/.test(st) && /Keep it friendly/.test(st), st);
-  if (process.env.SHOT2) await p.screenshot({ path: process.env.SHOT2, clip: { x: 340, y: 0, width: 600, height: 170 } });
+  ok('challenging your tournament opponent: "raise the stakes" on your screen, in the same style as the other pop-ups, with the tournament, the stage and both choices', /Raise the stakes/.test(st) && st.includes(opp) && /Winter Cup/.test(st) && /Play the tournament match/.test(st) && /Keep it friendly/.test(st), st);
+  if (process.env.SHOT2) { await sleep(500); await p.screenshot({ path: process.env.SHOT2, clip: { x: 340, y: 0, width: 600, height: 170 } }); }
   const who = { bob: B, cat: C, dan: D }[opp];
   ok('the friendly challenge was still sent meanwhile', (await api('ping', {}, who)).inbox.some((c) => c.from === 'ann'));
   await p.click('#chatToast [data-tst="play"]'); await sleep(1500);
