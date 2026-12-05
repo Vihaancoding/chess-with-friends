@@ -67,6 +67,7 @@ All data lives in Supabase, so the site can move between hosts without losing an
    | `SMTP_USER`, `SMTP_PASS` | email, alternative | Send from a mailbox (Gmail: your address and an [app password](https://myaccount.google.com/apppasswords)); `SMTP_HOST` / `SMTP_PORT` for other providers |
    | `RESEND_API_KEY`, `MAIL_FROM` | email, alternative | [Resend](https://resend.com); needs a domain you own |
    | `APP_URL` | optional | The site's address for emailed links (found automatically on Render and Vercel) |
+   | `VERIFY_EMAIL` | optional | New accounts confirm their email before playing whenever email is set up. `0` turns that off; `1` turns it on without email (the link is printed in the server log, for testing). Older accounts are never asked |
    | `GIPHY_API_KEY` | optional | GIF search in chat |
    | `ANTHROPIC_API_KEY` or `LLAMA_API_KEY` | optional | AI commentary for the Damage Report (Claude, or Llama through Groq); without one it uses built-in templates |
    | `TURN_URL`, `TURN_USER`, `TURN_PASS` | optional | A TURN relay for cameras on strict networks |
