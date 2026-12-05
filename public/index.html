@@ -1512,6 +1512,13 @@
       <div id="reqErr" role="alert"></div><div id="reqOk" class="okmsg" role="status"></div>
       <div class="row"><button class="primary big" id="reqGo" type="submit">Send request</button><button type="button" class="link" id="reqBack">Back</button></div>
     </form>
+    <div id="verifyBox" class="hidden">
+      <h2 class="ph">Confirm your email</h2>
+      <div class="muted" style="font-size:.9rem;font-weight:600">We sent a link to <b id="vfEmail" style="color:var(--text)"></b>. Open it to start playing. It can take a minute to arrive; check the spam folder too. This page continues by itself once you've confirmed, even if you open the link on your phone.</div>
+      <div class="row" style="margin-top:14px"><button class="primary" id="vfDone" type="button">I've confirmed it</button><button id="vfResend" type="button">Resend email</button></div>
+      <div class="muted" id="vfMsg" style="font-size:.85rem;font-weight:600;margin-top:10px"></div>
+      <button class="small" id="vfOut" type="button" style="margin-top:12px">Use a different account</button>
+    </div>
     <div id="recoverBox" class="hidden">
       <h2 class="ph">Save your recovery code</h2>
       <div class="muted" style="font-size:.9rem;font-weight:600">If you ever forget your password, this code (with your email) lets you set a new one. It's shown only now. Write it down or keep it in a password manager.</div>
@@ -2333,7 +2340,7 @@ function onRtMove(ev) {
 
 // ---------- sign in ----------
 function finishAuth(r) {
-  user = { name: r.name, token: r.token, topic: r.topic, srv: r.srv, ns: r.ns || '' };
+  user = { name: r.name, token: r.token, topic: r.topic, srv: r.srv, ns: r.ns || '', ...(r.unverified ? { unverified: true, emailHint: r.emailHint || '' } : {}) };
   if (r.ratings) myRatings = r.ratings;
   localStorage.setItem('chess:user', JSON.stringify(user));
   // the sidebar account card: filled here too, so it isn't left as placeholders when a game link opens straight into a game
@@ -2438,6 +2445,15 @@ $('#reqBox').addEventListener('submit', async (e) => {
 $('#signout').onclick = () => { localStorage.removeItem('chess:user'); location.href = '/'; };
 
 async function boot() {
+  const vt = new URLSearchParams(location.search).get('verify');        // the link in the confirmation email
+  if (vt) {
+    history.replaceState(null, '', '/');
+    const v = await api('verify_email', { token: vt });
+    const saved0 = (() => { try { return JSON.parse(localStorage.getItem('chess:user')); } catch { return null; } })();
+    if (v.ok && saved0 && (await login(saved0.name, saved0.token)).ok) { start(); return showToast('✓', '<span class="ct-t">Email confirmed. Welcome!</span>', ''); }
+    setMode('in'); show('welcome');
+    return v.ok ? ($('#wok').textContent = `Email confirmed for ${v.name}. Log in to play.`) : ($('#werr').textContent = v.error);
+  }
   const rt = new URLSearchParams(location.search).get('reset');
   if (rt) { resetToken = rt; setMode('reset'); return show('welcome'); }
   const saved = (() => { try { return JSON.parse(localStorage.getItem('chess:user')); } catch { return null; } })();
@@ -2446,7 +2462,29 @@ async function boot() {
   if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); }
   show('welcome');
 }
+// An account that hasn't confirmed its email yet waits here (the server refuses everything else until it has).
+let vfTimer = null;
+function showVerify() {
+  show('welcome');
+  $('#authForm').classList.add('hidden'); $('#authTabs').classList.add('hidden'); $('#recoverBox').classList.add('hidden');
+  $('#vfEmail').textContent = user.emailHint || 'your email'; $('#vfMsg').textContent = '';
+  $('#verifyBox').classList.remove('hidden');
+  clearInterval(vfTimer); vfTimer = setInterval(() => { if (!document.hidden) vfCheck(false); }, 5000);
+}
+async function vfCheck(loud) {
+  const r = await api('verify_status');
+  if (r.ok && r.verified) {
+    clearInterval(vfTimer); vfTimer = null; delete user.unverified;
+    try { localStorage.setItem('chess:user', JSON.stringify(user)); } catch {}
+    $('#verifyBox').classList.add('hidden'); $('#authForm').classList.remove('hidden'); $('#authTabs').classList.remove('hidden');
+    start(); showToast('✓', '<span class="ct-t">Email confirmed. Welcome!</span>', '');
+  } else if (loud) $('#vfMsg').textContent = "Not confirmed yet. Open the link in the email we sent (it can take a minute to arrive).";
+}
+$('#vfDone').onclick = () => vfCheck(true);
+$('#vfResend').onclick = async () => { const b = $('#vfResend'); b.disabled = true; const r = await api('verify_resend'); b.disabled = false; $('#vfMsg').textContent = r.ok ? (r.verified ? 'Already confirmed.' : r.msg) : r.error; if (r.ok && r.verified) vfCheck(true); };
+$('#vfOut').onclick = () => { clearInterval(vfTimer); localStorage.removeItem('chess:user'); location.href = '/'; };
 async function start() {
+  if (user && user.unverified) return showVerify();
   ensureSessionSubs();
   const params = new URLSearchParams(location.search);
   if (params.has('puzzles')) return enterPuzzles();
