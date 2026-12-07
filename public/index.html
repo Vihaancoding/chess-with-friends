@@ -221,6 +221,10 @@
   .ph { margin: 0 0 12px; font-size: 1.1rem; font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .empty { padding: 10px 0; font-size: .9rem; }
   .announce { background: #4a3c12; border-left: 4px solid var(--gold); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; font-weight: 700; }
+  .sitepoll .spq { font-size: 1.05rem; font-weight: 800; } .sitepoll .sps { font-weight: 600; margin: 2px 0 10px; color: #e8dcc0; }
+  .sitepoll .spo { display: flex; gap: 8px; flex-wrap: wrap; } .sitepoll .spo button { min-height: 36px; padding: 6px 12px; background: #00000033; box-shadow: none; font-size: .88rem; }
+  .sitepoll .spr { display: grid; gap: 6px; } .sitepoll .spbar { position: relative; display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 6px; background: #00000033; overflow: hidden; font-weight: 600; font-size: .88rem; cursor: pointer; }
+  .sitepoll .spbar i { position: absolute; inset: 0 auto 0 0; background: #f7c63133; } .sitepoll .spbar span { position: relative; } .sitepoll .spbar.me { outline: 2px solid var(--gold); } .sitepoll .spnote { font-weight: 600; font-size: .8rem; margin-top: 8px; color: #e8dcc0; }
   .liverow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
   .liverow:first-child { border-top: 0; }
   .liverow .lv { flex: 1; min-width: 160px; } .liverow i { color: var(--muted); font-style: normal; font-size: .85rem; } .liverow .lm { font-size: .8rem; }
@@ -1524,6 +1528,7 @@
 <!-- lobby -->
 <div id="lobby" class="hidden">
   <div id="announce" class="announce hidden"></div>
+  <div id="sitePoll" class="announce sitepoll hidden" role="group" aria-label="Poll"></div>
   <form id="claimForm" class="panel hidden">
     <h2 class="ph">Admin access</h2>
     <div class="row"><input id="claimKey" type="password" placeholder="Admin key" autocomplete="off"><button class="primary" type="submit">Unlock</button></div>
@@ -1818,6 +1823,7 @@
 <div id="admin" class="hidden">
   <h1 class="ptitle">Admin panel</h1>
   <div class="statrow" id="adstats"></div>
+  <div class="panel" id="adPoll"><h2 class="ph">Site poll</h2><div class="muted">Loading…</div></div>
   <div class="panel" id="adAna"><h2 class="ph">Game analysis</h2><div class="muted">Loading…</div></div>
   <div class="panel">
     <h2 class="ph">Servers <button class="small" id="adNewSrv">New server</button></h2>
@@ -2717,7 +2723,7 @@ function enterLobby() {
   stopGame(); stopAdmin(); stopLobby(); gameCode = null; view = 'lobby';
   history.replaceState(null, '', '/');
   show('lobby'); $('#err').textContent = ''; drawPreview(); paintBotResume(); paintLocalResume(); paintNotify(); resendResults();
-  lobbyTick = 0; pollLobby(true); ensureSessionSubs(); paintRtDot(); loungeBadge(); loadStats(); loadStreaks(); loadHunt(); maybeWhatsNew();
+  lobbyTick = 0; pollLobby(true); ensureSessionSubs(); paintRtDot(); loungeBadge(); loadStats(); loadStreaks(); loadHunt(); loadSitePoll(); maybeWhatsNew();
   // with live updates on, polling is only a safety net
   lobbyTimer = setInterval(() => {
     if (document.hidden) return;
@@ -3597,11 +3603,35 @@ function paintAdAnalysis(a) {
     <div class="adana"><div class="adanh"><b>Live games</b><span class="muted">${a.live.observed} of ${a.live.games} being analysed</span></div>
       <div class="muted adanl">${a.live.games ? `${a.live.scored} with a fresh score${a.live.motm ? `. Match of the moment: ${esc(a.live.motm)}` : ''}.` : 'No public games right now.'}</div></div>`);
 }
+// ----- the site poll (main page): vote once, then see how everyone answered; tap another answer to change it -----
+let sitePoll = null;
+async function loadSitePoll() { const r = await api('poll_get'); if (r.ok) { sitePoll = r.poll; paintSitePoll(); } }
+function paintSitePoll() {
+  const el = $('#sitePoll'), p = sitePoll; if (!el) return;
+  if (!p) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const total = p.counts ? p.counts.reduce((a, b) => a + b, 0) : 0;
+  const body = p.mine == null
+    ? `<div class="spo">${p.opts.map((o, i) => `<button data-spv="${i}">${esc(o)}</button>`).join('')}</div>`
+    : `<div class="spr">${p.opts.map((o, i) => { const n = p.counts[i], pct = total ? Math.round((100 * n) / total) : 0; return `<div class="spbar${p.mine === i ? ' me' : ''}" data-spv="${i}" title="Change my answer"><i style="width:${pct}%"></i><span>${esc(o)}</span><span>${pct}% · ${n}</span></div>`; }).join('')}</div><div class="spnote">Thanks for answering. ${total} vote${total === 1 ? '' : 's'} so far. Tap another answer to change yours.</div>`;
+  setHTML(el, `<div class="spq">📊 ${esc(p.q)}</div><div class="sps">${esc(p.sub)}</div>${body}`);
+}
+$('#sitePoll').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-spv]'); if (!b || !sitePoll || +b.dataset.spv === sitePoll.mine) return;
+  const r = await api('poll_vote', { id: sitePoll.id, opt: +b.dataset.spv });
+  if (r.ok) { sitePoll.mine = r.mine; sitePoll.counts = r.counts; paintSitePoll(); }
+});
 async function loadAdmin() {
   loadDmgTargets(); loadFpPhrases(); loadFpExempt(); loadFairInv(); loadAccess();
   if (view !== 'admin') return;
   const [r, sv] = await Promise.all([api('admin_overview'), api('admin_servers')]);
   api('admin_analysis').then((a) => { if (a.ok && view === 'admin') paintAdAnalysis(a); });
+  api('poll_get').then((r) => {
+    if (!r.ok || view !== 'admin') return; const p = r.poll;
+    if (!p) return setHTML($('#adPoll'), '<h2 class="ph">Site poll</h2><div class="muted">No poll right now (set SITE_POLL in lib/app.js).</div>');
+    const total = p.counts.reduce((a, b) => a + b, 0);
+    setHTML($('#adPoll'), `<h2 class="ph">Site poll <span class="muted" style="font-size:.85rem;font-weight:600">${total} vote${total === 1 ? '' : 's'}</span></h2><div style="font-weight:800">${esc(p.q)}</div><div class="muted" style="font-weight:600;margin-bottom:8px">${esc(p.sub)}</div>${p.opts.map((o, i) => `<div class="adana"><div class="adanh"><b>${esc(o)}</b><span class="muted">${p.counts[i]} · ${total ? Math.round((100 * p.counts[i]) / total) : 0}%</span></div><div class="adanb"><div class="stprogbar"><i style="width:${total ? Math.round((100 * p.counts[i]) / total) : 0}%"></i></div></div></div>`).join('')}`);
+  });
   if (view !== 'admin') return;
   if (!r.ok) { if (r.status === 403 || r.status === 401) enterLobby(); return; }
   if (sv.ok) {
