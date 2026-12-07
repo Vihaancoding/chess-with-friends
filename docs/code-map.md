@@ -30,6 +30,7 @@ flowchart LR
     lib_reelstory_js["reelstory.js"]
     lib_rivalry_js["rivalry.js"]
     lib_sfserver_js["sfserver.js"]
+    lib_showdown_js["showdown.js"]
     lib_store_js["store.js"]
     lib_streakhunt_js["streakhunt.js"]
     lib_streaks_js["streaks.js"]
@@ -76,6 +77,7 @@ flowchart LR
   lib_app_js --> lib_movestats_js
   lib_app_js --> lib_streaks_js
   lib_app_js --> lib_streakhunt_js
+  lib_app_js --> lib_showdown_js
   lib_app_js --> lib_reels_js
   lib_app_js --> lib_reelstory_js
   lib_app_js --> public_excite_js
@@ -135,7 +137,7 @@ flowchart LR
 | `api/fairplay.js` | 29 | The fair-play check, in its own function so that Stockfish never runs where moves and chat are served. |
 | `api/index.js` | 2 |  |
 | `server.js` | 38 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
-| `lib/app.js` | 4643 | API handler shared by local server.js and the Vercel function (api/index.js). |
+| `lib/app.js` | 4671 | API handler shared by local server.js and the Vercel function (api/index.js). |
 | `lib/damage.js` | 391 | The Damage Report: how brutal was this one game? Everything here is deterministic and runs on the server, from a |
 | `lib/damagebank.js` | 636 | The fallback bank for The Damage Report: lines used when the AI is down, slow or rejected. Each one is a template |
 | `lib/damagecard.js` | 140 | The Damage Report share card: a broadcast-style stat card drawn on the server from a stored card, so it cannot be |
@@ -155,6 +157,7 @@ flowchart LR
 | `lib/reelstory.js` | 124 | REELS commentary: what actually happened in the moment, in plain words. "THE ROOK SACRIFICE CHANGED EVERYTHING" says |
 | `lib/rivalry.js` | 302 | Rivalries: head-to-head records, tiers, streaks, moments and seasons between two players. |
 | `lib/sfserver.js` | 173 | Stockfish 19 (lite, single thread, WebAssembly: the same files the browser uses, in public/stockfish/) running on the |
+| `lib/showdown.js` | 63 | STREAK SHOWDOWN: two players on the same active win streak (3+) settle it head to head. Pure: the server keeps the record |
 | `lib/store.js` | 137 | Tiny JSON key-value store. Uses Supabase (PostgREST) when SUPABASE_URL + SUPABASE_SERVICE_KEY are set, |
 | `lib/streakhunt.js` | 98 | STREAK HUNT: ending someone's win streak is an event. Pure functions over the same archive rows as lib/streaks.js |
 | `lib/streaks.js` | 70 | Win streaks, from each player's very first completed game. Pure and deterministic: the stats are always rebuilt from the player's |
@@ -174,7 +177,7 @@ flowchart LR
 | `public/sfengine.js` | 123 | Stockfish as an alternative analysis engine (Stockfish 19 lite, single-threaded WebAssembly, in public/stockfish/; |
 | `public/style.js` | 507 | Play against a style: reads how someone plays from their archived games, and plays like them. |
 | `public/tournament.js` | 278 | Server-wide tournaments: sign-ups, then group stages and/or a knockout bracket. |
-| `public/index.html` | 8695 |  |
+| `public/index.html` | 8723 |  |
 
 ## API routes (167, all in lib/app.js, called as POST /api?r=<name>)
 
@@ -233,6 +236,6 @@ flowchart LR
 - **decline** (1): `decline`
 - **cancel** (1): `cancel`
 
-## Tests (68)
+## Tests (69)
 
-`test-access-ui.js`, `test-access.js`, `test-archive-ui.js`, `test-archive.js`, `test-board-room.js`, `test-brilliant.js`, `test-camera-poll-ui.js`, `test-camera-ui.js`, `test-challenge-toast-ui.js`, `test-coach-ask.js`, `test-damage-ui.js`, `test-damage.js`, `test-damagechat.js`, `test-drag.js`, `test-engine.js`, `test-extras.js`, `test-fair-quadrant-ui.js`, `test-fairdetect.js`, `test-fairmodel.js`, `test-fairplay-ui.js`, `test-fairplay.js`, `test-fairworker.js`, `test-gamechat-private.js`, `test-ideas-ui.js`, `test-king-live.js`, `test-king-ui.js`, `test-king.js`, `test-lounge-ui.js`, `test-lounge.js`, `test-lowtime-ui.js`, `test-match-ui.js`, `test-match.js`, `test-mentions-ui.js`, `test-mentions.js`, `test-movestats.js`, `test-pass-play.js`, `test-premoves.js`, `test-presence-ui.js`, `test-puzzles-ui.js`, `test-puzzles.js`, `test-reels-ui.js`, `test-reels.js`, `test-rival-away.js`, `test-rivalries-ui.js`, `test-rivalries.js`, `test-sandbox-ui.js`, `test-server-switch-ui.js`, `test-server-switch.js`, `test-servers.js`, `test-sfserver.js`, `test-shutup-ui.js`, `test-shutup.js`, `test-splash-arrows-ui.js`, `test-stockfish-ui.js`, `test-streakhunt.js`, `test-streaks-ui.js`, `test-streaks.js`, `test-study-ui.js`, `test-style-ui.js`, `test-style.js`, `test-sync-stall.js`, `test-tour-add.js`, `test-tour-host.js`, `test-tour-reverse.js`, `test-tournament-ui.js`, `test-tournament.js`, `test-tribunal-ui.js`, `test-tribunal.js`
+`test-access-ui.js`, `test-access.js`, `test-archive-ui.js`, `test-archive.js`, `test-board-room.js`, `test-brilliant.js`, `test-camera-poll-ui.js`, `test-camera-ui.js`, `test-challenge-toast-ui.js`, `test-coach-ask.js`, `test-damage-ui.js`, `test-damage.js`, `test-damagechat.js`, `test-drag.js`, `test-engine.js`, `test-extras.js`, `test-fair-quadrant-ui.js`, `test-fairdetect.js`, `test-fairmodel.js`, `test-fairplay-ui.js`, `test-fairplay.js`, `test-fairworker.js`, `test-gamechat-private.js`, `test-ideas-ui.js`, `test-king-live.js`, `test-king-ui.js`, `test-king.js`, `test-lounge-ui.js`, `test-lounge.js`, `test-lowtime-ui.js`, `test-match-ui.js`, `test-match.js`, `test-mentions-ui.js`, `test-mentions.js`, `test-movestats.js`, `test-pass-play.js`, `test-premoves.js`, `test-presence-ui.js`, `test-puzzles-ui.js`, `test-puzzles.js`, `test-reels-ui.js`, `test-reels.js`, `test-rival-away.js`, `test-rivalries-ui.js`, `test-rivalries.js`, `test-sandbox-ui.js`, `test-server-switch-ui.js`, `test-server-switch.js`, `test-servers.js`, `test-sfserver.js`, `test-showdown.js`, `test-shutup-ui.js`, `test-shutup.js`, `test-splash-arrows-ui.js`, `test-stockfish-ui.js`, `test-streakhunt.js`, `test-streaks-ui.js`, `test-streaks.js`, `test-study-ui.js`, `test-style-ui.js`, `test-style.js`, `test-sync-stall.js`, `test-tour-add.js`, `test-tour-host.js`, `test-tour-reverse.js`, `test-tournament-ui.js`, `test-tournament.js`, `test-tribunal-ui.js`, `test-tribunal.js`
