@@ -1637,6 +1637,7 @@
       </div>
       <div id="err"></div>
     </div>
+    <div class="panel hidden" id="mygames"><h2 class="ph"><span>Your games</span></h2><div id="mygamelist"></div><div class="muted" style="font-size:.8rem;margin-top:8px">Unfinished games end in a draw a day after they start (no rating change).</div></div>
     <div class="panel hidden" id="roomcard"><h2 class="ph"><span>Rooms</span><button class="small" id="rmAll">See all</button></h2><div id="roomlist"><div class="muted">Private rooms for you and your friends: chat and play each other.</div></div></div>
     </div>
   </div>
@@ -2832,7 +2833,7 @@ async function pollLobby(full = true) {
       $('#claimForm').classList.toggle('hidden', !(wantAdmin && !r.user.admin));
       $('#announce').textContent = r.announce || '';
       $('#announce').classList.toggle('hidden', !r.announce);
-      renderLive(r.live, r.user.name);
+      renderLive(r.live, r.user.name); renderMyGames(r.mine || []);
       curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
       renderChat(r.chat, r.user.admin, r.user.muted);
       renderOnline(r.online || []);
@@ -2925,6 +2926,29 @@ function renderLive(list, me) {
       <button class="small ${mine ? 'primary' : ''}" data-watch="${g.code}">${mine ? 'Rejoin' : 'Watch'}</button></div>`;
   }).join('');
 }
+// "Your games": online games you left that are still going, each with Rejoin and the time until it expires.
+let myGames = [];
+const expIn = (t) => { const ms = Math.max(0, t - Date.now()), h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1e3) % 60;
+  return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(sec).padStart(2, '0')}s`; };
+function renderMyGames(list) {
+  myGames = list;
+  $('#mygames').classList.toggle('hidden', !list.length);
+  setHTML($('#mygamelist'), list.map((g) => `<div class="liverow"><span class="lv"><span class="pc ${g.color}"></span> vs <b>${esc(g.opp)}</b> <i>(${g.elo})</i></span>
+    <span class="muted lm">${g.mx ? `${esc(g.mx.t)} game ${g.mx.g} · ` : ''}${tcLabel(g.tc)} · move ${Math.floor(g.moves / 2) + 1}${g.myTurn && g.moves >= 2 ? ' · <b>your move</b>' : ''}${g.exp ? ` · expires in <span class="expin" data-exp="${g.exp}">${expIn(g.exp)}</span>` : ''}</span>
+    <button class="primary small" data-rejoin="${esc(g.code)}">Rejoin</button></div>`).join(''));
+}
+setInterval(() => {                                                        // the expiry timers count down; an expired game leaves the card
+  if (!myGames.length || $('#mygames').classList.contains('hidden')) return;
+  if (myGames.some((g) => g.exp && g.exp <= Date.now())) return renderMyGames(myGames.filter((g) => !g.exp || g.exp > Date.now()));
+  document.querySelectorAll('#mygamelist .expin').forEach((el) => { el.textContent = expIn(+el.dataset.exp); });
+}, 1000);
+$('#mygamelist').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-rejoin]');
+  if (!b || b.disabled) return;
+  b.disabled = true;
+  const r = await api('join', { code: b.dataset.rejoin });
+  if (r.ok) enterGame(r.code, r.snap); else { b.disabled = false; $('#err').textContent = r.error; }
+});
 $('#livelist').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-watch]');
   if (!b || b.disabled) return;
