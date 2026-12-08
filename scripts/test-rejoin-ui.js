@@ -1,4 +1,5 @@
-// Leaving an online game that is still going leaves a "Your game vs X is still going · Rejoin" banner on the lobby.
+// Leaving an online game that is still going puts it in the main page's "Your games" card (Rejoin, expiry timer);
+// an unfinished game ends in an unrated draw a day after it starts.
 // Run: node scripts/test-rejoin-ui.js (needs Playwright)
 const { chromium } = require('playwright');
 process.env.PORT = String(4490 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = '';
@@ -25,16 +26,27 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   const g = await p.evaluate(() => ({ view, code: gameCode }));
   ok('in the game', g.view === 'game' && g.code, g);
   await p.click('#leave'); await sleep(1500);
-  const t = await p.textContent('#rejoinBanners');
-  ok('back on the lobby: a banner says the game vs bob is still going, with Rejoin', /bob/.test(t) && /still going/.test(t) && !!(await p.$(`#rejoinBanners button[data-rejoin="${g.code}"]`)), t);
-  await p.click(`#rejoinBanners button[data-rejoin="${g.code}"]`); await sleep(1500);
+  const t = await p.textContent('#mygames'), vis = await p.isVisible('#mygames');
+  ok('back on the main page: the Your games card lists the game vs bob with Rejoin and an expiry timer (no banner)', vis && /bob/.test(t) && /expires in 2[34]h/.test(t) && !!(await p.$(`#mygamelist button[data-rejoin="${g.code}"]`)) && !/bob/.test(await p.textContent('#banners')), t);
+  const t1 = await p.textContent('#mygamelist .expin'); await sleep(61000); const t2 = await p.textContent('#mygamelist .expin');
+  ok('the timer counts down', t1 !== t2, [t1, t2]);
+  await p.click(`#mygamelist button[data-rejoin="${g.code}"]`); await sleep(1500);
   const g2 = await p.evaluate(() => ({ view, code: gameCode, you: snap && snap.you }));
   ok('Rejoin puts you back in the same game, in your seat', g2.view === 'game' && g2.code === g.code && (g2.you === 'w' || g2.you === 'b'), g2);
   await api('resign', { code: g.code }, B); await sleep(500);
   const lob = await api('me', {}, A);
   ok('once the game is over it is no longer offered', lob.mine.length === 0, lob.mine);
   await p.evaluate(() => enterLobby()); await sleep(1500);
-  ok('and the banner is gone', !(await p.textContent('#rejoinBanners')).trim());
+  ok('and the card is gone', !(await p.isVisible('#mygames')));
+  // expiry: a game started more than a day ago ends in an unrated draw
+  const store = require('../lib/store');
+  await api('challenge', { to: 'bob', tc: { base: 300, inc: 0 } }, A); const inb = await api('me', {}, B); const acc = await api('accept', { id: inb.inbox[0].id }, B);
+  const code = acc.code || (await api('me', {}, A)).mine[0].code;
+  const room = await store.get('room:' + code); room.since = Date.now() - 86400e3 - 1000; await store.set('room:' + code, room, 3600);
+  const me2 = await api('me', {}, A);
+  ok('an unfinished game older than a day is not offered any more', !me2.mine.some((x) => x.code === code), me2.mine);
+  const st = await api('room', { code }, A);
+  ok('opening it shows it ended: a draw, expired after a day, unrated', st.status && st.status.over && /expired/.test(st.status.reason) && !st.delta, { status: st.status, delta: st.delta });
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
