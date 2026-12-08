@@ -911,13 +911,36 @@
   /* ---------- puzzle trainer ---------- */
   #puzzles { max-width: 1180px; margin: 0 auto; padding: 28px 22px 56px; } #puzzles.hidden { display: none; }
   .gapnote { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: #ffffff0d; font-size: .88rem; line-height: 1.45; } .gapnote.on { background: #f0b50f1f; box-shadow: inset 3px 0 0 #f0b50f; }
-  .cycfx { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid #ffffff10; } .cycfx .cyop { flex: 1; } .cycfx i { font-style: normal; color: var(--muted, #9a978f); } .cycfx button { width: auto; }
-  .cyres { font-size: .85rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; } .cwin { background: #81b64c33; color: #9fd16a; } .closs { background: #fa412d26; color: #ff7a6a; } .cdraw { background: #ffffff14; } .cnone { color: #8b8987; }
-  .cycsub { font-size: .88rem; margin: 10px 0 8px; } .cycnote { background: #f0b50f1f; box-shadow: inset 3px 0 0 #f0b50f; padding: 8px 10px; border-radius: 6px; font-size: .88rem; margin-bottom: 8px; }
-  .cyst2 { display: block; font-size: .78rem; color: var(--muted, #9a978f); margin-top: 2px; } .cymore { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 6px 0 8px; font-size: .85rem; } .cymore input { width: auto; padding: 4px 6px; } .cymore button { width: auto; }
-  .cycfoot select { width: auto; min-width: 52px; min-height: 0; height: 26px; padding: 0 6px; font-size: .8rem; } .cycfx .linkbtn, .cycnote .linkbtn { background: none; border: 0; width: auto; padding: 0 6px; min-height: 0; color: var(--muted, #9a978f); text-decoration: underline; cursor: pointer; box-shadow: none; font-size: .85rem; }
+  /* competitive cycle card: the dark board-room card of the proposal (big countdown, one slot column per game) */
+  .cyhead { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+  .cywho { font-weight: 800; font-size: 1.2rem; letter-spacing: -.01em; } .cywho span { display: block; font-weight: 400; font-size: .8rem; color: var(--muted, #9a978f); letter-spacing: 0; margin-top: 2px; }
+  .cyte { text-align: right; } .cyte b { font-weight: 800; font-size: 2.1rem; line-height: 1; letter-spacing: -.03em; white-space: nowrap; font-variant-numeric: tabular-nums; } .cyte small { display: block; font-size: .78rem; color: var(--muted, #9a978f); margin-top: 4px; }
+  .cynote { border-radius: 8px; padding: 9px 12px; margin: 0 0 12px; font-size: .86rem; line-height: 1.45; background: #f0b50f1f; border-left: 4px solid #f0b50f; } .cynote.ok { background: #81b64c1f; border-left-color: #81b64c; }
+  .cygrille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .cycol { display: flex; flex-direction: column; min-width: 0; padding: 12px; border-radius: 12px; background: #ffffff08; border: 1px solid #ffffff0f; }
+  .cycol.done { background: #ffffff05; }
+  .cyopp { display: flex; align-items: baseline; gap: 6px; font-weight: 700; font-size: .98rem; min-width: 0; } .cyopp b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .cyopp i { margin-left: auto; font-style: normal; font-weight: 600; font-size: .85rem; color: var(--muted, #9a978f); font-variant-numeric: tabular-nums; }
+  .cymeta { display: flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--muted, #9a978f); margin: 3px 0 10px; min-height: 1.2em; }
+  .cychip { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px #ffffff40; } .cychip.w { background: #ecebe7; } .cychip.b { background: #1b1a18; }
+  .cyready { display: grid; gap: 7px; padding: 9px 10px; border-radius: 9px; background: #00000026; box-shadow: inset 0 1px 2px #0004; }
+  .cyrr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: .78rem; }
+  .cyrr > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, #9a978f); } .cyrr.me > span:first-child { color: inherit; font-weight: 600; }
+  .cypips { display: inline-flex; gap: 3px; } .cypip { width: 14px; height: 6px; border-radius: 3px; background: #ffffff1a; } .cypip.on { background: #81b64c; } .cyrr.ok .cypip.on { box-shadow: 0 0 6px #81b64c66; }
+  .cyst { text-align: right; font-weight: 700; font-size: .72rem; color: var(--muted, #9a978f); white-space: nowrap; } .cyrr.ok .cyst { color: #9fd16a; }
+  .cynext { font-size: .74rem; color: var(--muted, #9a978f); margin-top: 8px; line-height: 1.4; min-height: 1.4em; } .cynext b { color: inherit; font-weight: 700; } .cynext .warn { color: #ff8a7a; }
+  .cycol > button.primary { margin-top: auto; width: 100%; min-height: 0; padding: 8px 0; } .cyspace { flex: 1; min-height: 8px; }
+  .cybig { flex: 1; display: grid; place-items: center; align-content: center; gap: 2px; min-height: 74px; border-radius: 9px; font-weight: 800; font-size: 1.15rem; background: #ffffff0a; }
+  .cybig small { font-weight: 600; font-size: .72rem; color: var(--muted, #9a978f); } .cybig.cwin { background: #81b64c1f; color: #9fd16a; } .cybig.closs { background: #fa412d1a; color: #ff8a7a; } .cybig.camb { background: #f0b50f1a; color: #f0c24a; } .cybig.cnone { color: var(--muted, #9a978f); }
+  .cyopts { background: none; border: 0; width: auto !important; min-height: 0; padding: 7px 0 0 !important; color: var(--muted, #9a978f); font-size: .74rem; cursor: pointer; box-shadow: none; align-self: center; } .cyopts:hover { color: inherit; text-decoration: underline; }
+  #cyclecard .cylink:focus-visible, #cyclecard .cyopts:focus-visible { outline: 2px solid #81b64c; outline-offset: 2px; border-radius: 3px; }
+  .cyfoot { margin-top: 12px; font-size: .76rem; color: var(--muted, #9a978f); line-height: 1.45; } .cyfoot b { color: inherit; }
+  .cymore { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #ffffff0a; font-size: .84rem; } .cymore input { width: auto; min-width: 210px; padding: 4px 8px; } .cymore button { width: auto; }
+  .cyrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid #ffffff10; font-size: .8rem; color: var(--muted, #9a978f); }
+  .cyrow select { width: auto; min-width: 52px; min-height: 0; height: 26px; padding: 0 6px; font-size: .8rem; }
+  .cylink { background: none; border: 0; width: auto; padding: 0; min-height: 0; color: var(--muted, #9a978f); text-decoration: underline; cursor: pointer; box-shadow: none; font-size: .8rem; }
+  .cyrec b { color: inherit; }
+  .cyidle { font-size: .9rem; color: var(--muted, #9a978f); line-height: 1.5; }
   .adcyh { font-size: .95rem; margin: 14px 0 6px; } .adcyrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #ffffff10; font-size: .88rem; } .adcyrow button, .adcyrow select { width: auto; } .adcyrow label { margin-left: 12px; display: inline-flex; align-items: center; gap: 6px; } .adcyrow input[type=checkbox] { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; }
-  .cycfoot { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; } .cycfoot .linkbtn { background: none; border: 0; padding: 0; width: auto; min-height: 0; color: var(--muted, #9a978f); font-size: .8rem; text-decoration: underline; cursor: pointer; box-shadow: none; }
   #study { max-width: 1240px; margin: 0 auto; padding: 24px 22px 48px; } #study.hidden { display: none; }
   .stwrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 520px); gap: 24px; align-items: start; }
   .stchat { display: flex; flex-direction: column; min-height: calc(100vh - 120px); } .sthead h1 { margin: 0 0 4px; } .sthead { margin-bottom: 12px; }
@@ -1628,7 +1651,7 @@
       <div class="panel hidden" id="fpcard" role="region" aria-label="Fair play tribunal"><h2 class="ph"><span>Fair play tribunal</span></h2><div id="fpbody"></div></div>
       <div class="panel hidden" id="dmgcard" role="region" aria-label="The Damage Report"><h2 class="ph"><span class="dmgttl">The <i>Damage</i> Report</span><span class="dmgtools"><button class="small" id="dmgHide" title="Hide the Damage Report (Shift+D). Saved to your account." aria-keyshortcuts="Shift+D">Hide</button></span></h2><div id="dmgbody"><div class="dmgskel"></div></div></div>
       <div class="panel hidden" id="rvwatch"><h2 class="ph"><span>Rivalries to watch</span><button class="small" id="rvwAll">See all</button></h2><div id="rvwlist"></div></div>
-      <div class="panel" id="cyclecard"><h2 class="ph"><span>Competitive cycle</span><span class="cyst muted" id="cycSt"></span></h2><div id="cycBody"><div class="muted">Loading…</div></div></div>
+      <div class="panel" id="cyclecard"><div id="cycBody"><div class="cyhead"><div class="cywho">Competitive cycle<span>Loading…</span></div></div></div></div>
       <div class="panel" id="tourcard"><h2 class="ph"><span>Tournaments</span><button class="small" id="tcAll">See all</button></h2><div id="tourmini"><div class="muted">Loading…</div></div></div>
       <div class="panel" id="livecard"><h2 class="ph"><span>Live games<span class="rtdot" id="rtDot" title="Live updates"></span><span class="rtnote" id="rtNote"></span></span></h2><div id="livelist"><div class="liverow"><span class="lv"><span class="sk" style="width:220px"></span></span></div></div></div>
       <div class="panel" id="onlinecard">
@@ -3048,35 +3071,47 @@ async function loadCycles(force) {
   if (r.ok) { CYC = r; paintCycles(); }
 }
 const cycHrs = (p) => { if (!p) return ''; const off = -new Date().getTimezoneOffset() / 60, f = (h) => String(((Math.round(h + off) % 24) + 24) % 24).padStart(2, '0') + ':00'; return `${f(p[0])}–${f(p[1])}`; };   // UTC hours → my local time
-const cycWhen = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+const cycWhen = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const CYRES = { win: ['Won', 'cwin'], loss: ['Lost', 'closs'], draw: ['Draw', 'cdraw'], noshow: ['No-show', 'closs'], fwin: ['Completed (no-show)', 'cwin'], sched: ['Not scheduled', 'cnone'], unplayed: ['Not played', 'cnone'] };
 let cycOpen = null;                                                     // the fixture whose options are open
 function paintCycles() {
   const c = CYC, body = $('#cycBody'); if (!c || !body) return;
-  const tc = `${c.tc.base / 60}+${c.tc.inc}`, cur = c.cur, rel = c.rel || {};
-  $('#cycSt').textContent = c.paused ? 'Paused' : cur ? `Cycle ${cur.n} · ${cycLeft(cur.left)} left` : '';
-  let h = '';
-  if (c.paused) h += '<div class="cycnote">Paused by an admin. Your games are kept and the deadline is frozen.</div>';
-  if (rel.sitUntil) h += `<div class="cycnote">Two no-show strikes: you sit out until cycle ${rel.sitUntil} is over. No further penalty.</div>`;
-  if (c.away) h += `<div class="cycnote">Away until ${new Date(c.away).toLocaleDateString()}: you won't be given games. <button class="linkbtn" data-cyaway="0">I'm back</button></div>`;
-  if (cur && cur.inIt) {
-    h += cur.fx.map((f) => {
-      const st = f.res ? '' : `<div class="cyst2">${f.iReady ? 'You: ready ✓' : `You: ${f.ready ? 'pressed once' : 'not yet ready'}`} · ${esc(f.opp)}: ${f.oppReady ? 'ready ✓' : 'not yet'}${f.oppHours ? ` · plays ${cycHrs(f.oppHours)}` : ''}${f.prop ? ` · ${f.prop.ok ? 'agreed' : f.prop.by === user.name ? 'you proposed' : `${esc(f.prop.by)} proposes`} <b>${cycWhen(f.prop.at)}</b>${!f.prop.ok && f.prop.by !== user.name ? ` <button class="linkbtn" data-cyacc="${esc(f.id)}">Accept</button>` : ''}` : ''}${f.aborts ? ` · <span style="color:#ff7a6a">aborted once: a second abort is a no-show</span>` : ''}</div>`;
-      const more = !f.res && cycOpen === f.id ? `<div class="cymore"><label>Propose a time <input type="datetime-local" id="cyAt"></label> <button class="small" data-cyprop="${esc(f.id)}">Propose</button>
-        <button class="linkbtn" data-cyrep="${esc(f.id)}">${f.rep ? 'Reported ✓' : 'Report a technical problem'}</button></div>` : '';
-      return `<div class="cycfx"><span class="cyop">vs <b>${esc(f.opp)}</b> <i>(${f.oppElo}) · ${f.color === 'w' ? 'White' : 'Black'}</i>${st}</span>${f.res ? `<span class="cyres ${CYRES[f.res][1]}">${CYRES[f.res][0]}</span>` : `<button class="linkbtn" data-cymore="${esc(f.id)}" title="Propose a time or report a problem">⋯</button><button class="small primary" data-cyc="${esc(f.id)}" ${c.paused && !f.room ? 'disabled' : ''}>${f.room ? 'Join' : 'Play'}</button>`}</div>${more}`;
-    }).join('');
-    h += `<div class="muted cycsub">Rated ${tc} games${c.paused ? '' : `, due in ${cycLeft(cur.left)}`}. Pressing Play tells your opponent you're ready and counts as evidence: if only one of you was ever ready (twice, 2+ hours apart), the other is a no-show.</div>`;
+  const tcs = (t) => `${t.base / 60}+${t.inc}`, tc = tcs(c.tc), cur = c.cur, rel = c.rel || {}, mine = cur && cur.inIt;
+  const ends = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  // header: the big number is the time that matters now
+  let sub, big, small;
+  if (mine) { sub = `Cycle ${cur.n} · ${c.games} rated ${tc} games vs players near your rating`; big = cycLeft(cur.left); small = c.paused ? 'left · frozen by an admin' : `left · ends ${ends(Date.now() + cur.left)}`; }
+  else if (cur) { sub = `Cycle ${cur.n} is running · ${cur.played} of ${cur.count} games played`; big = c.nextLeft != null ? cycLeft(c.nextLeft) : '—'; small = 'until the next cycle'; }
+  else { sub = `Every 48 hours · ${c.games} rated ${tc} games for every rated player`; big = c.nextLeft ? cycLeft(c.nextLeft) : `${c.entrants}/${c.min}`; small = c.nextLeft ? 'until the next cycle' : 'active players needed'; }
+  let h = `<div class="cyhead"><div class="cywho">Competitive cycle<span>${sub}</span></div><div class="cyte"><b>${big}</b><small>${small}</small></div></div>`;
+  if (c.paused) h += '<div class="cynote">Paused by an admin. Your games are kept and the deadline is frozen.</div>';
+  if (rel.sitUntil) h += `<div class="cynote">Two no-show strikes: you sit out until cycle ${rel.sitUntil} is over. No further penalty.</div>`;
+  if (c.away) h += `<div class="cynote">You missed every game in two cycles, so you were set Away until ${new Date(c.away).toLocaleDateString()}. <button class="cylink" data-cyaway="0">I'm back</button></div>`;
+  if (!c.entered) h += `<div class="cynote ok">Competitive cycles are compulsory for every rated player. Play a rated game and you're in from the next cycle.</div>`;
+  const BIG = { win: ['Won', 'cwin'], loss: ['Lost', 'closs'], draw: ['Draw', 'cnone'], fwin: ['Completed', 'cwin', 'opponent no-show'], noshow: ['No-show', 'camb', 'counts against your record'], sched: ['Not played', 'cnone', 'never ready together'], unplayed: ['Not played', 'cnone'] };
+  // "showed up": pressing Play once for this game (decides who the no-show is if it never gets played)
+  const rrow = (who, ok, me) => `<div class="cyrr${ok ? ' ok' : ''}${me ? ' me' : ''}"><span>${who}</span><span class="cyst">${ok ? '✓ Showed up' : 'Not yet'}</span></div>`;
+  const column = (f, live) => {
+    const head = `<div class="cyopp"><b title="${esc(f.opp)}">${esc(f.opp)}</b><i>${f.oppElo}</i></div><div class="cymeta"><span class="cychip ${f.color}"></span>You play ${f.color === 'w' ? 'White' : 'Black'}${!f.res && f.oppHours ? ` · they play ${cycHrs(f.oppHours)}` : ''}</div>`;
+    if (f.res) { const [t, cls, why] = BIG[f.res]; return `<div class="cycol done">${head}<div class="cybig ${cls}">${t}${why ? `<small>${why}</small>` : ''}</div></div>`; }
+    if (!live) return `<div class="cycol">${head}<div class="cybig cnone">In progress</div></div>`;
+    const ready = `<div class="cyready">${rrow('You', f.iReady, true)}${rrow(esc(f.opp), f.oppReady)}</div>`;
+    const note = f.prop ? `${f.prop.ok ? 'Agreed' : f.prop.by === user.name ? 'You proposed' : `${esc(f.opp)} proposes`} <b>${cycWhen(f.prop.at)}</b>${!f.prop.ok && f.prop.by !== user.name ? ` · <button class="cylink" data-cyacc="${esc(f.id)}">Accept</button>` : ''}` : f.aborts ? '<span class="warn">Aborted once: a second abort is a no-show</span>' : '';
+    return `<div class="cycol">${head}${ready}<div class="cynext">${note}</div><div class="cyspace"></div><button class="small primary" data-cyc="${esc(f.id)}" ${c.paused && !f.room ? 'disabled' : ''}>${f.room ? 'Join game' : 'Play'}</button><button class="cyopts" data-cymore="${esc(f.id)}">Propose a time · Report</button></div>`;
+  };
+  if (mine) {
+    h += `<div class="cygrille">${cur.fx.map((f) => column(f, true)).join('')}</div>`;
+    const o = cycOpen && cur.fx.find((f) => f.id === cycOpen && !f.res);
+    if (o) h += `<div class="cymore"><span>Propose a time to <b>${esc(o.opp)}</b></span><input type="datetime-local" id="cyAt" aria-label="Proposed time"><button class="small" data-cyprop="${esc(o.id)}">Propose</button><span style="margin-left:auto;display:inline-flex;gap:14px"><button class="cylink" data-cyrep="${esc(o.id)}">${o.rep ? 'Problem reported ✓' : 'Report a technical problem'}</button><button class="cylink" data-cymore="${esc(o.id)}">Close</button></span></div>`;
+    h += `<div class="cyfoot">Press <b>Play</b> to show up for a game. If a game never gets played, whoever didn't show up gets the no-show.</div>`;
+  } else if (c.last && c.last.fx.length) {
+    h += `<div class="cywho" style="font-size:.85rem;margin:2px 0 10px;opacity:.75">Last cycle (${c.last.n})</div><div class="cygrille">${c.last.fx.map((f) => column(f, false)).join('')}</div>`;
   } else if (c.entered && !c.away && !rel.sitUntil) {
-    h += `<div class="muted cycsub">You're in. ${cur ? `Cycle ${cur.n} started before you joined: your games come with the next one${c.nextLeft != null ? `, in ${cycLeft(c.nextLeft)}` : ''}.` : c.eligible ? `The next cycle starts when ${c.min} players can play (${c.entrants} entered).` : 'You joined less than an hour before the start: your games come with the cycle after.'}</div>`;
-  } else if (!c.entered) {
-    h += `<div class="cycsub">Every 48 hours: ${c.games} rated ${tc} games against players close to your rating.</div><button class="primary" id="cycJoin">Join cycles</button>`;
+    h += `<div class="cyidle">${cur ? `Cycle ${cur.n} started before you were active: your games come with the next one.` : c.eligible ? `The first cycle starts when ${c.min} players are active (${c.entrants} now). You'll get ${c.games} opponents close to your rating.` : 'Your games come with the cycle after next.'}</div>`;
   }
-  if (c.last && c.last.fx.length && !(cur && cur.inIt)) h += `<div class="muted cycsub">Last cycle: ${c.last.fx.map((f) => (f.res ? CYRES[f.res][0] : 'in progress') + ' vs ' + esc(f.opp)).join(', ')}</div>`;
   if (c.entered) {
-    h += `<div class="muted cycsub">Record: ${rel.played} of ${rel.owed} played${rel.strikes ? ` · ${rel.strikes} strike` : ''} · one no-show in 30 days is free${rel.graceUsed ? ' (used)' : ''}${c.penalty ? '; after that each costs 5 rating points (max 15 per cycle)' : ''}.${c.nextTc && (c.nextTc.base !== c.tc.base || c.nextTc.inc !== c.tc.inc) ? ` Next cycle: ${c.nextTc.base / 60}+${c.nextTc.inc}.` : ''}</div>`;
-    h += `<div class="cycfoot"><span>My hours <select id="cyFrom">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select>–<select id="cyTo">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select> <button class="linkbtn" id="cyHrs">${c.pref ? 'Update' : 'Save'}</button>${c.pref ? ` (${cycHrs(c.pref)})` : ''}</span>
-      ${c.away ? '' : '<button class="linkbtn" data-cyaway="7">Away 7 days</button>'} <button class="linkbtn" id="cycLeave">Leave cycles</button></div>`;
+    h += `<div class="cyrow"><span class="cyrec">Record <b>${rel.played} of ${rel.owed}</b> played${rel.strikes ? ` · <b>${rel.strikes}</b> strike` : ''} · 1 free no-show per 30 days${rel.graceUsed ? ' (used)' : ''}${c.penalty ? ', then −5 rating each' : ''}${c.nextTc && tcs(c.nextTc) !== tc ? ` · next cycle ${tcs(c.nextTc)}` : ''}</span></div>`;
+    h += `<div class="cyrow"><span>My hours <select id="cyFrom">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select> – <select id="cyTo">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select> <button class="cylink" id="cyHrs">${c.pref ? 'Update' : 'Save'}</button>${c.pref ? ` (${cycHrs(c.pref)})` : ''}</span></div>`;
   }
   setHTML(body, h);
   if (c.pref && $('#cyFrom')) { const off = -new Date().getTimezoneOffset() / 60, l = (x) => ((Math.round(x + off) % 24) + 24) % 24; $('#cyFrom').value = l(c.pref[0]); $('#cyTo').value = l(c.pref[1]); }
@@ -3092,7 +3127,6 @@ $('#cyclecard').addEventListener('click', async (e) => {
   if (q('[data-cyrep]')) { const why = prompt('What went wrong? An admin can void the game so it can be played again.'); if (why == null) return; return set(await api('cycle_report', { fx: q('[data-cyrep]').dataset.cyrep, why })); }
   if (q('[data-cyaway]')) return set(await api('cycle_away', { days: +q('[data-cyaway]').dataset.cyaway }));
   if (q('#cyHrs')) { const off = -new Date().getTimezoneOffset() / 60, u = (x) => ((Math.round(+x - off) % 24) + 24) % 24; return set(await api('cycle_pref', { hours: [u($('#cyFrom').value), u($('#cyTo').value)] })); }
-  if (q('#cycJoin') || q('#cycLeave')) return set(await api('cycle_enter', { on: !!q('#cycJoin') }));
 });
 function renderMyGames(list) {
   myGames = list;
@@ -3115,7 +3149,7 @@ $('#mygamelist').addEventListener('click', async (e) => {
 });
 // ----- customize the home screen: show/hide and reorder the main page's cards (saved on this device) -----
 const HOME_CARDS = {
-  left: [['previewwrap', 'Board preview'], ['rvwatch', 'Rivalries to watch'], ['cyclecard', 'Competitive cycle'], ['tourcard', 'Tournaments'], ['livecard', 'Live games'], ['onlinecard', 'Players'], ['chatcard', 'Lobby chat']],
+  left: [['previewwrap', 'Board preview'], ['cyclecard', 'Competitive cycle'], ['rvwatch', 'Rivalries to watch'], ['tourcard', 'Tournaments'], ['livecard', 'Live games'], ['onlinecard', 'Players'], ['chatcard', 'Lobby chat']],
   right: [['mygames', 'Your games']],
   bottom: [['lbcard', 'Leaderboard'], ['shcard', 'Streak hunt'], ['strkcard', 'Win streaks']],
 };
