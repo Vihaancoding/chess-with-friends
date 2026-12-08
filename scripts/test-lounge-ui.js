@@ -12,7 +12,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
   const P = {}; for (const n of ['ann', 'bob', 'cat']) P[n] = await su(n);
   const br = await chromium.launch();
-  const open = async (u, url = '/', w = 1280) => { const c = await br.newContext({ viewport: { width: w, height: 900 } }); const p = await c.newPage(); p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); p.on('dialog', (d) => d.accept()); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (r) => r.abort()); await c.addInitScript((x) => localStorage.setItem('chess:user', JSON.stringify(x)), u); await p.goto(`http://localhost:${PORT}${url}`); return p; };
+  const open = async (u, url = '/', w = 1280) => { const c = await br.newContext({ viewport: { width: w, height: 900 } }); const p = await c.newPage(); p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); p.on('dialog', (d) => d.accept()); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (r) => r.abort()); await c.addInitScript((x) => (localStorage.setItem('chess:rooms', '1'), localStorage.setItem('chess:user', JSON.stringify(x))), u); await p.goto(`http://localhost:${PORT}${url}`); return p; };
   const A = await open(P.ann); await A.waitForSelector('#navLounge');
   await A.click('#navLounge'); await A.waitForSelector('#lgNew');
   ok('the Rooms page explains itself and starts empty', /Private rooms/.test(await A.textContent('#lounge')) && /not in any room/.test(await A.textContent('#lounge')), null);

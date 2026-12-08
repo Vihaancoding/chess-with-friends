@@ -18,7 +18,7 @@ const MOVES = ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'];
   for (let i = 0; i < MOVES.length; i++) await api('move', { code: g.code, from: sq(MOVES[i].slice(0, 2)), to: sq(MOVES[i].slice(2, 4)) }, i % 2 ? P.bob : P.ann);
   await sleep(800);
   const br = await chromium.launch();
-  const open = async (u, url = '/', w = 1280) => { const c = await br.newContext({ viewport: { width: w, height: 1000 } }); const p = await c.newPage(); p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); p.on('dialog', (d) => d.accept()); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (r) => r.abort()); await c.addInitScript((x) => localStorage.setItem('chess:user', JSON.stringify(x)), u); await p.goto(`http://localhost:${PORT}${url}`); return p; };
+  const open = async (u, url = '/', w = 1280) => { const c = await br.newContext({ viewport: { width: w, height: 1000 } }); const p = await c.newPage(); p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); p.on('dialog', (d) => d.accept()); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (r) => r.abort()); await c.addInitScript((x) => (localStorage.setItem('chess:rooms', '1'), localStorage.setItem('chess:user', JSON.stringify(x))), u); await p.goto(`http://localhost:${PORT}${url}`); return p; };
 
   const A = await open(P.ann, '/?lounges'); await A.waitForSelector('#lgNew');
   ok('creating a room offers a choice: play, board or study room', (await A.$$('input[name=lgkind]')).length === 3, null);

@@ -51,9 +51,9 @@ new runs Stockfish on the server.
   a game above another when it is 8+ points ahead.
 - **Match of the Moment**: the hot game with the best slow average; it changes only when it ends, goes stale, or is beaten
   by 12+ after holding the spot for 2 minutes.
-- **Alerts**: pushed on the existing lobby channel (`tune`), once per game and kind per 6 minutes and at most one per game
-  per 30 s (server); each browser applies the player's categories (tactics, comebacks, time scrambles, brilliant moves,
-  high-rated games, people from your rooms, streaks, Match of the Moment), shows at most one alert per 75 seconds, never
+- **Alerts**: pushed on the existing lobby channel (`tune`), once per game and kind per 3 minutes and at most one per game
+  per 20 s (server); each browser applies the player's categories (tactics, comebacks, time scrambles, brilliant moves,
+  high-rated games, streaks, Match of the Moment), shows at most one alert per 40 seconds, never
   while playing or for the game being watched. Shown in the site toast with WATCH LIVE, and as a system notification
   when the tab is in the background and notifications are allowed.
 
