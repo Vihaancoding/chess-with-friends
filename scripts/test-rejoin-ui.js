@@ -1,0 +1,40 @@
+// Leaving an online game that is still going leaves a "Your game vs X is still going · Rejoin" banner on the lobby.
+// Run: node scripts/test-rejoin-ui.js (needs Playwright)
+const { chromium } = require('playwright');
+process.env.PORT = String(4490 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = '';
+const PORT = process.env.PORT, origLog = console.log; console.log = () => {};
+require('../server.js'); console.log = origLog;
+let failed = 0, passed = 0;
+const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { failed++; console.log('  ✗', n, '\n      got:', JSON.stringify(g)); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const api = async (route, body, who) => { const r = await fetch(`http://localhost:${PORT}/api?r=${route}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-name': who.name, 'x-token': who.token } : {}) }, body: JSON.stringify(body || {}) }); return { status: r.status, ...(await r.json()) }; };
+(async () => {
+  await sleep(300);
+  const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
+  const A = await su('ann'), B = await su('bob');
+  const lob0 = await api('me', {}, A);
+  ok('no games: nothing to rejoin', Array.isArray(lob0.mine) && lob0.mine.length === 0, lob0.mine);
+  const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage();
+  p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
+  await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, A);
+  await p.goto(`http://localhost:${PORT}/`); await sleep(1500);
+  await api('challenge', { to: 'ann', tc: { base: 300, inc: 0 } }, B);
+  await p.waitForSelector('#banners [data-a="accept"], #banners button', { timeout: 15000 }).catch(() => {});
+  await p.evaluate(() => { const b = [...document.querySelectorAll('#banners button')].find((x) => /Accept/.test(x.textContent)); if (b) b.click(); });
+  await sleep(1500);
+  const g = await p.evaluate(() => ({ view, code: gameCode }));
+  ok('in the game', g.view === 'game' && g.code, g);
+  await p.click('#leave'); await sleep(1500);
+  const t = await p.textContent('#rejoinBanners');
+  ok('back on the lobby: a banner says the game vs bob is still going, with Rejoin', /bob/.test(t) && /still going/.test(t) && !!(await p.$(`#rejoinBanners button[data-rejoin="${g.code}"]`)), t);
+  await p.click(`#rejoinBanners button[data-rejoin="${g.code}"]`); await sleep(1500);
+  const g2 = await p.evaluate(() => ({ view, code: gameCode, you: snap && snap.you }));
+  ok('Rejoin puts you back in the same game, in your seat', g2.view === 'game' && g2.code === g.code && (g2.you === 'w' || g2.you === 'b'), g2);
+  await api('resign', { code: g.code }, B); await sleep(500);
+  const lob = await api('me', {}, A);
+  ok('once the game is over it is no longer offered', lob.mine.length === 0, lob.mine);
+  await p.evaluate(() => enterLobby()); await sleep(1500);
+  ok('and the banner is gone', !(await p.textContent('#rejoinBanners')).trim());
+  await br.close();
+  console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
