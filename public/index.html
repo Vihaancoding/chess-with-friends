@@ -938,7 +938,7 @@
   .cyrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid #ffffff10; font-size: .8rem; color: var(--muted, #9a978f); }
   .cyrow select { width: auto; min-width: 52px; min-height: 0; height: 26px; padding: 0 6px; font-size: .8rem; }
   .cylink { background: none; border: 0; width: auto; padding: 0; min-height: 0; color: var(--muted, #9a978f); text-decoration: underline; cursor: pointer; box-shadow: none; font-size: .8rem; }
-  .cyrec b { color: inherit; }
+  .cyrec b { color: inherit; } .cywarn { color: #f0b50f; } .cywarn b { color: #f0b50f; }
   .cyidle { font-size: .9rem; color: var(--muted, #9a978f); line-height: 1.5; }
   .adcyh { font-size: .95rem; margin: 14px 0 6px; } .adcyrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #ffffff10; font-size: .88rem; } .adcyrow button, .adcyrow select { width: auto; } .adcyrow label { margin-left: 12px; display: inline-flex; align-items: center; gap: 6px; } .adcyrow input[type=checkbox] { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; }
   #study { max-width: 1240px; margin: 0 auto; padding: 24px 22px 48px; } #study.hidden { display: none; }
@@ -3086,7 +3086,6 @@ function paintCycles() {
   let h = `<div class="cyhead"><div class="cywho">Competitive cycle<span>${sub}</span></div><div class="cyte"><b>${big}</b><small>${small}</small></div></div>`;
   if (c.paused) h += '<div class="cynote">Paused by an admin. Your games are kept and the deadline is frozen.</div>';
   if (rel.sitUntil) h += `<div class="cynote">Two no-show strikes: you sit out until cycle ${rel.sitUntil} is over. No further penalty.</div>`;
-  if (c.away) h += `<div class="cynote">You missed every game in two cycles, so you were set Away until ${new Date(c.away).toLocaleDateString()}. <button class="cylink" data-cyaway="0">I'm back</button></div>`;
   if (!c.entered) h += `<div class="cynote ok">Competitive cycles are compulsory for every rated player. Play a rated game and you're in from the next cycle.</div>`;
   const BIG = { win: ['Won', 'cwin'], loss: ['Lost', 'closs'], draw: ['Draw', 'cnone'], fwin: ['Completed', 'cwin', 'opponent no-show'], noshow: ['No-show', 'camb', 'counts against your record'], sched: ['Not played', 'cnone', 'never ready together'], unplayed: ['Not played', 'cnone'] };
   // "showed up": pressing Play once for this game (decides who the no-show is if it never gets played)
@@ -3106,11 +3105,11 @@ function paintCycles() {
     h += `<div class="cyfoot">Press <b>Play</b> to show up for a game. If a game never gets played, whoever didn't show up gets the no-show.</div>`;
   } else if (c.last && c.last.fx.length) {
     h += `<div class="cywho" style="font-size:.85rem;margin:2px 0 10px;opacity:.75">Last cycle (${c.last.n})</div><div class="cygrille">${c.last.fx.map((f) => column(f, false)).join('')}</div>`;
-  } else if (c.entered && !c.away && !rel.sitUntil) {
+  } else if (c.entered && !rel.sitUntil) {
     h += `<div class="cyidle">${cur ? `Cycle ${cur.n} started before you were active: your games come with the next one.` : c.eligible ? `The first cycle starts when ${c.min} players are active (${c.entrants} now). You'll get ${c.games} opponents close to your rating.` : 'Your games come with the cycle after next.'}</div>`;
   }
   if (c.entered) {
-    h += `<div class="cyrow"><span class="cyrec">Record <b>${rel.played} of ${rel.owed}</b> played${rel.strikes ? ` · <b>${rel.strikes}</b> strike` : ''} · 1 free no-show per 30 days${rel.graceUsed ? ' (used)' : ''}${c.penalty ? ', then −5 rating each' : ''}${c.nextTc && tcs(c.nextTc) !== tc ? ` · next cycle ${tcs(c.nextTc)}` : ''}</span></div>`;
+    h += `<div class="cyrow"><span class="cyrec">Record <b>${rel.played} of ${rel.owed}</b> played${rel.strikes ? ` · <b>${rel.strikes}</b> strike` : ''}  · ${!rel.graceUsed ? `Missed games: a warning first${c.penalty ? ', then rating drops that grow each time' : ''}` : rel.nextDrop ? `<span class="cywarn">Warned · next missed game <b>−${rel.nextDrop}</b> rating</span>` : '<span class="cywarn">Warned · next missed game is a strike</span>'}${c.nextTc && tcs(c.nextTc) !== tc ? ` · next cycle ${tcs(c.nextTc)}` : ''}</span></div>`;
     h += `<div class="cyrow"><span>My hours <select id="cyFrom">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select> – <select id="cyTo">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select> <button class="cylink" id="cyHrs">${c.pref ? 'Update' : 'Save'}</button>${c.pref ? ` (${cycHrs(c.pref)})` : ''}</span></div>`;
   }
   setHTML(body, h);
@@ -3125,7 +3124,6 @@ $('#cyclecard').addEventListener('click', async (e) => {
   if (q('[data-cyprop]')) { const v = $('#cyAt').value; if (!v) return; return set(await api('cycle_propose', { fx: q('[data-cyprop]').dataset.cyprop, at: new Date(v).getTime() })); }
   if (q('[data-cyacc]')) return set(await api('cycle_propose', { fx: q('[data-cyacc]').dataset.cyacc, accept: true }));
   if (q('[data-cyrep]')) { const why = prompt('What went wrong? An admin can void the game so it can be played again.'); if (why == null) return; return set(await api('cycle_report', { fx: q('[data-cyrep]').dataset.cyrep, why })); }
-  if (q('[data-cyaway]')) return set(await api('cycle_away', { days: +q('[data-cyaway]').dataset.cyaway }));
   if (q('#cyHrs')) { const off = -new Date().getTimezoneOffset() / 60, u = (x) => ((Math.round(+x - off) % 24) + 24) % 24; return set(await api('cycle_pref', { hours: [u($('#cyFrom').value), u($('#cyTo').value)] })); }
 });
 function renderMyGames(list) {
@@ -3898,11 +3896,11 @@ function paintAdCycles(c) {
   const log = c.log.length ? `<table class="adcyclog"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>${c.log.map((x) => `<tr><td>${when(x.at)}</td><td>${esc(x.by)}</td><td>${act(x)}</td></tr>`).join('')}</tbody></table>` : '<div class="muted">Never paused.</div>';
   const reps = c.reports.length ? `<h3 class="adcyh">Reported problems</h3>${c.reports.map((r) => `<div class="adcyrow"><span><b>${esc(r.a)}</b> vs <b>${esc(r.b)}</b> · ${esc(r.by)}: “${esc(r.why)}” · ${when(r.at)}</span><span>${r.open && r.room && !r.res ? `<button class="small primary" data-adcyv="${esc(r.fx)}">Void &amp; reopen</button>` : ''} <button class="small" data-adcyd="${esc(r.fx)}">Dismiss</button></span></div>`).join('')}` : '';
   const adj = c.adj.length ? `<h3 class="adcyh">No-show rating deductions</h3>${c.adj.map((x) => `<div class="adcyrow"><span><b>${esc(x.name)}</b> ${x.applied ? (x.delta || 0) : `−${x.pts} (pending)`} · cycle ${x.n} · ${when(x.at)}${x.reversed ? ` · reversed by ${esc(x.reversed.by)}` : ''}</span>${x.applied && !x.reversed ? `<button class="small" data-adcyu="${esc(x.id)}">Reverse</button>` : ''}</div>`).join('')}` : '';
-  const rel = c.rel.length || c.away.length ? `<h3 class="adcyh">Strikes, sit-outs and Away</h3><div class="muted" style="font-weight:600">${[...c.rel.map((r) => `${esc(r.name)}: ${r.played}/${r.owed} played${r.strikes ? `, ${r.strikes} strike` : ''}${r.sitUntil ? `, sits out to cycle ${r.sitUntil}` : ''}`), ...c.away.map((a) => `${esc(a.name)}: Away until ${new Date(a.until).toLocaleDateString()}`)].join(' · ')}</div>` : '';
+  const rel = c.rel.length ? `<h3 class="adcyh">Strikes and sit-outs</h3><div class="muted" style="font-weight:600">${[...c.rel.map((r) => `${esc(r.name)}: ${r.played}/${r.owed} played${r.strikes ? `, ${r.strikes} strike` : ''}${r.sitUntil ? `, sits out to cycle ${r.sitUntil}` : ''}`)].join(' · ')}</div>` : '';
   setHTML($('#adCyc'), `<h2 class="ph">Competitive cycles <button class="small ${c.paused ? 'primary' : ''}" id="adCycBtn">${c.paused ? 'Resume' : 'Pause'}</button></h2>
     <div style="font-weight:600">${st}</div><div class="muted" style="font-weight:600;margin:4px 0 10px">${cur}. While paused no cycle opens, no new game can be started and deadlines are frozen; games already being played finish normally.</div>
     <div class="adcyrow"><span>From the next cycle: time control <select id="adCyTc">${c.tcs.map((t) => `<option value="${t.base},${t.inc}" ${t.base === c.set.tc.base && t.inc === c.set.tc.inc ? 'selected' : ''}>${tcn(t)}</option>`).join('')}</select>
-      <label><input type="checkbox" id="adCyPen" ${c.set.penalty ? 'checked' : ''}> No-show strikes cost rating (5 per strike, max 15 per cycle)</label></span><button class="small" id="adCySave">Save</button></div>
+      <label><input type="checkbox" id="adCyPen" ${c.set.penalty ? 'checked' : ''}> No-shows cost rating after a warning (−5, −10, −15… each time, up to −50; a clean cycle resets)</label></span><button class="small" id="adCySave">Save</button></div>
     ${reps}${adj}${rel}<h3 class="adcyh">Log</h3>${log}`);
   const go = async (route, body) => { const r = await api(route, body); if (r.ok) paintAdCycles(r); else alert(r.error); };
   $('#adCycBtn').onclick = () => go(c.paused ? 'admin_cycle_resume' : 'admin_cycle_pause');

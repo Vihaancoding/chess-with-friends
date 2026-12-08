@@ -106,11 +106,41 @@ console.log('provisional players, preferred hours, colours across cycles, eligib
   const gl = [{ name: 'hi', r: 1600, lock: 50 }, { name: 'lo', r: 1520 }, { name: 'ok', r: 1570 }];
   ok('a player under the rating-gap lock is not paired with anyone more than 50 below', C.pair(gl, new Set(), { games: 2 }).every((f) => !(f.a === 'hi' && f.b === 'lo') && !(f.a === 'lo' && f.b === 'hi')));
   const d = C.empty(); for (const n of ['a', 'b', 'c', 'd', 'e']) C.enter(d, n, true, 0);
-  d.next = 10 * H; d.eat.e = 9.5 * H; d.away.b = 20 * H; d.rel.c = { sit: 1 };
-  ok('not eligible: Away, sitting out, or joined less than an hour before the start', C.eligible(d, 10 * H).join() === 'a,d');
+  d.next = 10 * H; d.eat.e = 9.5 * H; d.rel.c = { sit: 1 };
+  ok('not eligible: sitting out, or entered less than an hour before the start', C.eligible(d, 10 * H).join() === 'a,b,d');
   ok('fewer than 4 eligible at a scheduled start: skipped', C.due(d, 10 * H) === 'skip');
   d.next = null;
-  ok('then the cutoff no longer applies (opens as soon as enough are eligible)', C.eligible(d, 10 * H).join() === 'a,d,e');
+  ok('then the cutoff no longer applies (opens as soon as enough are eligible)', C.eligible(d, 10 * H).join() === 'a,b,d,e');
+}
+console.log('missed games: a warning, then rating drops that grow, reset by a clean cycle');
+{
+  const D = 24 * H, d = C.empty(); let t = 1e12, n = 0;
+  // one cycle where 'x' plays fixtures against y and z: miss = how many of x's games x no-shows (the rest are played)
+  const cycle = (miss, games = 2) => {
+    n++; const fx = [];
+    for (let i = 0; i < games; i++) fx.push({ id: n + '-' + i, a: 'x', b: 'o' + i, w: 'x', res: i < miss ? 'unplayed' : 'w', why: i < miss ? 'ns' : undefined, ns: i < miss ? ['x'] : undefined, ready: {}, aborts: {} });
+    d.cur = { n, openAt: t, endAt: t + 48 * H, tc: C.TC, players: ['x'], fx, rem: [] }; d.n = n;
+    const out = C.close(d, t + 48 * H); t += 2 * D;
+    return out;
+  };
+  let o = cycle(1);
+  ok('the first missed game is a warning only (no strike, no drop)', o.warns.includes('x') && !o.pens.length && !o.strikes.length);
+  ok('the card then says the next one costs −5', C.record30(d, 'x', t).nextDrop === 5);
+  o = cycle(1);
+  ok('the next missed game: −5 and a strike', o.pens[0].pts === 5 && o.strikes.includes('x'));
+  ok('…and the next one will cost more (−10)', C.record30(d, 'x', t).nextDrop === 10);
+  d.rel.x.st = 0;                                                    // (keep x out of the sit-out for this check)
+  o = cycle(2);
+  ok('two missed games in one cycle: −10 then −15 (= −25)', o.pens[0].pts === 25);
+  d.rel.x.st = 0;
+  o = cycle(0);
+  ok('a cycle with every game played resets the growth (back to −5)', C.record30(d, 'x', t).nextDrop === 5 && !o.pens.length);
+  for (let i = 0; i < 12; i++) { d.rel.x.esc = i; }
+  ok('one missed game never costs more than −50', C.record30(d, 'x', t).nextDrop === 50);
+  const far = C.empty(); far.rel.y = { owed: 3, played: 2, ns: [t - 73 * H], st: 0, sit: 0, esc: 0 };
+  ok('no missed game in the last 1.5 cycles (72 h): the next one is a warning again', C.record30(far, 'y', t).nextDrop === 0 && C.record30(far, 'y', t - 2 * H).nextDrop === 5);
+  d.set.penalty = false;
+  ok('with penalties off the next missed game costs nothing', C.record30(d, 'x', t).nextDrop === 0);
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
