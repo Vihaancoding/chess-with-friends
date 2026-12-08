@@ -910,6 +910,10 @@
   @media (max-width: 560px) { #suOverlay::before, #suOverlay::after { height: 7vh; } .suact { padding: 2px 8px; } }
   /* ---------- puzzle trainer ---------- */
   #puzzles { max-width: 1180px; margin: 0 auto; padding: 28px 22px 56px; } #puzzles.hidden { display: none; }
+  .cycfx { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid #ffffff10; } .cycfx .cyop { flex: 1; } .cycfx i { font-style: normal; color: var(--muted, #9a978f); } .cycfx button { width: auto; }
+  .cyres { font-size: .85rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; } .cwin { background: #81b64c33; color: #9fd16a; } .closs { background: #fa412d26; color: #ff7a6a; } .cdraw { background: #ffffff14; } .cnone { color: #8b8987; }
+  .cycsub { font-size: .88rem; margin: 10px 0 8px; } .cycnote { background: #f0b50f1f; box-shadow: inset 3px 0 0 #f0b50f; padding: 8px 10px; border-radius: 6px; font-size: .88rem; margin-bottom: 8px; }
+  .cycfoot { text-align: right; } .cycfoot .linkbtn { background: none; border: 0; padding: 0; width: auto; min-height: 0; color: var(--muted, #9a978f); font-size: .8rem; text-decoration: underline; cursor: pointer; box-shadow: none; }
   #study { max-width: 1240px; margin: 0 auto; padding: 24px 22px 48px; } #study.hidden { display: none; }
   .stwrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 520px); gap: 24px; align-items: start; }
   .stchat { display: flex; flex-direction: column; min-height: calc(100vh - 120px); } .sthead h1 { margin: 0 0 4px; } .sthead { margin-bottom: 12px; }
@@ -1620,6 +1624,7 @@
       <div class="panel hidden" id="fpcard" role="region" aria-label="Fair play tribunal"><h2 class="ph"><span>Fair play tribunal</span></h2><div id="fpbody"></div></div>
       <div class="panel hidden" id="dmgcard" role="region" aria-label="The Damage Report"><h2 class="ph"><span class="dmgttl">The <i>Damage</i> Report</span><span class="dmgtools"><button class="small" id="dmgHide" title="Hide the Damage Report (Shift+D). Saved to your account." aria-keyshortcuts="Shift+D">Hide</button></span></h2><div id="dmgbody"><div class="dmgskel"></div></div></div>
       <div class="panel hidden" id="rvwatch"><h2 class="ph"><span>Rivalries to watch</span><button class="small" id="rvwAll">See all</button></h2><div id="rvwlist"></div></div>
+      <div class="panel" id="cyclecard"><h2 class="ph"><span>Competitive cycle</span><span class="cyst muted" id="cycSt"></span></h2><div id="cycBody"><div class="muted">Loading…</div></div></div>
       <div class="panel" id="tourcard"><h2 class="ph"><span>Tournaments</span><button class="small" id="tcAll">See all</button></h2><div id="tourmini"><div class="muted">Loading…</div></div></div>
       <div class="panel" id="livecard"><h2 class="ph"><span>Live games<span class="rtdot" id="rtDot" title="Live updates"></span><span class="rtnote" id="rtNote"></span></span></h2><div id="livelist"><div class="liverow"><span class="lv"><span class="sk" style="width:220px"></span></span></div></div></div>
       <div class="panel" id="onlinecard">
@@ -1904,6 +1909,7 @@
 <div id="admin" class="hidden">
   <h1 class="ptitle">Admin panel</h1>
   <div class="statrow" id="adstats"></div>
+  <div class="panel" id="adCyc"><h2 class="ph">Competitive cycles</h2><div class="muted">Loading…</div></div>
   <div class="panel" id="adPoll"><h2 class="ph">Site poll</h2><div class="muted">Loading…</div></div>
   <div class="panel" id="adAna"><h2 class="ph">Game analysis</h2><div class="muted">Loading…</div></div>
   <div class="panel">
@@ -2921,7 +2927,7 @@ async function pollLobby(full = true) {
       $('#claimForm').classList.toggle('hidden', !(wantAdmin && !r.user.admin));
       $('#announce').textContent = r.announce || '';
       $('#announce').classList.toggle('hidden', !r.announce);
-      renderLive(r.live, r.user.name); renderMyGames(r.mine || []);
+      renderLive(r.live, r.user.name); renderMyGames(r.mine || []); loadCycles();
       curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
       renderChat(r.chat, r.user.admin, r.user.muted);
       renderOnline(r.online || []);
@@ -3018,6 +3024,42 @@ function renderLive(list, me) {
 let myGames = [];
 const expIn = (t) => { const ms = Math.max(0, t - Date.now()), h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1e3) % 60;
   return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(sec).padStart(2, '0')}s`; };
+// ---------- competitive cycle card: 3 rated games every 48 hours against players close to your rating (lib/cycles.js) ----------
+const cycLeft = (ms) => { const h = Math.floor(ms / 3600e3), m = Math.floor((ms % 3600e3) / 60e3); return h >= 1 ? `${h}h ${m}m` : `${Math.max(1, m)}m`; };
+let CYC = null, cycAt = 0;
+async function loadCycles(force) {
+  if (!force && Date.now() - cycAt < 20000) return;
+  cycAt = Date.now();
+  const r = await api('cycle_get');
+  if (r.ok) { CYC = r; paintCycles(); }
+}
+function paintCycles() {
+  const c = CYC, body = $('#cycBody'); if (!c || !body) return;
+  const tc = `${c.tc.base / 60}+${c.tc.inc}`, cur = c.cur;
+  $('#cycSt').textContent = c.paused ? 'Paused' : cur ? `Cycle ${cur.n} · ${cycLeft(cur.left)} left` : '';
+  const RES = { win: ['Won', 'cwin'], loss: ['Lost', 'closs'], draw: ['Draw', 'cdraw'], unplayed: ['Not played', 'cnone'] };
+  let h = '';
+  if (c.paused) h += '<div class="cycnote">Paused by an admin. Your games are kept and the deadline is frozen.</div>';
+  if (cur && cur.inIt) {
+    h += cur.fx.map((f) => `<div class="cycfx"><span class="cyop">vs <b>${esc(f.opp)}</b> <i>(${f.oppElo}) · ${f.color === 'w' ? 'White' : 'Black'}</i></span>${f.res ? `<span class="cyres ${RES[f.res][1]}">${RES[f.res][0]}</span>` : `<button class="small primary" data-cyc="${esc(f.id)}" ${c.paused && !f.room ? 'disabled' : ''}>${f.room ? 'Join' : 'Play'}</button>`}</div>`).join('');
+    h += `<div class="muted cycsub">Rated ${tc} games${c.paused ? '' : `, due in ${cycLeft(cur.left)}`}. Games not started before the deadline are simply not played.</div>`;
+  } else if (c.entered) {
+    h += `<div class="muted cycsub">You're in. ${cur ? `Cycle ${cur.n} started before you joined: your games come with the next one${c.nextLeft != null ? `, in ${cycLeft(c.nextLeft)}` : ''}.` : `The next cycle starts when ${c.min} players have joined (${c.entrants} so far).`}</div>`;
+  } else {
+    h += `<div class="cycsub">Every 48 hours: ${c.games} rated ${tc} games against players close to your rating.</div><button class="primary" id="cycJoin">Join cycles</button>`;
+  }
+  if (c.last && c.last.fx.length && !(cur && cur.inIt)) h += `<div class="muted cycsub">Last cycle: ${c.last.fx.map((f) => (f.res ? RES[f.res][0] : 'in progress') + ' vs ' + esc(f.opp)).join(', ')}</div>`;
+  if (c.entered) h += '<div class="cycfoot"><button class="linkbtn" id="cycLeave">Leave cycles</button></div>';
+  setHTML(body, h);
+}
+$('#cyclecard').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-cyc]');
+  if (b) { const r = await api('cycle_play', { fx: b.dataset.cyc }); if (r.ok) enterGame(r.code); else $('#err').textContent = r.error; loadCycles(true); return; }
+  if (e.target.closest('#cycJoin') || e.target.closest('#cycLeave')) {
+    const r = await api('cycle_enter', { on: !!e.target.closest('#cycJoin') });
+    if (r.ok) { CYC = r; cycAt = Date.now(); paintCycles(); } else $('#err').textContent = r.error;
+  }
+});
 function renderMyGames(list) {
   myGames = list;
   $('#mygames').classList.remove('hidden');
@@ -3039,7 +3081,7 @@ $('#mygamelist').addEventListener('click', async (e) => {
 });
 // ----- customize the home screen: show/hide and reorder the main page's cards (saved on this device) -----
 const HOME_CARDS = {
-  left: [['previewwrap', 'Board preview'], ['rvwatch', 'Rivalries to watch'], ['tourcard', 'Tournaments'], ['livecard', 'Live games'], ['onlinecard', 'Players'], ['chatcard', 'Lobby chat']],
+  left: [['previewwrap', 'Board preview'], ['rvwatch', 'Rivalries to watch'], ['cyclecard', 'Competitive cycle'], ['tourcard', 'Tournaments'], ['livecard', 'Live games'], ['onlinecard', 'Players'], ['chatcard', 'Lobby chat']],
   right: [['mygames', 'Your games']],
   bottom: [['lbcard', 'Leaderboard'], ['shcard', 'Streak hunt'], ['strkcard', 'Win streaks']],
 };
@@ -3779,11 +3821,21 @@ $('#sitePoll').addEventListener('click', async (e) => {
   const r = await api('poll_vote', { id: sitePoll.id, opt: +b.dataset.spv });
   if (r.ok) { sitePoll.mine = r.mine; sitePoll.counts = r.counts; paintSitePoll(); }
 });
+// competitive cycles (lib/cycles.js): pause / resume for admins, with who did it and when
+function paintAdCycles(c) {
+  const st = c.paused ? `<b style="color:#f0b50f">Paused</b> by ${esc(c.paused.by)} · ${new Date(c.paused.at).toLocaleString()}` : '<b style="color:#81b64c">Running</b>';
+  const cur = c.cur ? `Cycle ${c.cur.n}: ${c.cur.played} of ${c.cur.fx} games played · ${cycLeft(c.cur.left)} left${c.paused ? ' (frozen)' : ''}` : `No cycle running · ${c.entrants} player${c.entrants === 1 ? '' : 's'} entered`;
+  const log = c.log.length ? `<table class="adcyclog"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>${c.log.map((x) => `<tr><td>${new Date(x.at).toLocaleString()}</td><td>${esc(x.by)}</td><td>${x.act === 'pause' ? 'Paused' : `Resumed (after ${cycLeft(x.ms || 0)})`}</td></tr>`).join('')}</tbody></table>` : '<div class="muted">Never paused.</div>';
+  setHTML($('#adCyc'), `<h2 class="ph">Competitive cycles <button class="small ${c.paused ? 'primary' : ''}" id="adCycBtn">${c.paused ? 'Resume' : 'Pause'}</button></h2>
+    <div style="font-weight:600">${st}</div><div class="muted" style="font-weight:600;margin:4px 0 10px">${cur}. While paused no cycle opens, no new game can be started and deadlines are frozen; games already being played finish normally.</div>${log}`);
+  $('#adCycBtn').onclick = async () => { const r = await api(c.paused ? 'admin_cycle_resume' : 'admin_cycle_pause'); if (r.ok) paintAdCycles(r); };
+}
 async function loadAdmin() {
   loadDmgTargets(); loadFpPhrases(); loadFpExempt(); loadFairInv(); loadAccess();
   if (view !== 'admin') return;
   const [r, sv] = await Promise.all([api('admin_overview'), api('admin_servers')]);
   api('admin_analysis').then((a) => { if (a.ok && view === 'admin') paintAdAnalysis(a); });
+  api('admin_cycles').then((c) => { if (c.ok && view === 'admin') paintAdCycles(c); });
   api('poll_get').then((r) => {
     if (!r.ok || view !== 'admin') return; const p = r.poll;
     if (!p) return setHTML($('#adPoll'), '<h2 class="ph">Site poll</h2><div class="muted">No poll right now (set SITE_POLL in lib/app.js).</div>');
