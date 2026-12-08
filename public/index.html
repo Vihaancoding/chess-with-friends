@@ -786,6 +786,14 @@
   .mpdots i { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-style: normal; font-size: .7rem; font-weight: 800; background: #3a3936; color: var(--muted); }
   .mpdots i.a { background: var(--green-dark); color: #fff; } .mpdots i.b { background: #7a3a33; color: #fff; } .mpdots i.d { background: #55534f; color: #fff; }
   .mpdots i.x { outline: 2px solid var(--gold); outline-offset: -2px; }
+  .mpdots i[data-mg] { cursor: pointer; transition: transform .1s, box-shadow .1s; } .mpdots i[data-mg]:hover, .mpdots i[data-mg]:focus-visible { transform: translateY(-1px); box-shadow: 0 0 0 2px #ffffff55; outline: none; }
+  .omgames { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; font-size: .8rem; }
+  .mphint { font-size: .78rem; color: var(--muted); margin-top: 6px; }
+  .amgames { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .amgames button { width: auto; min-height: 0; padding: 6px 10px; font-size: .82rem; display: inline-flex; align-items: center; gap: 6px; }
+  .amgames button.on { background: var(--green-dark, #5d8a35); color: #fff; } .amgames button .amr { font-size: .72rem; opacity: .8; }
+  .amgames button.live { margin-left: auto; } .amgames button.live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #e2483d; }
+  .amgames button.live.done::before { background: var(--muted); }
   .mpnote { font-size: .88rem; font-weight: 600; color: var(--muted); } .mpnote b { color: var(--text); }
   .mpwin { color: var(--gold); font-weight: 800; }
   #omatch { margin-top: 14px; padding: 12px; border-radius: 10px; background: var(--panel2); }
@@ -2013,10 +2021,12 @@
       <button id="opening" type="button" aria-expanded="false" aria-controls="opPanel" title="Opening"><span class="oplbl">Opening</span><span id="opName">—</span></button>
       <div id="opPanel" class="hidden"></div>
     </div>
+    <div class="panel hidden" id="archmatch"><div class="mphead"><b id="amTitle"></b><span class="muted">Replaying an earlier game</span></div><div class="amgames" id="amGames"></div></div>
     <div class="panel hidden" id="matchpanel">
       <div class="mphead"><b id="mpTitle"></b><span class="muted" id="mpSub"></span></div>
       <div id="mpScore"></div>
       <div class="mpdots" id="mpDots"></div>
+      <div class="mphint hidden" id="mpHint">Click a finished game to go through it. Your live game keeps going.</div>
       <div class="mpnote" id="mpNote" aria-live="polite"></div>
       <div class="row" id="mpActs"><button class="small primary hidden" id="mpRemind">Remind them</button><button class="small" id="mpHold">Wait</button><button class="small" id="mpEnd">End match</button></div>
     </div>
@@ -4163,7 +4173,7 @@ async function checkAway(code) {
   if (!awayGame || awayGame.code !== code || view === 'game') return;
   if (r.status === 404 || (r.full && r.full.status && r.full.status.over)) roomUnsubscribe();   // a network blip keeps watching
 }
-$('#leave').onclick = () => (isArchive() && archive.back && archive.back.startsWith('lounge:') ? enterLounge(archive.back.slice(7)) : isArchive() && archive.back && archive.back.startsWith('rivalry:') ? enterRivals(null, { a: archive.back.slice(8).split('~')[0], b: archive.back.slice(8).split('~')[1] }) : isArchive() && archive.back && archive.back.startsWith('rival:') ? enterRivals(archive.back.slice(6) || null) : isArchive() ? enterProfile(archive.back || user.name, { archive: true }) : isCoach() ? enterCoach() : isBot() && botGame.local && botGame.local.back && botGame.local.back.startsWith('lounge:') ? enterLounge(botGame.local.back.slice(7)) : enterLobby());
+$('#leave').onclick = () => (isArchive() && archive.back && archive.back.startsWith('match:') ? enterGame(archive.back.slice(6)) : isArchive() && archive.back && archive.back.startsWith('lounge:') ? enterLounge(archive.back.slice(7)) : isArchive() && archive.back && archive.back.startsWith('rivalry:') ? enterRivals(null, { a: archive.back.slice(8).split('~')[0], b: archive.back.slice(8).split('~')[1] }) : isArchive() && archive.back && archive.back.startsWith('rival:') ? enterRivals(archive.back.slice(6) || null) : isArchive() ? enterProfile(archive.back || user.name, { archive: true }) : isCoach() ? enterCoach() : isBot() && botGame.local && botGame.local.back && botGame.local.back.startsWith('lounge:') ? enterLounge(botGame.local.back.slice(7)) : enterLobby());
 ['#top', '#bottom'].forEach((id) => $(id).addEventListener('click', (e) => { const n = e.target.closest('.plink'); if (n && n.dataset.name) enterProfile(n.dataset.name); }));
 $('#copyCode').onclick = () => copy(gameCode, '#copyCode');
 $('#copyLink').onclick = () => copy(location.origin + '/?game=' + gameCode, '#copyLink');
@@ -4459,7 +4469,7 @@ function render() {
   if (AN.key && AN.n) paintAnalysis();
   paintBadge(false); paintEval(state, flip);
   if (!isBot() && !isArchive()) paintCall();
-  setText($('#leave').lastChild, isArchive() ? (archive.study ? ' Back to room' : ' Back to games') : ' Lobby');
+  setText($('#leave').lastChild, isArchive() ? (archive.study ? ' Back to room' : archive.match ? (archive.match.live ? ' Back to live game' : ' Back to the match') : ' Back to games') : ' Lobby');
   paintReplay();
 }
 function paintPendingMove() {
@@ -6359,7 +6369,16 @@ function paintCount() {
   $('#mpHold').classList.toggle('hidden', !(c && c.hold));
   return c;
 }
+// one square per finished game of the match; those with a saved game open its replay
+function matchDots(m, a) {
+  return m.games.map((g, i) => {
+    const k = !g.win ? 'd' : g.win === a ? 'a' : 'b', who = g.win ? `${g.win} won` : 'Draw';
+    const go = g.id && !isLocal() ? ` data-mg="${i}" tabindex="0" role="button"` : '';
+    return `<i class="${k}${g.arma ? ' x' : ''}"${go} title="Game ${i + 1}${g.arma ? ' (Armageddon)' : ''}: ${esc(who)}, ${esc(g.why)} · ${esc(g.w)} had White${go ? ' · click to go through it' : ''}">${g.win ? esc(g.win[0].toUpperCase()) : '½'}</i>`;
+  }).join('');
+}
 function paintMatch() {
+  paintArchMatch();
   const on = isMatch() && !!snap.match;
   $('#matchpanel').classList.toggle('hidden', !on);
   if (!on) return;
@@ -6370,10 +6389,8 @@ function paintMatch() {
   setHTML($('#mpScore'), sides.map((x) => `<div class="mprow${x.name === lead ? ' lead' : ''}"><span class="avatar ${x.c}" data-avn="${esc(x.name)}" data-avp="26">${esc(x.name[0].toUpperCase())}${avImg(x.name, 26, true)}</span><span class="mpn">${esc(x.name)}${x.name === meN() ? ' <span class="youtag">you</span>' : ''}</span><span class="mps">${half(s.pts[x.name])}</span></div>`).join(''));
   // one square per game: green = the first-listed player won, red = the other, grey = draw; empty squares still to play
   const a = sides[0] && sides[0].name;
-  let dots = m.games.map((g, i) => {
-    const k = !g.win ? 'd' : g.win === a ? 'a' : 'b', who = g.win ? `${g.win} won` : 'Draw';
-    return `<i class="${k}${g.arma ? ' x' : ''}" title="Game ${i + 1}${g.arma ? ' (Armageddon)' : ''}: ${esc(who)}, ${esc(g.why)} · ${esc(g.w)} had White">${g.win ? esc(g.win[0].toUpperCase()) : '½'}</i>`;
-  }).join('');
+  let dots = matchDots(m, a);
+  $('#mpHint').classList.toggle('hidden', !m.games.some((g) => g.id) || isLocal());
   if (!m.done && m.fmt === 'bo' && m.n > 1) for (let i = m.games.length; i < m.n; i++) dots += '<i></i>';   // one game: nothing to track
   if (!m.done && m.arma) dots += '<i class="x" title="Armageddon decider">A</i>';
   setHTML($('#mpDots'), dots);
@@ -6396,7 +6413,7 @@ function paintOverMatch(r) {
   const s = Match.score(r.match), sides = matchSides(r);
   setHTML(el, `<div class="olbl">${r.tour ? `${esc(r.tour.name)} · ${esc(r.tour.stage)} · ` : ''}${Match.label(r.match)}</div>
     <div class="omscore">${sides.map((x) => `<span>${esc(x.name)}</span><b>${half(s.pts[x.name])}</b>`).join('<span class="muted">–</span>')}</div>
-    <div class="mpnote" style="margin-top:6px">${matchNote(r)}</div><div class="omcount"></div>`);
+    <div class="mpnote" style="margin-top:6px">${matchNote(r)}</div>${isLocal() || !r.match.games.some((g) => g.id) ? '' : `<div class="omgames"><span class="muted">Go through a game:</span><div class="mpdots">${matchDots(r.match, sides[0] && sides[0].name)}</div></div>`}<div class="omcount"></div>`);
   paintCount();
 }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-mhold], #mpHold')) { mAuto.held = true; paintMatch(); updateOver(); } });
@@ -7033,17 +7050,47 @@ function archiveSnap(g) {
     cat: g.cat, ratings: g.ratings, unrated: !g.rated, startedAt: g.startedAt, endedAt: g.endedAt, v: 0, paused: false, pauseReq: null, resumeReady: [],
   };
 }
-async function enterArchive(id, { analyze = false, back = null, at = 0, note = '', study = null } = {}) {
+// an earlier game of the match being played in room `code`: opens like any finished game, with the match's games to hop between
+function openMatchGame(code, m, i) {
+  const games = m.games.map((g, k) => ({ id: g.id, n: k + 1, w: g.w, b: g.b, win: g.win, arma: g.arma })).filter((g) => g.id);
+  enterArchive(m.games[i].id, { back: 'match:' + code, match: { code, label: Match.label(m), games, live: !m.done } });
+}
+function onMatchDot(e) {
+  const d = e.target.closest('.mpdots [data-mg]'); if (!d || !snap || !snap.match || isArchive()) return;
+  if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault(); mAuto.held = true;                           // don't start the next game while they look back
+  openMatchGame(gameCode, snap.match, +d.dataset.mg);
+}
+document.addEventListener('click', onMatchDot); document.addEventListener('keydown', onMatchDot);
+function paintArchMatch() {
+  const am = isArchive() && archive.match, el = $('#archmatch');
+  el.classList.toggle('hidden', !am);
+  if (!am) return;
+  setText($('#amTitle'), am.label);
+  const res = (g) => (g.win ? `${g.win} won` : 'Draw');
+  setHTML($('#amGames'), am.games.map((g) => `<button class="${g.id === archive.id ? 'on' : ''}" data-amg="${esc(g.id)}">Game ${g.n}${g.arma ? ' (A)' : ''}<span class="amr">${esc(res(g))}</span></button>`).join('')
+    + `<button class="live${am.live ? '' : ' done'}" data-amlive>${am.live ? 'Live game' : 'Back to the match'}</button>`);
+}
+$('#amGames').addEventListener('click', (e) => {
+  const am = isArchive() && archive.match; if (!am) return;
+  if (e.target.closest('[data-amlive]')) return enterGame(am.code);
+  const b = e.target.closest('[data-amg]');
+  if (b && b.dataset.amg !== archive.id) enterArchive(b.dataset.amg, { back: 'match:' + am.code, match: am });
+});
+async function enterArchive(id, { analyze = false, back = null, at = 0, note = '', study = null, match = null } = {}) {
   stopLobby(); stopAdmin(); stopGame(); if (window.Lounge) { Lounge.stop(); if (!study) Lounge.studyEnd(); }
-  archive = { id, back, game: null, note, noteAt: note ? at : null, study }; view = 'game'; gameCode = 'ARCHIVE';
+  archive = { id, back, game: null, note, noteAt: note ? at : null, study, match }; view = 'game'; gameCode = 'ARCHIVE';
   snap = null; sig = ''; selected = null; legal = []; premoves = []; arrows = []; marks = [];
   viewPly = null; prevMoves = null; prevOver = false; prevCode = 'ARCHIVE'; pending = null; sending = false;
   $('#over').classList.add('hidden'); document.title = 'Game replay · Chess';
   history.replaceState(null, '', '?archive=' + encodeURIComponent(id));
   document.body.classList.add('archive');
   show('game'); hideGameChat(); gameSkeleton();
-  $('#leave').lastChild.textContent = study ? ' Back to room' : ' Back to games';
-  const r = await gaFetch(id);
+  $('#leave').lastChild.textContent = study ? ' Back to room' : match ? (match.live ? ' Back to live game' : ' Back to the match') : ' Back to games';
+  paintArchMatch();
+  let r = await gaFetch(id);
+  // a match game that only just ended may still be being saved: wait for it a little
+  for (let k = 0; match && !r.ok && r.status === 404 && k < 8 && isArchive() && archive.id === id; k++) { setText($('#status'), 'Saving the game…'); await new Promise((ok) => setTimeout(ok, 1000)); r = await gaFetch(id); }
   if (!isArchive() || archive.id !== id) return;          // the player moved on while it loaded
   if (!r.ok) { setText($('#status'), r.status === 404 ? 'Game not found' : 'Could not load the game'); setText($('#sub'), r.error || ''); return; }
   archive.game = r.game;
