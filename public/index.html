@@ -923,7 +923,7 @@
   .cymeta { display: flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--muted, #9a978f); margin: 3px 0 10px; min-height: 1.2em; }
   .cychip { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px #ffffff40; } .cychip.w { background: #ecebe7; } .cychip.b { background: #1b1a18; }
   .cyready { display: grid; gap: 7px; padding: 9px 10px; border-radius: 9px; background: #00000026; box-shadow: inset 0 1px 2px #0004; }
-  .cyrr { display: grid; grid-template-columns: minmax(0, 1fr) auto 46px; align-items: center; gap: 8px; font-size: .78rem; }
+  .cyrr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: .78rem; }
   .cyrr > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, #9a978f); } .cyrr.me > span:first-child { color: inherit; font-weight: 600; }
   .cypips { display: inline-flex; gap: 3px; } .cypip { width: 14px; height: 6px; border-radius: 3px; background: #ffffff1a; } .cypip.on { background: #81b64c; } .cyrr.ok .cypip.on { box-shadow: 0 0 6px #81b64c66; }
   .cyst { text-align: right; font-weight: 700; font-size: .72rem; color: var(--muted, #9a978f); white-space: nowrap; } .cyrr.ok .cyst { color: #9fd16a; }
@@ -3089,13 +3089,13 @@ function paintCycles() {
   if (c.away) h += `<div class="cynote">Away until ${new Date(c.away).toLocaleDateString()}: no new games for you. <button class="cylink" data-cyaway="0">I'm back</button></div>`;
   if (!c.entered) h += `<div class="cynote ok">Cycles are for every active rated player. Play a rated game and you're in from the next cycle.</div>`;
   const BIG = { win: ['Won', 'cwin'], loss: ['Lost', 'closs'], draw: ['Draw', 'cnone'], fwin: ['Completed', 'cwin', 'opponent no-show'], noshow: ['No-show', 'camb', 'counts against your record'], sched: ['Not played', 'cnone', 'never ready together'], unplayed: ['Not played', 'cnone'] };
-  // "ready": pressing Play is a press; two presses at least 2 hours apart make you Ready (the evidence that decides no-shows)
-  const rrow = (who, n, ok, me) => `<div class="cyrr${ok ? ' ok' : ''}${me ? ' me' : ''}"><span>${who}</span><span class="cypips">${[0, 1].map((i) => `<i class="cypip${n > i || ok ? ' on' : ''}"></i>`).join('')}</span><span class="cyst">${ok ? 'Ready' : n ? '1 of 2' : 'Not yet'}</span></div>`;
+  // "showed up": pressing Play once for this game (decides who the no-show is if it never gets played)
+  const rrow = (who, ok, me) => `<div class="cyrr${ok ? ' ok' : ''}${me ? ' me' : ''}"><span>${who}</span><span class="cyst">${ok ? '✓ Showed up' : 'Not yet'}</span></div>`;
   const column = (f, live) => {
     const head = `<div class="cyopp"><b title="${esc(f.opp)}">${esc(f.opp)}</b><i>${f.oppElo}</i></div><div class="cymeta"><span class="cychip ${f.color}"></span>You play ${f.color === 'w' ? 'White' : 'Black'}${!f.res && f.oppHours ? ` · they play ${cycHrs(f.oppHours)}` : ''}</div>`;
     if (f.res) { const [t, cls, why] = BIG[f.res]; return `<div class="cycol done">${head}<div class="cybig ${cls}">${t}${why ? `<small>${why}</small>` : ''}</div></div>`; }
     if (!live) return `<div class="cycol">${head}<div class="cybig cnone">In progress</div></div>`;
-    const ready = `<div class="cyready">${rrow('You', f.ready, f.iReady, true)}${rrow(esc(f.opp), f.oppPresses || 0, f.oppReady)}</div>`;
+    const ready = `<div class="cyready">${rrow('You', f.iReady, true)}${rrow(esc(f.opp), f.oppReady)}</div>`;
     const note = f.prop ? `${f.prop.ok ? 'Agreed' : f.prop.by === user.name ? 'You proposed' : `${esc(f.opp)} proposes`} <b>${cycWhen(f.prop.at)}</b>${!f.prop.ok && f.prop.by !== user.name ? ` · <button class="cylink" data-cyacc="${esc(f.id)}">Accept</button>` : ''}` : f.aborts ? '<span class="warn">Aborted once: a second abort is a no-show</span>' : '';
     return `<div class="cycol">${head}${ready}<div class="cynext">${note}</div><div class="cyspace"></div><button class="small primary" data-cyc="${esc(f.id)}" ${c.paused && !f.room ? 'disabled' : ''}>${f.room ? 'Join game' : 'Play'}</button><button class="cyopts" data-cymore="${esc(f.id)}">Propose a time · Report</button></div>`;
   };
@@ -3103,7 +3103,7 @@ function paintCycles() {
     h += `<div class="cygrille">${cur.fx.map((f) => column(f, true)).join('')}</div>`;
     const o = cycOpen && cur.fx.find((f) => f.id === cycOpen && !f.res);
     if (o) h += `<div class="cymore"><span>Propose a time to <b>${esc(o.opp)}</b></span><input type="datetime-local" id="cyAt" aria-label="Proposed time"><button class="small" data-cyprop="${esc(o.id)}">Propose</button><span style="margin-left:auto;display:inline-flex;gap:14px"><button class="cylink" data-cyrep="${esc(o.id)}">${o.rep ? 'Problem reported ✓' : 'Report a technical problem'}</button><button class="cylink" data-cymore="${esc(o.id)}">Close</button></span></div>`;
-    h += `<div class="cyfoot">Pressing <b>Play</b> tells your opponent you're here. Press it twice, at least 2 hours apart, to show as <b>Ready</b>: if only one of you is Ready at the deadline, the other is a no-show.</div>`;
+    h += `<div class="cyfoot">Press <b>Play</b> to show up for a game. If a game never gets played, whoever didn't show up gets the no-show.</div>`;
   } else if (c.last && c.last.fx.length) {
     h += `<div class="cywho" style="font-size:.85rem;margin:2px 0 10px;opacity:.75">Last cycle (${c.last.n})</div><div class="cygrille">${c.last.fx.map((f) => column(f, false)).join('')}</div>`;
   } else if (c.entered && !c.away && !rel.sitUntil) {

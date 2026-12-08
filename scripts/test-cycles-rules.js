@@ -80,30 +80,30 @@ const edit = async (fn) => { const d = await store.get('cycles'); fn(d); await s
 
   console.log('the deadline: evidence, grace, strikes, deductions');
   // ben used his free no-show 10 days ago; dov has missed every game of the last cycle
-  const t = Date.now(), ev = (n) => ({ [n]: [t - 10 * H, t - 6 * H] });
+  const t = Date.now(), ev = (n) => ({ [n]: [t - 10 * H] });   // one press of Play = showed up
   await edit((d) => {
     d.rel[B.name] = { owed: 3, played: 2, ns: [t - 10 * D], st: 0, sit: 0, miss: 0 };
     d.rel[Dv.name] = { owed: 3, played: 0, ns: [], st: 0, sit: 0, miss: 1 };
     const f = (a, b) => d.cur.fx.find((x) => (x.a === a.name && x.b === b.name) || (x.a === b.name && x.b === a.name));
     f(A, Dv).ready = ev(A.name);                                    // only ana was ready: dov is a no-show, ana's game is completed
     f(A, C).ready = { ...ev(A.name), ...ev(C.name) };               // both ready, never together: scheduling failure
-    f(B, C).ready = { [B.name]: [t - H] };                          // one press is not enough evidence: both are no-shows
+                                                                    // ben and cat: neither showed up, both are no-shows
     d.cur.endAt = Date.now() - 1000; d.next = d.cur.endAt;
     for (const n of Object.keys(d.eat)) d.eat[n] = 0;
   });
   const benBefore = (await store.get('user:ben')).ratings.blitz.r;
   const ad2 = await api('admin_cycles', {}, ADM);
   const old = (await store.get('cycles')).hist[0], F = (a, b) => old.fx.find((x) => (x.a === a.name && x.b === b.name) || (x.a === b.name && x.b === a.name));
-  ok('only one side ready: the other is a no-show', F(A, Dv).why === 'ns' && F(A, Dv).ns.join() === Dv.name, F(A, Dv));
-  ok('both ready, never together: scheduling failure, nobody blamed', F(A, C).why === 'sched' && !F(A, C).ns.length);
-  ok('a single press is not evidence: both are no-shows', F(B, C).ns.length === 2);
+  ok('only one side showed up (one press of Play): the other is a no-show', F(A, Dv).why === 'ns' && F(A, Dv).ns.join() === Dv.name, F(A, Dv));
+  ok('both showed up but never played: nobody blamed', F(A, C).why === 'sched' && !F(A, C).ns.length);
+  ok('neither showed up: both are no-shows', F(B, C).ns.length === 2);
   const rel = (await store.get('cycles')).rel;
   ok("ana: her own no-show (the abort) is her free one in 30 days, no strike", rel[A.name].st === 0 && rel[A.name].ns.length === 1 && rel[A.name].played === 1 && rel[A.name].owed === 2, rel[A.name]);
   ok('ben: grace already used, so two no-shows = two strikes = sits out the next 2 cycles', rel[B.name].sit === 3 && rel[B.name].st === 0, rel[B.name]);
-  ok('cat: first no-show free, the second a strike', rel[C.name].st === 1, rel[C.name]);
+  ok('cat: showed up for the voided game (nobody blamed); her one no-show is free', rel[C.name].st === 0 && rel[C.name].owed === 1, rel[C.name]);
   ok('dov: missed every game two cycles running: set Away', (await store.get('cycles')).away[Dv.name] > Date.now() + 29 * D);
   const adj = (await store.get('cycles')).adj, benAdj = adj.find((x) => x.name === B.name);
-  ok('deductions: 5 points per strike, at most 15 per cycle, none for the free no-show', benAdj && benAdj.pts === 10 && !adj.find((x) => x.name === A.name) && adj.find((x) => x.name === C.name).pts === 5 && adj.find((x) => x.name === Dv.name).pts === 10, adj);
+  ok('deductions: 5 points per strike, at most 15 per cycle, none for the free no-show', benAdj && benAdj.pts === 10 && !adj.find((x) => x.name === A.name) && !adj.find((x) => x.name === C.name) && adj.find((x) => x.name === Dv.name).pts === 5, adj);
   const ben = (await store.get('user:ben')).ratings.blitz;
   ok("ben's Normal rating drops by 10 as a labelled entry, rd and volatility untouched", Math.round(benBefore - ben.r) === 10 && ben.rd === 60 && ben.vol === 0.06 && /cycle no-show -10/.test(ben.hist[ben.hist.length - 1][2]), ben);
   await api('admin_cycles', {}, ADM);
