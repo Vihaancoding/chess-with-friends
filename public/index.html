@@ -938,7 +938,7 @@
   .cyrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid #ffffff10; font-size: .8rem; color: var(--muted, #9a978f); }
   .cyrow select { width: auto; min-width: 52px; min-height: 0; height: 26px; padding: 0 6px; font-size: .8rem; }
   .cylink { background: none; border: 0; width: auto; padding: 0; min-height: 0; color: var(--muted, #9a978f); text-decoration: underline; cursor: pointer; box-shadow: none; font-size: .8rem; }
-  .cyrec b { color: inherit; }
+  .cyrec b { color: inherit; } .cywarn { color: #f0b50f; } .cywarn b { color: #f0b50f; }
   .cyidle { font-size: .9rem; color: var(--muted, #9a978f); line-height: 1.5; }
   .adcyh { font-size: .95rem; margin: 14px 0 6px; } .adcyrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #ffffff10; font-size: .88rem; } .adcyrow button, .adcyrow select { width: auto; } .adcyrow label { margin-left: 12px; display: inline-flex; align-items: center; gap: 6px; } .adcyrow input[type=checkbox] { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; }
   #study { max-width: 1240px; margin: 0 auto; padding: 24px 22px 48px; } #study.hidden { display: none; }
@@ -3109,7 +3109,7 @@ function paintCycles() {
     h += `<div class="cyidle">${cur ? `Cycle ${cur.n} started before you were active: your games come with the next one.` : c.eligible ? `The first cycle starts when ${c.min} players are active (${c.entrants} now). You'll get ${c.games} opponents close to your rating.` : 'Your games come with the cycle after next.'}</div>`;
   }
   if (c.entered) {
-    h += `<div class="cyrow"><span class="cyrec">Record <b>${rel.played} of ${rel.owed}</b> played${rel.strikes ? ` · <b>${rel.strikes}</b> strike` : ''} · 1 free no-show per 30 days${rel.graceUsed ? ' (used)' : ''}${c.penalty ? ', then −5 rating each' : ''}${c.nextTc && tcs(c.nextTc) !== tc ? ` · next cycle ${tcs(c.nextTc)}` : ''}</span></div>`;
+    h += `<div class="cyrow"><span class="cyrec">Record <b>${rel.played} of ${rel.owed}</b> played${rel.strikes ? ` · <b>${rel.strikes}</b> strike` : ''}  · ${!rel.graceUsed ? `Missed games: a warning first${c.penalty ? ', then rating drops that grow each time' : ''}` : rel.nextDrop ? `<span class="cywarn">Warned · next missed game <b>−${rel.nextDrop}</b> rating</span>` : '<span class="cywarn">Warned · next missed game is a strike</span>'}${c.nextTc && tcs(c.nextTc) !== tc ? ` · next cycle ${tcs(c.nextTc)}` : ''}</span></div>`;
     h += `<div class="cyrow"><span>My hours <select id="cyFrom">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select> – <select id="cyTo">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select> <button class="cylink" id="cyHrs">${c.pref ? 'Update' : 'Save'}</button>${c.pref ? ` (${cycHrs(c.pref)})` : ''}</span></div>`;
   }
   setHTML(body, h);
@@ -3900,7 +3900,7 @@ function paintAdCycles(c) {
   setHTML($('#adCyc'), `<h2 class="ph">Competitive cycles <button class="small ${c.paused ? 'primary' : ''}" id="adCycBtn">${c.paused ? 'Resume' : 'Pause'}</button></h2>
     <div style="font-weight:600">${st}</div><div class="muted" style="font-weight:600;margin:4px 0 10px">${cur}. While paused no cycle opens, no new game can be started and deadlines are frozen; games already being played finish normally.</div>
     <div class="adcyrow"><span>From the next cycle: time control <select id="adCyTc">${c.tcs.map((t) => `<option value="${t.base},${t.inc}" ${t.base === c.set.tc.base && t.inc === c.set.tc.inc ? 'selected' : ''}>${tcn(t)}</option>`).join('')}</select>
-      <label><input type="checkbox" id="adCyPen" ${c.set.penalty ? 'checked' : ''}> No-show strikes cost rating (5 per strike, max 15 per cycle)</label></span><button class="small" id="adCySave">Save</button></div>
+      <label><input type="checkbox" id="adCyPen" ${c.set.penalty ? 'checked' : ''}> No-shows cost rating after a warning (−5, −10, −15… each time, up to −50; a clean cycle resets)</label></span><button class="small" id="adCySave">Save</button></div>
     ${reps}${adj}${rel}<h3 class="adcyh">Log</h3>${log}`);
   const go = async (route, body) => { const r = await api(route, body); if (r.ok) paintAdCycles(r); else alert(r.error); };
   $('#adCycBtn').onclick = () => go(c.paused ? 'admin_cycle_resume' : 'admin_cycle_pause');

@@ -112,5 +112,33 @@ console.log('provisional players, preferred hours, colours across cycles, eligib
   d.next = null;
   ok('then the cutoff no longer applies (opens as soon as enough are eligible)', C.eligible(d, 10 * H).join() === 'a,b,d,e');
 }
+console.log('missed games: a warning, then rating drops that grow, reset by a clean cycle');
+{
+  const D = 24 * H, d = C.empty(); let t = 1e12, n = 0;
+  // one cycle where 'x' plays fixtures against y and z: miss = how many of x's games x no-shows (the rest are played)
+  const cycle = (miss, games = 2) => {
+    n++; const fx = [];
+    for (let i = 0; i < games; i++) fx.push({ id: n + '-' + i, a: 'x', b: 'o' + i, w: 'x', res: i < miss ? 'unplayed' : 'w', why: i < miss ? 'ns' : undefined, ns: i < miss ? ['x'] : undefined, ready: {}, aborts: {} });
+    d.cur = { n, openAt: t, endAt: t + 48 * H, tc: C.TC, players: ['x'], fx, rem: [] }; d.n = n;
+    const out = C.close(d, t + 48 * H); t += 2 * D;
+    return out;
+  };
+  let o = cycle(1);
+  ok('the first missed game is a warning only (no strike, no drop)', o.warns.includes('x') && !o.pens.length && !o.strikes.length);
+  ok('the card then says the next one costs −5', C.record30(d, 'x', t).nextDrop === 5);
+  o = cycle(1);
+  ok('the next missed game: −5 and a strike', o.pens[0].pts === 5 && o.strikes.includes('x'));
+  ok('…and the next one will cost more (−10)', C.record30(d, 'x', t).nextDrop === 10);
+  d.rel.x.st = 0;                                                    // (keep x out of the sit-out for this check)
+  o = cycle(2);
+  ok('two missed games in one cycle: −10 then −15 (= −25)', o.pens[0].pts === 25);
+  d.rel.x.st = 0;
+  o = cycle(0);
+  ok('a cycle with every game played resets the growth (back to −5)', C.record30(d, 'x', t).nextDrop === 5 && !o.pens.length);
+  for (let i = 0; i < 12; i++) { d.rel.x.esc = i; }
+  ok('one missed game never costs more than −50', C.record30(d, 'x', t).nextDrop === 50);
+  d.set.penalty = false;
+  ok('with penalties off the next missed game costs nothing', C.record30(d, 'x', t).nextDrop === 0);
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
