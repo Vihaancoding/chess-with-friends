@@ -23,7 +23,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await activate(P[0], 1560); await api('admin_cycles', {}, P[0]); await p.evaluate(() => loadCycles(true)); await sleep(800);
   const fx = await p.$$('#cycBody [data-cyc]');
   ok('a 4th active player: cycle 1 opens and everyone is in automatically', fx.length === 3 && /Cycle 1/.test(await p.textContent('.cywho')) && /4[78]h/.test(await p.textContent('.cyte b')), await p.textContent('#cyclecard'));
-  ok('one column per game: opponent, rating, colour and Ready / Ready ✓ / Played slots', (await p.$$('.cycol')).length === 3 && (await p.$$('.cycol .cys')).length === 9 && /(White|Black)/.test(await p.textContent('.cygrille')) && /\d{4}/.test(await p.textContent('.cyopp')));
+  ok('one column per game: opponent, rating, colour, and a You / opponent ready panel with two presses each', (await p.$$('.cycol')).length === 3 && (await p.$$('.cycol .cypip')).length === 12 && /(White|Black)/.test(await p.textContent('.cygrille')) && /\d{4}/.test(await p.textContent('.cyopp')));
   await fx[0].click(); await sleep(1200);
   ok('Play opens the fixture game', await p.evaluate(() => view === 'game'), await p.evaluate(() => view));
   await p.evaluate(() => enterAdmin()); await sleep(1200);
@@ -39,12 +39,12 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await p.selectOption('#adCyTc', '600,0'); await p.uncheck('#adCyPen'); await p.click('#adCySave'); await sleep(600);
   ok('admin settings: time control and penalties, logged', /Settings: 10\+0, penalties off/.test(await p.textContent('#adCyc table')) && !(await p.isChecked('#adCyPen')));
   await p.evaluate(() => enterLobby()); await sleep(500); await p.evaluate(() => loadCycles(true)); await sleep(800);
-  ok('the card shows my ready press, my record and the next time control', (await p.$$('.cycol .cys.on')).length >= 1 && /Record 0 of 0 played/.test(await p.textContent('#cycBody')) && /next cycle 10\+0/.test(await p.textContent('#cycBody')), await p.textContent('#cycBody'));
+  ok('the card shows my ready press, my record and the next time control', (await p.$$('.cycol .cyrr.me .cypip.on')).length >= 1 && /1 of 2/.test(await p.textContent('.cygrille')) && /Record 0 of 0 played/.test(await p.textContent('#cycBody')) && /next cycle 10\+0/.test(await p.textContent('#cycBody')), await p.textContent('#cycBody'));
   const free = await p.$$eval('#cycBody [data-cymore]', (b) => b.map((x) => x.dataset.cymore));
   await p.click(`[data-cymore="${free[1]}"]`); await sleep(200);
   await p.fill('#cyAt', await p.evaluate(() => { const d = new Date(Date.now() + 3 * 3600e3), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; }));
   await p.click(`[data-cyprop="${free[1]}"]`); await sleep(600);
-  ok('proposing a time shows it on the fixture', /you proposed/.test(await p.textContent('#cycBody')));
+  ok('proposing a time shows it on the fixture', /You proposed/.test(await p.textContent('#cycBody')));
   p.once('dialog', (d) => d.accept('lag spike')); await p.click(`[data-cyrep="${free[1]}"]`); await sleep(600);
   await p.evaluate(() => enterAdmin()); await sleep(1200);
   ok('the report reaches the admin panel', /lag spike/.test(await p.textContent('#adCyc')));
