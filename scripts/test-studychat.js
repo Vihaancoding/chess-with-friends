@@ -1,5 +1,5 @@
 // Study chat, server side: lines are replayed with the real rules and cut at the first illegal move, answers are cached,
-// earlier turns are sent as a conversation, and the request is small. Run: node scripts/test-study.js
+// earlier turns are sent as a conversation, and the request is small. Run: node scripts/test-studychat.js
 const San = require('../public/studysan');
 process.env.ANTHROPIC_API_KEY = 'test'; delete process.env.LLAMA_API_KEY; delete process.env.DAMAGE_PROVIDER; delete process.env.STUDY_LLM;
 const St = require('../lib/studyai');
