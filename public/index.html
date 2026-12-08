@@ -4642,8 +4642,8 @@ function turnAlert(opp, awayCode) {
 }
 function hideChatToast() { clearTimeout(chatToastTimer); $('#chatToast').classList.remove('show'); }
 $('#chatToast').onclick = (e) => {
-  const sdb = e && e.target.closest('button[data-sdch]');
-  if (sdb) { hideChatToast(); return challenge(sdb.dataset.sdch); }
+  const sdy = e && e.target.closest('button[data-sdyes], button[data-sdno]');
+  if (sdy) return sdAnswer(sdy.dataset.sdyes || sdy.dataset.sdno, !!sdy.dataset.sdyes);
   const ts = e && e.target.closest('button[data-tst]');
   if (ts) {
     const t = JSON.parse($('#chatToast').dataset.tst || 'null'); hideChatToast();
@@ -7916,6 +7916,8 @@ async function loadHunt(force) {
   const r = await api('streak_hunt'); if (r.ok) { hunt = r; paintHunt(); }
 }
 $('#shcard').addEventListener('click', async (e) => {
+  const sy = e.target.closest('[data-sdyes], [data-sdno]'); if (sy) return sdAnswer(sy.dataset.sdyes || sy.dataset.sdno, !!sy.dataset.sdyes);
+  const sg = e.target.closest('[data-sdgo]'); if (sg) return watchLive(sg.dataset.sdgo);
   const c = e.target.closest('[data-ch]'); if (c) { if (!c.disabled) challenge(c.dataset.ch); return; }
   const g = e.target.closest('[data-shg]'); if (g) return enterArchive(g.dataset.shg);
   if (e.target.closest('[data-kfx]')) return KING.frenzy && kingPlay(KING.frenzy.ev, true);
@@ -7925,29 +7927,46 @@ $('#shcard').addEventListener('click', async (e) => {
 });
 // ----- STREAK SHOWDOWN: two players on the same streak settle it (server: lib/showdown.js) -----
 const sdMine = (sd) => user && [sd.a, sd.b].includes(user.name);
-function showdownMine(d) {                                              // you're in it: a pop-up with the challenge
-  if (d.type !== 'start' || helpPlaying()) return;
-  const opp = d.sd.a === user.name ? d.sd.b : d.sd.a;
+const sdOpp = (sd) => (sd.a === user.name ? sd.b : sd.a);
+// A showdown is optional: the two players are invited, and it only becomes a live event for the whole site if both accept.
+function showdownMine(d) {
+  const sd = d.sd, opp = sdOpp(sd);
+  if (hunt) loadHunt(true);
+  if (d.type === 'go') { hideChatToast(); enterGame(d.code); return showToast('👑', `<span class="ct-n">The showdown is on.</span> <span class="ct-t">You vs ${esc(opp)}, both on ${sd.n}. The whole site is watching. Good luck!</span>`, ''); }
+  if (helpPlaying()) return;
+  if (d.type === 'declined') return showToast('👑', `<span class="ct-n">${esc(opp)}</span> <span class="ct-t">passed on the showdown. Your streak is safe for now.</span>`, '');
+  const invite = d.type === 'invite', theyAccepted = d.type === 'accepted';
+  if (!invite && !theyAccepted) return;
   sfx('challenge');
-  showToast('👑', `<span class="ct-n">${esc(opp)}</span> <span class="ct-t">is also on ${d.sd.n} wins in a row${d.sd.crown ? ', tied with you for the crown' : ''}. Only one of you keeps the streak.</span>
-    <div class="ct-acts"><button class="small primary" data-sdch="${esc(opp)}">Challenge ${esc(opp)}</button></div>`, d.sd.crown ? 'Crown showdown' : 'Streak showdown');
-  clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 30000);
+  showToast('👑', `<span class="ct-n">${esc(opp)}</span> <span class="ct-t">${theyAccepted ? 'accepted the showdown! It starts the moment you accept too.' : `is also on ${sd.n} wins in a row${sd.crown ? ', tied with you for the crown' : ''}. Showdown? If you both accept, you play at once (5 minutes, rated) and the whole site can watch.`}</span>
+    <div class="ct-acts"><button class="small primary" data-sdyes="${esc(sd.id)}">Accept showdown</button><button class="small" data-sdno="${esc(sd.id)}">Not now</button></div>`, 'The invitation lasts 15 minutes');
+  clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 60000);
+}
+async function sdAnswer(id, yes) {
+  hideChatToast();
+  const r = await api('showdown_answer', { id, yes });
+  if (!r.ok) return showToast('👑', `<span class="ct-t">${esc(r.error || 'Could not do that.')}</span>`, '');
+  if (r.status === 'waiting') showToast('👑', '<span class="ct-t">Accepted. Waiting for your opponent to accept too.</span>', '');
+  if (r.status === 'on' && r.code) enterGame(r.code);
+  if (hunt) loadHunt(true);
 }
 function onShowdown(e) {
   if (!e || !e.sd) return;
-  if (hunt) { loadHunt(true); }
-  if (e.type === 'start' && sdMine(e.sd)) return;                       // the players get their own pop-up (with the challenge)
-  if (helpPlaying()) return;
-  showToast('👑', `<span class="ct-n">${esc(e.head)}</span> <span class="ct-t">${esc(e.text)}</span>`, e.type === 'end' && e.sd.game ? 'Tap to watch the game' : 'Tap to see the Streak Hunt');
-  const t = $('#chatToast'); if (e.type === 'end' && e.sd.game) t.dataset.game = e.sd.game; else t.dataset.lobby = '1';
-  if (e.sd.crown) t.classList.add('shbig');
-  clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 9000);
+  if (hunt) loadHunt(true);
+  if (e.type === 'start' && sdMine(e.sd)) return;                       // the players are sent into the game
+  if (helpPlaying() || (view === 'game' && e.sd.code && gameCode === e.sd.code)) return;
+  showToast('👑', `<span class="ct-n">${esc(e.head)}</span> <span class="ct-t">${esc(e.text)}</span>`, e.type === 'start' ? 'Tap to WATCH LIVE' : e.sd.game ? 'Tap to watch the game' : '');
+  const t = $('#chatToast');
+  if (e.type === 'start' && e.sd.code) t.dataset.watch = e.sd.code; else if (e.sd.game) t.dataset.game = e.sd.game;
+  if (e.sd.crown || e.type === 'start') t.classList.add('shbig');
+  clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, e.type === 'start' ? 15000 : 9000);
   sfx(e.type === 'end' ? 'end' : 'challenge');
 }
 function paintShowdowns() {
-  const s = hunt && hunt.showdowns; if (!s || (!s.on.length && !s.done.length)) return setHTML($('#shShow'), '');
-  setHTML($('#shShow'), `${s.on.length ? `<h3>Showdowns</h3>${s.on.map((x) => `<div class="shev${x.crown ? ' l3' : ' l1'}"><div><span class="shk">${esc(x.head)}</span><span class="sht"><span class="plink" data-name="${esc(x.a)}">${esc(x.a)}</span> <b>${x.n}</b> vs <b>${x.n}</b> <span class="plink" data-name="${esc(x.b)}">${esc(x.b)}</span></span></div>
-      <div class="shw muted">${esc(huntAgo(x.at))}${sdMine(x) ? `<br><button class="small primary" data-ch="${esc(x.a === user.name ? x.b : x.a)}">Settle it</button>` : ''}</div></div>`).join('')}` : ''}
+  const s = hunt && hunt.showdowns; if (!s || (!s.on.length && !s.done.length && !(s.mine || []).length)) return setHTML($('#shShow'), '');
+  const row = (x, right, lvl) => `<div class="shev l${lvl}"><div><span class="shk">${esc(x.head)}</span><span class="sht"><span class="plink" data-name="${esc(x.a)}">${esc(x.a)}</span> <b>${x.n}</b> vs <b>${x.n}</b> <span class="plink" data-name="${esc(x.b)}">${esc(x.b)}</span></span></div><div class="shw muted">${right}</div></div>`;
+  setHTML($('#shShow'), `${(s.mine || []).length ? `<h3>Your showdown invitation</h3>${s.mine.map((x) => row(x, x.accepted ? `Waiting for ${esc(sdOpp(x))}` : `<button class="small primary" data-sdyes="${esc(x.id)}">Accept</button> <button class="small" data-sdno="${esc(x.id)}">Not now</button>`, x.crown ? 3 : 2)).join('')}` : ''}
+    ${s.on.length ? `<h3>Live showdowns</h3>${s.on.map((x) => row(x, x.code ? `<button class="small primary" data-sdgo="${esc(x.code)}">${sdMine(x) ? 'Play' : 'Watch live'}</button>` : esc(huntAgo(x.onAt || x.at)), x.crown ? 4 : 3)).join('')}` : ''}
     ${s.done.length ? `<h3>Showdown results</h3>${s.done.slice(0, 3).map((x) => `<div class="shev l${x.crown ? 3 : 1}"><div><span class="shk">${esc(x.head)}</span><span class="sht">${esc(x.text)}</span></div><div class="shw muted">${esc(huntAgo(x.endAt))}${x.game ? `<br><button class="small" data-shg="${esc(x.game)}">Watch game</button>` : ''}</div></div>`).join('')}` : ''}`);
 }
 // the announcement, pushed to everyone on the site the moment a streak falls
