@@ -37,11 +37,14 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   const lob = await api('me', {}, A);
   ok('once the game is over it is no longer offered', lob.mine.length === 0, lob.mine);
   await p.evaluate(() => enterLobby()); await sleep(1500);
-  ok('and the card is gone', !(await p.isVisible('#mygames')));
+  ok('and the card stays, saying there are no unfinished games', await p.isVisible('#mygames') && /No unfinished games/.test(await p.textContent('#mygames')) && !(await p.$('#mygamelist button[data-rejoin]')));
   // expiry: a game started more than a day ago ends in an unrated draw
   const store = require('../lib/store');
   await api('challenge', { to: 'bob', tc: { base: 300, inc: 0 } }, A); const inb = await api('me', {}, B); const acc = await api('accept', { id: inb.inbox[0].id }, B);
   const code = acc.code || (await api('me', {}, A)).mine[0].code;
+  await store.del('cur:ann'); await store.del('cur:bob');
+  const seeded = await api('me', {}, A);
+  ok('a game missing from the saved list is still found through the live list', seeded.mine.some((x) => x.code === code), seeded.mine);
   const room = await store.get('room:' + code); room.since = Date.now() - 86400e3 - 1000; await store.set('room:' + code, room, 3600);
   const me2 = await api('me', {}, A);
   ok('an unfinished game older than a day is not offered any more', !me2.mine.some((x) => x.code === code), me2.mine);
