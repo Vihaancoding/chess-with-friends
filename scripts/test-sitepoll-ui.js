@@ -16,6 +16,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage();
   p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, A);
+  app.setSitePoll(null);
   await p.goto(`http://localhost:${PORT}/`); await sleep(1500);
   ok('no poll set: no card on the main page', await p.evaluate(() => $('#sitePoll').classList.contains('hidden')));
   ok('...and nothing to vote on', (await api('poll_vote', { id: 'rooms-2026-12', opt: 0 }, A)).status === 404);
@@ -36,6 +37,15 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await api('admin_claim', { key: 'k' }, A);
   await p.evaluate(() => enterAdmin()); await sleep(1500);
   ok('admins see the totals in the Admin panel', /2 votes/.test(await p.textContent('#adPoll')) && /I use Rooms, please keep it/.test(await p.textContent('#adPoll')), await p.textContent('#adPoll'));
+  // the live poll (Proving Week proposal): shown, five answers, votes recorded under its own id
+  app.setSitePoll('proving');
+  await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#sitePoll:not(.hidden) [data-spv]', { timeout: 8000 }).catch(() => {});
+  const pt = await p.textContent('#sitePoll');
+  ok('Proving Week poll: question, explanation and five answers incl. keeping things as they are', /Proving Week/.test(pt) && /Nothing is decided yet/.test(pt) && (await p.$$('#sitePoll [data-spv]')).length === 5 && /Keep things as they are/.test(pt), pt);
+  if (process.env.SHOT) await (await p.$('#sitePoll')).screenshot({ path: process.env.SHOT + '-3.png' });
+  await p.click('#sitePoll [data-spv="3"]'); await sleep(500);
+  const pv = await api('poll_get', {}, A);
+  ok('a vote is recorded on the new poll (my answer, 1 vote), separate from the Rooms poll', pv.poll.id === 'proving-week-2026-12' && pv.poll.mine === 3 && pv.poll.counts.join() === '0,0,0,1,0', pv.poll);
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
