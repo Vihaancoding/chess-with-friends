@@ -2035,8 +2035,8 @@
       <label class="sktoggle"><input type="checkbox" id="evalToggle"> Show the evaluation bar in computer and pass &amp; play games</label>
       <div class="label">Analysis engine</div><div class="swatches" id="engPick"></div>
       <div class="muted" style="font-size:.82rem;font-weight:600;margin:-2px 0 10px">For game review, move badges, the evaluation bar and the coach's grading. Stockfish is stronger (a 2 MB download the first time); computer opponents always play with ours.</div>
-      <div class="label">Clock reminder</div><div class="swatches" id="ltPick"></div>
-      <div class="muted" style="font-size:.82rem;font-weight:600;margin:-2px 0 10px">A sound and a flash when your clock drops below this on your move (online and computer games).</div>
+      <div class="label">Clock reminders</div><div class="swatches" id="ltPick"></div>
+      <div class="muted" style="font-size:.82rem;font-weight:600;margin:-2px 0 10px">Pick as many as you like: a sound and a flash each time your clock drops below one of them on your move (online and computer games).</div>
       <div class="label">Sounds</div><div class="swatches" id="sndPacks"></div>
       <label class="sndvol">Volume <input type="range" id="sndVol" min="0" max="100" step="5"></label>
       <div class="sndtest"><span class="muted">Test:</span><button class="small" data-play="move">Move</button><button class="small" data-play="capture">Capture</button><button class="small" data-play="check">Check</button><button class="small" data-play="end">Game over</button><button class="small" data-play="challenge">Challenge</button><button class="small" data-play="chAccepted">Accepted</button><button class="small" data-play="chDeclined">Declined</button><button class="small" data-play="turn">Your turn</button><button class="small" data-play="lowtime">Clock reminder</button></div>
@@ -4047,28 +4047,40 @@ function fmt(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 // ----- clock reminder: a sound and a flash when your clock drops below the time you chose (Board & pieces) -----
-const LT_OPTS = [[0, 'Off'], [10, '10 s'], [20, '20 s'], [30, '30 s'], [60, '1 min']];
-const LT = { key: null, armed: false };
-function paintLowTime() { setHTML($('#ltPick'), LT_OPTS.map(([s, l]) => `<button class="${(SKIN.lowTime || 0) === s ? 'on' : ''}" data-lt="${s}">${l}</button>`).join('')); }
+const LT_OPTS = [[5, '5 s'], [10, '10 s'], [20, '20 s'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min']];
+const LT = { key: null, armed: {} };
+// the reminders you picked, largest first (older saves kept one number in SKIN.lowTime)
+const ltMarks = () => (Array.isArray(SKIN.lowTimes) ? SKIN.lowTimes : SKIN.lowTime ? [SKIN.lowTime] : []).filter((x) => x > 0).sort((a, b) => b - a);
+const ltLabel = (secs) => (secs < 60 ? secs + ' seconds' : secs === 60 ? '1 minute' : secs / 60 + ' minutes');
+function paintLowTime() {
+  const on = ltMarks();
+  setHTML($('#ltPick'), `<button class="${on.length ? '' : 'on'}" data-lt="0">Off</button>` + LT_OPTS.map(([v, l]) => `<button class="${on.includes(v) ? 'on' : ''}" data-lt="${v}" aria-pressed="${on.includes(v)}">${l}</button>`).join(''));
+}
 $('#ltPick').addEventListener('click', (e) => {
   const b = e.target.closest('[data-lt]'); if (!b) return;
-  SKIN.lowTime = +b.dataset.lt; try { localStorage.setItem('chess:skin', JSON.stringify(SKIN)); } catch {}
-  paintLowTime(); if (SKIN.lowTime) preview('lowtime');
+  const v = +b.dataset.lt, on = new Set(ltMarks());
+  if (!v) on.clear(); else if (on.has(v)) on.delete(v); else on.add(v);
+  SKIN.lowTimes = [...on].sort((a, c) => c - a); delete SKIN.lowTime;
+  try { localStorage.setItem('chess:skin', JSON.stringify(SKIN)); } catch {}
+  paintLowTime(); if (v && on.has(v)) preview('lowtime');
 });
 function lowTimeCheck(age) {
-  const secs = SKIN.lowTime || 0, you = snap.you;
-  if (!secs || (you !== 'w' && you !== 'b') || snap.status.over || isArchive() || isLocal()) return;
+  const marks = ltMarks(), you = snap.you;
+  if (!marks.length || (you !== 'w' && you !== 'b') || snap.status.over || isArchive() || isLocal()) return;
   const key = gameCode + '|' + (snap.startedAt || '');
-  if (LT.key !== key) { LT.key = key; LT.armed = false; }
+  if (LT.key !== key) { LT.key = key; LT.armed = {}; }
   const ms = Math.max(0, snap.clock[you] - (snap.clock.running === you ? age : 0));
-  if (ms > secs * 1000) { LT.armed = true; return; }                    // above the mark: ready (again, after an increment)
-  if (!LT.armed || snap.clock.running !== you || ms <= 0) return;
-  LT.armed = false;
+  for (const m of marks) if (ms > m * 1000) LT.armed[m] = true;            // above a mark: ready (again, after an increment)
+  if (snap.clock.running !== you || ms <= 0) return;
+  const hit = marks.filter((m) => ms <= m * 1000 && LT.armed[m]);          // marks crossed since the last check
+  if (!hit.length) return;
+  hit.forEach((m) => { LT.armed[m] = false; });                            // several at once (a long think): one reminder, for the lowest
+  const secs = hit[hit.length - 1];
   sfx('lowtime');
   const el = document.querySelector(`.clock[data-c="${you}"]`);
   if (el) { el.classList.remove('remind'); void el.offsetWidth; el.classList.add('remind'); setTimeout(() => el.classList.remove('remind'), 1600); }
   if (document.hidden && window.Notification && Notification.permission === 'granted') {
-    try { new Notification(`${secs < 60 ? secs + ' seconds' : '1 minute'} left on your clock`, { body: "It's your move.", tag: 'chess-lowtime-' + gameCode }); } catch {}
+    try { new Notification(`${ltLabel(secs)} left on your clock`, { body: "It's your move.", tag: 'chess-lowtime-' + gameCode }); } catch {}
   }
 }
 function drawClocks() {
