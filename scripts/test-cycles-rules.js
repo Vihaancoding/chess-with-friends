@@ -40,10 +40,7 @@ const edit = async (fn) => { const d = await store.get('cycles'); fn(d); await s
   const f02 = await fxOf(A, C);
   ok("preferred hours are saved and shown to the opponent", (await api('cycle_get', {}, A)).cur.fx.find((x) => x.id === f02.id).oppHours.join() === '18,22');
   ok('equal hours are refused', (await api('cycle_pref', { hours: [5, 5] }, C)).status === 400);
-  const aw = await api('cycle_away', { days: 7 }, Dv);
-  ok('Away for 7 days: not eligible for the next cycle', aw.away > Date.now() + 6 * D && !aw.eligible);
-  const aw2 = await api('cycle_away', { days: 0 }, Dv);
-  ok('Away can be ended', !aw2.away && aw2.eligible);
+  ok('cycles are compulsory: a player cannot set themselves Away', (await api('cycle_away', { days: 7 }, Dv)).status === 400);
 
   console.log('report and void');
   const f23 = await fxOf(C, Dv);

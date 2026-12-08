@@ -3082,12 +3082,12 @@ function paintCycles() {
   let sub, big, small;
   if (mine) { sub = `Cycle ${cur.n} · ${c.games} rated ${tc} games vs players near your rating`; big = cycLeft(cur.left); small = c.paused ? 'left · frozen by an admin' : `left · ends ${ends(Date.now() + cur.left)}`; }
   else if (cur) { sub = `Cycle ${cur.n} is running · ${cur.played} of ${cur.count} games played`; big = c.nextLeft != null ? cycLeft(c.nextLeft) : '—'; small = 'until the next cycle'; }
-  else { sub = `Every 48 hours · ${c.games} rated ${tc} games for every active player`; big = c.nextLeft ? cycLeft(c.nextLeft) : `${c.entrants}/${c.min}`; small = c.nextLeft ? 'until the next cycle' : 'active players needed'; }
+  else { sub = `Every 48 hours · ${c.games} rated ${tc} games for every rated player`; big = c.nextLeft ? cycLeft(c.nextLeft) : `${c.entrants}/${c.min}`; small = c.nextLeft ? 'until the next cycle' : 'active players needed'; }
   let h = `<div class="cyhead"><div class="cywho">Competitive cycle<span>${sub}</span></div><div class="cyte"><b>${big}</b><small>${small}</small></div></div>`;
   if (c.paused) h += '<div class="cynote">Paused by an admin. Your games are kept and the deadline is frozen.</div>';
   if (rel.sitUntil) h += `<div class="cynote">Two no-show strikes: you sit out until cycle ${rel.sitUntil} is over. No further penalty.</div>`;
-  if (c.away) h += `<div class="cynote">Away until ${new Date(c.away).toLocaleDateString()}: no new games for you. <button class="cylink" data-cyaway="0">I'm back</button></div>`;
-  if (!c.entered) h += `<div class="cynote ok">Cycles are for every active rated player. Play a rated game and you're in from the next cycle.</div>`;
+  if (c.away) h += `<div class="cynote">You missed every game in two cycles, so you were set Away until ${new Date(c.away).toLocaleDateString()}. <button class="cylink" data-cyaway="0">I'm back</button></div>`;
+  if (!c.entered) h += `<div class="cynote ok">Competitive cycles are compulsory for every rated player. Play a rated game and you're in from the next cycle.</div>`;
   const BIG = { win: ['Won', 'cwin'], loss: ['Lost', 'closs'], draw: ['Draw', 'cnone'], fwin: ['Completed', 'cwin', 'opponent no-show'], noshow: ['No-show', 'camb', 'counts against your record'], sched: ['Not played', 'cnone', 'never ready together'], unplayed: ['Not played', 'cnone'] };
   // "showed up": pressing Play once for this game (decides who the no-show is if it never gets played)
   const rrow = (who, ok, me) => `<div class="cyrr${ok ? ' ok' : ''}${me ? ' me' : ''}"><span>${who}</span><span class="cyst">${ok ? '✓ Showed up' : 'Not yet'}</span></div>`;
@@ -3111,7 +3111,7 @@ function paintCycles() {
   }
   if (c.entered) {
     h += `<div class="cyrow"><span class="cyrec">Record <b>${rel.played} of ${rel.owed}</b> played${rel.strikes ? ` · <b>${rel.strikes}</b> strike` : ''} · 1 free no-show per 30 days${rel.graceUsed ? ' (used)' : ''}${c.penalty ? ', then −5 rating each' : ''}${c.nextTc && tcs(c.nextTc) !== tc ? ` · next cycle ${tcs(c.nextTc)}` : ''}</span></div>`;
-    h += `<div class="cyrow"><span>My hours <select id="cyFrom">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select> – <select id="cyTo">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select> <button class="cylink" id="cyHrs">${c.pref ? 'Update' : 'Save'}</button>${c.pref ? ` (${cycHrs(c.pref)})` : ''}</span><span style="margin-left:auto">${c.away ? '' : '<button class="cylink" data-cyaway="7">Away for 7 days</button>'}</span></div>`;
+    h += `<div class="cyrow"><span>My hours <select id="cyFrom">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select> – <select id="cyTo">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select> <button class="cylink" id="cyHrs">${c.pref ? 'Update' : 'Save'}</button>${c.pref ? ` (${cycHrs(c.pref)})` : ''}</span></div>`;
   }
   setHTML(body, h);
   if (c.pref && $('#cyFrom')) { const off = -new Date().getTimezoneOffset() / 60, l = (x) => ((Math.round(x + off) % 24) + 24) % 24; $('#cyFrom').value = l(c.pref[0]); $('#cyTo').value = l(c.pref[1]); }

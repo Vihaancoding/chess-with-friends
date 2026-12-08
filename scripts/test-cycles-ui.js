@@ -19,7 +19,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, P[0]);
   await p.goto(`http://localhost:${PORT}/`); await sleep(1500);
-  ok('not active yet: the card says cycles are for every active rated player, with no Join button', /every active rated player/.test(await p.textContent('#cyclecard')) && /3\/4/.test(await p.textContent('#cyclecard .cyte')) && !(await p.$('#cycJoin')), await p.textContent('#cyclecard'));
+  ok('no rated game yet: the card says cycles are compulsory for every rated player, with no Join button', /compulsory for every rated player/.test(await p.textContent('#cyclecard')) && /3\/4/.test(await p.textContent('#cyclecard .cyte')) && !(await p.$('#cycJoin')), await p.textContent('#cyclecard'));
   await activate(P[0], 1560); await api('admin_cycles', {}, P[0]); await p.evaluate(() => loadCycles(true)); await sleep(800);
   const fx = await p.$$('#cycBody [data-cyc]');
   ok('a 4th active player: cycle 1 opens and everyone is in automatically', fx.length === 3 && /Cycle 1/.test(await p.textContent('.cywho')) && /4[78]h/.test(await p.textContent('.cyte b')), await p.textContent('#cyclecard'));
@@ -51,8 +51,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await p.evaluate(() => enterLobby()); await sleep(500); await p.evaluate(() => loadCycles(true)); await sleep(800);
   await p.selectOption('#cyFrom', '19'); await p.selectOption('#cyTo', '23'); await p.click('#cyHrs'); await sleep(600);
   ok('preferred hours are saved in local time', /\(19:00–23:00\)/.test(await p.textContent('#cycBody')));
-  await p.click('[data-cyaway="7"]'); await sleep(600);
-  ok('Away for 7 days shows a notice with a way back', /Away until/.test(await p.textContent('#cycBody')) && !!(await p.$('[data-cyaway="0"]')));
+  ok('compulsory: no way to leave or go Away on the card', !(await p.$('[data-cyaway="7"]')) && !(await p.$('#cycLeave')));
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
