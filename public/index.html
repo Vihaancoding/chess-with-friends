@@ -638,6 +638,53 @@
   #homeModal .hmrow.off label { color: var(--muted); }
   #homeModal .hmrow button { padding: 2px 9px; }
   #homeModal .hmfoot { display: flex; justify-content: space-between; margin-top: 18px; }
+  /* analysis board (public/anboard.js) */
+  .anwrap { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 22px; align-items: start; }
+  @media (max-width: 1000px) { .anwrap { grid-template-columns: 1fr; } }
+  .anpage { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; } .anpage .ptitle { margin: 0; } .anpage .muted { font-weight: 600; font-size: .88rem; }
+  .ancol { min-width: 0; max-width: min(100%, calc(100vh - 190px)); }
+  .anboardwrap { position: relative; flex: 1; min-width: 0; }
+  #anBoard { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border-radius: 5px; overflow: hidden; user-select: none; touch-action: none; box-shadow: 0 8px 24px -10px #0009; }
+  #anBoard .sq.mine { cursor: grab; } #anBoard .sq.hint { cursor: pointer; }
+  #anArrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .anghost { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 50; }
+  #anPromo { position: absolute; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; gap: 8px; z-index: 3; }
+  #anPromo button { width: 64px; height: 64px; padding: 4px; background: var(--panel); } #anPromo button .piece { width: 100%; }
+  .anevalbar { position: relative; width: 22px; flex: none; border-radius: 4px; overflow: hidden; background: #403d39; box-shadow: 0 8px 24px -10px #0009; }
+  .anevalbar .anfill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #f1f1f1; transition: height .35s ease; }
+  .anevalbar.flip .anfill { bottom: auto; top: 0; }
+  .anevalbar .antxt { position: absolute; left: 0; right: 0; text-align: center; font-size: .62rem; font-weight: 800; z-index: 1; }
+  .anevalbar .antxt.w { bottom: 4px; color: #403d39; } .anevalbar .antxt.b { top: 4px; color: #f1f1f1; }
+  .anevalbar.flip .antxt.w { bottom: auto; top: 4px; } .anevalbar.flip .antxt.b { top: auto; bottom: 4px; }
+  .annav { display: flex; gap: 6px; margin-top: 10px; justify-content: center; }
+  .angraph { margin-top: 12px; height: 70px; background: #403d39; border-radius: 6px; overflow: hidden; cursor: pointer; } .angraph svg { width: 100%; height: 100%; display: block; }
+  .anside { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .anpanel { padding: 14px; }
+  .anhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; } .anhead > span { display: flex; gap: 6px; }
+  .antog { display: flex; align-items: center; gap: 6px; cursor: pointer; } .antog input, .anhdr input[type=checkbox] { width: 18px; height: 18px; min-height: 0; accent-color: var(--green); }
+  #anEngInfo { font-size: .8rem; font-weight: 600; flex: 1; }
+  .anset { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; font-size: .85rem; font-weight: 600; } .anset select { margin-left: 4px; } .anhint { font-size: .78rem; flex-basis: 100%; }
+  .anpause { background: #f0b50f22; border-radius: 6px; padding: 8px 10px; font-size: .85rem; font-weight: 600; margin-bottom: 8px; }
+  .anopening { font-size: .85rem; font-weight: 600; margin-bottom: 6px; min-height: 1em; }
+  .anline { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; border-top: 1px solid #ffffff10; flex-wrap: wrap; }
+  .anev { flex: none; min-width: 52px; text-align: center; font-weight: 800; font-size: .85rem; border-radius: 4px; padding: 2px 4px; } .anev.w { background: #f1f1f1; color: #222; } .anev.b { background: #403d39; color: #f1f1f1; }
+  .anpv { flex: 1; min-width: 0; text-align: left; background: none; box-shadow: none; padding: 2px 0; min-height: 0; font-weight: 600; font-size: .88rem; white-space: normal; } .anpv:hover { text-decoration: underline; }
+  .anmore { padding: 0 8px; min-height: 0; } .anfull { flex-basis: 100%; font-size: .85rem; color: var(--muted); font-weight: 600; }
+  .anmoves { max-height: 260px; overflow-y: auto; line-height: 1.9; font-weight: 700; font-size: .92rem; scrollbar-width: thin; }
+  .anmv { cursor: pointer; padding: 2px 4px; border-radius: 4px; white-space: nowrap; } .anmv:hover { background: #ffffff12; } .anmv.cur { background: #ffffff2e; color: #fff; } .anmv.temp { opacity: .7; font-style: italic; }
+  .anmv[data-sym]::after { content: attr(data-sym); margin-left: 3px; font-size: .72rem; font-weight: 900; color: var(--symc); }
+  .anvarline { color: var(--muted); font-weight: 600; font-size: .86rem; padding-left: 12px; line-height: 1.7; }
+  .ancm { color: #9fc27a; font-weight: 600; font-size: .85rem; margin: 0 4px; }
+  #anComment { width: 100%; margin-top: 8px; resize: vertical; font-size: .88rem; }
+  .anprog { height: 6px; border-radius: 3px; background: #ffffff14; overflow: hidden; margin-bottom: 8px; } .anprog i { display: block; height: 100%; width: 0; background: var(--green); transition: width .2s; }
+  .anexp { border-left: 4px solid var(--c); padding: 6px 10px; background: #ffffff08; border-radius: 0 6px 6px 0; font-size: .9rem; font-weight: 600; display: grid; gap: 6px; justify-items: start; }
+  .anexph { display: flex; align-items: center; gap: 8px; }
+  .ansym { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 50%; background: var(--c); color: #fff; font-size: .7rem; font-weight: 900; margin-right: 6px; padding: 0 3px; }
+  .ansum { display: grid; grid-template-columns: 1fr 70px 70px; gap: 4px 6px; align-items: center; margin-top: 12px; font-size: .86rem; font-weight: 600; } .ansum > span:not(.anlab) { text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ansum > span:nth-child(-n+3) { color: var(--muted); font-size: .78rem; font-weight: 800; } .ansum .acc { font-weight: 800; font-size: 1.05rem; color: var(--text); } .anlab { display: flex; align-items: center; }
+  .anhdr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: .8rem; font-weight: 700; color: var(--muted); } .anhdr label { display: grid; gap: 2px; } .anhdr input { min-height: 32px; padding: 4px 8px; }
+  .anio { display: grid; gap: 8px; margin-top: 10px; } .anio textarea { width: 100%; font-size: .82rem; font-family: ui-monospace, monospace; resize: vertical; } .anio .row { display: flex; gap: 6px; flex-wrap: wrap; } .anio .row input { flex: 1; min-width: 0; }
+  .anerr { font-size: .85rem; font-weight: 600; color: var(--muted); min-height: 1em; }
+  .ansaved { display: flex; align-items: center; gap: 8px; margin-top: 4px; } .anload { flex: 1; text-align: left; background: none; box-shadow: none; min-height: 0; padding: 2px 0; font-weight: 700; } .anload:hover { text-decoration: underline; }
   #skinModal { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 30; padding: 16px; }
   #skinModal .box { background: var(--panel); border-radius: 14px; width: min(100%, 760px); max-height: 92vh; overflow-y: auto; padding: 20px 22px; box-shadow: 0 30px 70px -20px #000; }
   .skhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
@@ -1476,6 +1523,7 @@
     <button id="navReels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 8h18M8 3l3 5M14 3l3 5M10 12l5 3-5 3z"/></svg> Reels</button>
     <button id="navLearn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg> Learn</button>
     <button id="navPuzzles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3H7a2 2 0 0 0-2 2v3a2 2 0 1 1 0 4v3a2 2 0 0 0 2 2h3a2 2 0 1 1 4 0h3a2 2 0 0 0 2-2v-3a2 2 0 1 0 0-4V5a2 2 0 0 0-2-2h-3a2 2 0 1 0-4 0z"/></svg> Puzzles</button>
+    <button id="navAnalysis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg> Analysis</button>
     <button id="navStudy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg> Study</button>
     <button id="navCoach" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/><path d="M22 10v6"/></svg> Coach</button>
     <button id="navTour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h5v4H3zM3 15h5v4H3zM16 10h5v4h-5z"/><path d="M8 7h3v10H8M11 12h5"/></svg> Tournaments</button>
@@ -1753,6 +1801,7 @@
 
 <div id="lounge" class="hidden"></div>
 <div id="puzzles" class="hidden"></div>
+<div id="analysis" class="hidden"></div>
 <div id="study" class="hidden"></div>
 <div id="sandbox" class="hidden"></div>
 <div id="tours" class="hidden">
@@ -2051,8 +2100,8 @@
       <label class="sktoggle"><input type="checkbox" id="evalToggle"> Show the evaluation bar in computer and pass &amp; play games</label>
       <div class="label">Analysis engine</div><div class="swatches" id="engPick"></div>
       <div class="muted" style="font-size:.82rem;font-weight:600;margin:-2px 0 10px">For game review, move badges, the evaluation bar and the coach's grading. Stockfish is stronger (a 2 MB download the first time); computer opponents always play with ours.</div>
-      <div class="label">Clock reminder</div><div class="swatches" id="ltPick"></div>
-      <div class="muted" style="font-size:.82rem;font-weight:600;margin:-2px 0 10px">A sound and a flash when your clock drops below this on your move (online and computer games).</div>
+      <div class="label">Clock reminders</div><div class="swatches" id="ltPick"></div>
+      <div class="muted" style="font-size:.82rem;font-weight:600;margin:-2px 0 10px">Pick as many as you like: a sound and a flash each time your clock drops below one of them on your move (online and computer games).</div>
       <div class="label">Sounds</div><div class="swatches" id="sndPacks"></div>
       <label class="sndvol">Volume <input type="range" id="sndVol" min="0" max="100" step="5"></label>
       <div class="sndtest"><span class="muted">Test:</span><button class="small" data-play="move">Move</button><button class="small" data-play="capture">Capture</button><button class="small" data-play="check">Check</button><button class="small" data-play="end">Game over</button><button class="small" data-play="challenge">Challenge</button><button class="small" data-play="chAccepted">Accepted</button><button class="small" data-play="chDeclined">Declined</button><button class="small" data-play="turn">Your turn</button><button class="small" data-play="lowtime">Clock reminder</button></div>
@@ -2112,7 +2161,7 @@ function pieceHTML(p) {
 const COACH_ARCHIVED = true;
 // Rooms (private rooms for friends) are archived the same way: no sidebar link, no Rooms card, room links open the main page.
 const ROOMS_ARCHIVED = (() => { try { return localStorage.getItem('chess:rooms') !== '1'; } catch { return true; } })();   // tests (or an admin) can switch it back on in one browser
-const show = (id) => { if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'tune', 'reels', 'study'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'study' && window.Study) Study.leave(); };
+const show = (id) => { if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'tune', 'reels', 'analysis', 'study'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
 
 let user = null;       // { name, token, elo, ... }
 let view = 'welcome';
@@ -2498,6 +2547,7 @@ async function start() {
   ensureSessionSubs();
   const params = new URLSearchParams(location.search);
   if (params.has('puzzles')) return enterPuzzles();
+  if (params.has('analysis')) return enterAnalysis();
   if (params.has('study')) return enterStudy();
   if (params.has('learn')) return enterLearn();
   if (!COACH_ARCHIVED && params.get('coach') === 'game') { const b = botLoad('chess:coachgame'); if (b) return enterBot(b); }
@@ -4064,28 +4114,40 @@ function fmt(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 // ----- clock reminder: a sound and a flash when your clock drops below the time you chose (Board & pieces) -----
-const LT_OPTS = [[0, 'Off'], [10, '10 s'], [20, '20 s'], [30, '30 s'], [60, '1 min']];
-const LT = { key: null, armed: false };
-function paintLowTime() { setHTML($('#ltPick'), LT_OPTS.map(([s, l]) => `<button class="${(SKIN.lowTime || 0) === s ? 'on' : ''}" data-lt="${s}">${l}</button>`).join('')); }
+const LT_OPTS = [[5, '5 s'], [10, '10 s'], [20, '20 s'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min']];
+const LT = { key: null, armed: {} };
+// the reminders you picked, largest first (older saves kept one number in SKIN.lowTime)
+const ltMarks = () => (Array.isArray(SKIN.lowTimes) ? SKIN.lowTimes : SKIN.lowTime ? [SKIN.lowTime] : []).filter((x) => x > 0).sort((a, b) => b - a);
+const ltLabel = (secs) => (secs < 60 ? secs + ' seconds' : secs === 60 ? '1 minute' : secs / 60 + ' minutes');
+function paintLowTime() {
+  const on = ltMarks();
+  setHTML($('#ltPick'), `<button class="${on.length ? '' : 'on'}" data-lt="0">Off</button>` + LT_OPTS.map(([v, l]) => `<button class="${on.includes(v) ? 'on' : ''}" data-lt="${v}" aria-pressed="${on.includes(v)}">${l}</button>`).join(''));
+}
 $('#ltPick').addEventListener('click', (e) => {
   const b = e.target.closest('[data-lt]'); if (!b) return;
-  SKIN.lowTime = +b.dataset.lt; try { localStorage.setItem('chess:skin', JSON.stringify(SKIN)); } catch {}
-  paintLowTime(); if (SKIN.lowTime) preview('lowtime');
+  const v = +b.dataset.lt, on = new Set(ltMarks());
+  if (!v) on.clear(); else if (on.has(v)) on.delete(v); else on.add(v);
+  SKIN.lowTimes = [...on].sort((a, c) => c - a); delete SKIN.lowTime;
+  try { localStorage.setItem('chess:skin', JSON.stringify(SKIN)); } catch {}
+  paintLowTime(); if (v && on.has(v)) preview('lowtime');
 });
 function lowTimeCheck(age) {
-  const secs = SKIN.lowTime || 0, you = snap.you;
-  if (!secs || (you !== 'w' && you !== 'b') || snap.status.over || isArchive() || isLocal()) return;
+  const marks = ltMarks(), you = snap.you;
+  if (!marks.length || (you !== 'w' && you !== 'b') || snap.status.over || isArchive() || isLocal()) return;
   const key = gameCode + '|' + (snap.startedAt || '');
-  if (LT.key !== key) { LT.key = key; LT.armed = false; }
+  if (LT.key !== key) { LT.key = key; LT.armed = {}; }
   const ms = Math.max(0, snap.clock[you] - (snap.clock.running === you ? age : 0));
-  if (ms > secs * 1000) { LT.armed = true; return; }                    // above the mark: ready (again, after an increment)
-  if (!LT.armed || snap.clock.running !== you || ms <= 0) return;
-  LT.armed = false;
+  for (const m of marks) if (ms > m * 1000) LT.armed[m] = true;            // above a mark: ready (again, after an increment)
+  if (snap.clock.running !== you || ms <= 0) return;
+  const hit = marks.filter((m) => ms <= m * 1000 && LT.armed[m]);          // marks crossed since the last check
+  if (!hit.length) return;
+  hit.forEach((m) => { LT.armed[m] = false; });                            // several at once (a long think): one reminder, for the lowest
+  const secs = hit[hit.length - 1];
   sfx('lowtime');
   const el = document.querySelector(`.clock[data-c="${you}"]`);
   if (el) { el.classList.remove('remind'); void el.offsetWidth; el.classList.add('remind'); setTimeout(() => el.classList.remove('remind'), 1600); }
   if (document.hidden && window.Notification && Notification.permission === 'granted') {
-    try { new Notification(`${secs < 60 ? secs + ' seconds' : '1 minute'} left on your clock`, { body: "It's your move.", tag: 'chess-lowtime-' + gameCode }); } catch {}
+    try { new Notification(`${ltLabel(secs)} left on your clock`, { body: "It's your move.", tag: 'chess-lowtime-' + gameCode }); } catch {}
   }
 }
 let playBeat = 0;
@@ -5355,6 +5417,13 @@ $('#navLearn').onclick = () => enterLearn();
 let puzzlesP = null;
 async function enterPuzzles(opts) { try { await (puzzlesP || (puzzlesP = loadScript('/puzzles.js'))); } catch (e) { puzzlesP = null; throw e; } Puzzles.enter(opts); }
 $('#navPuzzles').onclick = () => enterPuzzles();
+// Analysis board (public/anboard.js, with the rules in public/analysis.js): loaded the first time it is opened. Runs in the browser only.
+let anboardP = null;
+async function enterAnalysis(opts) {
+  try { await (anboardP || (anboardP = loadScript('/analysis.js').then(() => loadScript('/anboard.js')))); } catch (e) { anboardP = null; throw e; }
+  AnBoard.enter(opts);
+}
+$('#navAnalysis').onclick = () => enterAnalysis();
 // study chat: ask about openings and endgames; board, engine and fallback answers run in the browser (public/study.js)
 let studyP = null;
 async function enterStudy() { try { await (studyP || (studyP = loadScript('/studysan.js').then(() => loadScript('/study.js')))); } catch (e) { studyP = null; throw e; } Study.enter(); }
