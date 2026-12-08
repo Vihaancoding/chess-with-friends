@@ -16,16 +16,21 @@ const until = async (fn, ms = 4000) => { const t = Date.now(); while (Date.now()
 (async () => {
   await sleep(300);
   const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
+  const activate = async (who, r) => { const k = 'user:' + who.name.toLowerCase(), x = await store.get(k), rec = { r, rd: 60, vol: 0.06, n: 40, last: Date.now() }; await store.set(k, { ...x, ratings: { blitz: rec } }); const lb = (await store.get('lb')) || {}; lb[x.name] = { ratings: { blitz: { r, prov: false, n: 40 } }, w: 0, l: 0, d: 0 }; await store.set('lb', lb); };
   const setR = async (who, r) => { const k = 'user:' + who.name.toLowerCase(), x = await store.get(k); await store.set(k, { ...x, ratings: { blitz: { r, rd: 60, vol: 0.06, n: 40 } } }); };
   const P = [await su('ana'), await su('ben'), await su('cat'), await su('dov')], X = await su('xena'), ADM = await su('root');
   for (const [i, p] of P.entries()) await setR(p, 1500 + i * 20);
   await api('admin_claim', { key: 'k' }, ADM);
 
   let v = await api('cycle_get', {}, P[0]);
-  ok('nobody entered: no cycle, needs 4', v.status === 200 && !v.cur && !v.entered && v.min === 4, v);
-  for (const p of P.slice(0, 3)) await api('cycle_enter', { on: true }, p);
-  v = await api('cycle_enter', { on: true }, P[3]);
-  ok('the 4th player to opt in opens cycle 1 at once', v.entered && v.cur && v.cur.n === 1 && v.cur.fx.length === 3 && v.cur.count === 6, v.cur);
+  ok('no active rated players: no cycle, needs 4', v.status === 200 && !v.cur && !v.entered && v.min === 4, v);
+  ok('cycles are mandatory: no opting in or out', (await api('cycle_enter', { on: false }, P[0])).status === 400);
+  for (const [i, p] of P.slice(0, 3).entries()) await activate(p, 1500 + i * 20);
+  await api('admin_cycles', {}, ADM);
+  ok('3 active players: not enough yet', !(await store.get('cycles')).cur);
+  await activate(P[3], 1560); await api('admin_cycles', {}, ADM);
+  v = await api('cycle_get', {}, P[3]);
+  ok('a 4th player with a recent rated game: everyone active is in automatically and cycle 1 opens', v.entered && v.cur && v.cur.n === 1 && v.cur.fx.length === 3 && v.cur.count === 6, v.cur);
   ok('it runs 48 hours', Math.abs(v.cur.left - 48 * H) < 5000);
   ok('fixtures show the opponent with their Normal rating and a colour', v.cur.fx.every((f) => f.opp && f.oppElo >= 1500 && /^[wb]$/.test(f.color)));
   const vx = await api('cycle_get', {}, X);
@@ -94,8 +99,9 @@ const until = async (fn, ms = 4000) => { const t = Date.now(); while (Date.now()
   ok('that game is recorded for cycle 1 when it ends', late && late.res === (lw.w.name === lW.name ? 'w' : 'b'), late);
   const v2 = await api('cycle_get', {}, me);
   ok('cycle 2 avoids last cycle\'s pairings where it can (4 players: not possible, so repeats are allowed)', v2.cur.fx.length === 3 && v2.last && v2.last.n === 1, v2);
-  await api('cycle_enter', { on: false }, me);
-  ok('opting out keeps this cycle\'s games', (await api('cycle_get', {}, me)).cur.fx.length === 3 && !(await api('cycle_get', {}, me)).entered);
+  const away = await api('cycle_away', { days: 7 }, me);
+  ok('going Away keeps this cycle\'s games (it applies from the next cycle)', away.cur.fx.length === 3 && away.away && !away.eligible);
+  ok('a player with no recent rated game is not in', !(await api('cycle_get', {}, X)).entered);
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

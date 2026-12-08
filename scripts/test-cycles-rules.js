@@ -18,11 +18,13 @@ const edit = async (fn) => { const d = await store.get('cycles'); fn(d); await s
 (async () => {
   await sleep(300);
   const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
+  const activate = async (who, r) => { const k = 'user:' + who.name.toLowerCase(), x = await store.get(k), rec = { r, rd: 60, vol: 0.06, n: 40, last: Date.now() }; await store.set(k, { ...x, ratings: { blitz: rec } }); const lb = (await store.get('lb')) || {}; lb[x.name] = { ratings: { blitz: { r, prov: false, n: 40 } }, w: 0, l: 0, d: 0 }; await store.set('lb', lb); };
   const setR = async (who, r) => { const k = 'user:' + who.name.toLowerCase(), x = await store.get(k); await store.set(k, { ...x, ratings: { blitz: { r, rd: 60, vol: 0.06, n: 40 } } }); };
   const P = [await su('ana'), await su('ben'), await su('cat'), await su('dov')], ADM = await su('root');
   for (const [i, p] of P.entries()) await setR(p, 1500 + i * 20);
   await api('admin_claim', { key: 'k' }, ADM);
-  for (const p of P) await api('cycle_enter', { on: true }, p);
+  for (const [i, p] of P.entries()) await activate(p, 1500 + i * 20);
+  await api('admin_cycles', {}, ADM);
   const fxOf = async (a, b) => (await store.get('cycles')).cur.fx.find((f) => (f.a === a.name && f.b === b.name) || (f.a === b.name && f.b === a.name));
   const [A, B, C, Dv] = P;
   ok('cycle 1 is open with all six pairings', (await store.get('cycles')).cur.fx.length === 6);
