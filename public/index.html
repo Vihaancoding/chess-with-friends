@@ -910,6 +910,7 @@
   @media (max-width: 560px) { #suOverlay::before, #suOverlay::after { height: 7vh; } .suact { padding: 2px 8px; } }
   /* ---------- puzzle trainer ---------- */
   #puzzles { max-width: 1180px; margin: 0 auto; padding: 28px 22px 56px; } #puzzles.hidden { display: none; }
+  .gapnote { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: #ffffff0d; font-size: .88rem; line-height: 1.45; } .gapnote.on { background: #f0b50f1f; box-shadow: inset 3px 0 0 #f0b50f; }
   #study { max-width: 1240px; margin: 0 auto; padding: 24px 22px 48px; } #study.hidden { display: none; }
   .stwrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 520px); gap: 24px; align-items: start; }
   .stchat { display: flex; flex-direction: column; min-height: calc(100vh - 120px); } .sthead h1 { margin: 0 0 4px; } .sthead { margin-bottom: 12px; }
@@ -1711,6 +1712,7 @@
         <div id="clResume" class="banner hidden" style="margin-top:14px"><span id="clResumeText"></span><span><button class="primary small" id="clResumeBtn">Resume</button> <button class="small" id="clDiscardBtn">Discard</button></span></div>
         <div class="muted" style="font-size:.8rem;margin-top:12px">Clone games are practice: not rated.</div>
       </div>
+      <div id="gapNote" class="gapnote hidden"></div>
       <div id="err"></div>
     </div>
     <div class="panel hidden" id="mygames"><h2 class="ph"><span>Your games</span></h2><div id="mygamelist"></div><div class="muted" style="font-size:.8rem;margin-top:8px">Unfinished games end in a draw a day after they start (no rating change).</div></div>
@@ -2921,7 +2923,7 @@ async function pollLobby(full = true) {
       $('#claimForm').classList.toggle('hidden', !(wantAdmin && !r.user.admin));
       $('#announce').textContent = r.announce || '';
       $('#announce').classList.toggle('hidden', !r.announce);
-      renderLive(r.live, r.user.name); renderMyGames(r.mine || []);
+      renderLive(r.live, r.user.name); renderMyGames(r.mine || []); renderGap(r.gap);
       curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
       renderChat(r.chat, r.user.admin, r.user.muted);
       renderOnline(r.online || []);
@@ -3018,6 +3020,14 @@ function renderLive(list, me) {
 let myGames = [];
 const expIn = (t) => { const ms = Math.max(0, t - Date.now()), h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1e3) % 60;
   return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(sec).padStart(2, '0')}s`; };
+// rating-gap lock (lib/gaplock.js): shown only when you are locked or close to it
+function renderGap(g) {
+  const el = $('#gapNote'); if (!el) return;
+  let t = '';
+  if (g && g.locked) t = `<b>Opponent range limited.</b> You played ${g.of} games in a row against players rated more than ${g.down} below you, so for now you can only play opponents within ${g.down} of your rating. Play ${g.need} more game${g.need === 1 ? '' : 's'} against someone rated at most ${g.near} below you to lift it.`;
+  else if (g && g.streak >= g.of - 2) t = `Heads up: ${g.streak} of ${g.of} games in a row against players rated more than ${g.down} below you. At ${g.of}, you can only play opponents within ${g.down} of your rating for a few games.`;
+  el.innerHTML = t; el.classList.toggle('hidden', !t); el.classList.toggle('on', !!(g && g.locked));
+}
 function renderMyGames(list) {
   myGames = list;
   $('#mygames').classList.remove('hidden');
