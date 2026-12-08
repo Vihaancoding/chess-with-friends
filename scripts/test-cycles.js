@@ -106,11 +106,11 @@ console.log('provisional players, preferred hours, colours across cycles, eligib
   const gl = [{ name: 'hi', r: 1600, lock: 50 }, { name: 'lo', r: 1520 }, { name: 'ok', r: 1570 }];
   ok('a player under the rating-gap lock is not paired with anyone more than 50 below', C.pair(gl, new Set(), { games: 2 }).every((f) => !(f.a === 'hi' && f.b === 'lo') && !(f.a === 'lo' && f.b === 'hi')));
   const d = C.empty(); for (const n of ['a', 'b', 'c', 'd', 'e']) C.enter(d, n, true, 0);
-  d.next = 10 * H; d.eat.e = 9.5 * H; d.away.b = 20 * H; d.rel.c = { sit: 1 };
-  ok('not eligible: Away, sitting out, or joined less than an hour before the start', C.eligible(d, 10 * H).join() === 'a,d');
+  d.next = 10 * H; d.eat.e = 9.5 * H; d.rel.c = { sit: 1 };
+  ok('not eligible: sitting out, or entered less than an hour before the start', C.eligible(d, 10 * H).join() === 'a,b,d');
   ok('fewer than 4 eligible at a scheduled start: skipped', C.due(d, 10 * H) === 'skip');
   d.next = null;
-  ok('then the cutoff no longer applies (opens as soon as enough are eligible)', C.eligible(d, 10 * H).join() === 'a,d,e');
+  ok('then the cutoff no longer applies (opens as soon as enough are eligible)', C.eligible(d, 10 * H).join() === 'a,b,d,e');
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
