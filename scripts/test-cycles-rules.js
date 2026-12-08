@@ -79,7 +79,7 @@ const edit = async (fn) => { const d = await store.get('cycles'); fn(d); await s
   // ben used his free no-show 10 days ago; dov has missed every game of the last cycle
   const t = Date.now(), ev = (n) => ({ [n]: [t - 10 * H] });   // one press of Play = showed up
   await edit((d) => {
-    d.rel[B.name] = { owed: 3, played: 2, ns: [t - 10 * D], st: 0, sit: 0, miss: 0 };
+    d.rel[B.name] = { owed: 3, played: 2, ns: [t - 1 * D], st: 0, sit: 0, miss: 0 };
     d.rel[Dv.name] = { owed: 3, played: 0, ns: [], st: 0, sit: 0, miss: 1 };
     const f = (a, b) => d.cur.fx.find((x) => (x.a === a.name && x.b === b.name) || (x.a === b.name && x.b === a.name));
     f(A, Dv).ready = ev(A.name);                                    // only ana was ready: dov is a no-show, ana's game is completed
@@ -95,7 +95,7 @@ const edit = async (fn) => { const d = await store.get('cycles'); fn(d); await s
   ok('both showed up but never played: nobody blamed', F(A, C).why === 'sched' && !F(A, C).ns.length);
   ok('neither showed up: both are no-shows', F(B, C).ns.length === 2);
   const rel = (await store.get('cycles')).rel;
-  ok("ana: her own no-show (the abort) is her free one in 30 days, no strike", rel[A.name].st === 0 && rel[A.name].ns.length === 1 && rel[A.name].played === 1 && rel[A.name].owed === 2, rel[A.name]);
+  ok("ana: her own no-show (the abort) is her warning, no strike", rel[A.name].st === 0 && rel[A.name].ns.length === 1 && rel[A.name].played === 1 && rel[A.name].owed === 2, rel[A.name]);
   ok('ben: grace already used, so two no-shows = two strikes = sits out the next 2 cycles', rel[B.name].sit === 3 && rel[B.name].st === 0, rel[B.name]);
   ok('cat: showed up for the voided game (nobody blamed); her one no-show is free', rel[C.name].st === 0 && rel[C.name].owed === 1, rel[C.name]);
   ok('dov missed every game again, but nobody is ever set Away: he stays in', !((await store.get('cycles')).away || {})[Dv.name] && rel[Dv.name].st === 1);

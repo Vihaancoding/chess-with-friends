@@ -137,6 +137,8 @@ console.log('missed games: a warning, then rating drops that grow, reset by a cl
   ok('a cycle with every game played resets the growth (back to −5)', C.record30(d, 'x', t).nextDrop === 5 && !o.pens.length);
   for (let i = 0; i < 12; i++) { d.rel.x.esc = i; }
   ok('one missed game never costs more than −50', C.record30(d, 'x', t).nextDrop === 50);
+  const far = C.empty(); far.rel.y = { owed: 3, played: 2, ns: [t - 73 * H], st: 0, sit: 0, esc: 0 };
+  ok('no missed game in the last 1.5 cycles (72 h): the next one is a warning again', C.record30(far, 'y', t).nextDrop === 0 && C.record30(far, 'y', t - 2 * H).nextDrop === 5);
   d.set.penalty = false;
   ok('with penalties off the next missed game costs nothing', C.record30(d, 'x', t).nextDrop === 0);
 }
