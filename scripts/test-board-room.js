@@ -36,7 +36,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await api('lounge_board', { id: room.id, op: 'mode', mode: 'setup' }, A);
 
   const br = await chromium.launch();
-  const open = async (who, url) => { const c = await br.newContext({ viewport: { width: 1280, height: 900 } }); const p = await c.newPage(); p.on('console', (m) => { if (process.env.DBG && m.type() === 'error') console.log('CONSOLE', m.text()); }); p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort()); await c.addInitScript((x) => localStorage.setItem('chess:user', JSON.stringify(x)), who); await p.goto(`http://localhost:${PORT}${url}`); return p; };
+  const open = async (who, url) => { const c = await br.newContext({ viewport: { width: 1280, height: 900 } }); const p = await c.newPage(); p.on('console', (m) => { if (process.env.DBG && m.type() === 'error') console.log('CONSOLE', m.text()); }); p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort()); await c.addInitScript((x) => (localStorage.setItem('chess:rooms', '1'), localStorage.setItem('chess:user', JSON.stringify(x))), who); await p.goto(`http://localhost:${PORT}${url}`); return p; };
   const pa = await open(A, '/?lounge=' + room.id), pb = await open(B, '/?lounge=' + room.id);
   await pa.waitForSelector('[data-lg="sbopen"]'); await pa.click('[data-lg="sbopen"]'); await pa.waitForSelector('.sbboard');
   await pb.waitForSelector('[data-lg="sbopen"]'); await pb.click('[data-lg="sbopen"]'); await pb.waitForSelector('.sbboard');

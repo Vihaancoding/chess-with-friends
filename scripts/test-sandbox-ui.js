@@ -13,7 +13,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage();
   p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); });
   await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
-  await ctx.addInitScript((x) => localStorage.setItem('chess:user', JSON.stringify(x)), { name: r.name, token: r.token });
+  await ctx.addInitScript((x) => (localStorage.setItem('chess:rooms', '1'), localStorage.setItem('chess:user', JSON.stringify(x))), { name: r.name, token: r.token });
   await p.goto(`http://localhost:${PORT}/?lounge=${room.id}`); await p.waitForSelector('[data-lg="sbopen"]'); await p.click('[data-lg="sbopen"]'); await p.waitForSelector('.sbboard');
   const click = p.click.bind(p); p.click = async (sel) => { await click(sel); await sleep(150); };   // the room board is saved on the server, so give each action a moment
   const sq = (s) => `.sbsq[data-sq="${'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8}"]`;

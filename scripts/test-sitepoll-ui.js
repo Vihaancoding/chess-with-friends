@@ -4,6 +4,7 @@ const { chromium } = require('playwright');
 process.env.PORT = String(4880 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k';
 const PORT = process.env.PORT, origLog = console.log; console.log = () => {};
 require('../server.js'); console.log = origLog;
+const app = require('../lib/app');
 let failed = 0, passed = 0;
 const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { failed++; console.log('  ✗', n, '\n      got:', JSON.stringify(g)); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -15,6 +16,10 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage();
   p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, A);
+  await p.goto(`http://localhost:${PORT}/`); await sleep(1500);
+  ok('no poll set: no card on the main page', await p.evaluate(() => $('#sitePoll').classList.contains('hidden')));
+  ok('...and nothing to vote on', (await api('poll_vote', { id: 'rooms-2026-12', opt: 0 }, A)).status === 404);
+  app.setSitePoll('rooms');                                               // the Rooms poll as it ran
   await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#sitePoll:not(.hidden) [data-spv]', { timeout: 8000 }).catch(() => {});
   const t = await p.textContent('#sitePoll');
   ok('the poll is on the main page: Rooms is going away, with the three answers', /Rooms is going away/.test(t) && /please keep it/.test(t) && /remove it/.test(t) && /never used it/.test(t), t);
