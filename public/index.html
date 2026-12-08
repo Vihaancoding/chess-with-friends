@@ -626,6 +626,18 @@
   .annote { font-size: .72rem; margin-top: 6px; }
   #moves .mv[data-sym]::after { content: attr(data-sym); margin-left: 5px; font-size: .72rem; font-weight: 900; color: var(--symc); }
   /* board & piece skins */
+  .hhide { display: none !important; } #fpcard, #dmgcard { order: 10; }   /* right after the board preview, as before */
+  .homebar { display: flex; justify-content: flex-end; margin: -6px 0 10px; }
+  .homebar button { display: inline-flex; align-items: center; gap: 6px; } .homebar svg { width: 15px; height: 15px; }
+  #homeBottom { display: flex; flex-direction: column; }
+  #homeModal { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 30; padding: 16px; }
+  #homeModal .box { background: var(--panel); border-radius: 14px; width: min(100%, 520px); max-height: 92vh; overflow-y: auto; padding: 20px 22px; box-shadow: 0 30px 70px -20px #000; }
+  #homeModal .hmrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--panel2); margin-top: 6px; }
+  #homeModal .hmrow label { flex: 1; display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+  #homeModal .hmrow input { width: 18px; height: 18px; min-height: 0; flex: none; margin: 0; padding: 0; accent-color: var(--green); }
+  #homeModal .hmrow.off label { color: var(--muted); }
+  #homeModal .hmrow button { padding: 2px 9px; }
+  #homeModal .hmfoot { display: flex; justify-content: space-between; margin-top: 18px; }
   #skinModal { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 30; padding: 16px; }
   #skinModal .box { background: var(--panel); border-radius: 14px; width: min(100%, 760px); max-height: 92vh; overflow-y: auto; padding: 20px 22px; box-shadow: 0 30px 70px -20px #000; }
   .skhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
@@ -1538,6 +1550,7 @@
   <div id="banners"></div>
   <div id="resultBanners"></div>
   <div id="cloneBanners"></div>
+  <div class="homebar"><button class="small" id="homeEdit" title="Choose which cards the main page shows, and their order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Customize</button></div>
   <div class="lobby-grid">
     <div class="leftcol">
       <div id="previewwrap"><div id="preview"></div></div>
@@ -1641,6 +1654,7 @@
     <div class="panel hidden" id="roomcard"><h2 class="ph"><span>Rooms</span><button class="small" id="rmAll">See all</button></h2><div id="roomlist"><div class="muted">Private rooms for you and your friends: chat and play each other.</div></div></div>
     </div>
   </div>
+  <div id="homeBottom">
   <div id="lbcard" class="panel">
     <div class="head"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg> Leaderboard</h2>
       <div class="lbtabs" id="lbtabs"><button data-cat="bullet">Bullet</button><button data-cat="blitz" class="on">Blitz</button><button data-cat="rapid">Rapid</button><button data-cat="classical">Classical</button></div></div>
@@ -1658,6 +1672,7 @@
       <div class="lbtabs" id="strkTabs"></div></div>
     <table id="strkBody"><thead><tr><th>#</th><th>Player</th><th class="r">Streak</th><th class="r">Best</th><th class="r">Win rate</th><th class="r">Wins</th><th class="r">Games</th></tr></thead><tbody id="strkLb"><tr><td colspan="7" class="muted" style="padding:16px 10px">Loading…</td></tr></tbody></table>
     <div id="strkNote"></div>
+  </div>
   </div>
 </div>
 
@@ -1999,6 +2014,12 @@
   <div class="muted" id="dmgShareMsg" style="margin-top:10px;font-weight:600;font-size:.85rem" role="status"></div>
 </div></div>
 
+<div id="homeModal" class="hidden" role="dialog" aria-modal="true" aria-label="Customize the main page"><div class="box">
+  <div class="skhead"><h2 class="ptitle">Customize your home screen</h2><button class="primary" id="homeDone">Done</button></div>
+  <div class="muted" style="font-weight:600;margin-bottom:6px">Show or hide cards and change their order. Saved on this device.</div>
+  <div id="homeLists"></div>
+  <div class="hmfoot"><button class="small" id="homeReset">Reset to default</button></div>
+</div></div>
 <div id="skinModal" class="hidden"><div class="box">
   <div class="skhead"><h2 class="ptitle">Board, pieces &amp; sounds</h2><button class="primary" id="skinDone">Done</button></div>
   <div class="muted" style="font-weight:600;margin-bottom:14px">Changes apply instantly and are saved on this device.</div>
@@ -2932,13 +2953,13 @@ const expIn = (t) => { const ms = Math.max(0, t - Date.now()), h = Math.floor(ms
   return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(sec).padStart(2, '0')}s`; };
 function renderMyGames(list) {
   myGames = list;
-  $('#mygames').classList.toggle('hidden', !list.length);
-  setHTML($('#mygamelist'), list.map((g) => `<div class="liverow"><span class="lv"><span class="pc ${g.color}"></span> vs <b>${esc(g.opp)}</b> <i>(${g.elo})</i></span>
+  $('#mygames').classList.remove('hidden');
+  setHTML($('#mygamelist'), !list.length ? '<div class="muted empty">No unfinished games. If you leave a game before it ends, it waits here so you can rejoin.</div>' : list.map((g) => `<div class="liverow"><span class="lv"><span class="pc ${g.color}"></span> vs <b>${esc(g.opp)}</b> <i>(${g.elo})</i></span>
     <span class="muted lm">${g.mx ? `${esc(g.mx.t)} game ${g.mx.g} · ` : ''}${tcLabel(g.tc)} · move ${Math.floor(g.moves / 2) + 1}${g.myTurn && g.moves >= 2 ? ' · <b>your move</b>' : ''}${g.exp ? ` · expires in <span class="expin" data-exp="${g.exp}">${expIn(g.exp)}</span>` : ''}</span>
     <button class="primary small" data-rejoin="${esc(g.code)}">Rejoin</button></div>`).join(''));
 }
 setInterval(() => {                                                        // the expiry timers count down; an expired game leaves the card
-  if (!myGames.length || $('#mygames').classList.contains('hidden')) return;
+  if (!myGames.length) return;
   if (myGames.some((g) => g.exp && g.exp <= Date.now())) return renderMyGames(myGames.filter((g) => !g.exp || g.exp > Date.now()));
   document.querySelectorAll('#mygamelist .expin').forEach((el) => { el.textContent = expIn(+el.dataset.exp); });
 }, 1000);
@@ -2949,6 +2970,49 @@ $('#mygamelist').addEventListener('click', async (e) => {
   const r = await api('join', { code: b.dataset.rejoin });
   if (r.ok) enterGame(r.code, r.snap); else { b.disabled = false; $('#err').textContent = r.error; }
 });
+// ----- customize the home screen: show/hide and reorder the main page's cards (saved on this device) -----
+const HOME_CARDS = {
+  left: [['previewwrap', 'Board preview'], ['rvwatch', 'Rivalries to watch'], ['tourcard', 'Tournaments'], ['livecard', 'Live games'], ['onlinecard', 'Players'], ['chatcard', 'Lobby chat']],
+  right: [['mygames', 'Your games']],
+  bottom: [['lbcard', 'Leaderboard'], ['shcard', 'Streak hunt'], ['strkcard', 'Win streaks']],
+};
+const HOME_COLS = { left: 'Left column', right: 'Under Play Chess', bottom: 'Below' };
+let HOME = (() => { try { return JSON.parse(localStorage.getItem('chess:home')) || {}; } catch { return {}; } })();
+const homeOrder = (col) => { const ids = HOME_CARDS[col].map((x) => x[0]), saved = ((HOME.order || {})[col] || []).filter((id) => ids.includes(id));
+  return [...saved, ...ids.filter((id) => !saved.includes(id))]; };
+const homeName = (id) => Object.values(HOME_CARDS).flat().find((x) => x[0] === id)[1];
+function homeSave() { try { localStorage.setItem('chess:home', JSON.stringify(HOME)); } catch {} }
+function applyHome() {
+  const hide = HOME.hide || [];
+  for (const col of Object.keys(HOME_CARDS)) homeOrder(col).forEach((id, i) => { const el = $('#' + id); if (!el) return; el.style.order = 10 + i; el.classList.toggle('hhide', hide.includes(id)); });
+}
+function paintHome() {
+  const hide = HOME.hide || [];
+  $('#homeLists').innerHTML = Object.keys(HOME_CARDS).map((col) => { const ord = homeOrder(col);
+    return `<div class="label">${HOME_COLS[col]}</div>` + ord.map((id, i) => `<div class="hmrow ${hide.includes(id) ? 'off' : ''}">
+      <label><input type="checkbox" data-hshow="${id}" ${hide.includes(id) ? '' : 'checked'}> ${esc(homeName(id))}</label>
+      ${ord.length > 1 ? `<button class="small" data-hmove="${col}:${id}:-1" ${i ? '' : 'disabled'} aria-label="Move ${esc(homeName(id))} up">↑</button><button class="small" data-hmove="${col}:${id}:1" ${i < ord.length - 1 ? '' : 'disabled'} aria-label="Move ${esc(homeName(id))} down">↓</button>` : ''}</div>`).join(''); }).join('');
+}
+$('#homeLists').addEventListener('change', (e) => {
+  const id = e.target.dataset.hshow; if (!id) return;
+  const hide = new Set(HOME.hide || []); e.target.checked ? hide.delete(id) : hide.add(id);
+  HOME.hide = [...hide]; homeSave(); applyHome(); paintHome();
+});
+$('#homeLists').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-hmove]'); if (!b) return;
+  const [col, id, d] = b.dataset.hmove.split(':'), ord = homeOrder(col), i = ord.indexOf(id), j = i + +d;
+  if (j < 0 || j >= ord.length) return;
+  [ord[i], ord[j]] = [ord[j], ord[i]];
+  HOME.order = { ...(HOME.order || {}), [col]: ord }; homeSave(); applyHome(); paintHome();
+  const nb = $(`#homeLists button[data-hmove="${col}:${id}:${d}"]`); if (nb && !nb.disabled) nb.focus();
+});
+$('#homeEdit').onclick = () => { paintHome(); $('#homeModal').classList.remove('hidden'); };
+$('#homeDone').onclick = () => $('#homeModal').classList.add('hidden');
+$('#homeReset').onclick = () => { HOME = {}; homeSave(); applyHome(); paintHome(); };
+$('#homeModal').addEventListener('click', (e) => { if (e.target.id === 'homeModal') $('#homeModal').classList.add('hidden'); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#homeModal').classList.contains('hidden')) $('#homeModal').classList.add('hidden'); });
+applyHome();
+
 $('#livelist').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-watch]');
   if (!b || b.disabled) return;
