@@ -84,7 +84,7 @@ const until = async (fn, ms = 4000) => { const t = Date.now(); while (Date.now()
   // the deadline: start a game on one fixture (so it is in progress), then move the deadline into the past
   const lw = (await api('room', { code: r2.code }, o2)).players, lW = P.find((p) => p.name === lw.w.name), lB = P.find((p) => p.name === lw.b.name);
   await api('move', { code: r2.code, from: sq('d2'), to: sq('d4') }, lW); await api('move', { code: r2.code, from: sq('d7'), to: sq('d5') }, lB);
-  const d2 = await store.get('cycles'); d2.cur.endAt = Date.now() - 1000; d2.next = d2.cur.endAt; await store.set('cycles', d2);
+  const d2 = await store.get('cycles'); d2.cur.endAt = Date.now() - 1000; d2.next = d2.cur.endAt; for (const x of d2.cur.fx) if (!x.res && !x.room) x.ready = { [x.a]: [1, 1 + 3 * H], [x.b]: [1, 1 + 3 * H] }; for (const n of Object.keys(d2.eat || {})) d2.eat[n] = 0; await store.set('cycles', d2);
   const A4 = await api('admin_cycles', {}, ADM);
   ok('at the deadline cycle 1 closes and cycle 2 opens', A4.cur && A4.cur.n === 2, A4.cur);
   const old = (await store.get('cycles')).hist[0];

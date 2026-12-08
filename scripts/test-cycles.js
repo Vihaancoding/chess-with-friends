@@ -59,6 +59,7 @@ console.log('lifecycle');
   const v = C.view(d, f.w, t0 + H);
   ok('the player sees the win, their colour and opponent', v.cur.fx.find((x) => x.id === f.id).res === 'win' && v.cur.fx.length === 3 && v.cur.left === 47 * H, v.cur);
   const live = c.fx[1]; live.room = 'LIVE1';
+  for (const x of c.fx) if (!x.res && x !== live) x.ready = { [x.a]: [t0, t0 + 3 * H], [x.b]: [t0, t0 + 3 * H] };   // both ready, never together: nobody is blamed
   ok('at 48 h the cycle closes', C.due(d, t0 + 48 * H) === 'close');
   C.close(d, t0 + 48 * H, (x) => x.id === live.id);
   const closed = d.hist[0];
@@ -84,6 +85,30 @@ console.log('pause / resume');
   ok('resuming when not paused does nothing', !C.resume(d, 'boss', t0 + 31 * H));
   const e = C.empty(); e.entered = ['a', 'b', 'c', 'd']; C.pause(e, 'admin', 0);
   ok('while paused no new cycle opens', C.due(e, 1e12) === null);
+}
+console.log('provisional players, preferred hours, colours across cycles, eligibility');
+{
+  const far = [{ name: 'a', r: 1500 }, { name: 'b', r: 1880 }];
+  ok('settled players 380 apart are never paired', C.pair(far, new Set(), { games: 1 }).length === 0);
+  ok('a provisional player gets a wider band (±400)', C.pair([far[0], { ...far[1], prov: true }], new Set(), { games: 1 }).length === 1);
+  const h = [{ name: 'm', r: 1500, hours: [18, 22] }, { name: 'x', r: 1550, hours: [2, 6] }, { name: 'y', r: 1450, hours: [19, 23] }];
+  ok('equal rating gaps: the opponent with overlapping hours is preferred', C.pair(h, new Set(), { games: 1 }).some((f) => [f.a, f.b].sort().join() === 'm,y'));
+  ok('hours overlap wraps past midnight', C.overlap([22, 2], [0, 4]) === 2);
+  // two 2-White players from last cycle meet: the colours flip toward even
+  const prev = { p: 1, q: 1 }, fx = C.pair([{ name: 'p', r: 1500 }, { name: 'q', r: 1510 }], new Set(), { games: 1, prev });
+  ok('colours are balanced across cycles where possible', fx.length === 1 && prev[fx[0].w] === 1 && fx.length === 1);
+  const many = ents([1200, 1210, 1220, 1230, 1240, 1250]), p1 = C.pair(many), bal = {};
+  for (const f of p1) { const b = f.w === f.a ? f.b : f.a; bal[f.w] = (bal[f.w] || 0) + 1; bal[b] = (bal[b] || 0) - 1; }
+  const p2 = C.pair(many, new Set(), { prev: bal }), tot = { ...bal };
+  for (const f of p2) { const b = f.w === f.a ? f.b : f.a; tot[f.w] = (tot[f.w] || 0) + 1; tot[b] = (tot[b] || 0) - 1; }
+  ok('over two cycles nobody is more than one colour ahead', Object.values(tot).every((x) => Math.abs(x) <= 1), tot);
+  ok('and each cycle still gives 1 or 2 Whites', Object.keys(bal).every((n) => { const w = p2.filter((f) => f.w === n).length; return w >= 1 && w <= 2; }));
+  const d = C.empty(); for (const n of ['a', 'b', 'c', 'd', 'e']) C.enter(d, n, true, 0);
+  d.next = 10 * H; d.eat.e = 9.5 * H; d.away.b = 20 * H; d.rel.c = { sit: 1 };
+  ok('not eligible: Away, sitting out, or joined less than an hour before the start', C.eligible(d, 10 * H).join() === 'a,d');
+  ok('fewer than 4 eligible at a scheduled start: skipped', C.due(d, 10 * H) === 'skip');
+  d.next = null;
+  ok('then the cutoff no longer applies (opens as soon as enough are eligible)', C.eligible(d, 10 * H).join() === 'a,d,e');
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

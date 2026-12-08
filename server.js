@@ -35,3 +35,5 @@ http.createServer((req, res) => {
     for (const i of list || []) if (i.family === 'IPv4' && !i.internal) console.log(`  Friends on your Wi-Fi: http://${i.address}:${PORT}`);
   console.log('');
 });
+// competitive cycles: deadlines, reminders and new cycles on time even when nobody is browsing
+if (handler.cycleSweep && !process.env.NO_CYCLE_SWEEP) setInterval(() => handler.cycleSweep().catch(() => {}), 60e3).unref();
