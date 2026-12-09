@@ -1,0 +1,86 @@
+// Competitive cycle reminders: 24 h / 6 h / 1 h before the deadline, 10 minutes before and at an agreed time (server pings),
+// the home-page banner while you still owe games (Play, Later) and the pop-up on any page when the deadline gets close.
+// Run: node scripts/test-cycle-reminders.js (the browser part needs Playwright)
+process.env.PORT = String(4690 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k'; process.env.NO_CYCLE_SWEEP = '1';
+const RT = require('../lib/realtime');
+const pings = []; const realPublish = RT.publish; RT.publish = async (topic, ev, data) => { if (data && data.why === 'cycle') pings.push({ topic, data }); return realPublish(topic, ev, data); };
+const origLog = console.log; console.log = () => {}; require('../server.js'); console.log = origLog;
+const store = require('../lib/store'), Cyc = require('../lib/cycles'), app = require('../lib/app'), { chromium } = require('playwright');
+const PORT = process.env.PORT, H = 3600e3;
+let failed = 0, passed = 0;
+const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { failed++; console.log('  ✗', n, '\n      got:', JSON.stringify(g)); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const api = async (route, body, who) => { const r = await fetch(`http://localhost:${PORT}/api?r=${route}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-name': who.name, 'x-token': who.token } : {}) }, body: JSON.stringify(body || {}) }); return { status: r.status, ...(await r.json()) }; };
+
+(async () => {
+  console.log('the rules');
+  const fx = (prop) => ({ id: 'x', a: 'ann', b: 'bob', prop, ready: {}, aborts: {} });
+  const doc = (f, now) => ({ cur: { n: 1, openAt: now - H, endAt: now + 40 * H, fx: [f], rem: [] }, paused: null });
+  let f = fx({ by: 'ann', at: 1000 * 60e3, ok: true }), d = doc(f, 0);
+  ok('nothing 20 minutes before an agreed time', !Cyc.timeReminders(d, 1000 * 60e3 - 20 * 60e3).length);
+  ok('10 minutes before: "soon", once', Cyc.timeReminders(d, 1000 * 60e3 - 9 * 60e3)[0].kind === 'soon' && !Cyc.timeReminders(d, 1000 * 60e3 - 8 * 60e3).length);
+  ok('at the time: "now", once', Cyc.timeReminders(d, 1000 * 60e3 + 1000)[0].kind === 'now' && !Cyc.timeReminders(d, 1000 * 60e3 + 2000).length);
+  f = fx({ by: 'ann', at: 1000 * 60e3, ok: false }); d = doc(f, 0);
+  ok('a proposal not accepted yet: no reminder', !Cyc.timeReminders(d, 1000 * 60e3).length);
+  f = fx({ by: 'ann', at: 1000 * 60e3, ok: true }); f.res = 'win'; d = doc(f, 0);
+  ok('a game already decided: no reminder', !Cyc.timeReminders(d, 1000 * 60e3).length);
+  const dd = { cur: { n: 1, openAt: 0, endAt: 48 * H, fx: [], rem: [] } };
+  ok('deadline reminders at 24 h, 6 h and the last hour', Cyc.reminders(dd, 24.5 * H).join() === '24' && Cyc.reminders(dd, 42.5 * H).join() === '6' && Cyc.reminders(dd, 47.5 * H).join() === '1' && !Cyc.reminders(dd, 47.6 * H).length);
+
+  console.log('the server');
+  await sleep(300);
+  const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
+  const activate = async (who, r) => { const k = 'user:' + who.name.toLowerCase(), x = await store.get(k); await store.set(k, { ...x, ratings: { blitz: { r, rd: 60, vol: 0.06, n: 40, last: Date.now() } } }); const lb = (await store.get('lb')) || {}; lb[x.name] = { ratings: { bullet: { r, prov: false, n: 0 }, blitz: { r, prov: false, n: 40 }, rapid: { r, prov: false, n: 0 }, classical: { r, prov: false, n: 0 } }, w: 0, l: 0, d: 0 }; await store.set('lb', lb); };
+  const P = []; for (const n of ['ann', 'bob', 'cat', 'dov']) P.push(await su(n));
+  for (const [i, x] of P.entries()) await activate(x, 1500 + i * 20);
+  await api('admin_claim', { key: 'k' }, P[0]);
+  await app.cycleSweep();
+  const g = (await api('cycle_get', {}, P[0])).cur;
+  ok('a cycle is running with ann in it', g && g.inIt && g.fx.length === 3, g);
+  const f1 = g.fx[0], opp = P.find((x) => x.name === f1.opp);
+  await api('cycle_propose', { fx: f1.id, at: Date.now() + 30 * 60e3 }, P[0]);
+  await api('cycle_propose', { fx: f1.id, accept: true }, opp);
+  let c = await store.get('cycles'); c.cur.fx.find((x) => x.id === f1.id).prop.at = Date.now() + 5 * 60e3; await store.set('cycles', c);
+  pings.length = 0; await app.cycleSweep();
+  const soon = pings.filter((x) => /starts in 10 minutes/.test(x.data.text));
+  ok('10 minutes before the agreed time both players are pinged', soon.length === 2 && soon.some((x) => /vs ann/.test(x.data.text)) && soon.some((x) => new RegExp('vs ' + f1.opp).test(x.data.text)), pings.map((x) => x.data.text));
+  c = await store.get('cycles'); c.cur.fx.find((x) => x.id === f1.id).prop.at = Date.now() - 60e3; await store.set('cycles', c);
+  pings.length = 0; await app.cycleSweep();
+  ok('at the time: "Time for your cycle game", to both', pings.filter((x) => /Time for your cycle game/.test(x.data.text)).length === 2, pings.map((x) => x.data.text));
+  pings.length = 0; await app.cycleSweep();
+  ok('and only once', !pings.some((x) => /cycle game vs/.test(x.data.text)), pings.map((x) => x.data.text));
+  c = await store.get('cycles'); c.cur.openAt = Date.now() - 47 * H; c.cur.endAt = Date.now() + 50 * 60e3; c.cur.rem = [24, 6]; await store.set('cycles', c);
+  pings.length = 0; await app.cycleSweep();
+  ok('the last hour: everyone who still owes a game is told', pings.filter((x) => /last hour/.test(x.data.text)).length === 4, pings.map((x) => x.data.text));
+
+  console.log('the browser');
+  c = await store.get('cycles'); c.cur.endAt = Date.now() + 30 * H; c.cur.rem = []; await store.set('cycles', c);
+  const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage();
+  p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
+  await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, P[0]);
+  await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#cycRemind:not(.hidden)', { timeout: 8000 });
+  const bt = await p.textContent('#cycRemind');
+  ok('home banner: games to play, time left, Play vs the opponent, Later', /Competitive cycle: 3 games to play · (29|30)h \d+m left/.test(bt) && /Play vs /.test(bt) && /Later/.test(bt), bt);
+  await sleep(4500);
+  ok('30 h left: no pop-up yet', !(await p.evaluate(() => $('#chatToast').classList.contains('show') && /Competitive cycle/.test($('#chatToast').textContent))));
+  await p.click('#cycRemind [data-cyrlater]');
+  ok('Later hides the banner', await p.isHidden('#cycRemind'));
+  c = await store.get('cycles'); c.cur.endAt = Date.now() + 5 * H; await store.set('cycles', c);
+  await p.evaluate(() => enterAnalysis && enterAnalysis()); await sleep(800);
+  await p.evaluate(() => loadCycles(true)); await sleep(800);
+  const tt = await p.evaluate(() => ($('#chatToast').classList.contains('show') ? $('#chatToast').textContent : ''));
+  ok('under 6 h, on another page: a pop-up with a Play button', /Competitive cycle: 3 games to play · [45]h \d+m left/.test(tt) && /Play vs /.test(tt), tt);
+  await p.evaluate(() => hideChatToast()); await p.evaluate(() => loadCycles(true)); await sleep(600);
+  ok('the pop-up comes once per step', !(await p.evaluate(() => $('#chatToast').classList.contains('show'))));
+  await p.evaluate(() => enterLobby()); await sleep(800); await p.evaluate(() => loadCycles(true)); await sleep(600);
+  ok('the banner is back (a closer step), marked urgent', await p.isVisible('#cycRemind') && await p.evaluate(() => $('#cycRemind').classList.contains('urgent')));
+  const first = await p.textContent('#cycRemind [data-cyplay]');
+  await p.click('#cycRemind [data-cyplay]'); await sleep(1500);
+  ok('Play opens the cycle game', await p.evaluate(() => view === 'game'), await p.evaluate(() => view));
+  await p.evaluate(() => enterLobby()); await sleep(800); await p.evaluate(() => loadCycles(true)); await sleep(600);
+  const second = await p.textContent('#cycRemind [data-cyplay]');
+  ok('after showing up for one game, the banner moves on to the next', second !== first && /^Play vs /.test(second), [first, second]);
+  if (process.env.SHOT) await (await p.$('#cycRemind')).screenshot({ path: process.env.SHOT + '-banner.png' });
+  await br.close();
+  console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

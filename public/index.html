@@ -915,6 +915,9 @@
   #puzzles { max-width: 1180px; margin: 0 auto; padding: 28px 22px 56px; } #puzzles.hidden { display: none; }
   .gapnote { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: #ffffff0d; font-size: .88rem; line-height: 1.45; } .gapnote.on { background: #f0b50f1f; box-shadow: inset 3px 0 0 #f0b50f; }
   /* competitive cycle card: the dark board-room card of the proposal (big countdown, one slot column per game) */
+  .cyrem { display: flex; align-items: center; gap: 12px; background: var(--panel); border-left: 4px solid var(--gold); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+  .cyrem.urgent { border-left-color: #fa412d; } .cyrem .cyremt { flex: 1; min-width: 0; } .cyrem .cyremt b { display: block; } .cyrem .cyremt span { color: var(--muted); font-size: .86rem; }
+  .cyrem button { width: auto; flex: none; } .cyrem .cyremx { background: none; color: var(--muted); padding: 4px 8px; }
   .cyhead { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
   .cywho { font-weight: 800; font-size: 1.2rem; letter-spacing: -.01em; } .cywho span { display: block; font-weight: 400; font-size: .8rem; color: var(--muted, #9a978f); letter-spacing: 0; margin-top: 2px; }
   .cyte { text-align: right; } .cyte b { font-weight: 800; font-size: 2.1rem; line-height: 1; letter-spacing: -.03em; white-space: nowrap; font-variant-numeric: tabular-nums; } .cyte small { display: block; font-size: .78rem; color: var(--muted, #9a978f); margin-top: 4px; }
@@ -1643,6 +1646,7 @@
     <div id="claimErr" role="alert"></div>
   </form>
   <div id="tourBanners"></div>
+  <div id="cycRemind" class="cyrem hidden" role="status"></div>
   <div id="banners"></div>
   <div id="resultBanners"></div>
   <div id="cloneBanners"></div>
@@ -3070,8 +3074,55 @@ async function loadCycles(force) {
   if (!force && Date.now() - cycAt < 20000) return;
   cycAt = Date.now();
   const r = await api('cycle_get');
-  if (r.ok) { CYC = r; paintCycles(); }
+  if (r.ok) { CYC = r; paintCycles(); cycRemind(); }
 }
+// ----- cycle reminders: a banner on the home page while you still have games to play, and a pop-up on any page when the
+// deadline gets close (under 24 h, 6 h, 1 h: once each per cycle, remembered in this browser) -----
+const CYR_BUCKETS = [1, 6, 24];
+const cycOwed = () => { const c = CYC && CYC.cur; return c && c.inIt && !CYC.paused ? c.fx.filter((f) => !f.res) : []; };
+const cycBucket = (left) => CYR_BUCKETS.find((h) => left <= h * 3600e3) || 0;
+const cycRemSeen = () => { try { return JSON.parse(localStorage.getItem('chess:cycrem')) || {}; } catch { return {}; } };
+const cycRemSave = (o) => { try { localStorage.setItem('chess:cycrem', JSON.stringify(o)); } catch {} };
+function cycRemindText(owed, left) {
+  const next = owed.find((f) => f.oppReady && !f.iReady) || owed.find((f) => !f.iReady) || owed[0];
+  const waiting = owed.filter((f) => f.oppReady && !f.iReady).map((f) => f.opp);
+  const title = `Competitive cycle: ${owed.length} game${owed.length > 1 ? 's' : ''} to play · ${cycLeft(left)} left`;
+  const sub = waiting.length ? `${waiting.join(' and ')} ${waiting.length > 1 ? 'have' : 'has'} already shown up. Press Play to show up too.`
+    : left <= 3600e3 ? 'Press Play now: a game nobody shows up for counts as a no-show.' : 'Press Play to show up, or propose a time on the cycle card.';
+  return { next, title, sub };
+}
+function cycRemind() {
+  const owed = cycOwed(), bar = $('#cycRemind'), c = CYC && CYC.cur;
+  if (!owed.length || !c) { if (bar) bar.classList.add('hidden'); return; }
+  const left = c.left, b = cycBucket(left), seen = cycRemSeen(), key = c.n + ':' + (b || 'x');
+  const { next, title, sub } = cycRemindText(owed, left);
+  // the home-page banner (Later hides it until the next step: 24 h, 6 h, 1 h left)
+  if (bar) {
+    const hide = seen.bar === key;
+    bar.classList.toggle('hidden', hide); bar.classList.toggle('urgent', left <= 6 * 3600e3);
+    if (!hide) setHTML(bar, `<span aria-hidden="true">⏰</span><div class="cyremt"><b>${esc(title)}</b><span>${esc(sub)}</span></div><button class="small primary" data-cyplay="${esc(next.id)}">${next.room ? 'Join' : 'Play'} vs ${esc(next.opp)}</button><button class="small cyremx" data-cyrlater title="Hide until the deadline is closer">Later</button>`);
+  }
+  // the pop-up, on any page: once per step, never in the middle of your own game
+  if (b && seen.pop !== key && !helpPlaying()) {
+    seen.pop = key; cycRemSave(seen);
+    sfx('turn');
+    showToast('⏰', `<span class="ct-n">${esc(title)}</span> <span class="ct-t">${esc(sub)}</span><div class="ct-acts"><button class="small primary" data-cyplay="${esc(next.id)}">${next.room ? 'Join' : 'Play'} vs ${esc(next.opp)}</button></div>`, '');
+    clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 30000);
+  }
+}
+async function cycPlay(id) {
+  hideChatToast();
+  const r = await api('cycle_play', { fx: id });
+  if (r.ok) enterGame(r.code); else showToast('⚠', `<span class="ct-t">${esc(r.error || 'Could not start the game.')}</span>`, '');
+  loadCycles(true);
+}
+document.addEventListener('click', (e) => {
+  const p = e.target.closest('#cycRemind [data-cyplay]'); if (p) return cycPlay(p.dataset.cyplay);
+  if (e.target.closest('#cycRemind [data-cyrlater]')) { const c = CYC && CYC.cur, s = cycRemSeen(); if (c) { s.bar = c.n + ':' + (cycBucket(c.left) || 'x'); cycRemSave(s); } $('#cycRemind').classList.add('hidden'); }
+});
+// checked on every page, not only the home page: every 5 minutes while signed in
+setInterval(() => { if (user && !document.hidden && !helpPlaying()) loadCycles(); }, 5 * 60e3);
+setTimeout(() => { if (user && !helpPlaying()) loadCycles(); }, 4000);                // and once soon after the page opens, on whatever page that is
 const cycHrs = (p) => { if (!p) return ''; const off = -new Date().getTimezoneOffset() / 60, f = (h) => String(((Math.round(h + off) % 24) + 24) % 24).padStart(2, '0') + ':00'; return `${f(p[0])}–${f(p[1])}`; };   // UTC hours → my local time
 const cycWhen = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const CYRES = { win: ['Won', 'cwin'], loss: ['Lost', 'closs'], draw: ['Draw', 'cdraw'], noshow: ['No-show', 'closs'], fwin: ['Completed (no-show)', 'cwin'], sched: ['Not scheduled', 'cnone'], unplayed: ['Not played', 'cnone'] };
@@ -4952,6 +5003,8 @@ function turnAlert(opp, awayCode) {
 }
 function hideChatToast() { clearTimeout(chatToastTimer); $('#chatToast').classList.remove('show'); }
 $('#chatToast').onclick = (e) => {
+  const cyp = e && e.target.closest('button[data-cyplay]');
+  if (cyp) return cycPlay(cyp.dataset.cyplay);
   const sdy = e && e.target.closest('button[data-sdyes], button[data-sdno]');
   if (sdy) return sdAnswer(sdy.dataset.sdyes || sdy.dataset.sdno, !!sdy.dataset.sdyes);
   const ts = e && e.target.closest('button[data-tst]');
