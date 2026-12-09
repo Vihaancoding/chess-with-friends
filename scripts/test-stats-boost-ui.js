@@ -58,6 +58,10 @@ const LINES = ['d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8', 'e2e4 c7c5 g
   const ann = b.rows.find((r) => r.name === 'ann'), bob = b.rows.find((r) => r.name === 'bob');
   ok('games come and go in batches: fewer server calls than games, none one by one', calls.stats_job === 0 && calls.stats_submit === 0 && calls.stats_sync > 0 && calls.stats_sync < 8, calls);
   ok('each game counted exactly once for each player', ann && ann.games === 8 && bob && bob.games === 8, b.rows);
+  { // a backlog of unsent results: engines start no new game and no games are asked for until it's sent
+    const bl = await p.evaluate(() => { const keep = MC.outbox; MC.outbox = Array.from({ length: 11 }, (_, i) => ({ id: 'x' + i, res: [] })); const r = { back: mcBacklog(), need: mcNeedGames() }; MC.outbox = keep; return r; });
+    ok('more than 10 results waiting: engines pause and no new games are fetched', bl.back === true && bl.need === false, bl);
+  }
   await p.evaluate(() => paintAdBoost()); await sleep(800);
   ok('the panel shows the progress and a Stop button', /Counting faster/.test(await p.textContent('#adBoost')) && /Stop/.test(await p.textContent('#adBoostBtn')), await p.textContent('#adBoost'));
   if (process.env.SHOT) await (await p.$('#adAna')).screenshot({ path: process.env.SHOT + '-boost.png' });

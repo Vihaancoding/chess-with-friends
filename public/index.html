@@ -8739,7 +8739,10 @@ const mcSleep = async (ms) => { for (const t = Date.now() + ms; MC.boost && Date
 // go up and new games come back in the same call, so the engines never wait on the server between games.
 MC.q = []; MC.outbox = []; MC.own = {};
 const mcHave = () => [...MC.q.map((j) => j.id), ...MC.lanes.filter((x) => x.run).map((x) => x.run.id), ...MC.outbox.map((x) => x.id)];
-const mcNeedGames = () => MC.q.length < mcLaneCount() * 2 && Date.now() > (MC.dryUntil || 0);
+// more than MC_BACKLOG results not yet sent: engines start no new game and the tab asks for none until they're sent,
+// so sending and fetching don't pile up on each other
+const MC_BACKLOG = 10, mcBacklog = () => MC.outbox.length > MC_BACKLOG;
+const mcNeedGames = () => !mcBacklog() && MC.q.length < mcLaneCount() * 2 && Date.now() > (MC.dryUntil || 0);
 async function mcSyncOnce(final) {
   // small batches: the server has 10 s per call, and finishing a game takes it many reads and writes
   // the tab holds about 4 games per engine and tops up below 2 per engine, so the engines never wait on the server
@@ -8782,6 +8785,7 @@ async function mcLane(k) {
     while (MC.boost && user) {
       // slot.st: what this engine is doing, for the detailed progress on the admin page
       if (off()) { slot.st = 'paused'; await mcSleep(2000); continue; }
+      if (mcBacklog()) { if (slot.st !== 'backlog') { slot.st = 'backlog'; slot.since = Date.now(); } await mcSleep(500); continue; }
       const job = MC.q.shift();
       if (!job) { if (slot.st !== 'waiting') { slot.st = 'waiting'; slot.since = Date.now(); } await mcSleep(300); continue; }
       slot.run = { id: job.id, at: 0, of: job.need.length, verify: !!job.verify, plies: job.hist.length }; if (!job.verify) { MC.jobs++; MC.need += job.need.length; }
@@ -8832,7 +8836,7 @@ async function paintAdBoost(fresh) {
   // time left from positions per minute (games finish in bursts, so a count of finished games guesses badly at first)
   const posRate = mins > 1 ? (MC.pos - (MC.boostPos || 0)) / mins : 0, perGame = MC.jobs ? MC.need / MC.jobs : 0, eta = posRate && perGame && left !== '?' ? Math.ceil((left * perGame) / posRate) : 0;
   const etaTxt = eta ? ` · about ${eta < 90 ? eta + ' min' : (eta / 60).toFixed(1) + ' h'} to go` : left ? ' · working out the time left' : '';
-  const ST = { waiting: 'waiting for a game', count: 'counting', verify: 'double-checking a brilliant move', engfail: 'engine stopped, retrying', paused: 'paused while you play' };
+  const ST = { backlog: 'paused: sending results first', waiting: 'waiting for a game', count: 'counting', verify: 'double-checking a brilliant move', engfail: 'engine stopped, retrying', paused: 'paused while you play' };
   const secs = (ms) => (ms < 60e3 ? Math.round(ms / 1000) + ' s' : Math.floor(ms / 60e3) + ' min ' + Math.round((ms % 60e3) / 1000) + ' s');
   const pos = MC.pos - (MC.boostPos || 0), errs = MC.lanes.reduce((a, x) => a + (x.errs || 0), 0);
   const lanes = [...MC.lanes].sort((x, y) => x.k - y.k).map((x) => {
