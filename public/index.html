@@ -829,6 +829,7 @@
   .mmwrap { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; } .mmsub { max-width: 520px; color: var(--muted); margin: 0; line-height: 1.5; }
   .mmtcs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(480px, 100%); margin-top: 8px; }
   .mmtcs button { display: flex; flex-direction: column; gap: 2px; padding: 14px 8px; border: 1px solid var(--line); background: var(--panel); transition: border-color .18s cubic-bezier(.16,1,.3,1), background .18s cubic-bezier(.16,1,.3,1); } .mmtcs button b { font-size: 1.15rem; } .mmtcs button span { font-size: .78rem; color: var(--muted); font-weight: 600; }
+  .mmtcs .mmwait { font-style: normal; font-size: .72rem; font-weight: 800; color: var(--green); }
   .mmtcs button.on { border-color: var(--green); background: #3b4a2b; } #mmGo { width: min(480px, 100%); }
   .mmrules { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; max-width: 480px; text-align: left; font-size: .88rem; color: var(--muted); } .mmrules b { color: var(--text); }
   .mmerr { color: var(--bad); font-weight: 600; }
@@ -2396,7 +2397,7 @@ function sseEnsure() {
     for (const t of SSE.topics.values()) t.onState && t.onState(false);
     if (es.readyState === 2) setTimeout(sseEnsure, 1000);               // closed for good: reopen
   };
-  for (const ev of ['m', 's', 'c', 'cd', 'r', 'ping', 'chat', 'chatdel', 'tbl', 'mem', 'sbreak', 'tune', 'kingfall', 'king', 'showdown', 'record']) es.addEventListener(ev, (e) => {
+  for (const ev of ['m', 's', 'c', 'cd', 'r', 'ping', 'chat', 'chatdel', 'tbl', 'mem', 'sbreak', 'tune', 'kingfall', 'king', 'showdown', 'record', 'mmwait']) es.addEventListener(ev, (e) => {
     let d; try { d = JSON.parse(e.data); } catch { return; }
     for (const t of SSE.topics.values()) if (t.handlers[ev]) t.handlers[ev](d);
   });
@@ -2454,7 +2455,7 @@ function ensureSessionSubs() {
   if (rtSession || !user || !user.topic) return;
   rtSession = true;
   rtSubscribe(user.topic, { ping: onUserPing }, (ok) => { rtLobbyLive = ok; paintRtDot(); if (ok && view === 'lobby') pollLobby(false); });
-  rtSubscribe('lobby', { chat: onRtChat, chatdel: onRtChatDel, sbreak: onStreakBreak, tune: (e) => onTune(e), kingfall: onKingFall, king: onKing, showdown: onShowdown, record: onRecord }, (ok) => { if (ok) loadKing(); });
+  rtSubscribe('lobby', { chat: onRtChat, chatdel: onRtChatDel, sbreak: onStreakBreak, tune: (e) => onTune(e), kingfall: onKingFall, king: onKing, showdown: onShowdown, record: onRecord, mmwait: onMmWait }, (ok) => { if (ok) loadKing(); });
   loadKing();
 }
 function onUserPing(d) {
@@ -4283,7 +4284,7 @@ function gameSkeleton() {
 function stopGame() {
   camLeave();
   const live = gameCode && !isBot() && !isArchive() && view === 'game' && snap && snap.code === gameCode && snap.status && !snap.status.over && (snap.you === 'w' || snap.you === 'b');
-  vcLeave(); resetAnalysis(); leaveArchive(); hideChatToast();
+  vcLeave(); resetAnalysis(); leaveArchive(); hideChatToast(); $('#over').classList.add('hidden');   // leaving the game: its result panel goes too
   pollGen++; clearTimeout(gameTimer); clearInterval(clockTimer); gameTimer = null; clockTimer = null; botLeave();
   rtRoomLive = false;
   if (live && rtRoomOff) watchAway(gameCode, (snap.players[snap.you === 'w' ? 'b' : 'w'] || {}).name || 'Your opponent'); else roomUnsubscribe();
@@ -5110,6 +5111,8 @@ function turnAlert(opp, awayCode) {
 }
 function hideChatToast() { clearTimeout(chatToastTimer); $('#chatToast').classList.remove('show'); }
 $('#chatToast').onclick = (e) => {
+  const aj = e && e.target.closest('button[data-anonjoin]');
+  if (aj) { hideChatToast(); anonJs().then(() => Anon.joinTc(aj.dataset.anonjoin)); return; }
   const cyp = e && e.target.closest('button[data-cyplay]');
   if (cyp) return cycPlay(cyp.dataset.cyplay);
   const sdy = e && e.target.closest('button[data-sdyes], button[data-sdno]');
@@ -5723,6 +5726,15 @@ $('#navRecords').onclick = () => enterRecords();
 let anonP = null;
 const anonJs = () => anonP || (anonP = loadScript('/matchmaking.js').catch((e) => { anonP = null; throw e; }));
 async function enterAnon() { await anonJs(); Anon.enter(); }
+// someone is waiting for an anonymous game (the server never says who): a toast with Join, unless you're playing or searching
+function onMmWait(d) {
+  if (!user || !d || !d.tc) return;
+  if (window.Anon) { Anon.wait(d); if (Anon.st && Anon.st.state === 'searching') return; }
+  if (view === 'game' && snap && !snap.status.over && (snap.you === 'w' || snap.you === 'b')) return;
+  const k = `${d.tc.base}+${d.tc.inc}`;
+  showToast('♞', `Someone is waiting for an <span class="ct-t">anonymous ${esc(tcLabel(d.tc))}</span> game`, `<button class="small primary" type="button" data-anonjoin="${esc(k)}">Join</button>`);
+  clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 12000);
+}
 $('#anonBtn').onclick = () => enterAnon();
 // a record falls: a big moment everywhere, except over a game (yours or one you watch), where it is a toast
 async function onRecord(e) {
