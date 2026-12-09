@@ -4006,7 +4006,7 @@ function paintAdAnalysis(a) {
   const bar = (done, total) => { const pct = total ? Math.round((100 * done) / total) : 100; return `<div class="stprogbar"><i style="width:${pct}%"></i></div><b>${pct}%</b>`; };
   const s = a.stats, b = a.reels.backfill, K = { brilliant: ['brilliant move', 'brilliant moves'], mate: ['forced mate', 'forced mates'], comeback: ['comeback', 'comebacks'], tactic: ['tactic', 'tactics'], upset: ['upset', 'upsets'], streak: ['streak breaker', 'streak breakers'], scramble: ['time scramble', 'time scrambles'] };
   const row = (title, done, total, lines, noBar) => `<div class="adana"><div class="adanh"><b>${title}</b><span class="muted">${noBar ? '' : `${done} of ${total}`}</span></div>${noBar ? '' : `<div class="adanb">${bar(done, total)}</div>`}${lines.filter(Boolean).map((x) => `<div class="muted adanl">${x}</div>`).join('')}</div>`;
-  setTimeout(paintAdBoost, 0);
+  MC.pend = a.stats.pending; setTimeout(paintAdBoost, 0);
   setHTML($('#adAna'), `<h2 class="ph">Game analysis <span class="muted" style="font-size:.85rem;font-weight:600">${a.browsers} browser${a.browsers === 1 ? '' : 's'} working now${a.server ? ' · the server also counts move stats' : ''}</span></h2>
     <div id="adBoost"></div>
     ${row('Finished games (Stockfish evaluations)', Math.max(0, s.total - s.pending), s.total, [
@@ -8752,10 +8752,11 @@ function mcBoost(on) {
   if (on) { MC.boostAt = Date.now(); MC.boostDone = MC.done; for (let k = 0; k < mcLaneCount(); k++) setTimeout(() => mcLane(k), k * 700); }
   paintAdBoost();
 }
-async function paintAdBoost() {
+async function paintAdBoost(fresh) {
+  // drawn at once from the count already known (admin_analysis); a boost then refreshes it, and a slow or failed refresh keeps the button
+  if (!fresh && MC.boost && $('#adBoost')) { paintAdBoost(true); try { const b = await api('stats_board'); if (b.ok) MC.pend = b.pending; } catch {} }
   const el = $('#adBoost'); if (!el) return;
-  const b = await api('stats_board'); if (!$('#adBoost')) return;
-  const left = b.ok ? b.pending : '?', n = MC.done - (MC.boostDone || 0), mins = (Date.now() - (MC.boostAt || Date.now())) / 60000, rate = mins > 0.5 ? n / mins : 0;
+  const left = MC.pend == null ? '?' : MC.pend, n = MC.done - (MC.boostDone || 0), mins = (Date.now() - (MC.boostAt || Date.now())) / 60000, rate = mins > 0.5 ? n / mins : 0;
   setHTML(el, MC.boost
     ? `<div class="adcyrow"><span><b>Counting faster: ${MC.lanes.length} engines in this tab.</b> ${n} game${n === 1 ? '' : 's'} counted · ${left} left${rate ? ` · about ${Math.ceil(left / rate)} min to go` : ''}. Keep this tab open and in front.</span><button class="small" id="adBoostBtn">Stop</button></div>`
     : `<div class="adcyrow"><span><b>${left} game${left === 1 ? '' : 's'} waiting to be counted.</b> Count them faster here: this tab runs ${mcLaneCount()} Stockfish engines at once while it stays open.</span><button class="small primary" id="adBoostBtn" ${left ? '' : 'disabled'}>Count faster</button></div>`);
