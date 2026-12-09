@@ -2010,7 +2010,7 @@
   <div class="statrow" id="adstats"></div>
   <div class="panel" id="adCyc"><h2 class="ph">Competitive cycles</h2><div class="muted">Loading…</div></div>
   <div class="panel" id="adPoll"><h2 class="ph">Site poll</h2><div class="muted">Loading…</div></div>
-  <div class="panel"><div id="adBoost"></div><div id="adBoostAcc"></div></div>
+  <div class="panel"><div id="adBoost"></div><div id="adBoostCfg"></div><div id="adBoostAcc"></div></div>
   <div class="panel" id="adAna"><h2 class="ph">Game analysis</h2><div class="muted">Loading…</div></div>
   <div class="panel">
     <h2 class="ph">Servers <button class="small" id="adNewSrv">New server</button></h2>
@@ -4076,9 +4076,9 @@ async function loadAdmin() {
   loadDmgTargets(); loadFpPhrases(); loadFpExempt(); loadFairInv(); loadAccess();
   if (view !== 'admin') return;
   const [r, sv] = await Promise.all([api('admin_overview'), api('admin_servers')]);
-  paintAdBoost();                                                     // the Count faster button has its own panel: it never waits on the analysis panel
+  paintAdBoost(); paintAdBoostCfg();                                  // the Count faster button has its own panel: it never waits on the analysis panel
   api('admin_analysis').then((a) => {
-    if (a.ok) { MC.pend = a.stats.pending; MC.helpers = a.boost || []; paintAdBoost(); paintAdBoostAcc(); if (view === 'admin') paintAdAnalysis(a); }
+    if (a.ok) { MC.pend = a.stats.pending; MC.helpers = a.boost || []; paintAdBoost(); paintAdBoostCfg(); paintAdBoostAcc(); if (view === 'admin') paintAdAnalysis(a); }
     else api('stats_board').then((b) => { if (b.ok) { MC.pend = b.pending; paintAdBoost(); } }).catch(() => {});
   }).catch(() => {});
   api('admin_cycles').then((c) => { if (c.ok && view === 'admin') paintAdCycles(c); });
@@ -8736,10 +8736,10 @@ MC.lanes = []; MC.boost = false; MC.pos = 0; MC.jobs = 0; MC.need = 0;
 const mcSleep = async (ms) => { for (const t = Date.now() + ms; MC.boost && Date.now() < t;) await new Promise((x) => setTimeout(x, 250)); };   // ends early on Stop
 async function mcLane(k) {
   // keep: a stopped search still sends the positions it finished; a hidden tab keeps counting (only playing a game pauses it)
-  const slot = { eng: null, run: null, keep: true, tab: MC.tab + '-' + k }, off = () => !MC.boost || helpPlaying();
+  const slot = { k, eng: null, run: null, keep: true, tab: MC.tab + '-' + k }, off = () => !MC.boost || helpPlaying() || k >= mcLaneCount();   // fewer engines picked: this one ends
   MC.lanes.push(slot);
   try {
-    while (MC.boost && user) {
+    while (MC.boost && user && k < mcLaneCount()) {
       // slot.st: what this engine is doing, for the detailed progress on the admin page
       if (off()) { slot.st = 'paused'; await mcSleep(2000); continue; }
       slot.st = 'asking'; slot.since = Date.now(); const t0 = Date.now();
@@ -8755,7 +8755,21 @@ async function mcLane(k) {
     }
   } finally { if (slot.eng) slot.eng.terminate(); MC.lanes = MC.lanes.filter((x) => x !== slot); }
 }
-const mcLaneCount = () => Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+// engines in a boost: the admin's pick (1-16, kept in this browser), else one per CPU core but one. Each engine uses one core, so more than the cores adds nothing.
+const mcCores = () => navigator.hardwareConcurrency || 4, MC_MAX = 16;
+const mcLaneCount = () => { let n = 0; try { n = +localStorage.getItem('chess:engines') || 0; } catch {} return n >= 1 ? Math.min(MC_MAX, n) : Math.max(2, Math.min(MC_MAX, mcCores() - 1)); };
+function mcSetLanes(n) {
+  try { localStorage.setItem('chess:engines', String(n)); } catch {}
+  if (MC.boost) for (let k = 0; k < mcLaneCount(); k++) if (!MC.lanes.some((x) => x.k === k)) setTimeout(() => mcLane(k), (k % 4) * 300);   // more: start the missing ones now
+  paintAdBoost(true); paintAdBoostCfg();
+}
+function paintAdBoostCfg() {
+  const el = $('#adBoostCfg'); if (!el) return;
+  const n = mcLaneCount(), c = mcCores();
+  setHTML(el, `<div class="adcyrow"><span>Engines in this tab <span class="muted">· this computer has ${c} cores; more engines than cores won't go faster</span></span>
+    <select id="adBoostN">${Array.from({ length: MC_MAX }, (_, i) => i + 1).map((i) => `<option value="${i}" ${i === n ? 'selected' : ''}>${i}${i === c ? ' (one per core)' : ''}</option>`).join('')}</select></div>`);
+  $('#adBoostN').onchange = (e) => mcSetLanes(+e.target.value);
+}
 // an admin picked this account to help: its browser runs the same engines on its own (paused while it plays a game)
 function mcHelper(on) {
   MC.helper = on;
@@ -8797,9 +8811,9 @@ async function paintAdBoost(fresh) {
   const ST = { asking: 'asking the server for a game', nogame: 'no free game right now', askfail: 'server did not answer', count: 'counting', verify: 'double-checking a brilliant move', send: 'sending results', engfail: 'engine stopped, retrying', paused: 'paused while you play' };
   const secs = (ms) => (ms < 60e3 ? Math.round(ms / 1000) + ' s' : Math.floor(ms / 60e3) + ' min ' + Math.round((ms % 60e3) / 1000) + ' s');
   const pos = MC.pos - (MC.boostPos || 0), errs = MC.lanes.reduce((a, x) => a + (x.errs || 0), 0);
-  const lanes = MC.lanes.map((x, i) => {
+  const lanes = [...MC.lanes].sort((x, y) => x.k - y.k).map((x) => {
     const r = x.run, pct = r && r.of ? Math.round((100 * r.at) / r.of) : 0, busy = x.st === 'count' || x.st === 'verify';
-    return `<tr><td>Engine ${i + 1}</td><td>${ST[x.st] || 'starting'}${x.since ? ` <span class="muted">· ${secs(Date.now() - x.since)}</span>` : ''}</td>
+    return `<tr><td>Engine ${x.k + 1}</td><td>${ST[x.st] || 'starting'}${x.since ? ` <span class="muted">· ${secs(Date.now() - x.since)}</span>` : ''}</td>
       <td>${busy && r ? `game ${esc(String(r.id).slice(0, 8))} · ${Math.ceil(r.plies / 2)} moves · ${r.at}/${r.of} positions <div class="stprogbar"><i style="width:${pct}%"></i></div>` : ''}</td>
       <td class="muted">${x.games || 0} done${x.ask != null ? ` · server ${secs(x.ask)}` : ''}${x.errs ? ` · ${x.errs} errors` : ''}</td></tr>`;
   }).join('');

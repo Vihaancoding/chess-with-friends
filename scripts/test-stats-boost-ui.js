@@ -40,6 +40,11 @@ const LINES = ['d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8', 'e2e4 c7c5 g
   const lanes = await p.waitForFunction(() => MC.lanes.length >= 2 && MC.lanes.filter((x) => x.run).length >= 2, null, { timeout: 20000 }).then(() => p.evaluate(() => ({ n: MC.lanes.length, games: MC.lanes.map((x) => x.run && x.run.id) })), () => null);
   ok('several engines run at once, each on a different game', lanes && lanes.n >= 2 && new Set(lanes.games.filter(Boolean)).size === lanes.games.filter(Boolean).length, lanes);
   if (process.env.SHOT) { await sleep(1200); await (await p.$('#adBoost')).screenshot({ path: process.env.SHOT + '-lanes.png' }); }
+  // more engines while it runs, then fewer
+  await p.selectOption('#adBoostN', '5'); await p.waitForFunction(() => MC.lanes.length === 5, null, { timeout: 8000 }).catch(() => {});
+  ok('picking 5 engines starts more while it runs', await p.evaluate(() => MC.lanes.length) === 5, await p.evaluate(() => MC.lanes.length));
+  await p.selectOption('#adBoostN', '2'); await p.waitForFunction(() => MC.lanes.length === 2, null, { timeout: 15000 }).catch(() => {});
+  ok('picking 2 stops the extra ones', await p.evaluate(() => MC.lanes.length) === 2 && await p.evaluate(() => localStorage.getItem('chess:engines')) === '2', await p.evaluate(() => MC.lanes.length));
   let b = null; for (let k = 0; k < 240; k++) { await sleep(500); b = await api('stats_board', {}, A); if (b.pending === 0) break; }
   ok('every game gets counted', b && b.pending === 0, b && b.pending);
   console.log(`      (${Math.round((Date.now() - t0) / 1000)} s with ${lanes && lanes.n} engines)`);
