@@ -56,3 +56,7 @@ In a live game the two players get CAMERA and CHAT tabs beside the board. The ca
   - **Starting records:** the first records are seeded quietly from current peak ratings and best streaks.
 
   Tests: `node scripts/test-records.js`, `node scripts/test-records-ui.js`.
+
+## Anonymous matchmaking
+
+The **Anonymous** page (`public/matchmaking.js`, URL `/?anon`) puts you in a queue for one time control (1+0, 3+0, 3+2, 5+0, 10+0, 15+10) and pairs you with a stranger near your rating. `lib/matchmaking.js` is pure: one queue entry per player, entries with no heartbeat for 20 s or older than 15 min are dropped, the longest-waiting player is paired first with the closest rating inside both players' windows (±100, widening by 50 every 10 s up to ±400; provisional players +100), never with themselves and not with the same opponent again within 10 minutes. The queue lives in one store document changed by compare-and-swap (`mm_join`, `mm_poll`, `mm_cancel`), so two servers can't pair the same player twice; the room code is reserved before the room is made and `mm_poll` re-creates a missing room. Games are rated as usual. While the game is live the server masks the room for both players: `White`/`Black` only, no names, ratings, avatars, chat, camera, spectators, rematch or "playing" status in the online list; at the end the snapshot is unmasked and the game screen shows who you played and their rating, and the review starts by itself. Tests: `scripts/test-matchmaking.js`, `scripts/test-matchmaking-ui.js`.
