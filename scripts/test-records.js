@@ -79,6 +79,30 @@ const SCHOLAR = ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'], FOOL =
   ok('a second browser confirms it, and the lower reading counts (3 blunders, not 4)', !!bl && bl.data.name === 'ann' && bl.data.val === 3 && bl.data.fx === 'blunder', pushed.slice(n2).map((p) => p.data));
   ok('once confirmed it is never offered again', (await handler.recordsFromStats(sg, rep, evA, ['helper3'], await store.get('rcheck:' + sg.id))).length === 0, null);
 
+  console.log('the win-streak record');
+  { // a held record extended by its own holder keeps the earlier holder as 'previous' (not 'ann, 3 wins, stood for 1 minute')
+    const t = Date.UTC(2026, 11, 9, 12); let e = Rec.fresh(t);
+    Rec.offer(e, { cat: 'streak', name: 'bob', val: 3, game: 's1', at: t }, t);
+    Rec.offer(e, { cat: 'streak', name: 'ann', val: 4, game: 's2', at: t + 86400e3 }, t);
+    Rec.offer(e, { cat: 'streak', name: 'ann', val: 5, game: 's3', at: t + 86400e3 + 60e3 }, t);
+    ok('extending your own streak keeps the previous holder and how long theirs stood', e.all.streak.val === 5 && e.all.streak.prev.name === 'bob' && e.all.streak.prev.held === 86400e3, e.all.streak.prev);
+    // a record saved the old way (holder as their own previous) is shown with the last different holder
+    e.all.streak.prev = { name: 'ann', val: 4, at: t + 86400e3, held: 60e3 };
+    const v = Rec.view(e, t).all.find((x) => x.cat === 'streak').rec;
+    ok('old records with the holder as their own previous show the real previous holder', v.prev && v.prev.name === 'bob' && v.prev.held === 86400e3, v.prev);
+  }
+  { // the record is checked against everyone's rebuilt streak: private-room wins don't count, and a wrong value is corrected
+    const t0 = Date.now() - 3600e3, row = (k, res, priv) => ({ id: 'z' + k, at: t0 + k * 60e3, result: res, moves: 30, ...(priv ? { priv: 1 } : {}) });
+    await store.set('games:ann', [row(1, 'win'), row(2, 'win'), row(3, 'win', 1), row(4, 'win', 1), row(5, 'win'), row(6, 'win'), row(7, 'loss')]);
+    await store.set('games:bob', [row(1, 'win'), row(2, 'win'), row(3, 'win')]);
+    await store.set('games:cat', [row(1, 'loss')]);
+    const rr = await store.get('records'); rr.all.streak = { name: 'cat', val: 9, at: t0, game: null, prev: null }; await store.set('records', rr);
+    await store.del('recstrkfix'); for (const n of ['ann', 'bob', 'cat']) await store.del('strk:' + n);
+    const rg = await call('records_get', {}, A), st = rg.all.find((x) => x.cat === 'streak').rec, ss = rg.sea.find((x) => x.cat === 'streak').rec;
+    ok('the win-streak record is corrected from the players\' games, private-room wins left out (ann: 4, not 6 or 9)', st && st.name === 'ann' && st.val === 4, st);
+    ok('the season record too', ss && ss.name === 'ann' && ss.val === 4, ss);
+  }
+
   console.log('seasons');
   const raw = await store.get('records'); raw.season.end = Date.now() - 1000; await store.set('records', raw);
   const s2 = await call('records_get', {}, A);
