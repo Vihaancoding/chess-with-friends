@@ -2227,6 +2227,7 @@
 <script src="match.js"></script>
 <script src="tournament.js"></script>
 <script src="sfengine.js"></script>
+<script src="msrules.js"></script>
 <script src="excite.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
@@ -5762,7 +5763,7 @@ const gameKey = () => `${gameCode}:${(snap.hist || []).length}:${snap.startedAt 
 function resetAnalysis() {
   if (AN.worker) AN.worker.terminate();
   clearTimeout(AN.retarget);
-  Object.assign(AN, { worker: null, key: null, res: [], cls: [], n: 0, done: false, states: null, hist: null, queue: [], got: 0 });
+  Object.assign(AN, { worker: null, key: null, res: [], cls: [], n: 0, done: false, states: null, hist: null, queue: [], got: 0, exact: false, off: null, offBusy: false });
   anArrow = null;
   $('#anpanel').classList.add('hidden');
   document.querySelectorAll('#moves .mv[data-sym]').forEach((c) => { c.removeAttribute('data-sym'); c.style.removeProperty('--symc'); });
@@ -5794,7 +5795,10 @@ function anRun(from) {
   try { AN.worker = anaWorker(); } catch { setText($('#anStatus'), 'Not supported in this browser'); return; }
   AN.worker.onmessage = onAnalysis;
   AN.worker.onerror = () => setText($('#anStatus'), 'The review stopped unexpectedly.');
-  AN.worker.postMessage({ type: 'analyze', id: AN.id, states: AN.states, hist: AN.hist, ms: AN.n > 80 ? 120 : 180, order });
+  // Stockfish: a fixed depth on a fresh hash, exactly like the move stats, so the review's brilliant moves are the ones that count
+  AN.exact = useStockfish() && !!window.MSRules;
+  AN.worker.postMessage(AN.exact ? { type: 'analyze', id: AN.id, states: AN.states, hist: AN.hist, order, depth: MSRules.DEPTH, fresh: true, ms: 2500 }
+    : { type: 'analyze', id: AN.id, states: AN.states, hist: AN.hist, ms: AN.n > 80 ? 120 : 180, order });
 }
 // the position on screen still needs the engine: analyze it next (unless it is already up next)
 function anFocus() {
@@ -5809,7 +5813,7 @@ function anFocus() {
 function onAnalysis(e) {
   const d = e.data;
   if (d.id !== AN.id) return;
-  if (d.done) { AN.done = AN.res.filter(Boolean).length === AN.n + 1; return paintAnalysis(); }
+  if (d.done) { AN.done = AN.res.filter(Boolean).length === AN.n + 1; if (AN.done) anOfficial(); return paintAnalysis(); }
   AN.got++;
   AN.res[d.i] = d;
   if (d.i < AN.n) AN.cls[d.i] = classify(d.i);
@@ -5827,13 +5831,41 @@ function isSacrifice(st, m) {
   const takers = Chess.legalMoves(after).filter((x) => x.to === m.to).map((x) => V[after.board[x.from][1]]);
   return takers.length > 0 && Math.min(...takers) < V[piece] && V[piece] - got >= 2;
 }
-function classify(i) { return classifyMove(AN.res[i], AN.states[i], AN.hist[i]); }
-function classifyMove(r, st, h) {
+function classify(i) { const c = classifyMove(AN.res[i], AN.states[i], AN.hist[i]); return AN.off ? (AN.off[i] ? 'brilliant' : c === 'brilliant' ? classifyMove(AN.res[i], AN.states[i], AN.hist[i], true) : c) : c; }
+// The brilliant moves the Hall of Fame and the move stats count (public/msrules.js): every position at a fixed depth on a fresh
+// hash, the worst mistakes searched again deeper, then the shared rule. Once it is in, the review shows exactly those brilliant
+// moves (its other badges stay its own). Needs Stockfish; with the built-in engine the review keeps its own.
+async function anOfficial() {
+  if (!window.MSRules || !window.StockfishWorker || !(window.Stockfish && Stockfish.available) || AN.off || AN.offBusy) return;
+  const key = AN.key, n = AN.n, states = AN.states, hist = AN.hist;
+  AN.offBusy = true;
+  try {
+    const ev = MSRules.evFixed(states), ref = [];
+    if (AN.exact) for (let i = 0; i <= n; i++) if (ev[i] == null && AN.res[i] && !AN.res[i].terminal) ev[i] = (i % 2 ? -1 : 1) * AN.res[i].bestScore;
+    const search = (order, depth) => new Promise((resolve, reject) => {
+      const w = new StockfishWorker(), id = 'off' + Math.random().toString(36).slice(2), got = {};
+      w.onmessage = (e) => { const d = e.data; if (d.id !== id) return; if (d.done) { w.terminate(); resolve(got); } else got[d.i] = d.bestScore; if (AN.key !== key) { w.terminate(); reject(new Error('gone')); } };
+      w.onerror = (e) => { w.terminate(); reject(new Error(e.message || 'engine error')); };
+      w.postMessage({ type: 'analyze', id, states, hist, order, depth, fresh: true, ms: depth >= MSRules.VERIFY_DEPTH ? 4000 : 2500 });
+    });
+    const fill = (got) => { for (const [i, sc] of Object.entries(got)) ev[+i] = (+i % 2 ? -1 : 1) * sc; };
+    const need = []; for (let i = 0; i <= n; i++) if (ev[i] == null) need.push(i);
+    if (need.length) fill(await search(need, MSRules.DEPTH));
+    const rep = { n, states, plies: hist.map((h, k) => ({ color: states[k].turn, from: h.from, to: h.to, promo: h.promo || null })) };
+    for (let r = 0; r < MSRules.VERIFY_MAX; r++) { const nx = MSRules.verifyNext(rep, ev, ref); if (!nx) break; if (nx.length) fill(await search(nx, MSRules.VERIFY_DEPTH)); ref.push(...nx); }
+    if (AN.key !== key) return;
+    AN.off = {}; for (const x of MSRules.moveStats(rep, ev).list) if (x.kind === 'brilliant') AN.off[x.i - 1] = true;
+    for (let i = 0; i < n; i++) if (AN.res[i]) AN.cls[i] = classify(i);
+    paintAnalysis(); paintAnnotations();
+  } catch (e) { if (e.message !== 'gone') console.warn('review brilliant check:', e && e.message); }
+  finally { if (AN.key === key) AN.offBusy = false; }
+}
+function classifyMove(r, st, h, noSac) {
   if (r.legal <= 1) return 'forced';
   if (r.played == null) return 'good';
   const wb = WP(r.bestScore), wp = WP(r.played), loss = Math.max(0, wb - wp);
   const m = Chess.legalMoves(st).find((x) => x.from === h.from && x.to === h.to && (x.promo || undefined) === (h.promo || undefined));
-  const sac = m && isSacrifice(st, m) && wp >= 0.5;
+  const sac = !noSac && m && isSacrifice(st, m) && wp >= 0.5;
   if (loss <= 0.02 && sac) return 'brilliant';
   if (loss < 0.005) return r.second != null && wb - WP(r.second) >= 0.2 && wb < 0.97 ? 'great' : 'best';
   if (loss <= 0.02) return 'excellent';
@@ -8668,7 +8700,7 @@ function mcSearch(job, tok) {
       out.push({ i: d.i, s: d.bestScore }); if (MC.run) MC.run.at = out.length;
     };
     eng.onerror = (e) => end(new Error(e.message || 'engine error'));
-    eng.postMessage({ type: 'analyze', id, states, hist, order: job.need, depth: job.depth, ms: job.depth >= 16 ? 4000 : 2500 });
+    eng.postMessage({ type: 'analyze', id, states, hist, order: job.need, depth: job.depth, fresh: true, ms: job.depth >= 16 ? 4000 : 2500 });
   });
 }
 async function mcCount() {

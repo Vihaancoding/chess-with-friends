@@ -60,6 +60,9 @@
       const out = this.lines.filter(Boolean); this.lines = null;
       return out;
     }
+    // forget everything searched before (the hash): with a fixed depth, the same position then gets the same score on every
+    // device and in any order (the game review and the move stats rely on this)
+    async fresh() { await this.ready; this.w.postMessage('ucinewgame'); await this.until('isready', 'readyok'); }
     stop() { if (this.wait && this.wait.word === 'bestmove') this.w.postMessage('stop'); }
   }
   // Engines are kept and reused: callers end a StockfishWorker whenever a search is no longer wanted (the evaluation
@@ -92,17 +95,18 @@
       const start = fen(states[0]), moves = hist.map(uciOf);
       for (const i of order) {
         if (this.dead) return;
-        this.send({ id, i, n: hist.length, ...(await this.position(states[i], { fen: start, moves: moves.slice(0, i) }, hist[i], ms, !!d.scores, d.depth)) });
+        this.send({ id, i, n: hist.length, ...(await this.position(states[i], { fen: start, moves: moves.slice(0, i) }, hist[i], ms, !!d.scores, d.depth, !!d.fresh)) });
       }
       this.send({ id, done: true });
     }
     // one position, answered like bot.js: best move and score, the second best, the played move's score, every
     // move's score when asked (the coach)
-    async position(st, pos, h, ms, all, depth) {
+    async position(st, pos, h, ms, all, depth, fresh) {
       const legal = root.Chess.legalMoves(st);
       if (!legal.length) return { best: null, bestScore: root.Chess.inCheck(st, st.turn) ? -MATE : 0, second: null, played: null, legal: 0, depth: 0, terminal: true };
       const byUci = new Map(legal.map((m) => [uciOf(m), m]));
       const plain = (m) => (m.promo ? { from: m.from, to: m.to, promo: m.promo } : { from: m.from, to: m.to });
+      if (fresh) await this.eng.fresh();
       const lines = await this.eng.search(pos, ms, all ? legal.length : Math.min(2, legal.length), null, depth);
       if (this.dead || !lines.length) return { best: null, bestScore: 0, second: null, played: null, legal: legal.length, depth: 0, terminal: false };
       let played = null;
