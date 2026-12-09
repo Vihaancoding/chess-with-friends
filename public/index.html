@@ -1008,7 +1008,7 @@
   .cylink { background: none; border: 0; width: auto; padding: 0; min-height: 0; color: var(--muted, #9a978f); text-decoration: underline; cursor: pointer; box-shadow: none; font-size: .8rem; }
   .cyrec b { color: inherit; } .cywarn { color: #f0b50f; } .cywarn b { color: #f0b50f; }
   .cyidle { font-size: .9rem; color: var(--muted, #9a978f); line-height: 1.5; }
-  .adcyh { font-size: .95rem; margin: 14px 0 6px; } .adcyrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #ffffff10; font-size: .88rem; } .adcyrow button, .adcyrow select { width: auto; } .adcyrow label { margin-left: 12px; display: inline-flex; align-items: center; gap: 6px; } .adcyrow input[type=checkbox] { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; }
+  .adcyh { font-size: .95rem; margin: 14px 0 6px; } .adcyrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #ffffff10; font-size: .88rem; } .adcyrow button, .adcyrow select { width: auto; } .adboostt { width: 100%; border-collapse: collapse; font-size: .85rem; } .adboostt td { font-weight: 400; padding: 5px 8px 5px 0; border-bottom: 1px solid #ffffff10; vertical-align: top; } .adboostt td:nth-child(3) { width: 34%; } .adboostt td:first-child { font-weight: 600; } .adboostt .stprogbar { margin-top: 4px; } .adcyrow label { margin-left: 12px; display: inline-flex; align-items: center; gap: 6px; } .adcyrow input[type=checkbox] { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; }
   #study { max-width: 1240px; margin: 0 auto; padding: 24px 22px 48px; } #study.hidden { display: none; }
   .stwrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 520px); gap: 24px; align-items: start; }
   .stchat { display: flex; flex-direction: column; min-height: calc(100vh - 120px); } .sthead h1 { margin: 0 0 4px; } .sthead { margin-bottom: 12px; }
@@ -8739,13 +8739,18 @@ async function mcLane(k) {
   MC.lanes.push(slot);
   try {
     while (MC.boost && user) {
-      if (off()) { await mcSleep(2000); continue; }
-      const r = await api('stats_job', { tab: slot.tab });
-      if (!r.ok || !r.job) { slot.run = null; await mcSleep(10000); continue; }
-      slot.run = { id: r.job.id, at: 0, of: r.job.need.length }; if (!r.job.verify) { MC.jobs++; MC.need += r.job.need.length; }
-      let res; try { res = await mcSearch(r.job, 0, slot, off); } catch { await mcSleep(1000); continue; }
+      // slot.st: what this engine is doing, for the detailed progress on the admin page
+      if (off()) { slot.st = 'paused'; await mcSleep(2000); continue; }
+      slot.st = 'asking'; slot.since = Date.now(); const t0 = Date.now();
+      const r = await api('stats_job', { tab: slot.tab }); slot.ask = Date.now() - t0;
+      if (!r.ok || !r.job) { slot.run = null; slot.st = r.ok ? 'nogame' : 'askfail'; if (!r.ok) slot.errs = (slot.errs || 0) + 1; await mcSleep(10000); continue; }
+      slot.run = { id: r.job.id, at: 0, of: r.job.need.length, verify: !!r.job.verify, plies: r.job.hist.length }; if (!r.job.verify) { MC.jobs++; MC.need += r.job.need.length; }
+      slot.st = r.job.verify ? 'verify' : 'count'; slot.since = Date.now();
+      let res; try { res = await mcSearch(r.job, 0, slot, off); } catch { slot.errs = (slot.errs || 0) + 1; slot.st = 'engfail'; await mcSleep(1000); continue; }
+      slot.st = 'send'; slot.since = Date.now();
       const sb = await api('stats_submit', { id: r.job.id, res, tab: slot.tab });
-      if (sb.ok && sb.done) MC.done++;
+      if (!sb.ok) slot.errs = (slot.errs || 0) + 1;
+      if (sb.ok && sb.done) { MC.done++; slot.games = (slot.games || 0) + 1; }
     }
   } finally { if (slot.eng) slot.eng.terminate(); MC.lanes = MC.lanes.filter((x) => x !== slot); }
 }
@@ -8764,12 +8769,24 @@ async function paintAdBoost(fresh) {
   // time left from positions per minute (games finish in bursts, so a count of finished games guesses badly at first)
   const posRate = mins > 1 ? (MC.pos - (MC.boostPos || 0)) / mins : 0, perGame = MC.jobs ? MC.need / MC.jobs : 0, eta = posRate && perGame && left !== '?' ? Math.ceil((left * perGame) / posRate) : 0;
   const etaTxt = eta ? ` · about ${eta < 90 ? eta + ' min' : (eta / 60).toFixed(1) + ' h'} to go` : left ? ' · working out the time left' : '';
+  const ST = { asking: 'asking the server for a game', nogame: 'no free game right now', askfail: 'server did not answer', count: 'counting', verify: 'double-checking a brilliant move', send: 'sending results', engfail: 'engine stopped, retrying', paused: 'paused while you play' };
+  const secs = (ms) => (ms < 60e3 ? Math.round(ms / 1000) + ' s' : Math.floor(ms / 60e3) + ' min ' + Math.round((ms % 60e3) / 1000) + ' s');
+  const pos = MC.pos - (MC.boostPos || 0), errs = MC.lanes.reduce((a, x) => a + (x.errs || 0), 0);
+  const lanes = MC.lanes.map((x, i) => {
+    const r = x.run, pct = r && r.of ? Math.round((100 * r.at) / r.of) : 0, busy = x.st === 'count' || x.st === 'verify';
+    return `<tr><td>Engine ${i + 1}</td><td>${ST[x.st] || 'starting'}${x.since ? ` <span class="muted">· ${secs(Date.now() - x.since)}</span>` : ''}</td>
+      <td>${busy && r ? `game ${esc(String(r.id).slice(0, 8))} · ${Math.ceil(r.plies / 2)} moves · ${r.at}/${r.of} positions <div class="stprogbar"><i style="width:${pct}%"></i></div>` : ''}</td>
+      <td class="muted">${x.games || 0} done${x.ask != null ? ` · server ${secs(x.ask)}` : ''}${x.errs ? ` · ${x.errs} errors` : ''}</td></tr>`;
+  }).join('');
   setHTML(el, MC.boost
-    ? `<div class="adcyrow"><span><b>Counting faster: ${MC.lanes.length} engines in this tab.</b> ${n} game${n === 1 ? '' : 's'} counted · ${left} left${etaTxt}. Keep this tab open (it can be in the background).</span><button class="small" id="adBoostBtn">Stop</button></div>`
+    ? `<div class="adcyrow"><span><b>Counting faster: ${MC.lanes.length} engines in this tab.</b> ${n} game${n === 1 ? '' : 's'} counted · ${left} left${etaTxt}. Keep this tab open (it can be in the background).</span><button class="small" id="adBoostBtn">Stop</button></div>
+      <div class="muted" style="font-size:.85rem;margin:6px 0">Running ${secs(Date.now() - MC.boostAt)} · ${pos} positions analysed${posRate ? ` (${Math.round(posRate)} a minute)` : ''}${perGame ? ` · about ${Math.round(perGame)} positions a game` : ''}${errs ? ` · ${errs} errors` : ''}</div>
+      <table class="adboostt">${lanes}</table>`
     : `<div class="adcyrow"><span><b>${left === '?' ? 'Games' : left + ' game' + (left === 1 ? '' : 's')} waiting to be counted.</b> Count them faster here: this tab runs ${mcLaneCount()} Stockfish engines at once while it stays open.</span><button class="small primary" id="adBoostBtn" ${left ? '' : 'disabled'}>Count faster</button></div>`);
-  $('#adBoostBtn').onclick = () => mcBoost(!MC.boost);
+  el.onclick = (e) => { if (e.target.id === 'adBoostBtn') mcBoost(!MC.boost); };   // on the panel: the button is redrawn every second
 }
-setInterval(() => { if (MC.boost && view === 'admin') paintAdBoost(); }, 10000);
+setInterval(() => { if (MC.boost && view === 'admin') paintAdBoost(true); }, 1000);          // engine rows every second
+setInterval(() => { if (MC.boost && view === 'admin') paintAdBoost(); }, 15000);          // games left from the server
 async function mcCount() {
   if (MC.boost || MC.busy || !user || !window.StockfishWorker || !(window.Stockfish && Stockfish.available) || document.hidden || helpPlaying() || HELP.busy) return;
   MC.busy = true;
