@@ -53,6 +53,21 @@ const idx = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
     await p.mouse.click(...(await at('g1'))); await p.mouse.click(...(await at('f3')));
     ok('a left click clears drawings; the move is played', await piece('f3') && await p.evaluate((B) => document.querySelector(`${B} .bkarrows`).innerHTML === '', B));
   }
+  console.log('Puzzles');
+  await p.click('#navPuzzles'); await p.waitForSelector('#pzStart', { timeout: 10000 });
+  await p.click('#pzStart'); await p.waitForSelector('#pzBoard .bkgrid .sq', { timeout: 10000 });
+  await p.waitForFunction(() => Puzzles.P && !Puzzles.P.busy, null, { timeout: 15000 });
+  ok('the puzzle board is the game board, with labelled squares', await p.evaluate(() => document.querySelectorAll('#pzBoard .sq').length === 64 && document.querySelector('#pzBoard .coord') && document.querySelector('#pzBoard .sq').getAttribute('role') === 'gridcell'));
+  await p.evaluate(() => scrollTo(0, 0));
+  const pq = async (i) => { const b = await p.locator(`#pzBoard .sq[data-sq="${i}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  { const [a, b] = await pq(27), [c, d] = await pq(36); await p.mouse.move(a, b); await p.mouse.down({ button: 'right' }); await p.mouse.move(c, d, { steps: 4 }); await p.mouse.up({ button: 'right' }); }
+  ok('right-drag draws an arrow on the puzzle', await p.evaluate(() => /<polygon/.test(document.querySelector('#pzBoard .bkarrows').innerHTML)));
+  const mv = await p.evaluate(() => { const st = Puzzles.P.st, ms = Chess.legalMoves(st).filter((m) => !m.promo); return ms[0] && [ms[0].from, ms[0].to]; });
+  { const [a, b] = await pq(mv[0]), [c, d] = await pq(mv[1]); await p.mouse.move(a, b); await p.mouse.down(); await p.mouse.move(a, b - 15, { steps: 3 }); await p.mouse.move(c, d, { steps: 6 });
+    ok('a puzzle piece can be dragged with the ghost', await p.evaluate(() => !!document.querySelector('body > .dragghost')));
+    await p.mouse.up(); }
+  await p.waitForFunction(() => Puzzles.P.status !== 'ready' && !Puzzles.P.busy, null, { timeout: 10000 }).catch(() => {});
+  ok('dropping it plays the move into the puzzle', await p.evaluate(() => Puzzles.P.status !== 'ready'), await p.evaluate(() => [Puzzles.P.status, Puzzles.P.wrongs, document.querySelector('#pzPrompt').innerText]));
   console.log(`\n${passed} passed, ${failed} failed`);
   await br.close(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

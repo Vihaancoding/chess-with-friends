@@ -11,7 +11,8 @@
 
   // opts: state() → current Chess state; last() → {from,to} or null; flip() → bool; movable(piece) → bool (default: side to move);
   // onMove(moves) → called with the legal moves from→to (several when it is a promotion); extra() → [{from,to,color,op}] arrows
-  // the board draws itself (an engine's best move); paint() → hook after each paint.
+  // the board draws itself (an engine's best move); paint() → hook after each paint; marks(sq) → extra classes for a square
+  // (a hint, a wrong move); label(sq, piece) → an aria-label for the square (the board is then a grid of cells).
   function mount(root, opts) {
     root.innerHTML = '';
     root.classList.add('bk');
@@ -49,7 +50,9 @@
         if (p && movable(p)) f += ' mine';
         if (sq === dragFrom) f += ' dragging';
         if (dragFrom >= 0 && sq === K.drag.over) f += ' dragover';
+        if (opts.marks) { const x = opts.marks(sq); if (x) f += ' ' + x; }
         if (el._f !== f) { el.className = el._base + f; el._f = f; }
+        if (opts.label) { const l = opts.label(sq, p); if (el._l !== l) { el.setAttribute('aria-label', l); el.setAttribute('role', 'gridcell'); el._l = l; } }
       }
       overlay();
       if (opts.paint) opts.paint();
@@ -169,6 +172,13 @@
       // a new position (navigation, a move): drop the pick and the hand-drawn arrows, like the game board does between moves
       reset() { K.sel = null; K.arrows = []; K.marks = []; paint(); },
       clearSel() { K.sel = null; },
+      // the piece that just moved glides in from where it was
+      slide(from, to) {
+        const a = K.els[from], b = K.els[to], pc = b && b.querySelector('img.piece, .glyph'); if (!a || !pc || calm.matches) return;
+        const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+        pc.style.transition = 'none'; pc.style.transform = `translate(${ra.left - rb.left}px, ${ra.top - rb.top}px)`;
+        requestAnimationFrame(() => requestAnimationFrame(() => { pc.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1)'; pc.style.transform = ''; }));
+      },
       // the game's move sound for move m played from position `before`
       sound(before, m) { if (typeof sfx !== 'function' || !m) return; const after = Chess.apply(before, m); sfx(Chess.inCheck(after, after.turn) ? 'check' : before.board[m.to] || m.enPassant ? 'capture' : 'move'); },
       get drawings() { return { arrows: K.arrows.slice(), marks: K.marks.slice() }; },
