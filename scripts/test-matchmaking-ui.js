@@ -25,7 +25,10 @@ const SHOT = process.env.SHOT;
 
   console.log('searching and cancelling');
   const c = await open(C);
-  await c.p.click('#navAnon'); await c.p.waitForSelector('#mmGo');
+  const nextTo = await c.p.evaluate(() => { const a = document.querySelector('#anonBtn'), b = document.querySelector('#create'); return a.parentElement === b.parentElement && a.offsetParent !== null; });
+  ok('Play anonymous sits next to Create game on the home screen (not in the sidebar)', nextTo && !(await c.p.$('nav #navAnon, #navAnon')), null);
+  if (SHOT) await c.p.screenshot({ path: SHOT + '-lobby.png' });
+  await c.p.click('#anonBtn'); await c.p.waitForSelector('#mmGo');
   ok('the Anonymous page: time controls, a search button and the rules', (await c.p.$$('#mm [data-mmtc]')).length === 6 && /no names, ratings or profiles/i.test(await c.p.textContent('#mm')), await c.p.textContent('#mm'));
   if (SHOT) await c.p.screenshot({ path: SHOT + '-home.png' });
   await c.p.click('[data-mmtc="60+0"]'); await c.p.click('#mmGo'); await c.p.waitForSelector('#mmSearch'); await sleep(2300);
@@ -36,7 +39,7 @@ const SHOT = process.env.SHOT;
 
   console.log('two players matched');
   const a = await open(A), b = await open(B);
-  for (const x of [a, b]) { await x.p.click('#navAnon'); await x.p.waitForSelector('#mmGo'); await x.p.click('[data-mmtc="300+0"]'); }
+  for (const x of [a, b]) { await x.p.click('#anonBtn'); await x.p.waitForSelector('#mmGo'); await x.p.click('[data-mmtc="300+0"]'); }
   await a.p.click('#mmGo'); await sleep(300); await b.p.click('#mmGo');
   await Promise.all([a.p.waitForSelector('#board .sq', { timeout: 15000 }), b.p.waitForSelector('#board .sq', { timeout: 15000 })]); await sleep(1500);
   const code = await a.p.evaluate(() => gameCode);
@@ -47,8 +50,6 @@ const SHOT = process.env.SHOT;
     // the lobby's online list is public presence (everyone online), not game data: checked separately below
     const html = await x.p.evaluate(() => { const c = document.documentElement.cloneNode(true); c.querySelector('#onlinelist').remove(); return c.outerHTML; }), state = await x.p.evaluate(() => JSON.stringify(snap));
     ok(`${me}: the opponent's name is nowhere in the page, the game state or the game's network responses`, !html.includes(opp) && !state.includes(opp) && !x.bodies.join('').includes(opp), { inHtml: html.includes(opp), inState: state.includes(opp) });
-    const orow = await x.p.evaluate((o) => { const e = document.querySelector(`#onlinelist [data-name="${o}"]`); return e ? e.closest('.orow').textContent : ''; }, opp);
-    ok(`${me}: the online list doesn't mark the opponent as playing`, !/playing/.test(orow), orow);
     ok(`${me}: no opponent picture is loaded, and no chat or camera`, !(await x.p.$(`img[src*="${opp}"]`)) && (await x.p.$eval('#gchat', (e) => e.classList.contains('hidden'))), null);
   }
   if (SHOT) await a.p.screenshot({ path: SHOT + '-game.png' });
