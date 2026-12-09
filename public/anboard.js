@@ -3,7 +3,7 @@
 // live analysis, one for the review), the rules in public/analysis.js, studies saved in localStorage. The server is not
 // used. Engines pause while the tab is hidden and while you are playing a live game (in any tab), so a game in time
 // trouble never shares the device with an analysis. Loaded the first time someone opens Analysis.
-// Uses the page's globals: $, esc, setHTML, show, view, gameCode, stopLobby, stopGame, stopAdmin, pieceHTML, Chess, Opening, Analysis.
+// Uses the page's globals: $, esc, setHTML, show, view, gameCode, stopLobby, stopGame, stopAdmin, pieceHTML, Chess, Opening, Analysis, BoardKit.
 (function () {
   const A = window.Analysis;
   const ENGINE_URL = '/stockfish/stockfish-19-lite-single.js', ENGINE_NAME = 'Stockfish 19 lite · 1 thread';
@@ -92,7 +92,7 @@
     <div class="anwrap">
       <div class="ancol">
         <div class="boardrow"><div id="anEval" class="anevalbar" title="Evaluation (White's side)"><div class="anfill"></div><span class="antxt"></span></div>
-          <div class="anboardwrap"><div id="anBoard"></div><svg id="anArrows" viewBox="0 0 8 8" aria-hidden="true"></svg><div id="anPromo" class="hidden"></div></div></div>
+          <div class="anboardwrap"><div id="anBoard"></div><div id="anPromo" class="hidden"></div></div></div>
         <div class="annav">
           <button class="small" data-nav="first" title="Start (Home)">⏮</button><button class="small" data-nav="prev" title="Back (←)">◀</button>
           <button class="small" data-nav="next" title="Forward (→)">▶</button><button class="small" data-nav="last" title="End (End)">⏭</button>
@@ -132,56 +132,29 @@
         </div>
       </div>
     </div>`;
-    const bd = $('#anBoard');
-    for (let i = 0; i < 64; i++) { const q = document.createElement('div'); q.className = 'sq'; q.dataset.i = i; bd.appendChild(q); }
+    if (kit) kit.destroy();
+    kit = BoardKit.mount($('#anBoard'), { state: () => AB.cur.st, last: () => AB.cur.m, flip: () => AB.flip, onMove: onKitMove, extra: engineArrows });
     wire();
   }
 
-  // ---------- board ----------
-  const sqAt = (i) => (AB.flip ? 63 - i : i);
-  function paintBoard() {
-    const st = AB.cur.st, last = AB.cur.m, kids = $('#anBoard').children;
-    const legal = AB.sel != null ? Chess.legalMoves(st).filter((m) => m.from === AB.sel) : [];
-    const targets = new Set(legal.map((m) => m.to));
-    const chk = Chess.inCheck(st, st.turn) ? st.board.indexOf(st.turn + 'K') : -1;
-    for (let i = 0; i < 64; i++) {
-      const sq = sqAt(i), q = kids[i], p = st.board[sq] || '', r = sq >> 3, c = sq & 7;
-      let cl = 'sq ' + ((r + c) % 2 ? 'd' : 'l');
-      if (last && (sq === last.from || sq === last.to)) cl += ' last';
-      if (sq === AB.sel) cl += ' sel';
-      if (targets.has(sq)) cl += ' hint' + (p ? ' cap' : '');
-      if (sq === chk) cl += ' check';
-      if (p && p[0] === st.turn) cl += ' mine';
-      if (AB.drag && AB.drag.from === sq && AB.drag.moved) cl += ' dragging';
-      if (q.className !== cl) q.className = cl;
-      if (q._p !== p) { q.innerHTML = (p ? pieceHTML(p) : '') + (i % 8 === 0 ? `<span class="coord r">${8 - (sqAt(i) >> 3)}</span>` : '') + (i >= 56 ? `<span class="coord f">${'abcdefgh'[sqAt(i) & 7]}</span>` : ''); q._p = p; }
-      else if (q._flip !== AB.flip) q.innerHTML = (p ? pieceHTML(p) : '') + (i % 8 === 0 ? `<span class="coord r">${8 - (sqAt(i) >> 3)}</span>` : '') + (i >= 56 ? `<span class="coord f">${'abcdefgh'[sqAt(i) & 7]}</span>` : '');
-      q._flip = AB.flip;
-    }
-    paintArrows();
-  }
-  const xy = (sq) => { const i = AB.flip ? 63 - sq : sq; return [(i & 7) + 0.5, (i >> 3) + 0.5]; };
-  function arrow(from, to, color, op = 0.8) {
-    const [x1, y1] = xy(from), [x2, y2] = xy(to), d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
-    const tx = x2 - ux * 0.12, ty = y2 - uy * 0.12, bx = tx - ux * 0.36, by = ty - uy * 0.36, hw = 0.22;
-    return `<g opacity="${op}"><line x1="${x1 + ux * 0.15}" y1="${y1 + uy * 0.15}" x2="${bx}" y2="${by}" stroke="${color}" stroke-width=".17" stroke-linecap="round"/><polygon points="${tx},${ty} ${bx - uy * hw},${by + ux * hw} ${bx + uy * hw},${by - ux * hw}" fill="${color}"/></g>`;
-  }
-  function paintArrows() {
-    let h = '';
-    const n = AB.cur;
+  // ---------- board: the live-game board (public/boardkit.js), driven by the move tree ----------
+  let kit = null;
+  function paintBoard() { if (kit) kit.paint(); }
+  // the engine's arrows: after a review, the better move next to the one played; otherwise the engine's best line
+  function engineArrows() {
+    const n = AB.cur, out = [];
     if (n.parent && n.cls && n.bestUci && n.bestUci !== n.uci && ['inaccuracy', 'mistake', 'miss', 'blunder', 'good', 'excellent'].includes(n.cls)) {
-      const b = A.moveOfUci(n.parent.st, n.bestUci); if (b) h += arrow(b.from, b.to, '#5fb030', 0.85);
-      h += arrow(n.m.from, n.m.to, CLS[n.cls].c, 0.7);
+      const b = A.moveOfUci(n.parent.st, n.bestUci); if (b) out.push({ from: b.from, to: b.to, color: '#5fb030', op: 0.85 });
+      out.push({ from: n.m.from, to: n.m.to, color: CLS[n.cls].c, op: 0.7 });
     } else if (SET.on && !AB.paused && AB.info && AB.info.fen === A.toFEN(n.st) && AB.info.lines[0]) {
-      const b = A.moveOfUci(n.st, AB.info.lines[0].uci); if (b) h += arrow(b.from, b.to, '#5fb030', 0.75);
+      const b = A.moveOfUci(n.st, AB.info.lines[0].uci); if (b) out.push({ from: b.from, to: b.to, color: '#5fb030', op: 0.75 });
     }
-    const svg = $('#anArrows'); if (svg._h !== h) { svg._h = h; svg.innerHTML = h; }
+    return out;
   }
-  function tryMove(from, to) {
-    const st = AB.cur.st, ms = Chess.legalMoves(st).filter((m) => m.from === from && m.to === to);
-    if (!ms.length) return false;
-    if (ms.length > 1 && ms[0].promo) { askPromo(ms); return true; }
-    playMove(ms[0]); return true;
+  function paintArrows() { paintBoard(); }
+  function onKitMove(ms) {
+    if (ms.length > 1 && ms[0].promo) return askPromo(ms);
+    playMove(ms[0]);
   }
   function askPromo(ms) {
     const c = AB.cur.st.turn, box = $('#anPromo');
@@ -190,7 +163,8 @@
   }
   function playMove(m) {
     const was = AB.cur.children.length;
-    AB.cur = A.play(AB.cur, m); AB.sel = null;
+    if (kit) kit.sound(AB.cur.st, m);
+    AB.cur = A.play(AB.cur, m);
     if (AB.temp && within(AB.cur, AB.temp) && AB.cur.children.length === 0 && AB.cur.parent.children.length > 0 && was < AB.cur.parent.children.length) clearTempFlag();   // you played on in the shown line: keep it
     if (AB.sum && AB.cur.parent.children.length > was && A.isMainline(AB.cur)) { AB.sum = null; clearReview(); }   // the main line grew: the old review is out of date
     work(); go();
@@ -201,7 +175,7 @@
   function clearReview() { for (const n of A.mainline(AB.tree.root)) { n.cls = null; n.expl = ''; } }
 
   // ---------- navigation ----------
-  function go(n) { if (n) AB.cur = n; dropTemp(); paintAll(); think(); }
+  function go(n) { if (n && n !== AB.cur && kit) kit.reset(); if (n) AB.cur = n; dropTemp(); paintAll(); think(); }
   function nav(k) {
     const c = AB.cur;
     if (k === 'prev' && c.parent) go(c.parent);
@@ -383,28 +357,7 @@
 
   // ---------- events ----------
   function wire() {
-    const bd = $('#anBoard');
-    const sqOfEvent = (e) => { const q = e.target.closest && e.target.closest('#anBoard .sq'); return q ? sqAt(+q.dataset.i) : null; };
-    bd.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      const sq = sqOfEvent(e); if (sq == null) return;
-      const st = AB.cur.st, p = st.board[sq];
-      if (AB.sel != null && AB.sel !== sq && tryMove(AB.sel, sq)) return;
-      if (p && p[0] === st.turn) { AB.sel = sq; AB.drag = { from: sq, x: e.clientX, y: e.clientY, moved: false }; bd.setPointerCapture(e.pointerId); paintBoard(); }
-      else { AB.sel = null; paintBoard(); }
-    });
-    bd.addEventListener('pointermove', (e) => {
-      const d = AB.drag; if (!d) return;
-      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) { d.moved = true; const img = bd.children[AB.flip ? 63 - d.from : d.from].querySelector('.piece,.glyph'); if (img) { d.ghost = img.cloneNode(true); d.ghost.className += ' anghost'; d.ghost.style.width = bd.children[0].offsetWidth + 'px'; document.body.appendChild(d.ghost); } paintBoard(); }
-      if (d.ghost) { const w = d.ghost.offsetWidth / 2; d.ghost.style.transform = `translate(${e.clientX - w}px, ${e.clientY - w}px)`; }
-    });
-    const end = (e) => {
-      const d = AB.drag; AB.drag = null; if (!d) return;
-      if (d.ghost) d.ghost.remove();
-      if (d.moved) { const n = document.elementFromPoint(e.clientX, e.clientY), q = n && n.closest('#anBoard .sq'); if (!(q && tryMove(d.from, sqAt(+q.dataset.i)))) { paintBoard(); } }
-    };
-    bd.addEventListener('pointerup', end); bd.addEventListener('pointercancel', end);
-    $('#anPromo').addEventListener('click', (e) => { const b = e.target.closest('[data-pp]'); if (!b) return; const ms = AB.promo; AB.promo = null; $('#anPromo').classList.add('hidden'); if (b.dataset.pp && ms) playMove(ms.find((m) => m.promo === b.dataset.pp)); else { AB.sel = null; paintBoard(); } });
+    $('#anPromo').addEventListener('click', (e) => { const b = e.target.closest('[data-pp]'); if (!b) return; const ms = AB.promo; AB.promo = null; $('#anPromo').classList.add('hidden'); if (b.dataset.pp && ms) playMove(ms.find((m) => m.promo === b.dataset.pp)); else paintBoard(); });
     el().querySelector('.annav').addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b) nav(b.dataset.nav); });
     $('#anFlip').onclick = () => { AB.flip = !AB.flip; paintBoard(); paintEval(); };
     $('#anMoves').addEventListener('click', (e) => { const m = e.target.closest('.anmv'); if (m) go(A.find(AB.tree.root, +m.dataset.id)); });
@@ -440,7 +393,6 @@
       if (view !== 'analysis' || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return;
       const k = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last' }[e.key];
       if (k) { e.preventDefault(); nav(k); }
-      if (e.key === 'Escape' && AB.sel != null) { AB.sel = null; paintBoard(); }
     });
     // pause and resume: tab hidden, or your live game in another tab
     const recheck = () => { if (view !== 'analysis') return; const was = AB.paused; paintPause(); if (was !== AB.paused) { if (AB.paused) { if (AB.live) AB.live.stop(); paintInfo(); paintArrows(); } else think(); } };

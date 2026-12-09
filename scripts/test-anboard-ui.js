@@ -20,8 +20,8 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   ok('Analysis opens from the sidebar at /?analysis', await p.evaluate(() => view === 'analysis' && location.search === '?analysis'));
   await p.waitForFunction(() => document.querySelectorAll('#anLines .anline').length === 3, null, { timeout: 30000 }).catch(() => {});
   ok('Stockfish runs in the browser: 3 lines with evals and SAN, depth shown', (await p.$$('#anLines .anline')).length === 3 && /depth \d+/.test(await p.textContent('#anEngInfo')) && /1\. /.test(await p.textContent('#anLines')), await p.textContent('#anLines'));
-  ok('the best-move arrow is drawn', await p.evaluate(() => $('#anArrows').innerHTML.includes('polygon')));
-  const click = async (sq) => { const i = 'abcdefgh'.indexOf(sq[0]) + (8 - +sq[1]) * 8; await p.click(`#anBoard .sq[data-i="${i}"]`); };
+  ok('the best-move arrow is drawn', await p.evaluate(() => document.querySelector('#anBoard .bkarrows').innerHTML.includes('polygon')));
+  const click = async (sq) => { const i = 'abcdefgh'.indexOf(sq[0]) + (8 - +sq[1]) * 8; await p.click(`#anBoard .sq[data-sq="${i}"]`); };
   for (const [a, b] of [['e2', 'e4'], ['e7', 'e5'], ['g1', 'f3'], ['b8', 'c6']]) { await click(a); await click(b); }
   ok('moves by clicking: 1. e4 e5 2. Nf3 Nc6', /1\. e4 e5 2\. Nf3 Nc6/.test((await p.textContent('#anMoves')).replace(/\s+/g, ' ')), await p.textContent('#anMoves'));
   await p.waitForFunction(() => /Open Game|King's Knight|Italian|Ruy|Four Knights|Scotch|Petrov|Knight/.test($('#anOpening').textContent), null, { timeout: 8000 }).catch(() => {});
@@ -48,7 +48,7 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   await p.evaluate(() => { const n = Analysis.mainline(AnBoard.tree.root)[4]; document.querySelector(`.anmv[data-id="${n.id}"]`).click(); }); await sleep(200);
   const ex = await p.textContent('#anExplain');
   ok('picking it shows the explanation card naming the hanging queen, the eval change and best move', /blunder/i.test(ex) && /queen on f7/.test(ex) && /Best was/.test(ex), ex);
-  const arr = await p.evaluate(() => ({ n: (document.querySelector('#anArrows').innerHTML.match(/<polygon/g) || []).length, cls: AnBoard.cur.cls, best: AnBoard.cur.bestUci, uci: AnBoard.cur.uci }));
+  const arr = await p.evaluate(() => ({ n: (document.querySelector('#anBoard .bkarrows').innerHTML.match(/<polygon/g) || []).length, cls: AnBoard.cur.cls, best: AnBoard.cur.bestUci, uci: AnBoard.cur.uci }));
   ok('arrows: played move and best move', arr.n === 2, arr);
   ok('the eval graph is drawn', await p.isVisible('#anGraph'));
   await p.click('#anShowBest'); await sleep(200);

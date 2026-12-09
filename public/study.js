@@ -7,7 +7,7 @@
 // Chess, Opening, CoachAsk, StudySan.
 (function () {
   const ENGINE_URL = '/stockfish/stockfish-19-lite-single.js';
-  const S = { log: [], busy: false, start: StudySan.START, moves: [], ply: 0, flip: false, sel: null, attach: false, label: '', check: null, eng: null };
+  const S = { log: [], busy: false, start: StudySan.START, moves: [], ply: 0, flip: false, attach: false, label: '', check: null, eng: null };
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
   const playing = () => { const p = load('chess:playing', null); return !!(p && Date.now() - p.at < 8000); };
   const pausedWhy = () => (playing() ? 'playing' : document.hidden ? 'hidden' : '');
@@ -87,7 +87,7 @@
       </div>
       <div class="stside">
         <div class="stlabel" id="stLabel"></div>
-        <div class="stboardwrap"><div id="stBoard" class="stboard"></div></div>
+        <div class="stboardwrap"><div id="stBoard"></div></div>
         <div class="stnav"><button class="small" data-nav="first" title="Start">⏮</button><button class="small" data-nav="prev" title="Back">◀</button><button class="small" data-nav="next" title="Forward">▶</button><button class="small" data-nav="last" title="End">⏭</button><button class="small" data-nav="flip" title="Flip board">⇅</button><button class="small minor" data-nav="reset" title="Back to the starting position">Reset</button></div>
         <div id="stMoves" class="stmoves"></div>
         <div id="stCheck" class="stcheck muted"></div>
@@ -96,24 +96,18 @@
     $('#stAttach').addEventListener('change', (e) => { S.attach = e.target.checked; });
     $('#stLog').addEventListener('click', onLog);
     $('#study').querySelector('.stnav').addEventListener('click', onNav);
-    $('#stMoves').addEventListener('click', (e) => { const b = e.target.closest('[data-ply]'); if (b) { S.ply = +b.dataset.ply; S.sel = null; paint(); } });
-    $('#stBoard').addEventListener('click', onBoard);
+    $('#stMoves').addEventListener('click', (e) => { const b = e.target.closest('[data-ply]'); if (b) { S.ply = +b.dataset.ply; paint(); } });
+    if (kit) kit.destroy();
+    kit = BoardKit.mount($('#stBoard'), { state: cur, last: lastMove, flip: () => S.flip, onMove: onKitMove }); shownKey = '';
   }
   function paint() { paintBoard(); paintMoves(); }
+  // the board: the live-game board (public/boardkit.js); a new position drops the pick and any hand-drawn arrows
+  let kit = null, shownKey = '';
+  function lastMove() { if (!S.ply) return null; const u = S.moves[S.ply - 1].uci, sq = (x) => 'abcdefgh'.indexOf(x[0]) + (8 - +x[1]) * 8; return { from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) }; }
   function paintBoard() {
-    const st = cur(), last = S.ply ? S.moves[S.ply - 1].uci : '', hints = S.sel == null ? [] : Chess.legalMoves(st).filter((m) => m.from === S.sel);
-    let h = '';
-    for (let i = 0; i < 64; i++) {
-      const sq = S.flip ? 63 - i : i, r = sq >> 3, c = sq & 7, p = st.board[sq], name = Chess.sqName(sq);
-      let cls = 'sq ' + ((r + c) % 2 ? 'd' : 'l');
-      if (last && (last.slice(0, 2) === name || last.slice(2, 4) === name)) cls += ' last';
-      if (sq === S.sel) cls += ' sel';
-      const hint = hints.find((m) => m.to === sq); if (hint) cls += ' hint' + (p ? ' cap' : '');
-      if (p && p[0] === st.turn) cls += ' mine';
-      if (p && p[1] === 'K' && p[0] === st.turn && Chess.inCheck(st, st.turn)) cls += ' check';
-      h += `<div class="${cls}" data-sq="${sq}">${p ? pieceHTML(p) : ''}</div>`;
-    }
-    $('#stBoard').innerHTML = h;
+    if (!kit) return;
+    const key = S.start + '|' + S.moves.slice(0, S.ply).map((m) => m.uci).join(' ');
+    if (key !== shownKey) { shownKey = key; kit.reset(); } else kit.paint();
     $('#stLabel').textContent = S.label || (S.start === StudySan.START ? 'Starting position' : 'Position');
   }
   function paintMoves() {
@@ -129,27 +123,19 @@
   }
   function onNav(e) {
     const b = e.target.closest('[data-nav]'); if (!b) return;
-    const k = b.dataset.nav; S.sel = null;
+    const k = b.dataset.nav;
     if (k === 'first') S.ply = 0; else if (k === 'prev') S.ply = Math.max(0, S.ply - 1); else if (k === 'next') S.ply = Math.min(S.moves.length, S.ply + 1);
     else if (k === 'last') S.ply = S.moves.length; else if (k === 'flip') S.flip = !S.flip;
     else if (k === 'reset') { S.start = StudySan.START; S.moves = []; S.ply = 0; S.label = ''; setCheck(''); }
     paint();
   }
-  function onBoard(e) {
-    const d = e.target.closest('[data-sq]'); if (!d) return;
-    const sq = +d.dataset.sq, st = cur(), p = st.board[sq];
-    if (S.sel != null) {
-      const ms = Chess.legalMoves(st).filter((m) => m.from === S.sel && m.to === sq);
-      if (ms.length) { const m = ms.find((x) => !x.promo || x.promo === 'Q'); play(st, m); return; }
-    }
-    S.sel = p && p[0] === st.turn && S.sel !== sq ? sq : null; paintBoard();
-  }
+  function onKitMove(ms) { const st = cur(), m = ms.find((x) => !x.promo || x.promo === 'Q'); kit.sound(st, m); play(st, m); }
   // a move on the board: continue the line if it is the next move, otherwise branch off here
   function play(st, m) {
     const u = uciOf(m), san = Chess.notate(st, m);
     if (S.moves[S.ply] && S.moves[S.ply].uci === u) S.ply++;
     else { S.moves = S.moves.slice(0, S.ply).concat({ san, uci: u }); S.ply++; if (S.label && !/\(your moves\)$/.test(S.label)) S.label += ' (your moves)'; }
-    S.sel = null; paint();
+    paint();
   }
 
   // ---------- engine check of a line ----------
@@ -172,7 +158,7 @@
   function openLine(t, j) {
     const l = t.a.lines[j]; if (!l) return;
     const base = t.base && l.fen.split(' ').slice(0, 4).join(' ') === t.base.fen.split(' ').slice(0, 4).join(' ') ? t.base : null;
-    S.start = base ? base.start : l.fen; S.moves = (base ? base.moves : []).concat(l.moves); S.ply = S.moves.length; S.label = l.label; S.sel = null;
+    S.start = base ? base.start : l.fen; S.moves = (base ? base.moves : []).concat(l.moves); S.ply = S.moves.length; S.label = l.label;
     S.checkId = (S.checkId || 0) + 1; paint(); checkLine(S.checkId);
   }
 
