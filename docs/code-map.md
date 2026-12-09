@@ -152,7 +152,7 @@ flowchart LR
 | `api/fairplay.js` | 29 | The fair-play check, in its own function so that Stockfish never runs where moves and chat are served. |
 | `api/index.js` | 2 |  |
 | `server.js` | 40 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
-| `lib/app.js` | 5093 | API handler shared by local server.js and the Vercel function (api/index.js). |
+| `lib/app.js` | 5101 | API handler shared by local server.js and the Vercel function (api/index.js). |
 | `lib/cycles.js` | 304 | Competitive match cycles. Pure functions: lib/app.js keeps the state document ("cycles", one per server), loads ratings, |
 | `lib/damage.js` | 391 | The Damage Report: how brutal was this one game? Everything here is deterministic and runs on the server, from a |
 | `lib/damagebank.js` | 636 | The fallback bank for The Damage Report: lines used when the AI is down, slow or rejected. Each one is a template |
@@ -174,7 +174,7 @@ flowchart LR
 | `lib/reelstory.js` | 124 | REELS commentary: what actually happened in the moment, in plain words. "THE ROOK SACRIFICE CHANGED EVERYTHING" says |
 | `lib/rivalry.js` | 302 | Rivalries: head-to-head records, tiers, streaks, moments and seasons between two players. |
 | `lib/sfserver.js` | 173 | Stockfish 19 (lite, single thread, WebAssembly: the same files the browser uses, in public/stockfish/) running on the |
-| `lib/showdown.js` | 81 | STREAK SHOWDOWN: two players on the same active win streak (3+) settle it head to head. Pure: the server keeps the record |
+| `lib/showdown.js` | 85 | STREAK SHOWDOWN: two players on the same active win streak (3+) settle it head to head. Pure: the server keeps the record |
 | `lib/store.js` | 137 | Tiny JSON key-value store. Uses Supabase (PostgREST) when SUPABASE_URL + SUPABASE_SERVICE_KEY are set, |
 | `lib/streakhunt.js` | 98 | STREAK HUNT: ending someone's win streak is an event. Pure functions over the same archive rows as lib/streaks.js |
 | `lib/streaks.js` | 70 | Win streaks, from each player's very first completed game. Pure and deterministic: the stats are always rebuilt from the player's |
@@ -200,7 +200,7 @@ flowchart LR
 | `public/studysan.js` | 51 | Study chat helpers shared by the server (lib/studyai.js) and the browser (study.js): read a line of moves in SAN from a |
 | `public/style.js` | 507 | Play against a style: reads how someone plays from their archived games, and plays like them. |
 | `public/tournament.js` | 278 | Server-wide tournaments: sign-ups, then group stages and/or a knockout bracket. |
-| `public/index.html` | 9119 |  |
+| `public/index.html` | 9123 |  |
 
 ## API routes (183, all in lib/app.js, called as POST /api?r=<name>)
 

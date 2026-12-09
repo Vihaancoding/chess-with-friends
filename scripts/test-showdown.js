@@ -1,5 +1,5 @@
 // STREAK SHOWDOWN, opt-in: two players on the same streak (3+) are invited; only if both accept is it a live server event
-// (the game is made at once and everyone can watch). Declined, unanswered for 15 minutes, or one plays someone else first:
+// (the game is made at once and everyone can watch). Declined, unanswered for 24 hours, or one plays someone else first:
 // it ends quietly. Crown showdowns at the top; private games never settle one; each game applied once; the pop-ups.
 // Run: node scripts/test-showdown.js (the browser part needs Playwright)
 process.env.PORT = String(4780 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k';
@@ -33,7 +33,8 @@ const MV = ['e2e4', 'a7a6', 'f1c4', 'a6a5', 'd1h5', 'a5a4', 'a2a3', 'b7b6', 'h2h
   let no = SD.answer(invited, invited.list[0].id, 'bob', false, 3);
   ok('one says not now: it ends quietly (only the other player is told)', no.events[0].type === 'declined' && no.state.list[0].status === 'off');
   let late = SD.answer(invited, invited.list[0].id, 'ann', true, 2 + SD.INVITE_MS + 1);
-  ok('not answered within 15 minutes: it lapses', !!late.error && late.state.list[0].status === 'off', late.state.list[0]);
+  ok('not answered within 24 hours: it lapses', SD.INVITE_MS === 24 * 3600e3 && !!late.error && late.state.list[0].status === 'off', late.state.list[0]);
+  ok('still open after 15 minutes', !SD.answer(invited, invited.list[0].id, 'ann', true, 2 + 15 * 60e3 + 1).error);
   let w = SD.apply(a2.state, g('ann', 'bob', 'w'), { w: D(4), b: D(0) }, 5);
   ok('they play: the winner is named, with the new streak', w.events[0].type === 'end' && w.events[0].sd.winner === 'ann' && /ann beat bob and is now on 4/.test(SD.copy(w.events[0]).text), w.events);
   let d = SD.apply(a2.state, g('bob', 'ann', 'draw'), { w: D(0), b: D(0) }, 5);
@@ -58,16 +59,20 @@ const MV = ['e2e4', 'a7a6', 'f1c4', 'a6a5', 'd1h5', 'a5a4', 'a2a3', 'b7b6', 'h2h
   const open = async (who) => { const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage(); p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort()); await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, who); await p.goto(`http://localhost:${PORT}/?reels`); await sleep(1500); return p; };
   const pv1 = await open(P.viewer), pa = await open(P.ann), pb = await open(P.bob);
   await win(P.bob, P.o6); await sleep(1500);
-  ok('bob reaches 3: ann and bob are invited privately; nothing goes to the whole site', pushed.filter((x) => x.data.why === 'showdown' && x.data.type === 'invite').length === 2 && !pushed.some((x) => x.topic === 'lobby'), pushed.map((x) => [x.topic, x.data.type]));
+  ok('bob reaches 3: ann and bob are invited, and the whole site hears it is called', pushed.filter((x) => x.data.why === 'showdown' && x.data.type === 'invite').length === 2 && pushed.filter((x) => x.topic === 'lobby' && x.data.type === 'invite').length === 1, pushed.map((x) => [x.topic, x.data.type]));
   const vt0 = await pv1.evaluate(() => ($('#chatToast').classList.contains('show') ? $('#chatToast').textContent : ''));
-  ok('a spectator sees nothing yet', !/SHOWDOWN/.test(vt0), vt0);
+  if (process.env.SHOT) { await pv1.evaluate(() => loadHunt(true)); await sleep(800); await pv1.screenshot({ path: process.env.SHOT + '-called.png' }); }
+  ok('a spectator sees STREAK SHOWDOWN CALLED with both names', /STREAK SHOWDOWN CALLED/.test(vt0) && /ann and bob are both on 3/.test(vt0), vt0);
+  const hv = await api('streak_hunt', {}, P.viewer);
+  ok('the home page lists it under showdowns called', hv.showdowns.called.length === 1 && hv.showdowns.called[0].a === 'ann' && !hv.showdowns.mine.length, hv.showdowns);
   const at = await pa.evaluate(() => ($('#chatToast').classList.contains('show') ? $('#chatToast').textContent : ''));
   ok('ann gets the invitation: who, the streak, Accept showdown / Not now', /bob/.test(at) && /also on 3 wins in a row/.test(at) && /Accept showdown/.test(at) && /Not now/.test(at), at);
   if (process.env.SHOT) await pa.screenshot({ path: process.env.SHOT + '-invite.png', clip: { x: 340, y: 0, width: 600, height: 180 } });
   await pa.click('#chatToast [data-sdyes]'); await sleep(1000);
   const bt = await pb.evaluate(() => $('#chatToast').textContent);
   ok('ann accepts: bob is told, and can still accept', /ann/.test(bt) && /accepted the showdown/.test(bt) && /Accept showdown/.test(bt), bt);
-  ok('still nothing public', !pushed.some((x) => x.topic === 'lobby'));
+  const acc = pushed.find((x) => x.topic === 'lobby' && x.data.type === 'accepted');
+  ok('everyone hears ann is in, waiting on bob', acc && /ann accepted the showdown. Waiting on bob/.test(acc.data.text), acc && acc.data);
   await pb.click('#chatToast [data-sdyes]'); await sleep(2000);
   const st = pushed.find((x) => x.topic === 'lobby' && x.data.type === 'start');
   ok('bob accepts too: STREAK SHOWDOWN IS LIVE goes to the whole site, with the game to watch', st && st.data.sd.code && /STREAK SHOWDOWN IS LIVE/.test(st.data.head), st && st.data);

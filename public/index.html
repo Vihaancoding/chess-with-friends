@@ -4934,7 +4934,7 @@ function chatToast(m, awayCode) {
 }
 function showToast(icon, html, more, awayCode) {
   const t = $('#chatToast');
-  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.classList.remove('shbig');
+  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.streaks = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.classList.remove('shbig');
   t.innerHTML = `<span class="ct-i">${icon}</span><div>${html}<div class="ct-more">${more}</div></div>`;
   t.classList.add('show');
   clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 5000);
@@ -4968,6 +4968,7 @@ $('#chatToast').onclick = (e) => {
   if (tt.profile) { tt.profile = ''; return enterProfile(user.name); }
   if (tt.game) { const g = tt.game; tt.game = ''; return enterArchive(g); }
   if (tt.watch) { const c = tt.watch; tt.watch = ''; return watchLive(c); }
+  if (tt.streaks) { tt.streaks = ''; enterLobby(); return setTimeout(() => { const el = $('#shcard'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 300); }
   if (tt.tour) { enterTours(tt.tour); if (tt.chat) setTimeout(() => $('#tcIn').focus({ preventScroll: false }), 400); return; }
   if (tt.lobby) { enterLobby(); if (tt.chat) setTimeout(() => { $('#chatcard').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#chatIn').focus({ preventScroll: true }); }, 300); return; }
   if (code) { enterGame(code); setTimeout(() => $('#gcIn').focus({ preventScroll: true }), 300); return; }
@@ -8266,7 +8267,7 @@ $('#shcard').addEventListener('click', async (e) => {
 // ----- STREAK SHOWDOWN: two players on the same streak settle it (server: lib/showdown.js) -----
 const sdMine = (sd) => user && [sd.a, sd.b].includes(user.name);
 const sdOpp = (sd) => (sd.a === user.name ? sd.b : sd.a);
-// A showdown is optional: the two players are invited, and it only becomes a live event for the whole site if both accept.
+// A showdown is optional: the two players are invited (the whole site hears the challenge), and it is played live if both accept.
 function showdownMine(d) {
   const sd = d.sd, opp = sdOpp(sd);
   if (hunt) loadHunt(true);
@@ -8276,8 +8277,8 @@ function showdownMine(d) {
   const invite = d.type === 'invite', theyAccepted = d.type === 'accepted';
   if (!invite && !theyAccepted) return;
   sfx('challenge');
-  showToast('👑', `<span class="ct-n">${esc(opp)}</span> <span class="ct-t">${theyAccepted ? 'accepted the showdown! It starts the moment you accept too.' : `is also on ${sd.n} wins in a row${sd.crown ? ', tied with you for the crown' : ''}. Showdown? If you both accept, you play at once (5 minutes, rated) and the whole site can watch.`}</span>
-    <div class="ct-acts"><button class="small primary" data-sdyes="${esc(sd.id)}">Accept showdown</button><button class="small" data-sdno="${esc(sd.id)}">Not now</button></div>`, 'The invitation lasts 15 minutes');
+  showToast('👑', `<span class="ct-n">${esc(opp)}</span> <span class="ct-t">${theyAccepted ? 'accepted the showdown! It starts the moment you accept too.' : `is also on ${sd.n} wins in a row${sd.crown ? ', tied with you for the crown' : ''}. Showdown? The whole site has heard. If you both accept, you play at once (5 minutes, rated) and everyone can watch.`}</span>
+    <div class="ct-acts"><button class="small primary" data-sdyes="${esc(sd.id)}">Accept showdown</button><button class="small" data-sdno="${esc(sd.id)}">Not now</button></div>`, 'The invitation lasts 24 hours');
   clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 60000);
 }
 async function sdAnswer(id, yes) {
@@ -8292,18 +8293,21 @@ function onShowdown(e) {
   if (!e || !e.sd) return;
   if (hunt) loadHunt(true);
   if (e.type === 'start' && sdMine(e.sd)) return;                       // the players are sent into the game
+  if (['invite', 'accepted', 'declined'].includes(e.type) && sdMine(e.sd)) return;   // the two players get their own pop-up
   if (helpPlaying() || (view === 'game' && e.sd.code && gameCode === e.sd.code)) return;
-  showToast('👑', `<span class="ct-n">${esc(e.head)}</span> <span class="ct-t">${esc(e.text)}</span>`, e.type === 'start' ? 'Tap to WATCH LIVE' : e.sd.game ? 'Tap to watch the game' : '');
+  showToast('👑', `<span class="ct-n">${esc(e.head)}</span> <span class="ct-t">${esc(e.text)}</span>`, e.type === 'start' ? 'Tap to WATCH LIVE' : e.sd.game ? 'Tap to watch the game' : e.type === 'invite' ? 'Tap to follow it' : '');
   const t = $('#chatToast');
   if (e.type === 'start' && e.sd.code) t.dataset.watch = e.sd.code; else if (e.sd.game) t.dataset.game = e.sd.game;
-  if (e.sd.crown || e.type === 'start') t.classList.add('shbig');
+  if (e.type === 'invite') t.dataset.streaks = '1';
+  if (e.sd.crown || e.type === 'start' || e.type === 'invite') t.classList.add('shbig');
   clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, e.type === 'start' ? 15000 : 9000);
   sfx(e.type === 'end' ? 'end' : 'challenge');
 }
 function paintShowdowns() {
-  const s = hunt && hunt.showdowns; if (!s || (!s.on.length && !s.done.length && !(s.mine || []).length)) return setHTML($('#shShow'), '');
+  const s = hunt && hunt.showdowns; if (!s || (!s.on.length && !s.done.length && !(s.mine || []).length && !(s.called || []).length)) return setHTML($('#shShow'), '');
   const row = (x, right, lvl) => `<div class="shev l${lvl}"><div><span class="shk">${esc(x.head)}</span><span class="sht"><span class="plink" data-name="${esc(x.a)}">${esc(x.a)}</span> <b>${x.n}</b> vs <b>${x.n}</b> <span class="plink" data-name="${esc(x.b)}">${esc(x.b)}</span></span></div><div class="shw muted">${right}</div></div>`;
   setHTML($('#shShow'), `${(s.mine || []).length ? `<h3>Your showdown invitation</h3>${s.mine.map((x) => row(x, x.accepted ? `Waiting for ${esc(sdOpp(x))}` : `<button class="small primary" data-sdyes="${esc(x.id)}">Accept</button> <button class="small" data-sdno="${esc(x.id)}">Not now</button>`, x.crown ? 3 : 2)).join('')}` : ''}
+    ${(s.called || []).length ? `<h3>Showdowns called</h3>${s.called.map((x) => row(x, (x.acc || []).length ? `${esc(x.acc[0])} accepted · waiting on ${esc(x.acc[0] === x.a ? x.b : x.a)}` : `Waiting for both · ${esc(huntAgo(x.at))}`, x.crown ? 3 : 2)).join('')}` : ''}
     ${s.on.length ? `<h3>Live showdowns</h3>${s.on.map((x) => row(x, x.code ? `<button class="small primary" data-sdgo="${esc(x.code)}">${sdMine(x) ? 'Play' : 'Watch live'}</button>` : esc(huntAgo(x.onAt || x.at)), x.crown ? 4 : 3)).join('')}` : ''}
     ${s.done.length ? `<h3>Showdown results</h3>${s.done.slice(0, 3).map((x) => `<div class="shev l${x.crown ? 3 : 1}"><div><span class="shk">${esc(x.head)}</span><span class="sht">${esc(x.text)}</span></div><div class="shw muted">${esc(huntAgo(x.endAt))}${x.game ? `<br><button class="small" data-shg="${esc(x.game)}">Watch game</button>` : ''}</div></div>`).join('')}` : ''}`);
 }
