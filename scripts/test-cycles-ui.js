@@ -22,7 +22,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   ok('no rated game yet: the card says cycles are compulsory for every rated player, with no Join button', /compulsory for every rated player/.test(await p.textContent('#cyclecard')) && /3\/4/.test(await p.textContent('#cyclecard .cyte')) && !(await p.$('#cycJoin')), await p.textContent('#cyclecard'));
   await activate(P[0], 1560); await api('admin_cycles', {}, P[0]); await p.evaluate(() => loadCycles(true)); await sleep(800);
   const fx = await p.$$('#cycBody [data-cyc]');
-  ok('a 4th active player: cycle 1 opens and everyone is in automatically', fx.length === 3 && /Cycle 1/.test(await p.textContent('.cywho')) && /4[78]h/.test(await p.textContent('.cyte b')), await p.textContent('#cyclecard'));
+  ok('a 4th active player: cycle 1 opens and everyone is in automatically', fx.length === 3 && /Draw 1/.test(await p.textContent('.cywho')) && /4[78]h/.test(await p.textContent('.cyte b')), await p.textContent('#cyclecard'));
   ok('one column per game: opponent, rating, colour, and a You / opponent showed-up panel', (await p.$$('.cycol')).length === 3 && (await p.$$('.cycol .cyrr')).length === 6 && /Not yet/.test(await p.textContent('.cygrille')) && /(White|Black)/.test(await p.textContent('.cygrille')) && /\d{4}/.test(await p.textContent('.cyopp')));
   await fx[0].click(); await sleep(1200);
   ok('Play opens the fixture game', await p.evaluate(() => view === 'game'), await p.evaluate(() => view));
