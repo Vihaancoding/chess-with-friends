@@ -43,6 +43,7 @@
   button:active { transform: translateY(3px); box-shadow: 0 0 0 var(--btn-shadow); }
   button.primary { background: var(--green); box-shadow: 0 4px 0 var(--green-dark); font-weight: 800; text-shadow: 0 1px 0 #0003; }
   button.primary:active { box-shadow: 0 0 0 var(--green-dark); transform: translateY(4px); }
+  .createrow { display: flex; gap: 10px; margin-top: 14px; } .createrow .big { flex: 1; font-size: 1.15rem; padding: 14px 8px; white-space: nowrap; }
   button.big { font-size: 1.35rem; padding: 14px 20px; width: 100%; min-height: 62px; border-radius: 10px; }
   button.small { min-height: 34px; padding: 4px 12px; font-size: .82rem; box-shadow: 0 2px 0 var(--btn-shadow); }
   button:disabled { opacity: .5; cursor: default; filter: none; }
@@ -824,6 +825,22 @@
   .who .badge { margin-left: 6px; } .who .muted { margin-left: 6px; }
   .idea { align-items: flex-start; } .idea .vt { align-self: flex-start; } .idea .acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .idea .acts select { min-height: 36px; padding-top: 4px; padding-bottom: 4px; } .idea .acts input { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
   .stnum { min-height: 0; padding: 2px 10px; font-weight: 800; font-size: 1rem; background: #ffffff10; box-shadow: none; border-radius: 8px; border: 1px solid var(--line); } .stnum:hover { background: #81b64c30; border-color: var(--green); }
+  #mm { max-width: 760px; margin: 0 auto; padding: 40px 22px 56px; } #mm.hidden { display: none; }
+  .mmwrap { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; } .mmsub { max-width: 520px; color: var(--muted); margin: 0; line-height: 1.5; }
+  .mmtcs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(480px, 100%); margin-top: 8px; }
+  .mmtcs button { display: flex; flex-direction: column; gap: 2px; padding: 14px 8px; border: 1px solid var(--line); background: var(--panel); transition: border-color .18s cubic-bezier(.16,1,.3,1), background .18s cubic-bezier(.16,1,.3,1); } .mmtcs button b { font-size: 1.15rem; } .mmtcs button span { font-size: .78rem; color: var(--muted); font-weight: 600; }
+  .mmtcs button.on { border-color: var(--green); background: #3b4a2b; } #mmGo { width: min(480px, 100%); }
+  .mmrules { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; max-width: 480px; text-align: left; font-size: .88rem; color: var(--muted); } .mmrules b { color: var(--text); }
+  .mmerr { color: var(--bad); font-weight: 600; }
+  .mmradar { position: relative; width: 132px; height: 132px; display: grid; place-items: center; margin: 8px 0 4px; } .mmradar img { width: 58px; height: 58px; position: relative; z-index: 1; }
+  .mmradar i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--green); opacity: 0; animation: mmping 2.4s cubic-bezier(.16,1,.3,1) infinite; } .mmradar i:nth-child(2) { animation-delay: .8s; } .mmradar i:nth-child(3) { animation-delay: 1.6s; }
+  @keyframes mmping { 0% { transform: scale(.45); opacity: .7; } 100% { transform: scale(1.15); opacity: 0; } }
+  .mmtc { font-weight: 700; } .mmtime { font-size: 2.4rem; font-weight: 900; font-variant-numeric: tabular-nums; } .mmhint { max-width: 420px; font-size: .88rem; }
+  @media (prefers-reduced-motion: reduce) { .mmradar i { animation: none; opacity: .35; transform: scale(.9); } }
+  .avatar.anon.w { background: #f0efea; } .avatar.anon.b { background: #121110; box-shadow: inset 0 0 0 1px #ffffff26; }   /* anonymous games: a plain white or black picture */
+  .anontag { margin-left: 8px; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: #ffffff0d; border-radius: 4px; padding: 1px 6px; }
+  #oanon { margin: 10px 0 4px; padding: 12px 14px; border-radius: 12px; background: #81b64c14; border: 1px solid #81b64c55; text-align: center; animation: oanon .6s cubic-bezier(.16,1,.3,1) both; } @keyframes oanon { from { opacity: 0; transform: translateY(6px); } }
+  .oak { font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--green); } .oaw { font-size: 1.05rem; margin: 4px 0; } .oan { font-size: .82rem; margin-bottom: 8px; }
   #records { max-width: 1180px; margin: 0 auto; padding: 28px 22px 56px; } #records.hidden { display: none; }
   .rchead { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; } .rcsub { max-width: 640px; margin-top: 4px; }
   .rcgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; } .rcnote { grid-column: 1 / -1; font-size: .9rem; }
@@ -1742,7 +1759,7 @@
         <div class="muted" id="fmtDesc" style="font-size:.85rem;margin-top:8px;font-weight:600;min-height:2.6em"></div>
       </div>
       <div id="friendOnly">
-      <div style="margin-top:14px"><button class="primary big" id="create">Create game</button></div>
+      <div class="createrow"><button class="primary big" id="create">Create game</button><button class="big" id="anonBtn" title="Play a rated game against a stranger near your rating. Names are shown at the end.">Play anonymous</button></div>
       <div class="or">or join with a code</div>
       <div class="row" style="margin-top:10px"><input id="code" class="code" maxlength="5" placeholder="ABCDE" autocomplete="off"><button class="primary" id="join">Join</button></div>
       <div class="label">Challenge a friend</div>
@@ -1857,6 +1874,7 @@
   <div class="rlgrid"><aside class="rlside" id="rlLeft"></aside><div class="rlmain"><div class="rlfeed" id="rlFeed"></div><div class="rlrail" id="rlRail"></div></div><aside class="rlside" id="rlRight"></aside></div>
 </div>
 <div id="records" class="hidden"></div>
+<div id="mm" class="hidden"></div>
 <div id="rivals" class="hidden">
   <div id="rvHome">
     <header class="rvhead">
@@ -2145,6 +2163,7 @@
 <div id="over" class="hidden"><div class="box">
   <div id="otitle"></div><div id="osub"></div>
   <div class="ovs"><div class="oside" id="oMe"></div><div class="ovsmid">VS</div><div class="oside" id="oOpp"></div></div>
+  <div id="oanon" class="hidden"></div>
   <div id="orating"></div>
   <div id="omatch" class="hidden"></div>
   <div class="ostats"><div><b id="oMoves"></b><span>Moves</span></div><div><b id="oDur"></b><span>Duration</span></div><div><b id="oCat"></b><span>Time control</span></div></div>
@@ -2247,7 +2266,7 @@ function pieceHTML(p) {
 const COACH_ARCHIVED = true;
 // Rooms (private rooms for friends) are archived the same way: no sidebar link, no Rooms card, room links open the main page.
 const ROOMS_ARCHIVED = (() => { try { return localStorage.getItem('chess:rooms') !== '1'; } catch { return true; } })();   // tests (or an admin) can switch it back on in one browser
-const show = (id) => { if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'tune', 'reels', 'analysis', 'study'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
+const show = (id) => { if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'mm', 'tune', 'reels', 'analysis', 'study'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
 
 let user = null;       // { name, token, elo, ... }
 let view = 'welcome';
@@ -2441,7 +2460,8 @@ function onUserPing(d) {
   if (d.why === 'cd' && d.ev && d.code === gameCode) return onGameChatDel(d.ev);
   if (d.why === 'c' && d.ev && d.code === gameCode && roomH.c) return roomH.c(d.ev);               // a game chat message, sent privately to the players
   if (d.why === 'm' && d.ev && d.code === gameCode && roomH.m) return roomH.m(d.ev);                // a move for my own game, sent privately
-  if (d.why === 'cam') return camOnSignal(d);                         // the opponent's video handshake, sent privately
+  if (d.why === 'cam') return camOnSignal(d);
+  if (d.why === 'mm' && d.code) { if (window.Anon) Anon.matched(d.code); return; }   // an anonymous game is ready (this tab was searching)                         // the opponent's video handshake, sent privately
   if (d.why === 'loungeinv' && ROOMS_ARCHIVED) return;
   if (d.why === 'loungeinv') { sfx('challenge'); showToast('🏠', `${esc(d.from)} invited you to ${esc(d.name)}`, 'See it under Rooms'); loungeBadge(); if (view === 'lounge' && window.Lounge && !Lounge.id) Lounge.loadHome(); return; }
   if (d.why === 'loungegone') { loungeBadge(); if (window.Lounge && Lounge.id === d.id && (view === 'lounge' || (view === 'sandbox' && window.Sandbox && Sandbox.room === d.id))) { if (window.Sandbox) Sandbox.leaveRoom(); showToast('🏠', 'You were removed from a room', ''); Lounge.enter(null); } return; }
@@ -2635,6 +2655,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   if (params.has('puzzles')) return enterPuzzles();
   if (params.has('records')) return enterRecords();
+  if (params.has('anon')) return enterAnon();
   if (params.has('analysis')) return enterAnalysis();
   if (params.has('study')) return enterStudy();
   if (params.has('learn')) return enterLearn();
@@ -4356,7 +4377,7 @@ async function pollGame(gen) {
 // small changes (presence, spectators) without touching clocks or the board
 function patchSnap(p) { snap = { ...snap, ...p }; const s = sigOf(snap); if (s !== sig) { sig = s; render(); } }
 function applySnapshot(r) {
-  if (r && r.players && !r.local) ['w', 'b'].forEach((c) => r.players[c] && !r.players[c].bot && r.players[c].name !== 'Computer' && knownName(r.players[c].name, true));
+  if (r && r.players && !r.local && r.anon !== true) ['w', 'b'].forEach((c) => r.players[c] && !r.players[c].bot && r.players[c].name !== 'Computer' && knownName(r.players[c].name, true));
   snap = r; snapAt = Date.now();
   const s = sigOf(r);
   if (s === sig) return;
@@ -4470,7 +4491,15 @@ function render() {
   for (const c of ['w', 'b']) takenBy[c].sort((a, b) => VAL[b[1]] - VAL[a[1]]);
   const mat = { w: 0, b: 0 };
   for (const pc of state.board) if (pc && pc[1] !== 'K') mat[pc[0]] += VAL[pc[1]];
+  const anonBar = (c) => {
+    const clock = snap.clock ? `<span class="clock" data-c="${c}"></span>` : '';
+    const lead = mat[c] - mat[c === 'w' ? 'b' : 'w'];
+    const capt = takenBy[c].map((pc) => `<img src="${PIECE_CDN}${pc}.svg" alt="" ${pieceFallback(pc)}>`).join('') + (lead > 0 ? `<span class="adv">+${lead}</span>` : '');
+    return `<span class="avatar ${c} anon" aria-hidden="true"><span class="dot ${present[c] ? 'on' : ''}"></span></span>
+      <span class="pcol"><span class="pinfo"><span class="pname">${c === 'w' ? 'White' : 'Black'}</span>${snap.you === c ? '<span class="youtag">you</span>' : '<span class="anontag">Anonymous</span>'}</span><span class="capt">${capt}</span></span>${clock}`;
+  };
   const bar = (c) => {
+    if (snap.anon === true) return anonBar(c);
     const p = players[c];
     const d = snap.delta ? snap.delta[c] : null;
     const dtxt = d == null ? '' : ` <span class="delta ${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${d}</span>`;
@@ -4482,6 +4511,8 @@ function render() {
     return `<span class="avatar ${c}"${p && !p.bot && p.name !== 'Computer' && !p.local ? ` data-avn="${esc(p.name)}" data-avp="52"` : ''}>${p ? esc(p.name[0].toUpperCase()) : '?'}${p && !p.bot && p.name !== 'Computer' && !p.local ? avImg(p.name, 52, true) : ''}<span class="dot ${present[c] ? 'on' : ''}" title="${present[c] ? 'online' : 'offline'}"></span></span>
       <span class="pcol"><span class="pinfo"><span class="pname ${p && p.name !== 'Computer' && !p.local && !p.bot ? 'plink' : ''}" data-name="${p ? esc(p.name) : ''}">${name}</span>${p ? ` <span class="prating">(${p.elo}${p.prov ? '?' : ''})</span>` : ''}${you}${dtxt}</span><span class="capt">${capt}</span></span>${clock}`;
   };
+  if (snap.anon === true && !$('#gchat').classList.contains('hidden')) { camLeave(); hideGameChat(); }               // no chat or camera until the reveal
+  else if (snap.anon === 'revealed' && !isArchive() && $('#gchat').classList.contains('hidden')) openGameChat(gameCode);
   setHTML($('#top'), bar(flip ? 'w' : 'b'));
   setHTML($('#bottom'), bar(flip ? 'b' : 'w'));
   drawClocks();
@@ -5258,7 +5289,7 @@ window.addEventListener('beforeunload', () => { if (VC.on && gameCode) vcSend('l
 const camAvail = () => view === 'game' && !!gameCode && !isBot() && !isArchive() && isPlayer() && !!snap && !snap.status.over;
 const camSpecAvail = () => view === 'game' && !!gameCode && !isBot() && !isArchive() && !!snap && snap.you === 's' && !snap.status.over && !!snap.players.w && !!snap.players.b && !snap.players.w.bot && !snap.players.b.bot;
 const CAM_MAX_VIEWERS = 3;                                                      // spectators one player sends video to at once (each costs a little upload)
-const camOpp = () => { const p = snap && snap.players && snap.players[snap.you === 'w' ? 'b' : 'w']; return p && !p.bot ? p.name : null; };
+const camOpp = () => { const p = snap && snap.anon !== true && snap.players && snap.players[snap.you === 'w' ? 'b' : 'w']; return p && !p.bot ? p.name : null; };
 const camOfferer = () => { const o = camOpp(); return !!o && user.name.toLowerCase() < o.toLowerCase(); };
 const camSend = (t, d, x) => api('cam_signal', { code: gameCode, t, d, fc: RTC.conn, ...(x || {}) });
 function camReset() { camViewersClose(); camSpecStop(true); Object.assign(CAM, { watchers: new Map(), hiFor: null, peerOn: false, peerSeq: 0, peerConn: null, nid: 0, lastN: 0, state: 'idle', failN: 0, remote: null, early: [] }); }
@@ -5685,6 +5716,11 @@ let recordsP = null;
 const recordsJs = () => recordsP || (recordsP = loadScript('/records.js').catch((e) => { recordsP = null; throw e; }));
 async function enterRecords() { await recordsJs(); Records.enter(); }
 $('#navRecords').onclick = () => enterRecords();
+// ----- anonymous matchmaking (public/matchmaking.js, loaded when first needed) -----
+let anonP = null;
+const anonJs = () => anonP || (anonP = loadScript('/matchmaking.js').catch((e) => { anonP = null; throw e; }));
+async function enterAnon() { await anonJs(); Anon.enter(); }
+$('#anonBtn').onclick = () => enterAnon();
 // a record falls: a big moment everywhere, except over a game (yours or one you watch), where it is a toast
 async function onRecord(e) {
   if (!e || !e.cat || !user) return;
@@ -6364,6 +6400,7 @@ function showOver(r) {
 }
 let overAnimated = false;
 const fmtDur = (ms) => { if (!ms || ms < 0) return '—'; const s = Math.round(ms / 1000); return s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+let anonRevKey = '';
 function paintOver(r) {
   const mine = r.you === 'w' || r.you === 'b', res = r.status.result, me = mine && !r.local ? r.you : 'w', opp = me === 'w' ? 'b' : 'w';
   const kind = res === 'draw' ? 'draw' : r.local ? 'win' : mine ? (res === r.you ? 'win' : 'loss') : '';
@@ -6389,7 +6426,15 @@ function paintOver(r) {
   $('#oMoves').textContent = Math.ceil(r.moves.length / 2);
   $('#oDur').textContent = fmtDur(r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0);
   $('#oCat').textContent = (isBot() ? (botGame.coach ? 'Coach' : botGame.local ? 'Pass & play' : botGame.clone ? 'Style clone' : 'Practice') : CAT_NAME[r.cat || catOfTc(r.tc)] || '') + ' · ' + tcLabel(r.tc);
-  $('#oRematch').classList.toggle('hidden', !mine);
+  $('#oRematch').classList.toggle('hidden', !mine || !!r.anon);
+  const oa = $('#oanon'), reveal = r.anon === 'revealed' && mine && r.players[opp];
+  oa.classList.toggle('hidden', !reveal);
+  if (reveal) {
+    const o = r.players[opp], rt = r.ratings && r.ratings[opp];
+    oa.innerHTML = `<div class="oak">Anonymous match · the reveal</div><div class="oaw">You played <b class="plink" data-name="${esc(o.name)}">${esc(o.name)}</b>, rated ${rt ? rt.before : o.elo}${o.prov ? '?' : ''}.</div><div class="oan muted">Accuracy, brilliant moves, mistakes and blunders are in the game review next to the board.</div><button class="small" id="oAnonAgain" type="button">Play another anonymous game</button>`;
+    $('#oAnonAgain').onclick = () => { $('#over').classList.add('hidden'); enterAnon(); };
+    if (anonRevKey !== r.code + r.startedAt) { anonRevKey = r.code + r.startedAt; setTimeout(() => { try { startAnalysis(false); } catch {} }, 600); }   // the summary: the engine review starts by itself
+  }
   // rating line: before -> after (+X), counted up once; skeleton while the server is still settling
   const el = $('#orating');
   if (isBot() && botGame.local && botGame.local.rate) {
