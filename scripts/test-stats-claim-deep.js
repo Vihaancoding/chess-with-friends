@@ -27,7 +27,18 @@ const LINES = ['d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8', 'e2e4 c7c5 g
   ok('ann gets the 3 games past her own first 45', (r.jobs || []).length === 3, r.jobs && r.jobs.length);
   ok('and is told the rest are her own games', r.why && r.why.own === 45, r.why);
   const r2 = await api('stats_sync', { tab: 't9', want: 8 }, B);
-  ok('bob played every game: none, and the reason says so', (r2.jobs || []).length === 0 && r2.why && r2.why.own === 48, r2.why);
+  ok('bob played every game: none, and the reason says so', (r2.jobs || []).length === 0 && r2.why && r2.why.own + r2.why.held === 48 && r2.why.own >= 45, r2.why);
+  { // the server remembers games an account played, and stops reading them
+    const store = require('../lib/store.js'), mown = await store.get('mown:bob');
+    ok('bob\'s own games are remembered', Array.isArray(mown) && mown.length >= 45, mown && mown.length);
+    let reads = 0; const og = store.getMany; store.getMany = async (keys, f) => { reads += keys.filter((k) => /^game:/.test(k)).length; return og(keys, f); };
+    const r3 = await api('stats_sync', { tab: 't9', want: 8 }, B); store.getMany = og;
+    ok('so the next look reads none of those games again', (r3.jobs || []).length === 0 && reads === 0, reads);
+  }
+  { // a visitor's one background engine only looks at the start of the queue
+    const r4 = await api('stats_job', { tab: 'v' }, D);
+    ok('stats_job still hands out a game', !!r4.job, r4);
+  }
   // ann's tab reloads (a new tab id): a minute later the games are still held; after 2 minutes her new tab takes them back
   ok('another tab of the same account waits while the hold is fresh', ((await api('stats_sync', { tab: 't2', want: 8 }, A)).jobs || []).length === 0, null);
   const store = require('../lib/store.js'); for (const j of r.jobs) { const l = await store.get('mlease:' + j.id); l.at -= 130e3; await store.set('mlease:' + j.id, l); }
