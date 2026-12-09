@@ -29,10 +29,11 @@ const LINES = ['d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8', 'e2e4 c7c5 g
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); localStorage.setItem('chess:whatsnew', 'x'); }, ADM);
   await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#lobby:not(.hidden)', { timeout: 15000 });
   await p.evaluate(() => { MC.stop++; mcCount = async () => {}; });                // only the button counts in this test
-  await p.route(/r=stats_board$/, () => {});                                  // a stats_board that never answers must not hide the button
+  await p.route(/r=(stats_board|admin_analysis)$/, () => {});                                  // slow analysis routes must not hide the button
   await p.evaluate(() => enterAdmin()); await p.waitForSelector('#adBoostBtn', { timeout: 5000 }).catch(() => {});
-  ok('the button shows even while stats_board hangs', !!(await p.$('#adBoostBtn')), null);
-  await p.unroute(/r=stats_board$/);
+  ok('the button shows even while admin_analysis and stats_board hang', !!(await p.$('#adBoostBtn')), null);
+  await p.unroute(/r=(stats_board|admin_analysis)$/);
+  await p.evaluate(() => loadAdmin()); await p.waitForFunction(() => /8 games waiting/.test($('#adBoost').textContent), null, { timeout: 10000 }).catch(() => {});
   ok('the admin page says how many games wait, with a Count faster button', /8 games waiting to be counted/.test(await p.textContent('#adBoost')), await p.textContent('#adBoost'));
   const t0 = Date.now();
   await p.click('#adBoostBtn');
