@@ -3194,7 +3194,7 @@ setInterval(() => { if (user && !document.hidden && !helpPlaying()) loadCycles()
 setTimeout(() => { if (user && !helpPlaying()) loadCycles(); }, 4000);                // and once soon after the page opens, on whatever page that is
 const cycHrs = (p) => { if (!p) return ''; const off = -new Date().getTimezoneOffset() / 60, f = (h) => String(((Math.round(h + off) % 24) + 24) % 24).padStart(2, '0') + ':00'; return `${f(p[0])}–${f(p[1])}`; };   // UTC hours → my local time
 const cycWhen = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-const CYRES = { win: ['Won', 'cwin'], loss: ['Lost', 'closs'], draw: ['Draw', 'cdraw'], noshow: ['No-show', 'closs'], fwin: ['Completed (no-show)', 'cwin'], sched: ['Not scheduled', 'cnone'], unplayed: ['Not played', 'cnone'] };
+const CYRES = { win: ['Won', 'cwin'], loss: ['Lost', 'closs'], draw: ['Draw', 'cdraw'], noshow: ['No-show', 'closs'], fwin: ['Completed (no-show)', 'cwin'], forfeit: ['Forfeited', 'closs'], sched: ['Not scheduled', 'cnone'], unplayed: ['Not played', 'cnone'] };
 let cycOpen = null;                                                     // the fixture whose options are open
 function paintCycles() {
   const c = CYC, body = $('#cycBody'); if (!c || !body) return;
@@ -3208,13 +3208,15 @@ function paintCycles() {
   let h = `<div class="cyhead"><div class="cywho">Competitive cycle<span>${sub}</span></div><div class="cyte"><b>${big}</b><small>${small}</small></div></div>`;
   if (c.paused) h += '<div class="cynote">Paused by an admin. Your games are kept and the deadline is frozen.</div>';
   if (rel.sitUntil) h += `<div class="cynote">Two no-show strikes: you sit out until cycle ${rel.sitUntil} is over. No further penalty.</div>`;
-  if (!c.entered) h += `<div class="cynote ok">Competitive cycles are compulsory for every rated player. Play a rated game and you're in from the next cycle.</div>`;
-  const BIG = { win: ['Won', 'cwin'], loss: ['Lost', 'closs'], draw: ['Draw', 'cnone'], fwin: ['Completed', 'cwin', 'opponent no-show'], noshow: ['No-show', 'camb', 'counts against your record'], sched: ['Not played', 'cnone', 'never ready together'], unplayed: ['Not played', 'cnone'] };
+  const ia = c.inactive;
+  if (ia) h += `<div class="cynote cyinact"><b>Marked inactive.</b> ${ia.why === 'ns' ? 'You missed every game of a cycle' : `No rated game for ${c.idleDays} days`}, so you're out of competitive cycles for now. Normal games work as usual. Play <b>${ia.need - ia.done}</b> more rated game${ia.need - ia.done === 1 ? '' : 's'} (${ia.done}/${ia.need}) to get back in from the next draw.</div>`;
+  else if (!c.entered) h += `<div class="cynote ok">Competitive cycles are compulsory for every rated player. Play a rated game and you're in from the next cycle.</div>`;
+  const BIG = { win: ['Won', 'cwin'], loss: ['Lost', 'closs'], draw: ['Draw', 'cnone'], fwin: ['Completed', 'cwin', 'opponent no-show'], forfeit: ['Forfeited', 'closs', 'account banned'], noshow: ['No-show', 'camb', 'counts against your record'], sched: ['Not played', 'cnone', 'never ready together'], unplayed: ['Not played', 'cnone'] };
   // "showed up": pressing Play once for this game (decides who the no-show is if it never gets played)
   const rrow = (who, ok, me) => `<div class="cyrr${ok ? ' ok' : ''}${me ? ' me' : ''}"><span>${who}</span><span class="cyst">${ok ? '✓ Showed up' : 'Not yet'}</span></div>`;
   const column = (f, live) => {
     const head = `<div class="cyopp">${f.oppSeed ? `<span class="cyseed" title="Seed #${f.oppSeed} in this cycle">#${f.oppSeed}</span>` : ''}<b title="${esc(f.opp)}">${esc(f.opp)}</b><i>${f.oppElo}</i></div><div class="cymeta"><span class="cychip ${f.color}"></span>You play ${f.color === 'w' ? 'White' : 'Black'}${!f.res && f.oppHours ? ` · they play ${cycHrs(f.oppHours)}` : ''}</div>`;
-    if (f.res) { const [t, cls, why] = BIG[f.res]; return `<div class="cycol done">${head}<div class="cybig ${cls}">${t}${why ? `<small>${why}</small>` : ''}</div></div>`; }
+    if (f.res) { const [t, cls, why0] = BIG[f.res] || ['Not played', 'cnone'], why = f.res === 'fwin' && f.gone ? 'opponent forfeited' : why0; return `<div class="cycol done">${head}<div class="cybig ${cls}">${t}${why ? `<small>${why}</small>` : ''}</div></div>`; }
     if (!live) return `<div class="cycol">${head}<div class="cybig cnone">In progress</div></div>`;
     const ready = `<div class="cyready">${rrow('You', f.iReady, true)}${rrow(esc(f.opp), f.oppReady)}</div>`;
     const note = f.prop ? `${f.prop.ok ? 'Agreed' : f.prop.by === user.name ? 'You proposed' : `${esc(f.opp)} proposes`} <b>${cycWhen(f.prop.at)}</b>${!f.prop.ok && f.prop.by !== user.name ? ` · <button class="cylink" data-cyacc="${esc(f.id)}">Accept</button>` : ''}` : f.aborts ? '<span class="warn">Aborted once: a second abort is a no-show</span>' : '';
