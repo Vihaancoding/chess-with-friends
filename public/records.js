@@ -42,7 +42,7 @@
       return `<div class="rccard fx-${x.fx}"><div class="rcl"><span class="rci">${esc(ICON[x.cat])}</span>${esc(x.label)}</div>
         <div class="rcval">${valHTML(x.cat, r.val)}</div>
         <div class="rcwho">${who(r.name)}<span class="muted">${esc(day(r.at))}${r.cat2 ? ` · ${esc(r.cat2)}` : ''}</span></div>
-        <div class="rcprev muted">${p ? `Previous: ${esc(p.name)}, ${esc(UNIT[x.cat](p.val).join(' '))}. It stood for ${esc(span(p.held))}.` : 'The first holder.'}</div>
+        <div class="rcprev muted">${p ? `Previous: ${esc(p.name)}, ${esc(UNIT[x.cat](p.val).join(' '))}.${p.held >= 60e3 ? ` It stood for ${esc(span(p.held))}.` : ''}` : 'The first holder.'}</div>
         ${r.game ? `<button class="small rcgo" data-rcg="${esc(r.game)}">Watch the game</button>` : ''}</div>`;
     }).join(''));
     const past = Z.tab === 'sea' && d.past.length ? `<h2 class="rch2">Past seasons</h2>${d.past.map((p) => `<div class="rcpast"><b>Season ${p.no}</b> <span class="muted">${esc(day(p.start))} to ${esc(day(p.end))}</span><div class="rcpastl">${p.recs.map((r) => `<span>${esc(r.label)}: <b>${esc(r.name)}</b> (${esc(UNIT[r.cat](r.val).join(' '))})</span>`).join('')}</div></div>`).join('')}` : '';

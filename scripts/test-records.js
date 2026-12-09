@@ -90,6 +90,13 @@ const SCHOLAR = ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'], FOOL =
     e.all.streak.prev = { name: 'ann', val: 4, at: t + 86400e3, held: 60e3 };
     const v = Rec.view(e, t).all.find((x) => x.cat === 'streak').rec;
     ok('old records with the holder as their own previous show the real previous holder', v.prev && v.prev.name === 'bob' && v.prev.held === 86400e3, v.prev);
+    // games are often counted long after they're played: an older game can beat a newer record
+    const o = Rec.fresh(t);
+    Rec.offer(o, { cat: 'brilliant', name: 'bob', val: 2, game: 'n1', at: t }, t);
+    Rec.offer(o, { cat: 'brilliant', name: 'ann', val: 3, game: 'o1', at: t - 7 * 86400e3 }, t);
+    ok('an older game beating a newer record: previous holder kept, no "stood for" (not "1 minute")', o.all.brilliant.prev.name === 'bob' && o.all.brilliant.prev.held === null, o.all.brilliant.prev);
+    o.all.brilliant.prev.held = 0;                                   // saved the old way
+    ok('a "stood for" of 0 saved before is not shown', Rec.view(o, t).all.find((x) => x.cat === 'brilliant').rec.prev.held === null, null);
   }
   { // the record is checked against everyone's rebuilt streak: private-room wins don't count, and a wrong value is corrected
     const t0 = Date.now() - 3600e3, row = (k, res, priv) => ({ id: 'z' + k, at: t0 + k * 60e3, result: res, moves: 30, ...(priv ? { priv: 1 } : {}) });
