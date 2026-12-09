@@ -954,6 +954,7 @@
   .cyseed { font-size: .7rem; font-weight: 800; color: var(--gold); background: #ffffff10; border-radius: 4px; padding: 1px 5px; margin-right: 6px; flex: none; }
   .cyseedme { color: var(--gold); }
   .cyranks { margin-top: 16px; border-top: 1px solid #ffffff14; padding-top: 12px; }
+  .cygroups { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin-bottom: 10px; } .cygrp { display: flex; flex-direction: column; gap: 1px; background: #ffffff08; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: .8rem; } .cygrp b { font-size: 1rem; color: var(--gold); } .cygrp.me { border-color: var(--green); background: #81b64c14; }
   .cyrhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; } .cyrhead .lbtabs { margin: 0; }
   .cyrank { width: 100%; border-collapse: collapse; font-size: .9rem; } .cyrank th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; text-align: left; padding: 4px 6px; }
   .cyrank td { padding: 6px; border-top: 1px solid #ffffff0d; } .cyrank .r { text-align: right; } .cyrank tr.me td { background: #81b64c1f; } .cyrank tr.me td:first-child { box-shadow: inset 3px 0 0 var(--green, #81b64c); }
@@ -3179,7 +3180,7 @@ function paintCycles() {
   const ends = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   // header: the big number is the time that matters now
   let sub, big, small;
-  if (mine) { sub = `Cycle ${cur.n}${c.seed && c.seed.me ? ` · seeded <b class="cyseedme">#${c.seed.me}</b> of ${c.seed.of}` : ''} · ${c.games} rated ${tc} games vs players near your rating`; big = cycLeft(cur.left); small = c.paused ? 'left · frozen by an admin' : `left · ends ${ends(Date.now() + cur.left)}`; }
+  if (mine) { sub = `Draw ${cur.n}${c.seed && c.seed.g ? ` · your cycle is seeded <b class="cyseedme">#${c.seed.g}</b> of ${c.seed.of}` : ''} · ${c.games} rated ${tc} games vs players near your rating`; big = cycLeft(cur.left); small = c.paused ? 'left · frozen by an admin' : `left · ends ${ends(Date.now() + cur.left)}`; }
   else if (cur) { sub = `Cycle ${cur.n} is running · ${cur.played} of ${cur.count} games played`; big = c.nextLeft != null ? cycLeft(c.nextLeft) : '—'; small = 'until the next cycle'; }
   else { sub = `Every 48 hours · ${c.games} rated ${tc} games for every rated player`; big = c.nextLeft ? cycLeft(c.nextLeft) : `${c.entrants}/${c.min}`; small = c.nextLeft ? 'until the next cycle' : 'active players needed'; }
   let h = `<div class="cyhead"><div class="cywho">Competitive cycle<span>${sub}</span></div><div class="cyte"><b>${big}</b><small>${small}</small></div></div>`;
@@ -3222,7 +3223,7 @@ const MEDAL = ['🥇', '🥈', '🥉'];
 const half2 = (x) => (x % 1 ? `${Math.floor(x) || ''}½` : String(x));
 function cycRanksHTML(c) {
   const R = c.ranks; if (!R) return '';
-  const tabs = [R.cur && R.cur.rows.length ? ['cur', `Cycle ${R.cur.n}`] : null, R.last && R.last.rows.length ? ['last', `Cycle ${R.last.n} final`] : null, R.all.rows.length ? ['all', 'All time'] : null].filter(Boolean);
+  const tabs = [R.cur && R.cur.rows.length ? ['cur', `Cycle #${R.cur.g}`] : null, R.last && R.last.rows.length ? ['last', `Last cycle (#${R.last.g})`] : null, R.all.rows.length ? ['all', 'All time'] : null].filter(Boolean);
   if (!tabs.length) return '';
   if (!tabs.some((t) => t[0] === cycRankTab)) cycRankTab = tabs[0][0];
   const me = (r) => (r.name === user.name ? ' class="me"' : '');
@@ -3230,13 +3231,14 @@ function cycRanksHTML(c) {
   const place = (r, medals) => (medals && r.rank <= 3 && r.pts > 0 ? `<span class="cymedal" title="#${r.rank}">${MEDAL[r.rank - 1]}</span>` : `#${r.rank}`);
   let table;
   if (cycRankTab === 'all') {
-    table = `<table class="cyrank"><thead><tr><th>#</th><th>Player</th><th class="r" title="Gold, silver, bronze">Medals</th><th class="r">Points</th><th class="r">W–D–L</th><th class="r">Cycles</th><th class="r">Best</th></tr></thead><tbody>${R.all.rows.map((r) => `<tr${me(r)}><td>${r.rank}</td><td>${who(r)}</td><td class="r">${r.gold || r.silver || r.bronze ? `${r.gold ? `🥇${r.gold} ` : ''}${r.silver ? `🥈${r.silver} ` : ''}${r.bronze ? `🥉${r.bronze}` : ''}` : '<span class="muted">—</span>'}</td><td class="r"><b>${half2(r.pts)}</b></td><td class="r">${r.w}–${r.d}–${r.l}</td><td class="r">${r.cycles}</td><td class="r">#${r.best}</td></tr>`).join('')}</tbody></table>`;
+    table = `<table class="cyrank"><thead><tr><th>#</th><th>Player</th><th class="r" title="Gold, silver, bronze">Medals</th><th class="r">Points</th><th class="r">W–D–L</th><th class="r">Cycles</th><th class="r" title="Best finish in a cycle">Best</th><th class="r" title="Highest seeded cycle played in">Top cycle</th></tr></thead><tbody>${R.all.rows.map((r) => `<tr${me(r)}><td>${r.rank}</td><td>${who(r)}</td><td class="r">${r.gold || r.silver || r.bronze ? `${r.gold ? `🥇${r.gold} ` : ''}${r.silver ? `🥈${r.silver} ` : ''}${r.bronze ? `🥉${r.bronze}` : ''}` : '<span class="muted">—</span>'}</td><td class="r"><b>${half2(r.pts)}</b></td><td class="r">${r.w}–${r.d}–${r.l}</td><td class="r">${r.cycles}</td><td class="r">#${r.best}</td><td class="r muted">${r.top ? `#${r.top}` : '—'}</td></tr>`).join('')}</tbody></table>`;
   } else {
     const t = cycRankTab === 'cur' ? R.cur : R.last, live = cycRankTab === 'cur';
-    table = `<table class="cyrank"><thead><tr><th>#</th><th>Player</th><th class="r" title="Seed when the cycle was drawn">Seed</th><th class="r">Points</th><th class="r">W–D–L</th>${live ? '<th class="r">To play</th>' : ''}</tr></thead><tbody>${t.rows.map((r) => `<tr${me(r)}><td>${place(r, !live)}</td><td>${who(r)}</td><td class="r muted">#${r.seed}</td><td class="r"><b>${half2(r.pts)}</b></td><td class="r">${r.w}–${r.d}–${r.l}</td>${live ? `<td class="r">${r.left || '<span class="muted">—</span>'}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+    const strip = live && t.groups && t.groups.length > 1 ? `<div class="cygroups" aria-label="Every cycle in this draw, seeded by average rating">${t.groups.map((x) => `<div class="cygrp${x.g === t.g ? ' me' : ''}"><b>#${x.g}</b><span>${x.size} players · avg ${x.avg}</span><span class="muted">${x.lead ? `Leader: ${esc(x.lead.name)} (${half2(x.lead.pts)})` : 'No points yet'}</span></div>`).join('')}</div>` : '';
+    table = strip + `<table class="cyrank"><thead><tr><th>#</th><th>Player</th><th class="r" title="Seed in this cycle when it was drawn">Seed</th><th class="r">Points</th><th class="r">W–D–L</th>${live ? '<th class="r">To play</th>' : ''}</tr></thead><tbody>${t.rows.map((r) => `<tr${me(r)}><td>${place(r, !live)}</td><td>${who(r)}</td><td class="r muted">#${r.seed}</td><td class="r"><b>${half2(r.pts)}</b></td><td class="r">${r.w}–${r.d}–${r.l}</td>${live ? `<td class="r">${r.left || '<span class="muted">—</span>'}</td>` : ''}</tr>`).join('')}</tbody></table>`;
   }
-  const note = cycRankTab === 'cur' ? 'Live standings. Win or opponent no-show = 1 point, draw = ½. Ties: more wins, then fewer losses, then the better seed.'
-    : cycRankTab === 'last' ? 'Final standings. The top three take gold, silver and bronze.' : 'Every finished cycle counts. Ranked by golds, then silvers, then bronzes, then points.';
+  const note = cycRankTab === 'cur' ? `${R.cur.of > 1 ? `Each draw splits players into ${R.cur.of} cycles by rating; #1 has the highest rated. You play only inside yours. ` : ''}Live standings. Win or opponent no-show = 1 point, draw = ½. Ties: more wins, then fewer losses, then the better seed.`
+    : cycRankTab === 'last' ? 'Final standings. The top three of every cycle take gold, silver and bronze.' : 'Every finished cycle counts. Ranked by golds, then silvers, then bronzes, then points.';
   return `<div class="cyranks"><div class="cyrhead"><b>Standings</b><div class="lbtabs">${tabs.map(([k, l]) => `<button data-cyrt="${k}"${k === cycRankTab ? ' class="on"' : ''}>${l}</button>`).join('')}</div></div>${table}<div class="cyfoot">${note}</div></div>`;
 }
 $('#cyclecard').addEventListener('click', async (e) => {
