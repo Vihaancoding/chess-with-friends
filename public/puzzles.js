@@ -213,7 +213,7 @@
           <div id="pzResult"></div>
         </div>
       </div>`;
-    Z.paintSession();
+    Z.paintSession(); Z.mountBoard();
   };
   Z.paintSession = function () {
     const s = Z.session, box = $('#pzSession'); if (!box) return;
@@ -236,7 +236,7 @@
     $('#pzBoard').classList.add('dim');
   };
   Z.paintEmpty = function (r) {
-    $('#pzBoard').innerHTML = ''; $('#pzTop').innerHTML = $('#pzBottom').innerHTML = '';
+    Z.P = null; Z.paintBoard(); $('#pzTop').innerHTML = $('#pzBottom').innerHTML = '';
     $('#pzPrompt').innerHTML = `<div class="pzmsg"><b>No puzzles match.</b><div class="muted">${esc((r.described || []).join(' · ') || 'This filter')} has nothing to show${Z.run.mode === 'weakness' ? ' yet' : ''}.</div></div>`;
     $('#pzBtns').innerHTML = (r.relax || []).map((x) => `<button type="button" data-pzrelaxgo='${esc(JSON.stringify(x.filter))}'>${esc(x.label)} · ${x.count.toLocaleString()}</button>`).join('') + '<button data-pzback>Change the setup</button>';
     $('#pzResult').innerHTML = '';
@@ -244,7 +244,7 @@
   // one puzzle on the board
   Z.begin = function (pz, meta) {
     const st0 = Chess.fromFEN(pz.fen);
-    const P = Z.P = { ...pz, st: st0, step: 1, sel: null, last: null, busy: true, status: 'ready', hintLevel: 0, hintSq: [], wrongSq: null, finished: false, flip: pz.side === 'b', epoch: ++Z.epoch, t0: Date.now(), meta: meta || {}, wrongs: 0, usedHelp: false, review: null };
+    const P = Z.P = { ...pz, st: st0, step: 1, last: null, busy: true, status: 'ready', hintLevel: 0, hintSq: [], wrongSq: null, finished: false, flip: pz.side === 'b', epoch: ++Z.epoch, t0: Date.now(), meta: meta || {}, wrongs: 0, usedHelp: false, review: null };
     if (Z.session.ids[Z.session.ids.length - 1] !== pz.id) Z.session.ids.push(pz.id);
     $('#pzBoard').classList.remove('dim'); $('#pzResult').innerHTML = ''; $('#pzPromo').classList.add('hidden');
     document.title = 'Puzzles · Chess';
@@ -283,73 +283,33 @@
   };
 
   // ---------------------------------------------------------------- the board
+  // the live-game board (public/boardkit.js): drag or click, arrows and circles; the puzzle adds its hint and wrong-move marks
+  const EMPTY = { board: Array(64).fill(null), turn: 'w', castle: {}, ep: null, half: 0, full: 1 };
+  const NAMES = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+  let kit = null, kitFor = null;
   Z.paintBoard = function (opts = {}) {
-    const P = Z.P, bd = $('#pzBoard'); if (!P || !bd) return;
-    const st = P.st, targets = new Map((P.sel != null ? Chess.legalMoves(st).filter((m) => m.from === P.sel) : []).map((m) => [m.to, m]));
-    const checkSq = Chess.inCheck(st, st.turn) ? st.board.indexOf(st.turn + 'K') : -1, mine = (c) => c && c[0] === P.side && !P.busy && !P.finished && st.turn === P.side;
-    let h = '';
-    for (let i = 0; i < 64; i++) {
-      const sq = P.flip ? 63 - i : i, r = sq >> 3, c = sq & 7, p = st.board[sq], t = targets.get(sq);
-      let cls = 'sq ' + ((r + c) % 2 ? 'd' : 'l');
-      if (P.last && (sq === P.last.from || sq === P.last.to)) cls += ' last';
-      if (sq === P.sel) cls += ' sel';
-      if (t) cls += ' hint' + (p || t.enPassant ? ' cap' : '');
-      if (sq === checkSq) cls += ' check';
-      if (P.hintSq.includes(sq)) cls += ' pzhintsq';
-      if (P.wrongSq === sq) cls += ' pzwrong';
-      if (mine(p)) cls += ' mine';
-      h += `<div class="${cls}" data-sq="${sq}" role="gridcell" aria-label="${esc(Chess.sqName(sq))}${p ? ' ' + (p[0] === 'w' ? 'white ' : 'black ') + ({ K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' })[p[1]] : ''}">${p ? pieceHTML(p) : ''}${i % 8 === 0 ? `<span class="coord r">${8 - (P.flip ? 7 - (i >> 3) : i >> 3)}</span>` : ''}${i >= 56 ? `<span class="coord f">${'abcdefgh'[P.flip ? 7 - (i & 7) : i & 7]}</span>` : ''}</div>`;
-    }
-    bd.innerHTML = h;
-    if (opts.animate) Z.slide(opts.animate[0], opts.animate[1]);
+    const P = Z.P;
+    if (!kit) return;
+    if (kitFor !== (P && P.epoch)) { kitFor = P && P.epoch; kit.reset(); }   // a new puzzle or a restart: no old pick or arrows
+    if (!P || P.busy || P.finished) kit.clearSel();
+    kit.paint();
+    if (opts.animate) kit.slide(opts.animate[0], opts.animate[1]);
   };
-  // the piece that just moved glides from where it was
-  Z.slide = function (from, to) {
-    const P = Z.P, bd = $('#pzBoard'); if (!P) return;
-    const a = bd.querySelector(`[data-sq="${from}"]`), b = bd.querySelector(`[data-sq="${to}"]`), pc = b && b.querySelector('img.piece, .glyph');
-    if (!a || !pc) return;
-    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
-    pc.style.transition = 'none'; pc.style.transform = `translate(${ra.left - rb.left}px, ${ra.top - rb.top}px)`;
-    requestAnimationFrame(() => requestAnimationFrame(() => { pc.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1)'; pc.style.transform = ''; }));
+  Z.mountBoard = function () {
+    if (kit) kit.destroy();
+    kitFor = null;
+    kit = BoardKit.mount($('#pzBoard'), {
+      state: () => (Z.P ? Z.P.st : EMPTY), last: () => Z.P && Z.P.last, flip: () => !!(Z.P && Z.P.flip),
+      movable: (c) => { const P = Z.P; return !!P && c[0] === P.side && !P.busy && !P.finished && P.st.turn === P.side; },
+      onMove: (ms) => { const P = Z.P; if (!P || P.busy || P.finished) return; if (ms.length > 1) Z.askPromotion(ms); else Z.submit(ms[0]); },
+      marks: (sq) => { const P = Z.P; if (!P) return ''; return (P.hintSq.includes(sq) ? 'pzhintsq' : '') + (P.wrongSq === sq ? ' pzwrong' : ''); },
+      label: (sq, p) => esc(Chess.sqName(sq)) + (p ? ' ' + (p[0] === 'w' ? 'white ' : 'black ') + NAMES[p[1]] : ''),
+    });
   };
+  Z.slide = (from, to) => kit && kit.slide(from, to);
   const flash = (text, good) => { const f = $('#pzFlash'); if (!f) return; f.textContent = text; f.className = 'pzflash show ' + (good ? 'good' : 'bad'); clearTimeout(Z.flashT); Z.flashT = setTimeout(() => { f.className = 'pzflash'; }, 900); };
 
-  // input: click a piece then a square, or drag
-  let drag = null;
-  const sqOf = (x, y) => { const n = document.elementFromPoint(x, y), q = n && n.closest ? n.closest('#pzBoard .sq') : null; return q ? +q.dataset.sq : -1; };
-  document.addEventListener('pointerdown', (e) => {
-    if (view !== 'puzzles' || e.button > 0) return;
-    const q = e.target.closest && e.target.closest('#pzBoard .sq'); if (!q) return;
-    const P = Z.P; if (!P || P.busy || P.finished || P.st.turn !== P.side) return;
-    const sq = +q.dataset.sq, c = P.st.board[sq];
-    if (c && c[0] === P.side) { P.sel = sq; Z.paintBoard(); drag = { from: sq, x: e.clientX, y: e.clientY, on: false, c }; }
-    else if (P.sel != null) { const from = P.sel; Z.tryMove(from, sq); }
-  });
-  document.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return; drag.on = true; const g = document.createElement('div'); g.className = 'pzghost'; g.innerHTML = pieceHTML(drag.c); document.body.appendChild(g); drag.g = g; const s = document.querySelector(`#pzBoard [data-sq="${drag.from}"] .piece`); if (s) s.style.opacity = '.3'; }
-    drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px';
-  });
-  const endDrag = (e) => {
-    const d = drag; drag = null; if (!d) return;
-    if (!d.on) return;
-    d.g.remove(); const P = Z.P; if (!P) return;
-    const to = sqOf(e.clientX, e.clientY);
-    if (to >= 0 && to !== d.from) Z.tryMove(d.from, to, true); else Z.paintBoard();
-  };
-  document.addEventListener('pointerup', endDrag);
-  document.addEventListener('pointercancel', () => { if (drag && drag.g) drag.g.remove(); drag = null; if (Z.P) Z.paintBoard(); });
-
-  Z.tryMove = function (from, to, dropped) {
-    const P = Z.P; if (!P || P.busy || P.finished) return;
-    const ms = Chess.legalMoves(P.st).filter((m) => m.from === from && m.to === to);
-    if (!ms.length) {   // not a legal move: keep the selection if it was a click on another of my pieces
-      const c = P.st.board[to]; P.sel = c && c[0] === P.side && !dropped ? to : null; Z.paintBoard(); return;
-    }
-    if (ms.length > 1) { Z.askPromotion(ms, dropped); return; }
-    Z.submit(ms[0]);
-  };
-  Z.askPromotion = function (ms, dropped) {
+  Z.askPromotion = function (ms) {
     const P = Z.P, box = $('#pzPromo'); P.busy = true;
     box.innerHTML = `<div class="pzpromo-in" role="dialog" aria-label="Promote to"><div class="pzlabel">Promote to</div>${['Q', 'R', 'B', 'N'].map((k) => `<button data-pzpromo="${k}" aria-label="${({ Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight' })[k]}">${pieceHTML(P.side + k)}</button>`).join('')}<button class="small" data-pzpromo="">Cancel</button></div>`;
     box.classList.remove('hidden'); box._ms = ms;
@@ -357,7 +317,7 @@
   Z.submit = async function (m) {
     const P = Z.P; if (!P) return;
     const epoch = P.epoch, step = P.step, prev = P.st, uci = uciOf(m);
-    P.busy = true; P.sel = null; P.hintSq = []; P.wrongSq = null;
+    P.busy = true; P.hintSq = []; P.wrongSq = null;
     P.st = Chess.apply(prev, m); P.last = { from: m.from, to: m.to };
     Z.paintBoard({ animate: [m.from, m.to] }); Z.paintButtons();
     const r = await api('puzzle_move', { id: P.id, step, move: uci });
@@ -378,7 +338,7 @@
     Z.paintBoard({ animate: [rm.from, rm.to] }); P.busy = false; Z.paintButtons();
   };
   Z.solved = function (r, P) {
-    P.finished = true; P.busy = false; P.status = 'solved'; P.clean = !!r.clean; P.step = P.steps * 2 + 1; P.sel = null; P.hintSq = [];
+    P.finished = true; P.busy = false; P.status = 'solved'; P.clean = !!r.clean; P.step = P.steps * 2 + 1; P.hintSq = [];
     if (r.counted) { Z.session.tried++; if (r.clean) { Z.session.solved++; Z.session.streak++; } else Z.session.streak = 0; }
     Z.paintSession(); Z.paintBoard(); flash('✓', true); Z.paintPrompt(); Z.paintPlayers(); Z.paintButtons();
     Z.showResult({ solved: true, clean: r.clean, counted: r.counted, delta: r.delta, rating: r.rating, puzzleRating: r.puzzleRating, themes: r.themes });
@@ -400,7 +360,7 @@
   Z.reset = function () {
     const P = Z.P; if (!P) return;
     const epoch = ++Z.epoch;                                           // answers still on their way are ignored
-    P.epoch = epoch; P.st = startState(P); P.step = 1; P.sel = null; P.hintSq = []; P.wrongSq = null; P.hintLevel = 0; P.busy = false; P.finished = false; P.status = 'ready';
+    P.epoch = epoch; P.st = startState(P); P.step = 1; P.hintSq = []; P.wrongSq = null; P.hintLevel = 0; P.busy = false; P.finished = false; P.status = 'ready';
     const m = Chess.findUci(Chess.fromFEN(P.fen), P.setup); P.last = m ? { from: m.from, to: m.to } : null;
     $('#pzPromo').classList.add('hidden'); $('#pzResult').innerHTML = '';
     Z.paintBoard(); Z.paintPlayers(); Z.paintPrompt(); Z.paintButtons();
@@ -417,7 +377,7 @@
     if (Z.meta) Z.meta.rating = r.rating;
     // play the line out on the board from the start
     const epoch = ++Z.epoch; P.epoch = epoch;
-    P.st = startState(P); P.step = 1; P.hintSq = []; P.sel = null; Z.paintBoard();
+    P.st = startState(P); P.step = 1; P.hintSq = []; Z.paintBoard();
     for (const mv of r.facts.line.slice(1)) {
       await sleep(750); if (Z.P !== P || P.epoch !== epoch) return;
       const m = Chess.findUci(P.st, mv.uci); if (!m) break;
@@ -557,7 +517,7 @@
     if (q('[data-pzsol]')) return Z.solution();
     if ((b = q('[data-pzpromo]'))) {
       const box = $('#pzPromo'), ms = box._ms, k = b.dataset.pzpromo; box.classList.add('hidden');
-      if (!k) { if (Z.P) { Z.P.busy = false; Z.P.sel = null; Z.paintBoard(); Z.paintButtons(); } return; }
+      if (!k) { if (Z.P) { Z.P.busy = false; Z.paintBoard(); Z.paintButtons(); } return; }
       const m = (ms || []).find((x) => x.promo === k); if (Z.P) Z.P.busy = false; if (m) Z.submit(m); return;
     }
   });

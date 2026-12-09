@@ -33,16 +33,16 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   console.log('splash');
   await p.goto(`http://localhost:${PORT}/?whatsnew`); await p.waitForSelector('#splash', { timeout: 6000 });
   const t = await p.textContent('#splash');
-  ok('the splash describes the clock reminder and where to set it', /Clock reminder/.test(t) && /Board & pieces/.test(t) && /three short ticks/.test(t), t);
-  ok('it has a picture for each item', (await p.$$('#splash .item svg')).length === 1, null);
+  ok('the splash announces competitive cycles: games, showing up, no-shows', /Competitive cycles/.test(t) && /Press Play to show up/.test(t) && /first missed game is only a warning/.test(t), t);
+  ok('it has a picture for each item', (await p.$$('#splash .item svg')).length === 3, null);
   if (process.env.SHOT) { await sleep(400); await p.screenshot({ path: process.env.SHOT + '-splash.png' }); }
   await p.click('#splashOk'); ok('Got it closes it', !(await p.$('#splash')), null);
   await p.goto(`http://localhost:${PORT}/?whatsnew`); await sleep(1800);
   ok('and it does not come back after a reload', !(await p.$('#splash')), null);
   await p.click('#whatsNew'); ok('the sidebar link opens it again', !!(await p.$('#splash')), null);
   await p.keyboard.press('Escape'); ok('Escape closes it', !(await p.$('#splash')), null);
-  await p.click('#whatsNew'); await p.click('#splashAct'); await p.waitForSelector('#skinModal:not(.hidden) #ltPick button', { timeout: 6000 });
-  ok('"Set a reminder" opens Board & pieces at the clock reminder', !(await p.$('#splash')) && (await p.$$('#ltPick button')).length === 5, null);
+  await p.click('#whatsNew'); await p.click('#splashAct'); await sleep(600);
+  ok('"See my cycle" goes home to the cycle card', !(await p.$('#splash')) && (await p.evaluate(() => view)) === 'lobby' && await p.isVisible('#cyclecard'), null);
   const ctx2 = await br.newContext({ viewport: { width: 1280, height: 900 } }); const q = await ctx2.newPage();
   await ctx2.addInitScript((x) => localStorage.setItem('chess:user', JSON.stringify(x)), U); await q.route(/cdn\.jsdelivr\.net|fonts\.g/, (r) => r.abort());
   await q.goto(`http://localhost:${PORT}/`); await sleep(1800);

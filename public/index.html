@@ -1018,9 +1018,8 @@
   .pzboardcol { width: min(100%, calc(100vh - 150px)); min-width: 280px; justify-self: center; }
   .pzplayer { display: flex; align-items: center; gap: 9px; padding: 8px 2px; font-weight: 700; font-size: .95rem; } .pzpc { width: 14px; height: 14px; border-radius: 50%; display: inline-block; border: 1px solid #0006; } .pzpc.w { background: #f2f2f0; } .pzpc.b { background: #1a1a19; border-color: #ffffff44; }
   .pzdots { margin-left: auto; display: flex; gap: 6px; } .pzdots i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #ffffff3a; transition: background .25s, border-color .25s; } .pzdots i.done { background: var(--green); border-color: var(--green); } .pzdots i.now { border-color: #fff; }
-  .pzboardwrap { position: relative; } .pzboard { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border-radius: 6px; overflow: hidden; user-select: none; touch-action: none; box-shadow: 0 10px 30px -12px #000a; transition: opacity .25s; } .pzboard.dim { opacity: .45; }
-  .pzboard .sq.mine { cursor: grab; } .pzboard .sq.hint { cursor: pointer; } .pzboard .sq.pzhintsq { box-shadow: inset 0 0 0 4px #4aa3ffcc; } .pzboard .sq.pzwrong { box-shadow: inset 0 0 0 100px #fa412d66; transition: box-shadow .3s; }
-  .pzghost { position: fixed; z-index: 9999; width: 72px; height: 72px; margin: -36px 0 0 -36px; pointer-events: none; } .pzghost img { width: 100%; height: 100%; }
+  .pzboardwrap { position: relative; } .pzboard { transition: opacity .25s; } .pzboard .bkgrid { border-radius: 6px; box-shadow: 0 10px 30px -12px #000a; } .pzboard.dim { opacity: .45; }
+  .pzboard .sq.pzhintsq { box-shadow: inset 0 0 0 4px #4aa3ffcc; } .pzboard .sq.pzwrong { box-shadow: inset 0 0 0 100px #fa412d66; transition: box-shadow .3s; }
   .pzflash { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 5rem; font-weight: 800; pointer-events: none; opacity: 0; } .pzflash.show { animation: pzflash .9s ease; } .pzflash.good { color: #9ccc65; } .pzflash.bad { color: #fa7c6d; }
   @keyframes pzflash { 0% { opacity: 0; transform: scale(.6); } 25% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.15); } }
   .pzpromo { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: #000a; border-radius: 6px; } .pzpromo-in { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; padding: 16px; background: var(--panel); border-radius: 12px; max-width: 90%; } .pzpromo-in .pzlabel { width: 100%; text-align: center; } .pzpromo-in button { width: 64px; height: 64px; padding: 4px; background: #ffffff10; } .pzpromo-in button img { width: 100%; height: 100%; } .pzpromo-in .small { width: auto; height: auto; }
@@ -5552,7 +5551,7 @@ $('#lNext').onclick = () => {
 };
 $('#navLearn').onclick = () => enterLearn();
 let puzzlesP = null;
-async function enterPuzzles(opts) { try { await (puzzlesP || (puzzlesP = loadScript('/puzzles.js'))); } catch (e) { puzzlesP = null; throw e; } Puzzles.enter(opts); }
+async function enterPuzzles(opts) { try { await (puzzlesP || (puzzlesP = loadScript('/boardkit.js').then(() => loadScript('/puzzles.js')))); } catch (e) { puzzlesP = null; throw e; } Puzzles.enter(opts); }
 $('#navPuzzles').onclick = () => enterPuzzles();
 // Analysis board (public/anboard.js, with the rules in public/analysis.js): loaded the first time it is opened. Runs in the browser only.
 let anboardP = null;
@@ -8542,9 +8541,16 @@ document.addEventListener('click', (e) => {
   closeSheet(); enterArchive(b.dataset.smg, { at: +b.dataset.smp, back: null });
 });
 // ----- "What's new": shown once after an update (and from the sidebar), remembered per browser -----
-const WHATS_NEW = { id: '2026-12-a', sub: 'Never lose on time without warning again.', action: { label: 'Set a reminder', run: () => { openSkins(); setTimeout(() => { const el = $('#ltPick'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 150); } }, items: [
-  { t: 'Clock reminder', d: 'Open Board & pieces and choose a time under Clock reminder (10 s, 20 s, 30 s or 1 min). When your clock drops below it on your move, you hear three short ticks and your clock flashes. It works in online and computer games.',
-    svg: '<circle cx="36" cy="38" r="24" fill="#4b4845"/><circle cx="36" cy="38" r="24" fill="none" stroke="#ffffff3a" stroke-width="2"/><rect x="31" y="8" width="10" height="6" rx="2" fill="#ebecd0"/><path d="M36 38V22" stroke="#ebecd0" stroke-width="4" stroke-linecap="round"/><path d="M36 38l9 6" stroke="#ebecd0" stroke-width="4" stroke-linecap="round"/><path d="M36 14a24 24 0 0 1 20.8 12" fill="none" stroke="#fa412d" stroke-width="5" stroke-linecap="round"/><circle cx="36" cy="38" r="3" fill="#fa412d"/>' },
+const WHATS_NEW = { id: '2026-12-b', sub: 'Competitive cycles are here, and every rated player is in.', action: { label: 'See my cycle', run: () => { enterLobby(); setTimeout(() => { const el = $('#cyclecard'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 200); } }, items: [
+  { t: 'Competitive cycles',
+    d: 'Every 48 hours you get 3 rated games against players close to your rating, at a set time control. Your cycle card on the home page shows your opponents, your colour in each game and the time left.',
+    svg: '<circle cx="36" cy="36" r="24" fill="none" stroke="#4b4845" stroke-width="8"/><path d="M36 12a24 24 0 0 1 20.8 36" fill="none" stroke="#81b64c" stroke-width="8" stroke-linecap="round"/><path d="M52 52l6 1-1-6" fill="none" stroke="#81b64c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="36" cy="36" r="9" fill="#ebecd0"/><path d="M36 30v6l4 3" stroke="#403d39" stroke-width="3" stroke-linecap="round" fill="none"/>' },
+  { t: 'Press Play to show up',
+    d: 'Pressing Play on a game counts as showing up, even if your opponent is not there yet. You can propose a time to your opponent from the card. If a game never gets played, whoever did not show up gets the no-show.',
+    svg: '<rect x="10" y="16" width="52" height="40" rx="9" fill="#4b4845"/><path d="M30 26v20l17-10z" fill="#81b64c"/><circle cx="56" cy="18" r="9" fill="#81b64c"/><path d="M52 18l3 3 5-6" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' },
+  { t: 'No-shows cost rating',
+    d: 'Your first missed game is only a warning. Miss another within 72 hours and you lose rating: 5 points, then 10, then 15, up to 50 for each one. A cycle with every game played resets this. Two strikes sit you out of the next 2 cycles.',
+    svg: '<path d="M36 10l28 50H8z" fill="#f0b50f"/><path d="M36 28v14" stroke="#403d39" stroke-width="5" stroke-linecap="round"/><circle cx="36" cy="50" r="3.2" fill="#403d39"/>' },
 ] };
 const FORCE_WN = /whatsnew/.test(location.search);
 function whatsNewSeen() { try { return localStorage.getItem('chess:whatsnew') === WHATS_NEW.id; } catch { return false; } }
