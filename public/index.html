@@ -8717,13 +8717,13 @@ function mcSearch(job, tok, slot = MC, off = () => tok !== MC.stop || helpPlayin
   if (!slot.eng || slot.eng.dead) slot.eng = new StockfishWorker();
   const eng = slot.eng, id = 'mc' + Math.random().toString(36).slice(2), out = [];
   return new Promise((resolve, reject) => {
-    const end = (err) => { clearTimeout(to); clearInterval(watch); eng.onmessage = null; eng.onerror = null; if (err) { eng.terminate(); if (slot.eng === eng) slot.eng = null; reject(err); } else resolve(out); };
+    const end = (err) => { clearTimeout(to); clearInterval(watch); eng.onmessage = null; eng.onerror = null; if (err) { eng.terminate(); if (slot.eng === eng) slot.eng = null; if (slot.keep && out.length) resolve(out); else reject(err); } else resolve(out); };
     const to = setTimeout(() => end(new Error('timeout')), 20000 + job.need.length * 6000);
     const watch = setInterval(() => { if (off()) end(new Error('cancelled')); }, 300);   // you started a game, or left the tab
     eng.onmessage = (e) => {
       const d = e.data; if (d.id !== id) return;
       if (d.done) { end(out.length ? null : new Error('no result')); return; }
-      out.push({ i: d.i, s: d.bestScore }); if (slot.run) slot.run.at = out.length;
+      out.push({ i: d.i, s: d.bestScore }); if (slot.run) slot.run.at = out.length; if (slot.keep) MC.pos++;
     };
     eng.onerror = (e) => end(new Error(e.message || 'engine error'));
     eng.postMessage({ type: 'analyze', id, states, hist, order: job.need, depth: job.depth, fresh: true, ms: job.depth >= 16 ? 4000 : 2500 });
@@ -8731,17 +8731,18 @@ function mcSearch(job, tok, slot = MC, off = () => tok !== MC.stop || helpPlayin
 }
 // "Count faster" (admin page): several engines in this tab at once, each counting its own game (its own claim on the server).
 // Runs while the tab stays open and visible; pauses while you play.
-MC.lanes = []; MC.boost = false;
+MC.lanes = []; MC.boost = false; MC.pos = 0; MC.jobs = 0; MC.need = 0;
 const mcSleep = async (ms) => { for (const t = Date.now() + ms; MC.boost && Date.now() < t;) await new Promise((x) => setTimeout(x, 250)); };   // ends early on Stop
 async function mcLane(k) {
-  const slot = { eng: null, run: null, tab: MC.tab + '-' + k }, off = () => !MC.boost || helpPlaying() || document.hidden;
+  // keep: a stopped search still sends the positions it finished; a hidden tab keeps counting (only playing a game pauses it)
+  const slot = { eng: null, run: null, keep: true, tab: MC.tab + '-' + k }, off = () => !MC.boost || helpPlaying();
   MC.lanes.push(slot);
   try {
     while (MC.boost && user) {
       if (off()) { await mcSleep(2000); continue; }
       const r = await api('stats_job', { tab: slot.tab });
       if (!r.ok || !r.job) { slot.run = null; await mcSleep(10000); continue; }
-      slot.run = { id: r.job.id, at: 0, of: r.job.need.length };
+      slot.run = { id: r.job.id, at: 0, of: r.job.need.length }; if (!r.job.verify) { MC.jobs++; MC.need += r.job.need.length; }
       let res; try { res = await mcSearch(r.job, 0, slot, off); } catch { await mcSleep(1000); continue; }
       const sb = await api('stats_submit', { id: r.job.id, res, tab: slot.tab });
       if (sb.ok && sb.done) MC.done++;
@@ -8752,16 +8753,19 @@ const mcLaneCount = () => Math.max(2, Math.min(8, (navigator.hardwareConcurrency
 function mcBoost(on) {
   if (on === MC.boost) return;
   MC.boost = on; MC.stop++;                                           // the normal one-engine counting steps aside meanwhile
-  if (on) { MC.boostAt = Date.now(); MC.boostDone = MC.done; for (let k = 0; k < mcLaneCount(); k++) setTimeout(() => mcLane(k), k * 700); }
+  if (on) { MC.boostAt = Date.now(); MC.boostDone = MC.done; MC.boostPos = MC.pos; for (let k = 0; k < mcLaneCount(); k++) setTimeout(() => mcLane(k), k * 700); }
   paintAdBoost();
 }
 async function paintAdBoost(fresh) {
   // drawn at once from the count already known (admin_analysis); a boost then refreshes it, and a slow or failed refresh keeps the button
   if (!fresh && MC.boost && $('#adBoost')) { paintAdBoost(true); try { const b = await api('stats_board'); if (b.ok) MC.pend = b.pending; } catch {} }
   const el = $('#adBoost'); if (!el) return;
-  const left = MC.pend == null ? '?' : MC.pend, n = MC.done - (MC.boostDone || 0), mins = (Date.now() - (MC.boostAt || Date.now())) / 60000, rate = mins > 0.5 ? n / mins : 0;
+  const left = MC.pend == null ? '?' : MC.pend, n = MC.done - (MC.boostDone || 0), mins = (Date.now() - (MC.boostAt || Date.now())) / 60000;
+  // time left from positions per minute (games finish in bursts, so a count of finished games guesses badly at first)
+  const posRate = mins > 1 ? (MC.pos - (MC.boostPos || 0)) / mins : 0, perGame = MC.jobs ? MC.need / MC.jobs : 0, eta = posRate && perGame && left !== '?' ? Math.ceil((left * perGame) / posRate) : 0;
+  const etaTxt = eta ? ` · about ${eta < 90 ? eta + ' min' : (eta / 60).toFixed(1) + ' h'} to go` : left ? ' · working out the time left' : '';
   setHTML(el, MC.boost
-    ? `<div class="adcyrow"><span><b>Counting faster: ${MC.lanes.length} engines in this tab.</b> ${n} game${n === 1 ? '' : 's'} counted · ${left} left${rate ? ` · about ${Math.ceil(left / rate)} min to go` : ''}. Keep this tab open and in front.</span><button class="small" id="adBoostBtn">Stop</button></div>`
+    ? `<div class="adcyrow"><span><b>Counting faster: ${MC.lanes.length} engines in this tab.</b> ${n} game${n === 1 ? '' : 's'} counted · ${left} left${etaTxt}. Keep this tab open (it can be in the background).</span><button class="small" id="adBoostBtn">Stop</button></div>`
     : `<div class="adcyrow"><span><b>${left === '?' ? 'Games' : left + ' game' + (left === 1 ? '' : 's')} waiting to be counted.</b> Count them faster here: this tab runs ${mcLaneCount()} Stockfish engines at once while it stays open.</span><button class="small primary" id="adBoostBtn" ${left ? '' : 'disabled'}>Count faster</button></div>`);
   $('#adBoostBtn').onclick = () => mcBoost(!MC.boost);
 }
