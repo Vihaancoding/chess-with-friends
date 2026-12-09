@@ -8739,10 +8739,12 @@ const mcSleep = async (ms) => { for (const t = Date.now() + ms; MC.boost && Date
 // go up and new games come back in the same call, so the engines never wait on the server between games.
 MC.q = []; MC.outbox = []; MC.own = {};
 const mcHave = () => [...MC.q.map((j) => j.id), ...MC.lanes.filter((x) => x.run).map((x) => x.run.id), ...MC.outbox.map((x) => x.id)];
+const mcNeedGames = () => MC.q.length < mcLaneCount() * 2 && Date.now() > (MC.dryUntil || 0);
 async function mcSyncOnce(final) {
   // small batches: the server has 10 s per call, and finishing a game takes it many reads and writes
-  const done = MC.outbox.splice(0, 4), release = final ? MC.q.splice(0).map((j) => j.id) : [];
-  const want = final ? 0 : Math.min(4, Math.max(0, mcLaneCount() + 2 - MC.q.length));   // a spare game or two per tab
+  // the tab holds about 4 games per engine and tops up below 2 per engine, so the engines never wait on the server
+  const done = MC.outbox.splice(0, 8), release = final ? MC.q.splice(0).map((j) => j.id) : [];
+  const want = final || !mcNeedGames() ? 0 : Math.min(16, Math.max(0, mcLaneCount() * 4 - MC.q.length));
   if (!done.length && !release.length && !want) return;
   const t0 = Date.now(), r = await api('stats_sync', { tab: MC.tab, done: done.map(({ id, res }) => ({ id, res })), release, want, have: mcHave() });
   MC.syncMs = Date.now() - t0; MC.syncs = (MC.syncs || 0) + 1;
@@ -8758,13 +8760,16 @@ async function mcSyncOnce(final) {
   const have = new Set(mcHave());
   for (const j of r.jobs || []) if (!have.has(j.id)) MC.q.push(j);
   if (want) MC.why = (r.jobs || []).length ? null : r.why || null;          // nothing came back: what the server passed over
+  if (want) MC.dryUntil = (r.jobs || []).length ? 0 : Date.now() + 15000;  // none free: ask again in 15 s, not every tick
+  if (done.length) MC.sentAt = Date.now();
   if (r.pending != null) MC.pend = r.pending;
 }
 async function mcSyncLoop() {
   while (MC.boost && user) {
-    if (MC.outbox.length || MC.q.length < mcLaneCount() + 1) { try { await mcSyncOnce(); } catch (e) { MC.syncErr = (MC.syncErr || 0) + 1; MC.syncWhy = (e && e.message) || "error"; } }
-    await mcSleep(MC.outbox.length ? 300 : MC.q.length ? 3000 : MC.empty ? 15000 : 1000);
-    MC.empty = !MC.q.length && MC.lanes.every((x) => !x.run) && !MC.outbox.length;
+    // a call only when there's a batch of results (or one waiting 15 s) or the tab is running low on games
+    const send = MC.outbox.length >= 4 || (MC.outbox.length && Date.now() - (MC.sentAt || MC.boostAt) > 15000);
+    if (send || mcNeedGames()) { try { await mcSyncOnce(); } catch (e) { MC.syncErr = (MC.syncErr || 0) + 1; MC.syncWhy = (e && e.message) || "error"; } }
+    await mcSleep(500);
   }
   await new Promise((x) => setTimeout(x, 1500));                     // let stopped engines hand in what they finished
   for (let k = 0; k < 8 && (k === 0 || MC.outbox.length); k++) { try { await mcSyncOnce(true); } catch { break; } }
