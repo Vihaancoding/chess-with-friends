@@ -50,6 +50,17 @@ const H = 3600e3, D = 24 * H;
   ok('no strike, penalty or inactive mark for the forfeits', !o2.strikes.includes('bob') && !o2.pens.some((p) => p.name === 'bob') && !gd.inact.bob, o2);
   ok('an unban lets them be drawn again', Cyc.unforfeit(gd, 'bob') && !gd.gone.bob && Cyc.sync(gd, [{ name: 'bob', games: [48 * H] }], 49 * H).idle.length === 0 && gd.entered.includes('bob'), gd.entered);
 
+  console.log('an admin marks an account inactive');
+  const ad = Cyc.empty(), ae = ['ann', 'bob', 'cat', 'dov'].map((name, i) => ({ name, r: 1500 + i * 10 }));
+  ad.entered = ae.map((e) => e.name);
+  const ac = Cyc.open(ad, ae, 0), annFx = ac.fx.filter((f) => f.a === 'ann' || f.b === 'ann');
+  const aw = Cyc.markInactive(ad, 'ann', 'root', H);
+  ok('out of the draw, logged with who did it, and her unplayed games go to the opponents', ad.inact.ann.why === 'admin' && ad.inact.ann.by === 'root' && !ad.entered.includes('ann') && ad.log[0].act === 'inactive' && aw.length === annFx.length && annFx.every((f) => Cyc.resultFor(f, f.a === 'ann' ? f.b : f.a) === 'fwin'), [ad.inact, aw]);
+  ok('marking again changes nothing', Cyc.markInactive(ad, 'ann', 'root', 2 * H) === null);
+  Cyc.sync(ad, [{ name: 'ann', games: [2 * H, 3 * H, 4 * H, 5 * H] }], 6 * H);
+  ok('playing rated games does not bring her back: only an admin can', !!ad.inact.ann && !ad.entered.includes('ann') && Cyc.inactView(ad, 'ann', []).need === 0, ad.inact);
+  ok('an admin marks her active: back in from the next draw', Cyc.markActive(ad, 'ann', 'root', 7 * H) && Cyc.sync(ad, [{ name: 'ann', games: [5 * H] }], 8 * H) && ad.entered.includes('ann') && ad.log[0].act === 'active', ad.entered);
+
   console.log('through the server');
   const origLog = console.log; console.log = () => {}; require('../server.js'); console.log = origLog;
   const store = require('../lib/store'), app = require('../lib/app');
@@ -113,6 +124,32 @@ const H = 3600e3, D = 24 * H;
   await app.cycleSweep();
   d = await store.get('cycles');
   ok('after 3 rated games fay is back in the draw', !d.inact.fay && (d.entered.includes('fay') || (d.cur && d.cur.players.includes('fay'))), [d.inact, d.entered]);
+
+  // the admin page
+  const notAdmin = await api('admin_cycle_inactive', { name: 'dov' }, P.ann);
+  ok('only admins can mark accounts inactive', notAdmin.status === 403, notAdmin.status);
+  const mk = await api('admin_cycle_inactive', { name: 'dov', on: true }, ADM);
+  d = await store.get('cycles');
+  ok('admin marks dov inactive: in the list, by root', mk.status === 200 && mk.inactive.some((x) => x.name === 'dov' && x.why === 'admin' && x.by === 'root') && d.inact.dov.why === 'admin', mk.inactive);
+  const dv = await api('cycle_get', {}, P.dov);
+  ok('dov sees he was marked inactive by an admin, with no games-to-play count', dv.inactive && dv.inactive.why === 'admin' && dv.inactive.need === 0, dv.inactive);
+  {
+    const { chromium } = require('playwright');
+    const br = await chromium.launch(), ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }), p = await ctx.newPage();
+    p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
+    p.on('dialog', (x) => x.accept());
+    await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); localStorage.setItem('chess:whatsnew', 'x'); }, ADM);
+    await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#lobby:not(.hidden)', { timeout: 8000 });
+    await p.evaluate(() => enterAdmin()); await p.waitForSelector('#adCyIn', { timeout: 8000 });
+    ok('the admin page lists inactive accounts with why, and a Mark active button', /dov · by root/.test(await p.textContent('#adCyc')) && !!(await p.$('[data-adcyact="dov"]')), null);
+    await p.fill('#adCyInName', 'ann'); await p.click('#adCyIn');
+    await p.waitForSelector('[data-adcyact="ann"]', { timeout: 8000 }).catch(() => {});
+    ok('typing a name and pressing Mark inactive marks them', ((await store.get('cycles')).inact.ann || {}).why === 'admin' && /Marked ann inactive/.test(await p.textContent('#adCyc')), (await store.get('cycles')).inact);
+    if (process.env.SHOT) await (await p.$('#adCyc')).screenshot({ path: process.env.SHOT + '-admin.png' });
+    await p.click('[data-adcyact="dov"]'); await sleep(800);
+    ok('Mark active takes dov off the list', !(await store.get('cycles')).inact.dov && !(await p.$('[data-adcyact="dov"]')), (await store.get('cycles')).inact);
+    await br.close();
+  }
 
   // an unban
   delete bu.banUntil; await store.set('user:bob', bu); await app.banChanged(bu);

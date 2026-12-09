@@ -3210,9 +3210,10 @@ function paintCycles() {
   if (c.paused) h += '<div class="cynote">Paused by an admin. Your games are kept and the deadline is frozen.</div>';
   if (rel.sitUntil) h += `<div class="cynote">Two no-show strikes: you sit out until cycle ${rel.sitUntil} is over. No further penalty.</div>`;
   const ia = c.inactive;
-  if (ia) h += `<div class="cynote cyinact"><b>Marked inactive.</b> ${ia.why === 'ns' ? 'You missed every game of a cycle' : `No rated game for ${c.idleDays} days`}, so you're out of competitive cycles for now. Normal games work as usual. Play <b>${ia.need - ia.done}</b> more rated game${ia.need - ia.done === 1 ? '' : 's'} (${ia.done}/${ia.need}) to get back in from the next draw.</div>`;
+  if (ia && ia.why === 'admin') h += `<div class="cynote cyinact"><b>Marked inactive by an admin.</b> You're out of competitive cycles until an admin marks you active again. Normal games work as usual.</div>`;
+  else if (ia) h += `<div class="cynote cyinact"><b>Marked inactive.</b> ${ia.why === 'ns' ? 'You missed every game of a cycle' : `No rated game for ${c.idleDays} days`}, so you're out of competitive cycles for now. Normal games work as usual. Play <b>${ia.need - ia.done}</b> more rated game${ia.need - ia.done === 1 ? '' : 's'} (${ia.done}/${ia.need}) to get back in from the next draw.</div>`;
   else if (!c.entered) h += `<div class="cynote ok">Competitive cycles are compulsory for every rated player. Play a rated game and you're in from the next cycle.</div>`;
-  const BIG = { win: ['Won', 'cwin'], loss: ['Lost', 'closs'], draw: ['Draw', 'cnone'], fwin: ['Completed', 'cwin', 'opponent no-show'], forfeit: ['Forfeited', 'closs', 'account banned'], noshow: ['No-show', 'camb', 'counts against your record'], sched: ['Not played', 'cnone', 'never ready together'], unplayed: ['Not played', 'cnone'] };
+  const BIG = { win: ['Won', 'cwin'], loss: ['Lost', 'closs'], draw: ['Draw', 'cnone'], fwin: ['Completed', 'cwin', 'opponent no-show'], forfeit: ['Forfeited', 'closs', 'counts as a loss'], noshow: ['No-show', 'camb', 'counts against your record'], sched: ['Not played', 'cnone', 'never ready together'], unplayed: ['Not played', 'cnone'] };
   // "showed up": pressing Play once for this game (decides who the no-show is if it never gets played)
   const rrow = (who, ok, me) => `<div class="cyrr${ok ? ' ok' : ''}${me ? ' me' : ''}"><span>${who}</span><span class="cyst">${ok ? '✓ Showed up' : 'Not yet'}</span></div>`;
   const column = (f, live) => {
@@ -4043,21 +4044,27 @@ function paintAdCycles(c) {
   const st = c.paused ? `<b style="color:#f0b50f">Paused</b> by ${esc(c.paused.by)} · ${new Date(c.paused.at).toLocaleString()}` : '<b style="color:#81b64c">Running</b>';
   const cur = c.cur ? `Cycle ${c.cur.n}: ${c.cur.played} of ${c.cur.fx} games played · ${cycLeft(c.cur.left)} left${c.paused ? ' (frozen)' : ''}` : `No cycle running · ${c.entrants} player${c.entrants === 1 ? '' : 's'} entered`;
   const tcn = (t) => `${t.base / 60}+${t.inc}`, when = (t) => new Date(t).toLocaleString();
-  const act = (x) => (x.act === 'pause' ? 'Paused' : x.act === 'resume' ? `Resumed (after ${cycLeft(x.ms || 0)})` : `Settings: ${tcn(x.tc)}, penalties ${x.penalty ? 'on' : 'off'}`);
+  const act = (x) => (x.act === 'inactive' ? `Marked ${esc(x.name)} inactive` : x.act === 'active' ? `Marked ${esc(x.name)} active` : x.act === 'pause' ? 'Paused' : x.act === 'resume' ? `Resumed (after ${cycLeft(x.ms || 0)})` : `Settings: ${tcn(x.tc)}, penalties ${x.penalty ? 'on' : 'off'}`);
   const log = c.log.length ? `<table class="adcyclog"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>${c.log.map((x) => `<tr><td>${when(x.at)}</td><td>${esc(x.by)}</td><td>${act(x)}</td></tr>`).join('')}</tbody></table>` : '<div class="muted">Never paused.</div>';
   const reps = c.reports.length ? `<h3 class="adcyh">Reported problems</h3>${c.reports.map((r) => `<div class="adcyrow"><span><b>${esc(r.a)}</b> vs <b>${esc(r.b)}</b> · ${esc(r.by)}: “${esc(r.why)}” · ${when(r.at)}</span><span>${r.open && r.room && !r.res ? `<button class="small primary" data-adcyv="${esc(r.fx)}">Void &amp; reopen</button>` : ''} <button class="small" data-adcyd="${esc(r.fx)}">Dismiss</button></span></div>`).join('')}` : '';
   const adj = c.adj.length ? `<h3 class="adcyh">No-show rating deductions</h3>${c.adj.map((x) => `<div class="adcyrow"><span><b>${esc(x.name)}</b> ${x.applied ? (x.delta || 0) : `−${x.pts} (pending)`} · cycle ${x.n} · ${when(x.at)}${x.reversed ? ` · reversed by ${esc(x.reversed.by)}` : ''}</span>${x.applied && !x.reversed ? `<button class="small" data-adcyu="${esc(x.id)}">Reverse</button>` : ''}</div>`).join('')}` : '';
   const rel = c.rel.length ? `<h3 class="adcyh">Strikes and sit-outs</h3><div class="muted" style="font-weight:600">${[...c.rel.map((r) => `${esc(r.name)}: ${r.played}/${r.owed} played${r.strikes ? `, ${r.strikes} strike` : ''}${r.sitUntil ? `, sits out to cycle ${r.sitUntil}` : ''}`)].join(' · ')}</div>` : '';
+  const WHY = { admin: (x) => `by ${esc(x.by || 'an admin')}`, ns: () => 'missed every game of a cycle', idle: () => 'no rated game for 14 days' };
+  const ina = `<h3 class="adcyh">Inactive accounts</h3><div class="muted" style="font-weight:600;margin-bottom:8px">Inactive accounts are left out of the draws but can play normal games. Marking an account inactive also gives its unplayed games in the running cycle to the opponents. Your mark stays until an admin marks the account active again; automatic marks lift after 3 rated games.</div>
+    <div class="adcyrow"><span><input id="adCyInName" placeholder="Username" autocomplete="off" aria-label="Username to mark inactive"></span><button class="small" id="adCyIn">Mark inactive</button></div>
+    ${c.inactive.length ? c.inactive.map((x) => `<div class="adcyrow"><span><b>${esc(x.name)}</b> · ${(WHY[x.why] || WHY.idle)(x)} · since ${when(x.at)}</span><button class="small" data-adcyact="${esc(x.name)}">Mark active</button></div>`).join('') : '<div class="muted">No inactive accounts.</div>'}`;
   setHTML($('#adCyc'), `<h2 class="ph">Competitive cycles <button class="small ${c.paused ? 'primary' : ''}" id="adCycBtn">${c.paused ? 'Resume' : 'Pause'}</button></h2>
     <div style="font-weight:600">${st}</div><div class="muted" style="font-weight:600;margin:4px 0 10px">${cur}. While paused no cycle opens, no new game can be started and deadlines are frozen; games already being played finish normally.</div>
     <div class="adcyrow"><span>From the next cycle: time control <select id="adCyTc">${c.tcs.map((t) => `<option value="${t.base},${t.inc}" ${t.base === c.set.tc.base && t.inc === c.set.tc.inc ? 'selected' : ''}>${tcn(t)}</option>`).join('')}</select>
       <label><input type="checkbox" id="adCyPen" ${c.set.penalty ? 'checked' : ''}> No-shows cost rating after a warning (−5, −10, −15… each time, up to −50; a clean cycle resets)</label></span><button class="small" id="adCySave">Save</button></div>
-    ${reps}${adj}${rel}<h3 class="adcyh">Log</h3>${log}`);
+    ${reps}${adj}${rel}${ina}<h3 class="adcyh">Log</h3>${log}`);
   const go = async (route, body) => { const r = await api(route, body); if (r.ok) paintAdCycles(r); else alert(r.error); };
   $('#adCycBtn').onclick = () => go(c.paused ? 'admin_cycle_resume' : 'admin_cycle_pause');
+  $('#adCyIn').onclick = () => { const n = $('#adCyInName').value.trim(); if (n && confirm(`Mark ${n} inactive? Their unplayed games in the running cycle go to their opponents.`)) go('admin_cycle_inactive', { name: n, on: true }); };
   $('#adCySave').onclick = () => { const [base, inc] = $('#adCyTc').value.split(',').map(Number); go('admin_cycle_settings', { tc: { base, inc }, penalty: $('#adCyPen').checked }); };
   $('#adCyc').onclick = (e) => {
-    const b = e.target.closest('[data-adcyv],[data-adcyd],[data-adcyu]'); if (!b) return;
+    const b = e.target.closest('[data-adcyv],[data-adcyd],[data-adcyu],[data-adcyact]'); if (!b) return;
+    if (b.dataset.adcyact) return go('admin_cycle_inactive', { name: b.dataset.adcyact, on: false });
     if (b.dataset.adcyv) { if (confirm('Void this game (no rating change) so it can be played again?')) go('admin_cycle_void', { fx: b.dataset.adcyv }); }
     else if (b.dataset.adcyd) go('admin_cycle_void', { fx: b.dataset.adcyd, dismiss: true });
     else if (confirm('Give these rating points back?')) go('admin_cycle_unpen', { id: b.dataset.adcyu });
