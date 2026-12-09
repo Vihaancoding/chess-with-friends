@@ -836,7 +836,7 @@
   @keyframes mmping { 0% { transform: scale(.45); opacity: .7; } 100% { transform: scale(1.15); opacity: 0; } }
   .mmtc { font-weight: 700; } .mmtime { font-size: 2.4rem; font-weight: 900; font-variant-numeric: tabular-nums; } .mmhint { max-width: 420px; font-size: .88rem; }
   @media (prefers-reduced-motion: reduce) { .mmradar i { animation: none; opacity: .35; transform: scale(.9); } }
-  .avatar.anon { display: grid; place-items: center; background: #ffffff10; } .avatar.anon .pc { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #ffffff40; } .avatar.anon .pc.w { background: #f0f0f0; } .avatar.anon .pc.b { background: #1b1a18; }
+  .avatar.anon.w { background: #f0efea; } .avatar.anon.b { background: #121110; box-shadow: inset 0 0 0 1px #ffffff26; }   /* anonymous games: a plain white or black picture */
   .anontag { margin-left: 8px; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: #ffffff0d; border-radius: 4px; padding: 1px 6px; }
   #oanon { margin: 10px 0 4px; padding: 12px 14px; border-radius: 12px; background: #81b64c14; border: 1px solid #81b64c55; text-align: center; animation: oanon .6s cubic-bezier(.16,1,.3,1) both; } @keyframes oanon { from { opacity: 0; transform: translateY(6px); } }
   .oak { font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--green); } .oaw { font-size: 1.05rem; margin: 4px 0; } .oan { font-size: .82rem; margin-bottom: 8px; }
@@ -4495,7 +4495,7 @@ function render() {
     const clock = snap.clock ? `<span class="clock" data-c="${c}"></span>` : '';
     const lead = mat[c] - mat[c === 'w' ? 'b' : 'w'];
     const capt = takenBy[c].map((pc) => `<img src="${PIECE_CDN}${pc}.svg" alt="" ${pieceFallback(pc)}>`).join('') + (lead > 0 ? `<span class="adv">+${lead}</span>` : '');
-    return `<span class="avatar ${c} anon" aria-hidden="true"><span class="pc ${c}"></span><span class="dot ${present[c] ? 'on' : ''}"></span></span>
+    return `<span class="avatar ${c} anon" aria-hidden="true"><span class="dot ${present[c] ? 'on' : ''}"></span></span>
       <span class="pcol"><span class="pinfo"><span class="pname">${c === 'w' ? 'White' : 'Black'}</span>${snap.you === c ? '<span class="youtag">you</span>' : '<span class="anontag">Anonymous</span>'}</span><span class="capt">${capt}</span></span>${clock}`;
   };
   const bar = (c) => {
