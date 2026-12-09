@@ -8703,7 +8703,7 @@ const ago2 = (t, now) => { const m = Math.round((now - t) / 60000); return m < 1
 // at a fixed depth (12, and 16 for a second look at a move that seems to be a mistake or blunder), and sends the scores back
 // (stats_submit). The server rates the moves and adds them to both players' totals (no leaderboard is shown). One engine is kept for this and reused; it
 // pauses while you play a game or the tab is in the background.
-const MC = { busy: false, eng: null, run: null, stop: 0, done: 0 };
+const MC = { busy: false, eng: null, run: null, stop: 0, done: 0, tab: Math.random().toString(36).slice(2, 12) };   // tab: this tab's claim on a game
 const statsBusy = () => MC.busy;
 // one game's positions in one go, on the engine kept for this; a scores list [{ i, s }] (s for the side to move)
 function mcSearch(job, tok) {
@@ -8729,10 +8729,10 @@ async function mcCount() {
   MC.busy = true;
   try {
     while (user && !document.hidden && !helpPlaying()) {
-      const tok = MC.stop, r = await api('stats_job'); if (!r.ok || !r.job) break;
+      const tok = MC.stop, r = await api('stats_job', { tab: MC.tab }); if (!r.ok || !r.job) break;
       MC.run = { id: r.job.id, at: 0, of: r.job.need.length, w: r.job.w || '?', b: r.job.b || '?', verify: r.job.verify };
       let res; try { res = await mcSearch(r.job, tok); } catch (e) { if (e.message !== 'cancelled') console.warn('move stats:', e && e.message); break; }
-      const s = await api('stats_submit', { id: r.job.id, res }); if (!s.ok) break;
+      const s = await api('stats_submit', { id: r.job.id, res, tab: MC.tab }); if (!s.ok) break;
       if (s.done) MC.done++;
       await new Promise((x) => setTimeout(x, view === 'lobby' ? 50 : 1500));               // on another page it goes gently
     }
