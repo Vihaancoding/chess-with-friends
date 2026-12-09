@@ -3,7 +3,7 @@
 // "searching" or "matched, here is your game". Uses the page's globals: $, api, esc, setHTML, show, view, stopLobby, stopGame,
 // stopAdmin, enterGame, tcLabel.
 (function () {
-  const Z = (window.Anon = { st: null, tc: null, tcs: null, poll: null, tick: null, t0: 0, err: '' });
+  const Z = (window.Anon = { st: null, tc: null, tcs: null, poll: null, tick: null, t0: 0, err: '', waitN: {}, room: null });
   const NAMES = { '60+0': 'Bullet', '180+0': 'Blitz', '180+2': 'Blitz', '300+0': 'Blitz', '600+0': 'Rapid', '900+10': 'Rapid' };
   const key = (tc) => `${tc.base}+${tc.inc}`;
   const label = (tc) => (typeof tcLabel === 'function' ? tcLabel(tc) : `${tc.base / 60}+${tc.inc}`);
@@ -15,7 +15,8 @@
     stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); if (typeof stopRivals === 'function') stopRivals(); if (window.Lounge) Lounge.stop();
     view = 'mm'; gameCode = null; history.replaceState(null, '', '/?anon'); show('mm');
     document.title = 'Anonymous · Chess';
-    if (!Z.tcs) { const r = await api('mm_get'); Z.tcs = r.ok ? r.tcs : []; }
+    { const r = await api('mm_get'); if (r.ok) { Z.tcs = r.tcs; Z.waitN = r.waiting || {}; } else if (!Z.tcs) Z.tcs = []; }
+    Z.watch();
     if (!Z.tc) Z.tc = Z.tcs.find((t) => key(t) === saved()) || Z.tcs.find((t) => key(t) === '300+0') || Z.tcs[0];
     if (!Z.st) { const r = await api('mm_poll'); if (r.ok) Z.st = r; }
     if (Z.st && Z.st.state === 'searching') Z.loop();
@@ -37,9 +38,29 @@
     el.innerHTML = `<div class="mmwrap mmhome"><h1 class="ptitle">Anonymous</h1>
       <p class="mmsub">Play someone near your rating with no names, ratings or profiles. Just the board. You find out who it was when the game ends.</p>
       ${Z.err ? `<div class="mmerr" role="alert">${esc(Z.err)}</div>` : ''}
-      <div class="mmtcs" role="radiogroup" aria-label="Time control">${Z.tcs.map((t) => `<button role="radio" aria-checked="${key(t) === key(Z.tc)}" class="${key(t) === key(Z.tc) ? 'on' : ''}" data-mmtc="${key(t)}"><b>${esc(label(t))}</b><span>${esc(NAMES[key(t)] || '')}</span></button>`).join('')}</div>
+      <div class="mmtcs" role="radiogroup" aria-label="Time control">${Z.tcs.map((t) => `<button role="radio" aria-checked="${key(t) === key(Z.tc)}" class="${key(t) === key(Z.tc) ? 'on' : ''}" data-mmtc="${key(t)}"><b>${esc(label(t))}</b><span>${esc(NAMES[key(t)] || '')}</span>${Z.waitN[key(t)] ? `<em class="mmwait">${Z.waitN[key(t)]} waiting</em>` : ''}</button>`).join('')}</div>
       <button class="primary big" id="mmGo" type="button">Find an opponent</button>
       <ul class="mmrules"><li><b>Nothing but the board.</b> Both of you see White and Black: no names, ratings, pictures or profiles.</li><li><b>No chat or camera</b> until the game is over.</li><li><b>Rated as usual.</b> Your rating change shows at the reveal.</li></ul></div>`;
+  };
+  // the waiting room: how many are searching at each time control, refreshed while this page is open and idle
+  Z.watch = function () {
+    if (Z.room) return;
+    Z.room = setInterval(async () => {
+      if (view !== 'mm') { clearInterval(Z.room); Z.room = null; return; }
+      if (Z.st && Z.st.state === 'searching') return;
+      const r = await api('mm_get'); if (!r.ok || view !== 'mm') return;
+      const was = JSON.stringify(Z.waitN); Z.waitN = r.waiting || {};
+      if (was !== JSON.stringify(Z.waitN)) Z.paint();
+    }, 5000);
+  };
+  // the lobby's "someone is waiting" (from index.html's onMmWait)
+  Z.wait = function (d) { const k = key(d.tc); Z.waitN[k] = Math.max(Z.waitN[k] || 0, d.n || 1); if (view === 'mm' && !(Z.st && Z.st.state === 'searching')) Z.paint(); };
+  // Join from the announcement: straight into the search at that time control
+  Z.joinTc = async function (k) {
+    await Z.enter();
+    if (Z.st && Z.st.state !== 'idle') return;
+    const t = (Z.tcs || []).find((x) => key(x) === k); if (!t) return;
+    Z.tc = t; return Z.search();
   };
   Z.clock = function () { const t = $('#mmTime'); if (t && Z.st && Z.st.state === 'searching') t.textContent = mmss(Date.now() - Z.t0); };
   Z.search = async function () {

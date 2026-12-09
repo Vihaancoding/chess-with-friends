@@ -65,5 +65,23 @@ const SHOT = process.env.SHOT;
   if (SHOT) await a.p.screenshot({ path: SHOT + '-reveal.png' });
   await b.p.waitForSelector('#oanon:not(.hidden)', { timeout: 15000 });
   ok('the other player sees the same reveal', /You played annika/.test(await b.p.textContent('#oanon')), await b.p.textContent('#oanon'));
+
+  console.log('the waiting room and the announcement');
+  await c.p.evaluate(() => enterLobby()); await c.p.waitForSelector('#lobby:not(.hidden)');
+  await api('mm_join', { tc: { base: 180, inc: 0 } }, A);
+  ok('the waiting room counts who is searching at each time control (never who)', (await api('mm_get', {}, C)).waiting['180+0'] === 1 && !JSON.stringify(await api('mm_get', {}, C)).includes('annika'), await api('mm_get', {}, C));
+  const toast = await c.p.waitForSelector('#chatToast.show [data-anonjoin="180+0"]', { timeout: 8000 }).then(() => true, () => false);
+  const tt = await c.p.textContent('#chatToast');
+  ok('everyone online gets "someone is waiting for an anonymous 3 + 0 game", with Join, and no name', toast && /Someone is waiting for an anonymous 3 \+ 0 game/.test(tt) && !tt.includes('annika'), tt);
+  await b.p.evaluate(() => enterAnon()); await b.p.waitForFunction(() => /waiting/.test((document.querySelector('#mm [data-mmtc="180+0"]') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+  ok('leaving a finished game for the Anonymous page closes its result panel', await b.p.$eval('#over', (e) => e.classList.contains('hidden')), null);
+  ok('the Anonymous page shows 1 waiting at 3 + 0', /1 waiting/.test(await b.p.textContent('#mm [data-mmtc="180+0"]')), await b.p.textContent('#mm [data-mmtc="180+0"]'));
+  if (SHOT) { await c.p.screenshot({ path: SHOT + '-toast.png' }); await b.p.screenshot({ path: SHOT + '-room.png' }); }
+  await c.p.click('#chatToast [data-anonjoin]');
+  await c.p.waitForSelector('#board .sq', { timeout: 15000 }); await sleep(800);
+  const cg = await c.p.evaluate(() => gameCode), am = await api('mm_poll', {}, A);
+  ok('Join puts you straight into the search, and you are paired with the one waiting', am.state === 'matched' && am.code === cg, [am, cg]);
+  await api('mm_join', { tc: { base: 180, inc: 0 } }, B).catch(() => null);
+  ok('a second search at the same time control within a minute is not announced again', !(await c.p.$('#chatToast.show [data-anonjoin]')), null);
   await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
