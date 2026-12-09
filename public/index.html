@@ -8709,7 +8709,8 @@ const ago2 = (t, now) => { const m = Math.round((now - t) / 60000); return m < 1
 // at a fixed depth (12, and 16 for a second look at a move that seems to be a mistake or blunder), and sends the scores back
 // (stats_submit). The server rates the moves and adds them to both players' totals (no leaderboard is shown). One engine is kept for this and reused; it
 // pauses while you play a game or the tab is in the background.
-const MC = { busy: false, eng: null, run: null, stop: 0, done: 0, tab: Math.random().toString(36).slice(2, 12) };   // tab: this tab's claim on a game
+// tab: this tab's claim on a game; kept for the tab's life (sessionStorage) so a reload can take back the games it held
+const MC = { busy: false, eng: null, run: null, stop: 0, done: 0, tab: (() => { let t = ''; try { t = sessionStorage.getItem('chess:mctab') || ''; if (!t) { t = Math.random().toString(36).slice(2, 12); sessionStorage.setItem('chess:mctab', t); } } catch {} return t || Math.random().toString(36).slice(2, 12); })() };
 const statsBusy = () => MC.busy;
 // one game's positions in one go, on the engine kept for this; a scores list [{ i, s }] (s for the side to move)
 function mcSearch(job, tok, slot = MC, off = () => tok !== MC.stop || helpPlaying() || document.hidden) {
@@ -8756,6 +8757,7 @@ async function mcSyncOnce(final) {
   }
   const have = new Set(mcHave());
   for (const j of r.jobs || []) if (!have.has(j.id)) MC.q.push(j);
+  if (want) MC.why = (r.jobs || []).length ? null : r.why || null;          // nothing came back: what the server passed over
   if (r.pending != null) MC.pend = r.pending;
 }
 async function mcSyncLoop() {
@@ -8837,6 +8839,7 @@ async function paintAdBoost(fresh) {
   setHTML(el, MC.boost
     ? `<div class="adcyrow"><span><b>Counting faster: ${MC.lanes.length} engines in this tab.</b> ${n} game${n === 1 ? '' : 's'} counted · ${left} left${etaTxt}. Keep this tab open (it can be in the background).</span><button class="small" id="adBoostBtn">Stop</button></div>
       <div class="muted" style="font-size:.85rem;margin:6px 0">Running ${secs(Date.now() - MC.boostAt)} · ${pos} positions analysed${posRate ? ` (${Math.round(posRate)} a minute)` : ''}${perGame ? ` · about ${Math.round(perGame)} positions a game` : ''}${errs ? ` · ${errs} errors` : ''}</div>
+      ${MC.why && !MC.q.length && MC.lanes.every((x) => !x.run) ? `<div style="font-size:.85rem;margin:0 0 6px;padding:8px 10px;border-radius:8px;background:#ffb02015;color:#ffd27a">No game this tab can count right now:${MC.why.own ? ` ${MC.why.own} are games you played (someone else has to count those: add a helper account below)` : ''}${MC.why.held ? `${MC.why.own ? ';' : ''} ${MC.why.held} are being counted by other engines` : ''}${MC.why.recheck ? `${MC.why.own || MC.why.held ? ';' : ''} ${MC.why.recheck} need a second check by a different account` : ''}${!MC.why.own && !MC.why.held && !MC.why.recheck ? ' the server found none to give out' : ''}.</div>` : ''}
       <div class="muted" style="font-size:.85rem;margin:0 0 6px">${MC.q.length} game${MC.q.length === 1 ? '' : 's'} ready in this tab · ${MC.outbox.length} result${MC.outbox.length === 1 ? '' : 's'} waiting to send · ${MC.syncs || 0} server call${MC.syncs === 1 ? '' : 's'}${MC.syncMs != null ? ` (last took ${secs(MC.syncMs)})` : ''}${MC.syncErr ? ` · ${MC.syncErr} failed (last: ${esc(MC.syncWhy || 'error')})` : ''}</div>
       <table class="adboostt">${lanes}</table>`
     : `<div class="adcyrow"><span><b>${left === '?' ? 'Games' : left + ' game' + (left === 1 ? '' : 's')} waiting to be counted.</b> Count them faster here: this tab runs ${mcLaneCount()} Stockfish engines at once while it stays open.</span><button class="small primary" id="adBoostBtn" ${left ? '' : 'disabled'}>Count faster</button></div>`);
