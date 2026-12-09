@@ -50,12 +50,13 @@
       if (w && s.split(' ')[0] === w.word) { this.wait = null; w.resolve(s); }
     }
     // position: { fen, moves: [uci] }; returns [{ uci, s, depth }] best first
-    async search(pos, ms, multipv, only) {
+    // depth: stop at that depth (the same on every device), with ms as a cap; without it, search for ms
+    async search(pos, ms, multipv, only, depth) {
       await this.ready;
       this.lines = [];
       this.w.postMessage('setoption name MultiPV value ' + multipv);
       this.w.postMessage(`position fen ${pos.fen}${pos.moves.length ? ' moves ' + pos.moves.join(' ') : ''}`);
-      await this.until(`go movetime ${Math.max(20, Math.round(ms))}${only ? ' searchmoves ' + only.join(' ') : ''}`, 'bestmove');
+      await this.until(`go ${depth ? `depth ${depth} ` : ''}movetime ${Math.max(20, Math.round(ms))}${only ? ' searchmoves ' + only.join(' ') : ''}`, 'bestmove');
       const out = this.lines.filter(Boolean); this.lines = null;
       return out;
     }
@@ -91,24 +92,24 @@
       const start = fen(states[0]), moves = hist.map(uciOf);
       for (const i of order) {
         if (this.dead) return;
-        this.send({ id, i, n: hist.length, ...(await this.position(states[i], { fen: start, moves: moves.slice(0, i) }, hist[i], ms, !!d.scores)) });
+        this.send({ id, i, n: hist.length, ...(await this.position(states[i], { fen: start, moves: moves.slice(0, i) }, hist[i], ms, !!d.scores, d.depth)) });
       }
       this.send({ id, done: true });
     }
     // one position, answered like bot.js: best move and score, the second best, the played move's score, every
     // move's score when asked (the coach)
-    async position(st, pos, h, ms, all) {
+    async position(st, pos, h, ms, all, depth) {
       const legal = root.Chess.legalMoves(st);
       if (!legal.length) return { best: null, bestScore: root.Chess.inCheck(st, st.turn) ? -MATE : 0, second: null, played: null, legal: 0, depth: 0, terminal: true };
       const byUci = new Map(legal.map((m) => [uciOf(m), m]));
       const plain = (m) => (m.promo ? { from: m.from, to: m.to, promo: m.promo } : { from: m.from, to: m.to });
-      const lines = await this.eng.search(pos, ms, all ? legal.length : Math.min(2, legal.length));
+      const lines = await this.eng.search(pos, ms, all ? legal.length : Math.min(2, legal.length), null, depth);
       if (this.dead || !lines.length) return { best: null, bestScore: 0, second: null, played: null, legal: legal.length, depth: 0, terminal: false };
       let played = null;
       if (h) {
         const u = uciOf(h), hit = lines.find((x) => x.uci === u);
         if (hit) played = hit.s;
-        else if (byUci.has(u)) { const r = await this.eng.search(pos, ms / 2, 1, [u]); played = r[0] ? Math.min(r[0].s, lines[0].s) : null; }
+        else if (byUci.has(u)) { const r = await this.eng.search(pos, ms / 2, 1, [u], depth); played = r[0] ? Math.min(r[0].s, lines[0].s) : null; }
       }
       const best = byUci.get(lines[0].uci) || legal[0];
       return {
