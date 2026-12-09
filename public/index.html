@@ -786,6 +786,8 @@
   .mpdots i { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-style: normal; font-size: .7rem; font-weight: 800; background: #3a3936; color: var(--muted); }
   .mpdots i.a { background: var(--green-dark); color: #fff; } .mpdots i.b { background: #7a3a33; color: #fff; } .mpdots i.d { background: #55534f; color: #fff; }
   .mpdots i.x { outline: 2px solid var(--gold); outline-offset: -2px; }
+  .mpdots i[data-mg] { cursor: pointer; transition: transform .1s, box-shadow .1s; } .mpdots i[data-mg]:hover, .mpdots i[data-mg]:focus-visible { transform: translateY(-1px); box-shadow: 0 0 0 2px #ffffff66; outline: none; }
+  #over.mgpeek { cursor: pointer; }
   .mpnote { font-size: .88rem; font-weight: 600; color: var(--muted); } .mpnote b { color: var(--text); }
   .mpwin { color: var(--gold); font-weight: 800; }
   #omatch { margin-top: 14px; padding: 12px; border-radius: 10px; background: var(--panel2); }
@@ -4163,7 +4165,7 @@ async function checkAway(code) {
   if (!awayGame || awayGame.code !== code || view === 'game') return;
   if (r.status === 404 || (r.full && r.full.status && r.full.status.over)) roomUnsubscribe();   // a network blip keeps watching
 }
-$('#leave').onclick = () => (isArchive() && archive.back && archive.back.startsWith('lounge:') ? enterLounge(archive.back.slice(7)) : isArchive() && archive.back && archive.back.startsWith('rivalry:') ? enterRivals(null, { a: archive.back.slice(8).split('~')[0], b: archive.back.slice(8).split('~')[1] }) : isArchive() && archive.back && archive.back.startsWith('rival:') ? enterRivals(archive.back.slice(6) || null) : isArchive() ? enterProfile(archive.back || user.name, { archive: true }) : isCoach() ? enterCoach() : isBot() && botGame.local && botGame.local.back && botGame.local.back.startsWith('lounge:') ? enterLounge(botGame.local.back.slice(7)) : enterLobby());
+$('#leave').onclick = () => (isArchive() && archive.back && archive.back.startsWith('match:') ? enterGame(archive.back.slice(6)) : isArchive() && archive.back && archive.back.startsWith('lounge:') ? enterLounge(archive.back.slice(7)) : isArchive() && archive.back && archive.back.startsWith('rivalry:') ? enterRivals(null, { a: archive.back.slice(8).split('~')[0], b: archive.back.slice(8).split('~')[1] }) : isArchive() && archive.back && archive.back.startsWith('rival:') ? enterRivals(archive.back.slice(6) || null) : isArchive() ? enterProfile(archive.back || user.name, { archive: true }) : isCoach() ? enterCoach() : isBot() && botGame.local && botGame.local.back && botGame.local.back.startsWith('lounge:') ? enterLounge(botGame.local.back.slice(7)) : enterLobby());
 ['#top', '#bottom'].forEach((id) => $(id).addEventListener('click', (e) => { const n = e.target.closest('.plink'); if (n && n.dataset.name) enterProfile(n.dataset.name); }));
 $('#copyCode').onclick = () => copy(gameCode, '#copyCode');
 $('#copyLink').onclick = () => copy(location.origin + '/?game=' + gameCode, '#copyLink');
@@ -4459,7 +4461,7 @@ function render() {
   if (AN.key && AN.n) paintAnalysis();
   paintBadge(false); paintEval(state, flip);
   if (!isBot() && !isArchive()) paintCall();
-  setText($('#leave').lastChild, isArchive() ? (archive.study ? ' Back to room' : ' Back to games') : ' Lobby');
+  setText($('#leave').lastChild, isArchive() ? (archive.study ? ' Back to room' : archive.match ? (archive.match.live ? ' Back to live game' : ' Back to the match') : ' Back to games') : ' Lobby');
   paintReplay();
 }
 function paintPendingMove() {
@@ -6372,7 +6374,8 @@ function paintMatch() {
   const a = sides[0] && sides[0].name;
   let dots = m.games.map((g, i) => {
     const k = !g.win ? 'd' : g.win === a ? 'a' : 'b', who = g.win ? `${g.win} won` : 'Draw';
-    return `<i class="${k}${g.arma ? ' x' : ''}" title="Game ${i + 1}${g.arma ? ' (Armageddon)' : ''}: ${esc(who)}, ${esc(g.why)} · ${esc(g.w)} had White">${g.win ? esc(g.win[0].toUpperCase()) : '½'}</i>`;
+    const go = g.id && !isLocal() ? ` data-mg="${i}" tabindex="0" role="button"` : '';   // a saved game opens its replay
+    return `<i class="${k}${g.arma ? ' x' : ''}"${go} title="Game ${i + 1}${g.arma ? ' (Armageddon)' : ''}: ${esc(who)}, ${esc(g.why)} · ${esc(g.w)} had White${go ? ' · click to go through it' : ''}">${g.win ? esc(g.win[0].toUpperCase()) : '½'}</i>`;
   }).join('');
   if (!m.done && m.fmt === 'bo' && m.n > 1) for (let i = m.games.length; i < m.n; i++) dots += '<i></i>';   // one game: nothing to track
   if (!m.done && m.arma) dots += '<i class="x" title="Armageddon decider">A</i>';
@@ -7033,17 +7036,33 @@ function archiveSnap(g) {
     cat: g.cat, ratings: g.ratings, unrated: !g.rated, startedAt: g.startedAt, endedAt: g.endedAt, v: 0, paused: false, pauseReq: null, resumeReady: [],
   };
 }
-async function enterArchive(id, { analyze = false, back = null, at = 0, note = '', study = null } = {}) {
+// a finished game of the match in room `code` opens like any finished game; Back returns to the match
+function onMatchTile(e) {
+  const d = e.target.closest('#mpDots [data-mg]'); if (!d || !snap || !snap.match || isArchive()) return;
+  if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+  const g = snap.match.games[+d.dataset.mg]; if (!g || !g.id) return;
+  e.preventDefault(); mAuto.held = true;                           // don't start the next game while they look back
+  $('#over').classList.add('hidden');
+  enterArchive(g.id, { back: 'match:' + gameCode, match: { live: !snap.match.done } });
+}
+$('#mpDots').addEventListener('click', onMatchTile); $('#mpDots').addEventListener('keydown', onMatchTile);
+// the result card's backdrop covers the match panel: let a click there still reach a tile
+const tileAt = (e) => document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.matches && x.matches('#mpDots [data-mg]'));
+$('#over').addEventListener('click', (e) => { if (e.target === $('#over')) { const t = tileAt(e); if (t) t.click(); } });
+$('#over').addEventListener('mousemove', (e) => $('#over').classList.toggle('mgpeek', e.target === $('#over') && !!tileAt(e)));
+async function enterArchive(id, { analyze = false, back = null, at = 0, note = '', study = null, match = null } = {}) {
   stopLobby(); stopAdmin(); stopGame(); if (window.Lounge) { Lounge.stop(); if (!study) Lounge.studyEnd(); }
-  archive = { id, back, game: null, note, noteAt: note ? at : null, study }; view = 'game'; gameCode = 'ARCHIVE';
+  archive = { id, back, game: null, note, noteAt: note ? at : null, study, match }; view = 'game'; gameCode = 'ARCHIVE';
   snap = null; sig = ''; selected = null; legal = []; premoves = []; arrows = []; marks = [];
   viewPly = null; prevMoves = null; prevOver = false; prevCode = 'ARCHIVE'; pending = null; sending = false;
   $('#over').classList.add('hidden'); document.title = 'Game replay · Chess';
   history.replaceState(null, '', '?archive=' + encodeURIComponent(id));
   document.body.classList.add('archive');
   show('game'); hideGameChat(); gameSkeleton();
-  $('#leave').lastChild.textContent = study ? ' Back to room' : ' Back to games';
-  const r = await gaFetch(id);
+  $('#leave').lastChild.textContent = study ? ' Back to room' : match ? (match.live ? ' Back to live game' : ' Back to the match') : ' Back to games';
+  let r = await gaFetch(id);
+  // a match game that only just ended may still be being saved: wait for it a little
+  for (let k = 0; match && !r.ok && r.status === 404 && k < 8 && isArchive() && archive.id === id; k++) { setText($('#status'), 'Saving the game…'); await new Promise((ok) => setTimeout(ok, 1000)); r = await gaFetch(id); }
   if (!isArchive() || archive.id !== id) return;          // the player moved on while it loaded
   if (!r.ok) { setText($('#status'), r.status === 404 ? 'Game not found' : 'Could not load the game'); setText($('#sub'), r.error || ''); return; }
   archive.game = r.game;
