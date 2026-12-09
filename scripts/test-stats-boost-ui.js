@@ -24,6 +24,17 @@ const LINES = ['d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8', 'e2e4 c7c5 g
   await sleep(500);
   ok('8 games wait to be counted', (await api('stats_board', {}, A)).pending === 8, null);
 
+  { // stats_sync claims several games ahead, never the same one twice, and gives them back on release
+    const s1 = await api('stats_sync', { tab: 't1', want: 3 }, ADM), s2 = await api('stats_sync', { tab: 't2', want: 8 }, ADM);
+    const i1 = (s1.jobs || []).map((j) => j.id), i2 = (s2.jobs || []).map((j) => j.id);
+    ok('one call claims several games ahead', i1.length === 3 && new Set(i1).size === 3, s1);
+    ok('another tab gets only the rest', i2.length === 5 && !i2.some((x) => i1.includes(x)), [i1, i2]);
+    ok('a held game is not handed out twice to its own tab', !((await api('stats_sync', { tab: 't1', want: 8, have: i1 }, ADM)).jobs || []).length, null);
+    await api('stats_sync', { tab: 't1', release: i1 }, ADM); await api('stats_sync', { tab: 't2', release: i2 }, ADM);
+    const s3 = await api('stats_sync', { tab: 't3', want: 8 }, ADM);
+    ok('released games are free again', (s3.jobs || []).length === 8, s3.jobs && s3.jobs.length);
+    await api('stats_sync', { tab: 't3', release: s3.jobs.map((j) => j.id) }, ADM);
+  }
   const br = await chromium.launch(), ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }), p = await ctx.newPage();
   p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); localStorage.setItem('chess:whatsnew', 'x'); }, ADM);
@@ -36,6 +47,7 @@ const LINES = ['d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8', 'e2e4 c7c5 g
   await p.evaluate(() => loadAdmin()); await p.waitForFunction(() => /8 games waiting/.test($('#adBoost').textContent), null, { timeout: 10000 }).catch(() => {});
   ok('the admin page says how many games wait, with a Count faster button', /8 games waiting to be counted/.test(await p.textContent('#adBoost')), await p.textContent('#adBoost'));
   const t0 = Date.now();
+  const calls = { stats_job: 0, stats_submit: 0, stats_sync: 0 }; p.on('request', (q) => { const m = /r=(stats_\w+)/.exec(q.url()); if (m && m[1] in calls) calls[m[1]]++; });
   await p.click('#adBoostBtn');
   const lanes = await p.waitForFunction(() => MC.lanes.length >= 2 && MC.lanes.filter((x) => x.run).length >= 2, null, { timeout: 20000 }).then(() => p.evaluate(() => ({ n: MC.lanes.length, games: MC.lanes.map((x) => x.run && x.run.id) })), () => null);
   ok('several engines run at once, each on a different game', lanes && lanes.n >= 2 && new Set(lanes.games.filter(Boolean)).size === lanes.games.filter(Boolean).length, lanes);
@@ -44,6 +56,7 @@ const LINES = ['d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8', 'e2e4 c7c5 g
   ok('every game gets counted', b && b.pending === 0, b && b.pending);
   console.log(`      (${Math.round((Date.now() - t0) / 1000)} s with ${lanes && lanes.n} engines)`);
   const ann = b.rows.find((r) => r.name === 'ann'), bob = b.rows.find((r) => r.name === 'bob');
+  ok('games come and go in batches: fewer server calls than games, none one by one', calls.stats_job === 0 && calls.stats_submit === 0 && calls.stats_sync > 0 && calls.stats_sync < 8, calls);
   ok('each game counted exactly once for each player', ann && ann.games === 8 && bob && bob.games === 8, b.rows);
   await p.evaluate(() => paintAdBoost()); await sleep(800);
   ok('the panel shows the progress and a Stop button', /Counting faster/.test(await p.textContent('#adBoost')) && /Stop/.test(await p.textContent('#adBoostBtn')), await p.textContent('#adBoost'));
