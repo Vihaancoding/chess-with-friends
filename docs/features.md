@@ -37,3 +37,22 @@ In a live game the two players get CAMERA and CHAT tabs beside the board. The ca
 - **Profile pictures:** on your own profile, choose a picture; the browser shrinks it to a small square and saves it (`avatar_set`); a GIF or animated WebP up to 400 KB is saved as it is, so it stays animated. It shows next to names in the sidebar, players list, leaderboard, chats and rivalries; without one you get a coloured initial. Anyone can fetch `/api?r=avatar&n=<name>`; admins can clear someone's picture from the admin page.
 - **GIFs in chat:** a GIF button next to every chat box. Pasting a link from Giphy, Tenor or Imgur works anywhere; set `GIPHY_API_KEY` to also get a search. The message is just the GIF's address, shown as a picture only for those sites.
 - **Move stats (no leaderboard):** every finished game is judged move by move by Stockfish 19 lite (WebAssembly, `public/sfengine.js`) in signed-in players' browsers, in the background. `stats_job` hands a browser a game it did not play in, with the positions and a fixed depth (12, or 16 to recheck a likely mistake or blunder; `MS_DEPTH`/`MS_VERIFY_DEPTH` in `lib/app.js`); the browser searches them on one reused engine and sends the scores to `stats_submit`, which rates the moves and adds them to both players' totals (`mstat:<name>`) and move logs (`mlog:<name>`). Leases last 150 s; counting pauses while you play or the tab is hidden. The first backfill takes games from the last 90 days (up to 800). `STATS_VER` 6 counts every game afresh; `STATS_SERVER=1` makes a server count with its own engine (`lib/movestats.js`, tests). No leaderboard is shown. Tests: `node scripts/test-movestats-ui.js`, `node scripts/test-movestats.js`, `node scripts/test-brilliant.js`.
+- **Server records (Hall of Fame):** `lib/records.js` (rules) + `records_get`, `admin_records_season` in `lib/app.js`. The categories are:
+  - most brilliant moves in a game;
+  - highest accuracy in a game (20+ moves);
+  - most blunders in a game;
+  - fastest checkmate;
+  - longest win streak;
+  - highest rating (not provisional);
+  - biggest upset.
+
+  How it works:
+  - **Server data only:** values come from server data: the archived game (`archiveGame`), the streak rebuild, and Move stats. No route accepts a value.
+  - **Engine records checked twice:** an engine-based record (brilliant moves, blunders, accuracy) only counts after a second, different browser re-checks the whole game. The lower reading counts (`rcheck:<id>`, `mrecheck:<id>`).
+  - **Concurrency and duplicates:** there is one `records` document, written with compare-and-swap. Each game is offered once per category (`seen`), and each announcement has a create-once `recann:` key.
+  - **Announcements:** they go out on the lobby channel (`record`). `public/records.js` shows an overlay: gold for brilliant and the others, fire with a counter for streaks, a red alert for blunders. Over a game it is only a toast.
+  - **Seasons:** a calendar month by default, or N days, set by an admin. All-time records never reset, and past seasons are kept.
+  - **What's left out:** private-room games and pass-and-play results.
+  - **Starting records:** the first records are seeded quietly from current peak ratings and best streaks.
+
+  Tests: `node scripts/test-records.js`, `node scripts/test-records-ui.js`.
