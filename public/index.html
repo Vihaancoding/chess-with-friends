@@ -638,16 +638,17 @@
   #homeModal .hmrow.off label { color: var(--muted); }
   #homeModal .hmrow button { padding: 2px 9px; }
   #homeModal .hmfoot { display: flex; justify-content: space-between; margin-top: 18px; }
+  /* the live-game board as a kit for Analysis and Study (public/boardkit.js) */
+  .bk { position: relative; }
+  .bkgrid { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border-radius: 5px; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; box-shadow: 0 8px 24px -10px #0009; }
+  .bkarrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+  .bkgrid .sq.mine { cursor: grab; } .bkgrid .sq.hint { cursor: pointer; } body.grabbing .bkgrid .sq { cursor: grabbing; }
   /* analysis board (public/anboard.js) */
   .anwrap { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 22px; align-items: start; }
   @media (max-width: 1000px) { .anwrap { grid-template-columns: 1fr; } }
   .anpage { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; } .anpage .ptitle { margin: 0; } .anpage .muted { font-weight: 600; font-size: .88rem; }
   .ancol { min-width: 0; max-width: min(100%, calc(100vh - 190px)); }
   .anboardwrap { position: relative; flex: 1; min-width: 0; }
-  #anBoard { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border-radius: 5px; overflow: hidden; user-select: none; touch-action: none; box-shadow: 0 8px 24px -10px #0009; }
-  #anBoard .sq.mine { cursor: grab; } #anBoard .sq.hint { cursor: pointer; }
-  #anArrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .anghost { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 50; }
   #anPromo { position: absolute; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; gap: 8px; z-index: 3; }
   #anPromo button { width: 64px; height: 64px; padding: 4px; background: var(--panel); } #anPromo button .piece { width: 100%; }
   .anevalbar { position: relative; width: 22px; flex: none; border-radius: 4px; overflow: hidden; background: #403d39; box-shadow: 0 8px 24px -10px #0009; }
@@ -5556,13 +5557,13 @@ $('#navPuzzles').onclick = () => enterPuzzles();
 // Analysis board (public/anboard.js, with the rules in public/analysis.js): loaded the first time it is opened. Runs in the browser only.
 let anboardP = null;
 async function enterAnalysis(opts) {
-  try { await (anboardP || (anboardP = loadScript('/analysis.js').then(() => loadScript('/anboard.js')))); } catch (e) { anboardP = null; throw e; }
+  try { await (anboardP || (anboardP = loadScript('/boardkit.js').then(() => loadScript('/analysis.js')).then(() => loadScript('/anboard.js')))); } catch (e) { anboardP = null; throw e; }
   AnBoard.enter(opts);
 }
 $('#navAnalysis').onclick = () => enterAnalysis();
 // study chat: ask about openings and endgames; board, engine and fallback answers run in the browser (public/study.js)
 let studyP = null;
-async function enterStudy() { try { await (studyP || (studyP = loadScript('/studysan.js').then(() => loadScript('/study.js')))); } catch (e) { studyP = null; throw e; } Study.enter(); }
+async function enterStudy() { try { await (studyP || (studyP = loadScript('/boardkit.js').then(() => loadScript('/studysan.js')).then(() => loadScript('/study.js')))); } catch (e) { studyP = null; throw e; } Study.enter(); }
 $('#navStudy').onclick = () => enterStudy();
 
 
