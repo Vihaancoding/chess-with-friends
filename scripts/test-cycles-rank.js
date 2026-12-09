@@ -66,6 +66,13 @@ const H = 3600e3;
   ok('the final standings are per cycle, and each cycle has its own gold', [1, 2, 3].every((g) => fin.filter((r) => r.g === g).length === 6 && fin.filter((r) => r.g === g && r.rank === 1).length >= 1) && Object.values(big.all).filter((a) => a.gold).length >= 3, fin.filter((r) => r.rank === 1));
   ok('the all-time table remembers the best cycle each player has played in', big.all.p00.top === 3 && big.all.p17.top === 1, big.all.p00);
 
+  console.log('a cycle drawn before groups existed');
+  const od = Cyc.empty(), oc = JSON.parse(JSON.stringify(bc)); delete oc.gof; delete oc.groups; delete oc.seed; oc.fx.forEach((f) => { delete f.g; f.res = null; });
+  od.cur = oc; od.n = oc.n;
+  const ov = Cyc.view(od, 'p00', 1 * H), tv = Cyc.view(od, 'p17', 1 * H);
+  ok('it is split from its fixture ratings: the lowest rated player is cycle #3 of 3, not #1 of 1', ov.seed.g === 3 && ov.seed.of === 3 && ov.seed.size === 6 && tv.seed.g === 1, [ov.seed, tv.seed]);
+  ok('its standings and seeds are per cycle too', ov.ranks.cur.rows.length === 6 && ov.ranks.cur.groups.length === 3 && Cyc.seeds(oc).p05 === 1 && Cyc.seeds(oc).p00 === 6, ov.ranks.cur);
+
   console.log('the card');
   const origLog = console.log; console.log = () => {}; require('../server.js'); console.log = origLog;
   const store = require('../lib/store'), app = require('../lib/app'), { chromium } = require('playwright');
