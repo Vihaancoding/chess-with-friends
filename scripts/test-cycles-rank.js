@@ -1,0 +1,86 @@
+// Ranked competitive cycles: seeds at the draw, live and final standings (points, ties), medals and the all-time table,
+// a late result completing a closed cycle, and the standings on the cycle card. Run: node scripts/test-cycles-rank.js (the browser part needs Playwright)
+process.env.PORT = String(4700 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k'; process.env.NO_CYCLE_SWEEP = '1';
+const Cyc = require('../lib/cycles');
+let failed = 0, passed = 0;
+const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { failed++; console.log('  ✗', n, '\n      got:', JSON.stringify(g)); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const H = 3600e3;
+
+(async () => {
+  console.log('seeds and standings');
+  const doc = Cyc.empty();
+  const ents = [['ann', 1500], ['bob', 1620], ['cat', 1540], ['dov', 1580]].map(([name, r]) => ({ name, r }));
+  doc.entered = ents.map((e) => e.name);
+  const c = Cyc.open(doc, ents, 0);
+  ok('every player gets a seed when the cycle is drawn: #1 = highest rated', c.seed.bob === 1 && c.seed.dov === 2 && c.seed.cat === 3 && c.seed.ann === 4, c.seed);
+  let st = Cyc.standings(c);
+  ok('before any game: everyone on 0, ordered by seed', st.map((r) => r.name).join() === 'bob,dov,cat,ann' && st.every((r) => r.pts === 0 && r.left === 3), st);
+  const set = (a, b, res, extra = {}) => { const f = c.fx.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a)); Object.assign(f, { res, ...extra }); return f; };
+  const winner = (f, name) => (f.w === name ? 'w' : 'b');
+  let f = c.fx.find((x) => [x.a, x.b].includes('ann') && [x.a, x.b].includes('bob')); f.res = winner(f, 'ann');
+  f = c.fx.find((x) => [x.a, x.b].includes('cat') && [x.a, x.b].includes('dov')); f.res = 'draw';
+  st = Cyc.standings(c);
+  ok('a win is 1 point, a draw ½', st[0].name === 'ann' && st[0].pts === 1 && st.find((r) => r.name === 'cat').pts === 0.5, st);
+  ok('the bottom seed who wins is #1 live', st[0].rank === 1 && st[0].seed === 4);
+  ok('cat and dov are level (½, no wins, 1 game): they share a place', st.find((r) => r.name === 'cat').rank === st.find((r) => r.name === 'dov').rank, st);
+  f = c.fx.find((x) => [x.a, x.b].includes('ann') && [x.a, x.b].includes('cat')); f.res = 'unplayed'; f.ns = ['ann'];
+  st = Cyc.standings(c);
+  ok('an opponent no-show counts as a win (1 point) for the one who showed up', st.find((r) => r.name === 'cat').pts === 1.5 && st.find((r) => r.name === 'cat').w === 1, st);
+  for (const x of c.fx) if (!x.res) x.res = 'draw';
+  Cyc.close(doc, 48 * H);
+  ok('closed with every game decided: final standings are kept', Array.isArray(doc.hist[0].final) && doc.hist[0].final.length === 4, doc.hist[0].final);
+  const all = Cyc.allTime(doc);
+  ok('the all-time table: the winner has gold, one cycle, best #1', all[0].gold === 1 && all[0].cycles === 1 && all[0].best === 1, all);
+  ok('#2 silver, #3 bronze', all.find((r) => r.silver === 1) && all.find((r) => r.bronze === 1), all);
+  ok('finalizing again changes nothing', !Cyc.finalize(doc, doc.hist[0]) && Cyc.allTime(doc)[0].cycles === 1);
+
+  console.log('a late result');
+  const ents2 = ents.map((e) => ({ ...e }));
+  const c2 = Cyc.open(doc, ents2, 50 * H);
+  for (const x of c2.fx.slice(1)) x.res = 'draw';
+  c2.fx[0].room = 'ROOM1';
+  Cyc.close(doc, 98 * H, (x) => x.room === 'ROOM1');
+  ok('a game still being played at the deadline: no final standings yet', !doc.hist[0].final && Cyc.allTime(doc).every((r) => r.cycles === 1));
+  Cyc.record(doc, c2.fx[0].id, 'ROOM1', 'w', {}, 99 * H);
+  ok('when it ends, the cycle is final and counted', !!doc.hist[0].final && Cyc.allTime(doc).every((r) => r.cycles === 2), Cyc.allTime(doc));
+  const v = Cyc.view(doc, 'ann', 99 * H);
+  ok('the view carries the last final standings and the all-time table', v.ranks.last.n === 2 && v.ranks.last.rows.length === 4 && v.ranks.all.rows.length === 4, v.ranks);
+  const old = { players: ['x', 'y'], fx: [{ a: 'x', b: 'y', ra: 1400, rb: 1700 }] };
+  ok('cycles drawn before seeding are seeded from their fixtures', Cyc.seeds(old).y === 1 && Cyc.seeds(old).x === 2);
+
+  console.log('the card');
+  const origLog = console.log; console.log = () => {}; require('../server.js'); console.log = origLog;
+  const store = require('../lib/store'), app = require('../lib/app'), { chromium } = require('playwright');
+  const PORT = process.env.PORT;
+  const api = async (route, body, who) => { const r = await fetch(`http://localhost:${PORT}/api?r=${route}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-name': who.name, 'x-token': who.token } : {}) }, body: JSON.stringify(body || {}) }); return { status: r.status, ...(await r.json()) }; };
+  await sleep(300);
+  const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
+  const activate = async (who, r) => { const k = 'user:' + who.name.toLowerCase(), x = await store.get(k); await store.set(k, { ...x, ratings: { blitz: { r, rd: 60, vol: 0.06, n: 40, last: Date.now() } } }); const lb = (await store.get('lb')) || {}; lb[x.name] = { ratings: { bullet: { r, prov: false, n: 0 }, blitz: { r, prov: false, n: 40 }, rapid: { r, prov: false, n: 0 }, classical: { r, prov: false, n: 0 } }, w: 0, l: 0, d: 0 }; await store.set('lb', lb); };
+  const P = []; for (const n of ['ann', 'bob', 'cat', 'dov']) P.push(await su(n));
+  for (const [i, x] of P.entries()) await activate(x, 1500 + i * 40);
+  await app.cycleSweep();
+  const d = await store.get('cycles');
+  const fx = d.cur.fx.find((x) => x.a === 'ann' || x.b === 'ann'); fx.res = fx.w === 'ann' ? 'w' : 'b'; await store.set('cycles', d);
+  const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage();
+  p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
+  await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, P[0]);
+  await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('.cyranks', { timeout: 8000 });
+  ok('the header says your seed', /seeded #4 of 4/.test(await p.textContent('.cywho')), await p.textContent('.cywho'));
+  ok('each opponent shows their seed', (await p.$$eval('.cycol .cyseed', (x) => x.map((e) => e.textContent))).sort().join() === '#1,#2,#3');
+  const rows = await p.$$eval('.cyrank tbody tr', (x) => x.map((r) => r.innerText.replace(/\s+/g, ' ')));
+  ok('live standings: ann #1 with 1 point, highlighted as you; a loss ranks below not having played', /^#1 ann #4 1 1–0–0 2$/.test(rows[0]) && /bob/.test(rows[3]) && await p.evaluate(() => document.querySelector('.cyrank tbody tr').classList.contains('me')), rows);
+  if (process.env.SHOT) await (await p.$('#cyclecard')).screenshot({ path: process.env.SHOT + '-card.png' });
+  // close it with every game decided, then look at the final and all-time tabs
+  const d2 = await store.get('cycles'); for (const x of d2.cur.fx) if (!x.res) x.res = 'draw'; d2.cur.endAt = Date.now() - 1000; d2.next = d2.cur.endAt; await store.set('cycles', d2);
+  await app.cycleSweep(); await p.evaluate(() => loadCycles(true)); await sleep(800);
+  const tabs = await p.$$eval('.cyrhead [data-cyrt]', (x) => x.map((b) => b.textContent));
+  ok('after the cycle: a Cycle 1 final tab and an All time tab', tabs.includes('Cycle 1 final') && tabs.includes('All time'), tabs);
+  await p.click('[data-cyrt="last"]'); await sleep(200);
+  ok('the final standings give the winner the gold medal', /🥇/.test(await p.textContent('.cyrank tbody tr')), await p.textContent('.cyrank tbody'));
+  await p.click('[data-cyrt="all"]'); await sleep(200);
+  ok('the all-time table lists medals, points and cycles', /🥇1/.test(await p.textContent('.cyrank tbody tr')) && (await p.$$('.cyrank tbody tr')).length === 4, await p.textContent('.cyrank tbody'));
+  if (process.env.SHOT) await (await p.$('#cyclecard')).screenshot({ path: process.env.SHOT + '-alltime.png' });
+  await br.close();
+  console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

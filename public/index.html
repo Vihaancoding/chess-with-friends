@@ -915,6 +915,13 @@
   #puzzles { max-width: 1180px; margin: 0 auto; padding: 28px 22px 56px; } #puzzles.hidden { display: none; }
   .gapnote { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: #ffffff0d; font-size: .88rem; line-height: 1.45; } .gapnote.on { background: #f0b50f1f; box-shadow: inset 3px 0 0 #f0b50f; }
   /* competitive cycle card: the dark board-room card of the proposal (big countdown, one slot column per game) */
+  .cyseed { font-size: .7rem; font-weight: 800; color: var(--gold); background: #ffffff10; border-radius: 4px; padding: 1px 5px; margin-right: 6px; flex: none; }
+  .cyseedme { color: var(--gold); }
+  .cyranks { margin-top: 16px; border-top: 1px solid #ffffff14; padding-top: 12px; }
+  .cyrhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; } .cyrhead .lbtabs { margin: 0; }
+  .cyrank { width: 100%; border-collapse: collapse; font-size: .9rem; } .cyrank th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; text-align: left; padding: 4px 6px; }
+  .cyrank td { padding: 6px; border-top: 1px solid #ffffff0d; } .cyrank .r { text-align: right; } .cyrank tr.me td { background: #81b64c1f; } .cyrank tr.me td:first-child { box-shadow: inset 3px 0 0 var(--green, #81b64c); }
+  .cymedal { font-size: 1.05rem; }
   .cyrem { display: flex; align-items: center; gap: 12px; background: var(--panel); border-left: 4px solid var(--gold); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
   .cyrem.urgent { border-left-color: #fa412d; } .cyrem .cyremt { flex: 1; min-width: 0; } .cyrem .cyremt b { display: block; } .cyrem .cyremt span { color: var(--muted); font-size: .86rem; }
   .cyrem button { width: auto; flex: none; } .cyrem .cyremx { background: none; color: var(--muted); padding: 4px 8px; }
@@ -3133,7 +3140,7 @@ function paintCycles() {
   const ends = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   // header: the big number is the time that matters now
   let sub, big, small;
-  if (mine) { sub = `Cycle ${cur.n} · ${c.games} rated ${tc} games vs players near your rating`; big = cycLeft(cur.left); small = c.paused ? 'left · frozen by an admin' : `left · ends ${ends(Date.now() + cur.left)}`; }
+  if (mine) { sub = `Cycle ${cur.n}${c.seed && c.seed.me ? ` · seeded <b class="cyseedme">#${c.seed.me}</b> of ${c.seed.of}` : ''} · ${c.games} rated ${tc} games vs players near your rating`; big = cycLeft(cur.left); small = c.paused ? 'left · frozen by an admin' : `left · ends ${ends(Date.now() + cur.left)}`; }
   else if (cur) { sub = `Cycle ${cur.n} is running · ${cur.played} of ${cur.count} games played`; big = c.nextLeft != null ? cycLeft(c.nextLeft) : '—'; small = 'until the next cycle'; }
   else { sub = `Every 48 hours · ${c.games} rated ${tc} games for every rated player`; big = c.nextLeft ? cycLeft(c.nextLeft) : `${c.entrants}/${c.min}`; small = c.nextLeft ? 'until the next cycle' : 'active players needed'; }
   let h = `<div class="cyhead"><div class="cywho">Competitive cycle<span>${sub}</span></div><div class="cyte"><b>${big}</b><small>${small}</small></div></div>`;
@@ -3144,7 +3151,7 @@ function paintCycles() {
   // "showed up": pressing Play once for this game (decides who the no-show is if it never gets played)
   const rrow = (who, ok, me) => `<div class="cyrr${ok ? ' ok' : ''}${me ? ' me' : ''}"><span>${who}</span><span class="cyst">${ok ? '✓ Showed up' : 'Not yet'}</span></div>`;
   const column = (f, live) => {
-    const head = `<div class="cyopp"><b title="${esc(f.opp)}">${esc(f.opp)}</b><i>${f.oppElo}</i></div><div class="cymeta"><span class="cychip ${f.color}"></span>You play ${f.color === 'w' ? 'White' : 'Black'}${!f.res && f.oppHours ? ` · they play ${cycHrs(f.oppHours)}` : ''}</div>`;
+    const head = `<div class="cyopp">${f.oppSeed ? `<span class="cyseed" title="Seed #${f.oppSeed} in this cycle">#${f.oppSeed}</span>` : ''}<b title="${esc(f.opp)}">${esc(f.opp)}</b><i>${f.oppElo}</i></div><div class="cymeta"><span class="cychip ${f.color}"></span>You play ${f.color === 'w' ? 'White' : 'Black'}${!f.res && f.oppHours ? ` · they play ${cycHrs(f.oppHours)}` : ''}</div>`;
     if (f.res) { const [t, cls, why] = BIG[f.res]; return `<div class="cycol done">${head}<div class="cybig ${cls}">${t}${why ? `<small>${why}</small>` : ''}</div></div>`; }
     if (!live) return `<div class="cycol">${head}<div class="cybig cnone">In progress</div></div>`;
     const ready = `<div class="cyready">${rrow('You', f.iReady, true)}${rrow(esc(f.opp), f.oppReady)}</div>`;
@@ -3165,12 +3172,37 @@ function paintCycles() {
     h += `<div class="cyrow"><span class="cyrec">Record <b>${rel.played} of ${rel.owed}</b> played${rel.strikes ? ` · <b>${rel.strikes}</b> strike` : ''}  · ${!rel.graceUsed ? `Missed games: a warning first${c.penalty ? ', then rating drops that grow each time' : ''}` : rel.nextDrop ? `<span class="cywarn">Warned · next missed game <b>−${rel.nextDrop}</b> rating</span>` : '<span class="cywarn">Warned · next missed game is a strike</span>'}${c.nextTc && tcs(c.nextTc) !== tc ? ` · next cycle ${tcs(c.nextTc)}` : ''}</span></div>`;
     h += `<div class="cyrow"><span>My hours <select id="cyFrom">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select> – <select id="cyTo">${[...Array(24)].map((_, i) => `<option>${i}</option>`).join('')}</select> <button class="cylink" id="cyHrs">${c.pref ? 'Update' : 'Save'}</button>${c.pref ? ` (${cycHrs(c.pref)})` : ''}</span></div>`;
   }
+  h += cycRanksHTML(c);
   setHTML(body, h);
   if (c.pref && $('#cyFrom')) { const off = -new Date().getTimezoneOffset() / 60, l = (x) => ((Math.round(x + off) % 24) + 24) % 24; $('#cyFrom').value = l(c.pref[0]); $('#cyTo').value = l(c.pref[1]); }
   else if ($('#cyFrom')) { $('#cyFrom').value = 18; $('#cyTo').value = 22; }
 }
+// ----- ranked cycles: standings for this cycle (live), the last finished one, and the all-time table -----
+let cycRankTab = null;
+const MEDAL = ['🥇', '🥈', '🥉'];
+const half2 = (x) => (x % 1 ? `${Math.floor(x) || ''}½` : String(x));
+function cycRanksHTML(c) {
+  const R = c.ranks; if (!R) return '';
+  const tabs = [R.cur && R.cur.rows.length ? ['cur', `Cycle ${R.cur.n}`] : null, R.last && R.last.rows.length ? ['last', `Cycle ${R.last.n} final`] : null, R.all.rows.length ? ['all', 'All time'] : null].filter(Boolean);
+  if (!tabs.length) return '';
+  if (!tabs.some((t) => t[0] === cycRankTab)) cycRankTab = tabs[0][0];
+  const me = (r) => (r.name === user.name ? ' class="me"' : '');
+  const who = (r) => `<span class="plink" data-name="${esc(r.name)}">${esc(r.name)}</span>`;
+  const place = (r, medals) => (medals && r.rank <= 3 && r.pts > 0 ? `<span class="cymedal" title="#${r.rank}">${MEDAL[r.rank - 1]}</span>` : `#${r.rank}`);
+  let table;
+  if (cycRankTab === 'all') {
+    table = `<table class="cyrank"><thead><tr><th>#</th><th>Player</th><th class="r" title="Gold, silver, bronze">Medals</th><th class="r">Points</th><th class="r">W–D–L</th><th class="r">Cycles</th><th class="r">Best</th></tr></thead><tbody>${R.all.rows.map((r) => `<tr${me(r)}><td>${r.rank}</td><td>${who(r)}</td><td class="r">${r.gold || r.silver || r.bronze ? `${r.gold ? `🥇${r.gold} ` : ''}${r.silver ? `🥈${r.silver} ` : ''}${r.bronze ? `🥉${r.bronze}` : ''}` : '<span class="muted">—</span>'}</td><td class="r"><b>${half2(r.pts)}</b></td><td class="r">${r.w}–${r.d}–${r.l}</td><td class="r">${r.cycles}</td><td class="r">#${r.best}</td></tr>`).join('')}</tbody></table>`;
+  } else {
+    const t = cycRankTab === 'cur' ? R.cur : R.last, live = cycRankTab === 'cur';
+    table = `<table class="cyrank"><thead><tr><th>#</th><th>Player</th><th class="r" title="Seed when the cycle was drawn">Seed</th><th class="r">Points</th><th class="r">W–D–L</th>${live ? '<th class="r">To play</th>' : ''}</tr></thead><tbody>${t.rows.map((r) => `<tr${me(r)}><td>${place(r, !live)}</td><td>${who(r)}</td><td class="r muted">#${r.seed}</td><td class="r"><b>${half2(r.pts)}</b></td><td class="r">${r.w}–${r.d}–${r.l}</td>${live ? `<td class="r">${r.left || '<span class="muted">—</span>'}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+  }
+  const note = cycRankTab === 'cur' ? 'Live standings. Win or opponent no-show = 1 point, draw = ½. Ties: more wins, then fewer losses, then the better seed.'
+    : cycRankTab === 'last' ? 'Final standings. The top three take gold, silver and bronze.' : 'Every finished cycle counts. Ranked by golds, then silvers, then bronzes, then points.';
+  return `<div class="cyranks"><div class="cyrhead"><b>Standings</b><div class="lbtabs">${tabs.map(([k, l]) => `<button data-cyrt="${k}"${k === cycRankTab ? ' class="on"' : ''}>${l}</button>`).join('')}</div></div>${table}<div class="cyfoot">${note}</div></div>`;
+}
 $('#cyclecard').addEventListener('click', async (e) => {
   const q = (sel) => e.target.closest(sel), set = (r) => { if (r.ok) { CYC = r; cycAt = Date.now(); paintCycles(); } else $('#err').textContent = r.error; };
+  if (q('[data-cyrt]')) { cycRankTab = q('[data-cyrt]').dataset.cyrt; return paintCycles(); }
   const b = q('[data-cyc]');
   if (b) { const r = await api('cycle_play', { fx: b.dataset.cyc }); if (r.ok) enterGame(r.code); else $('#err').textContent = r.error; loadCycles(true); return; }
   if (q('[data-cymore]')) { cycOpen = cycOpen === q('[data-cymore]').dataset.cymore ? null : q('[data-cymore]').dataset.cymore; return paintCycles(); }
