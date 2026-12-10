@@ -1,4 +1,4 @@
-// World Championship: the two-week cycle (Candidates, title match), the vacant title, a defence on a 4-4 tie, the deadline, the staged clock.
+// World Championship: the two-week cycle (Candidates, title match), the vacant title, a defence on a 4-4 tie, an idle match decided, the staged clock.
 // Run: node scripts/test-wc.js (~40 s)
 process.env.PORT = String(4890 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k'; delete process.env.STATS_SERVER;
 const PORT = process.env.PORT, origLog = console.log; console.log = () => {};
@@ -95,8 +95,12 @@ const tick = () => { off += 31e3; };                                        // p
   await playFixture(t3, 'bob', 'cat'); tick(); w = await api('wc_get', {}, A);
   const code3 = w.cycle.match.code;
   await game(code3, 'ann');                                               // bob leads 1-0
-  off += 9 * DAY; tick(); w = await api('wc_get', {}, A);
-  ok('past the 8-day deadline the leader takes it: bob is champion', w.champ.name === 'bob' && w.cycle.result.why === 'deadline', [w.champ, w.cycle.result]);
+  for (let i = 0; i < 6; i++) { off += 2.5 * DAY; tick(); await api('wc_get', {}, A); await game(code3, null); }   // a game every 2.5 days, for 15 days
+  tick(); w = await api('wc_get', {}, A);
+  ok('a match still being played after 15 days keeps going', w.cycle.phase === 'match' && !w.match.done, [w.cycle.phase, w.match && w.match.games.length]);
+  ok('the page says when an idle match would be decided', w.match.stallAt > Date.now() && w.match.stallAt - Date.now() <= 3 * DAY, w.match.stallAt);
+  off += 3 * DAY + 60e3; tick(); w = await api('wc_get', {}, A);
+  ok('3 days without a game: the leader takes it, bob is champion', w.champ.name === 'bob' && w.cycle.result.why === 'deadline', [w.champ, w.cycle.result]);
   ok('ann is now a former champion, her reign closed', w.formers.includes('ann') && w.reigns.find((r) => r.name === 'ann').to && w.reigns.find((r) => r.name === 'ann').lostTo === 'bob', [w.formers, w.reigns]);
 
   // ----- the staged clock in an ordinary room -----
@@ -122,17 +126,21 @@ const tick = () => { off += 31e3; };                                        // p
     p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
     await ctx.addInitScript(([x, o]) => { const n = Date.now; Date.now = () => n() + o; localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:whatsnew', 'x'); localStorage.setItem('chess:help', '0'); }, [C, off]);
     await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#lobby:not(.hidden)'); await p.waitForSelector('#wcBanner:not(.hidden)', { timeout: 8000 }).catch(() => {});
-    ok('the lobby banner invites players to the Candidates, naming the Champion', /World Championship #4/.test(await p.textContent('#wcBanner')) && /challenge bob/.test(await p.textContent('#wcBanner')), await p.textContent('#wcBanner'));
+    ok('the lobby banner invites players to the Candidates, naming the Champion', /Title Race #4/.test(await p.textContent('#wcBanner')) && /challenge bob/.test(await p.textContent('#wcBanner')), await p.textContent('#wcBanner'));
     const badge = await p.evaluate(() => [...document.querySelectorAll('style')].map((s) => s.textContent).join('').match(/data-name="(bob|ann)" i\]::after/g));
     ok('the Champion and a former Champion get their badges', badge && badge.some((x) => /bob/.test(x)) && badge.some((x) => /ann/.test(x)), badge);
     if (SHOT) await p.screenshot({ path: SHOT + '-banner.png' });
     await p.click('#navWc'); await p.waitForSelector('#wcpage .wc-champ', { timeout: 8000 });
     ok('the page shows the Champion, the open Candidates and the wall', /bob/.test(await p.textContent('.wc-champ')) && /Candidates/.test(await p.textContent('#wcpage')) && (await p.$$('.wc-wall tbody tr')).length === 2, await p.textContent('#wcpage'));
     ok('the address is /?wc', /\?wc/.test(p.url()), p.url());
+    ok('it is called Title Race #4, not a cycle', /Title Race #4/.test(await p.textContent('.wc-cycle')) && !/Cycle #/.test(await p.textContent('#wcpage')), await p.textContent('.wc-cycle h2'));
+    await api('tour_join', { id: (await api('wc_get', {}, C)).cycle.tour }, C); await p.evaluate(() => WcPage.load()); await p.waitForSelector('.wc-in', { timeout: 5000 }).catch(() => {});
+    ok('signed up: no sign-up button, it says you are in', /You're in the Candidates/.test(await p.textContent('.wc-cycle')) && !/Sign up for the Candidates/.test(await p.textContent('.wc-cycle')), await p.textContent('.wc-cycle'));
+    if (SHOT) await p.locator('.wc-cycle').screenshot({ path: SHOT + '-joined.png' });
     if (SHOT) await p.screenshot({ path: SHOT + '-page.png', fullPage: true });
     await p.click('#navRecords'); await p.waitForSelector('.rcwall', { timeout: 8000 });
     ok('the Hall of Fame has the Champions wall', (await p.$$('.rcwr:not(.rctr)')).length === 2 && /bob/.test(await p.textContent('.rcwr.now')), await p.textContent('.rcwall'));
-    if (SHOT) await p.locator('.rcwall').screenshot({ path: SHOT + '-wall.png' });
+    if (SHOT) await p.locator('.rcwall').first().screenshot({ path: SHOT + '-wall.png' });
     await br.close();
   }
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
