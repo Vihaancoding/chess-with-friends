@@ -114,9 +114,10 @@
     ED.king = { finish: 'gold', crest: 'crown', ...(p.king || {}) };
     el.innerHTML = `<section class="panel wc-edit"><h2 class="ph"><span>Your Champion's perks</span><span class="muted wc-ph">Only you can change these</span></h2>
       <div class="wc-ed2">
-        <div><h3>Your king</h3><p class="muted wc-note">Your games are played with a gold king, crowned or with a cross. For ${d.cfg.coronDays} days after you win the title (${d.cfg.coronDefDays} after a defence) it is on every board on the server.</p>
+        <div><h3>Your king</h3><p class="muted wc-note">Your games are played with a gold king: crowned or with a cross, and your monogram if you like. For ${d.cfg.coronDays} days after you win the title (${d.cfg.coronDefDays} after a defence) it is on every board on the server.</p>
           <div class="wc-kstage" id="wckStage"></div>
           <div class="wc-lab">On top</div><div class="wc-opts" id="wckCrest">${Object.entries(WC_CREST).map(([k, v]) => `<button type="button" class="wc-crest" data-wkc="${k}"><img alt="" data-crest="${k}">${esc(v)}</button>`).join('')}</div>
+          <label class="wc-lab wc-mono">Monogram <span>Up to 2 letters or digits, in gold on the base. Leave empty for none.</span><input id="wckMono" maxlength="2" autocomplete="off" spellcheck="false" placeholder="${esc(d.champ.name.slice(0, 1).toUpperCase())}"></label>
           <button class="primary" type="button" id="wckSave">Save my king</button> <span class="muted" id="wckMsg"></span></div>
         <div><h3>Your board</h3><p class="muted wc-note">Used in every game you play as Champion, for you, your opponent and everyone watching.</p>
           <label class="wc-lab">Name<input id="wcbName" maxlength="32" value="${esc(b.name)}"></label>
@@ -124,6 +125,8 @@
           <div class="wc-mini" id="wcbPrev"></div>
           <button class="primary" type="button" id="wcbSave">Save board</button> <span class="muted" id="wcbMsg"></span></div>
       </div></section>`;
+    $('#wckMono').value = ED.king.mono || '';
+    $('#wckMono').addEventListener('input', (e) => { const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2); if (e.target.value !== v) e.target.value = v; ED.king.mono = v; prevKing(); });
     const prevBoard = () => { const l = $('#wcbL').value, k = $('#wcbD').value; $('#wcbPrev').innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="background:${((i >> 2) + i) % 2 ? k : l}"></i>`).join(''); prevKing(); };
     $('#wcbL').addEventListener('input', prevBoard); $('#wcbD').addEventListener('input', prevBoard); prevBoard();
     $('#wcbSave').addEventListener('click', async () => {
@@ -141,7 +144,7 @@
     const k = ED.king, l = $('#wcbL') ? $('#wcbL').value : '#f3e7c4', dk = $('#wcbD') ? $('#wcbD').value : '#b8862f';
     $('#wckStage').innerHTML = [['w', l], ['b', dk], ['b', l], ['w', dk]].map(([c, bg]) => `<span style="background:${bg}"><img src="${wcKingSvg(k, c)}" alt="${c === 'w' ? 'White' : 'Black'} king"></span>`).join('');
     document.querySelectorAll('[data-wkc]').forEach((b) => b.classList.toggle('on', b.dataset.wkc === k.crest));
-    document.querySelectorAll('img[data-crest]').forEach((im) => { im.src = wcKingSvg({ ...k, crest: im.dataset.crest }, 'w'); });
+    document.querySelectorAll('img[data-crest]').forEach((im) => { im.src = wcKingSvg({ crest: im.dataset.crest }, 'w'); });
   }
   document.addEventListener('click', (e) => {
     if (view !== 'wcpage' || !e.target.closest('#wcEdit') || !ED.king) return;

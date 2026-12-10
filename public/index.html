@@ -1694,6 +1694,7 @@
   .wc-kstage span { width: 76px; height: 76px; display: grid; place-items: center; } .wc-kstage img { width: 68px; height: 68px; filter: drop-shadow(0 1px 1px #0006); }
   .wc-opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; } .wc-fin, .wc-crest { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 8px; font-size: .85rem; }
   .wc-fin i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0004; } .wc-crest img { width: 26px; height: 26px; } .wc-opts .on { box-shadow: inset 0 0 0 2px var(--gold); color: #fff; }
+  .wc-mono span { font-weight: 600; font-size: .78rem; } .wc-mono input { width: 5.5em; font-size: 1.1rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; text-align: center; }
   .wc-gem { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: .9rem; font-weight: 600; cursor: pointer; } .wc-gem input { width: 16px; height: 16px; margin: 0; }
 </style>
 </head>
@@ -5952,12 +5953,13 @@ $('#navWc').onclick = () => enterWc();
 // is on every game (players can switch that off in Board, pieces & sounds) -----
 let wckSig = '';
 // The Champion's king: the board's own king, in the same flat line art, picked out in the site's gold (crest, cap and
-// top band), with a crown (the site's crown mark) or a cross on top. Returns an image URL.
+// top band), with a crown (the site's crown mark) or a cross on top, and optionally a monogram (up to 2 letters or digits)
+// set in gold on the base in place of its lower bands. Returns an image URL.
 const WC_FIN = { gold: ['Gold', '#f7c631'] };
 const WC_CREST = { crown: 'Crown', cross: 'Cross' };
 const wcKingCache = new Map();
 function wcKingSvg(k, side) {
-  k = k || {}; const c = WC_CREST[k.crest] ? k.crest : 'crown', key = `${c}|${side}`;
+  k = k || {}; const c = WC_CREST[k.crest] ? k.crest : 'crown', mono = String(k.mono || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2), key = `${c}|${mono}|${side}`;
   if (wcKingCache.has(key)) return wcKingCache.get(key);
   const gold = WC_FIN.gold[1], w = side !== 'b', body = 'M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z';
   const crest = c === 'crown'
@@ -5966,7 +5968,8 @@ function wcKingSvg(k, side) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${crest}
 <path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="${gold}" stroke-linecap="butt" stroke-linejoin="miter"/><path d="${body}" fill="${w ? '#fff' : '#000'}"/>
 ${w ? '' : '<path d="M32 29.5s8.5-4 6.03-9.65C34.15 14 25 18 22.5 24.5l.01 2.1-.01-2.1C20 18 9.906 14 6.997 19.85c-2.497 5.65 4.853 9 4.853 9" stroke="#ececec"/>'}
-<path d="M11.5 30c5.5-3 15.5-3 21 0" stroke="${gold}" stroke-width="2.2"/><path d="M11.5 33.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" stroke="${w ? '#000' : '#ececec'}"/><path d="${body}"/></g></svg>`;
+<path d="M11.5 30c5.5-3 15.5-3 21 0" stroke="${gold}" stroke-width="2.2"/>${mono ? '' : `<path d="M11.5 33.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" stroke="${w ? '#000' : '#ececec'}"/>`}<path d="${body}"/></g>
+${mono ? `<text x="22.5" y="37.8" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-weight="800" font-size="${mono.length > 1 ? 7.6 : 9}" letter-spacing="${mono.length > 1 ? -0.3 : 0}" fill="${gold}" stroke="#000" stroke-width="${w ? 1.5 : 1}" stroke-linejoin="round" paint-order="stroke">${mono}</text>` : ''}</svg>`;
   const url = 'data:image/svg+xml,' + encodeURIComponent(svg);
   wcKingCache.set(key, url); return url;
 }

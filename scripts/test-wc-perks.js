@@ -19,7 +19,7 @@ const tick = () => { off += 31e3; };
     const d = WC.norm(null); WC.startCycle(d, 0, 't'); WC.startMatch(d, { champ: 'a', challenger: 'b', vacant: true }, 'R', 0);
     WC.finish(d, 'b', { b: 5 }, 'score', 1000, null);
     ok('a new Champion: 3 days of coronation from the crowning, with the classic gold king', d.coron.name === 'b' && d.coron.until === 1000 + 3 * DAY && WC.coronNow(d, 2000).king.crest === 'crown' && !WC.coronNow(d, 1000 + 3 * DAY + 1), d.coron);
-    ok('only real designs are accepted', !WC.cleanKing({ finish: 'plastic', crest: 'cross' }) && !WC.cleanKing({ finish: 'gold', crest: '<b>' }) && JSON.stringify(WC.cleanKing({ crest: 'cross', x: 2 })) === '{"finish":"gold","crest":"cross"}' && !WC.cleanKing({ finish: 'emerald', crest: 'cross' }), null);
+    ok('only real designs are accepted', !WC.cleanKing({ finish: 'plastic', crest: 'cross' }) && !WC.cleanKing({ finish: 'gold', crest: '<b>' }) && JSON.stringify(WC.cleanKing({ crest: 'cross', x: 2 })) === '{"finish":"gold","crest":"cross"}' && !WC.cleanKing({ finish: 'emerald', crest: 'cross' }) && WC.cleanKing({ crest: 'crown', mono: 'ab' }).mono === 'AB' && !WC.cleanKing({ crest: 'crown', mono: 'ABC' }) && !WC.cleanKing({ crest: 'crown', mono: '<' }), null);
     WC.startCycle(d, 10, 't2'); WC.startMatch(d, { champ: 'b', challenger: 'c', vacant: false }, 'R2', 10);
     WC.finish(d, 'b', { b: 4, c: 4 }, 'retains', 9e9, null);
     ok('a defence: 1 day', d.coron.ms === DAY && d.coron.until === 9e9 + DAY && d.coron.defence, d.coron);
@@ -89,17 +89,17 @@ const tick = () => { off += 31e3; };
     await p.goto(`http://localhost:${PORT}/?wc`); await p.waitForSelector('#wckStage img', { timeout: 8000 });
     ok('the Champion sees the designer; the page has the coronation, points, Beat the Champion and records', !!(await p.$('.wc-coron')) && /Championship points/.test(await p.textContent('#wcMain')) && /Beat the Champion/.test(await p.textContent('#wcMain')) && (await p.$$('.wc-rec')).length === 4, null);
     ok('it starts from the saved design', await p.$eval('[data-wkc="cross"]', (e) => e.classList.contains('on')), null);
-    await p.click('[data-wkc="crown"]');
+    await p.click('[data-wkc="crown"]'); await p.fill('#wckMono', 'ax');
     await p.waitForTimeout(16000);                                            // the page's own 15 s refresh must not undo the choice
     ok('choices survive the page refreshing', await p.$eval('[data-wkc="crown"]', (e) => e.classList.contains('on')), null);
     await p.click('#wckSave'); await p.waitForFunction(() => /Saved/.test(document.querySelector('#wckMsg').textContent), null, { timeout: 5000 }).catch(() => {});
-    ok('saved', /Saved/.test(await p.textContent('#wckMsg')), await p.textContent('#wckMsg'));
+    ok('saved; the monogram is upper-cased', /Saved/.test(await p.textContent('#wckMsg')) && (await p.inputValue('#wckMono')) === 'AX', await p.textContent('#wckMsg'));
     if (SHOT) await p.screenshot({ path: SHOT + '-editor.png', fullPage: true });
     if (SHOT) await p.locator('.wc-edit').screenshot({ path: SHOT + '-designer.png' });
     await p.context().close();
   }
   w = await api('wc_get', {}, A);
-  ok('the server has the new design', w.perks.ann.king.crest === 'crown', w.perks.ann.king);
+  ok('the server has the new design', w.perks.ann.king.crest === 'crown' && w.perks.ann.king.mono === 'AX', w.perks.ann.king);
 
   console.log('on the board');
   const g2 = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, A); await api('join', { code: g2.code }, D);
