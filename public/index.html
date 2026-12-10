@@ -8744,7 +8744,7 @@ const mcHave = () => [...MC.q.map((j) => j.id), ...MC.lanes.filter((x) => x.run)
 const MC_BACKLOG = 30, mcBacklog = () => MC.outbox.length > MC_BACKLOG;
 // games kept ready: about 6 per engine, topped up as soon as 4 have been used
 const mcReadyTarget = () => mcLaneCount() * 6;
-const mcNeedGames = () => !mcBacklog() && MC.q.length <= mcReadyTarget() - 4 && Date.now() > (MC.dryUntil || 0);
+const mcNeedGames = () => !mcBacklog() && MC.q.length <= mcReadyTarget() - (MC.filled ? 4 : 1) && Date.now() > (MC.dryUntil || 0);
 async function mcSyncOnce(final) {
   // small batches: the server has 10 s per call, and finishing a game takes it many reads and writes
   // the tab holds about 4 games per engine and tops up below 2 per engine, so the engines never wait on the server
@@ -8764,6 +8764,8 @@ async function mcSyncOnce(final) {
   }
   const have = new Set(mcHave());
   for (const j of r.jobs || []) if (!have.has(j.id)) MC.q.push(j);
+  // engines start once the tab is full, or once the server has no more free games to give
+  if (want && !MC.filled && (MC.q.length >= mcReadyTarget() || ((r.jobs || []).length < want && !r.more))) MC.filled = true;
   if (want) MC.why = (r.jobs || []).length ? null : r.why || null;          // nothing came back: what the server passed over
   if (want) MC.dryUntil = (r.jobs || []).length ? 0 : Date.now() + 15000;  // none free: ask again in 15 s, not every tick
   if (done.length) MC.sentAt = Date.now();
@@ -8787,6 +8789,7 @@ async function mcLane(k) {
     while (MC.boost && user) {
       // slot.st: what this engine is doing, for the detailed progress on the admin page
       if (off()) { slot.st = 'paused'; await mcSleep(2000); continue; }
+      if (!MC.filled) { if (slot.st !== 'filling') { slot.st = 'filling'; slot.since = Date.now(); } await mcSleep(300); continue; }
       if (mcBacklog()) { if (slot.st !== 'backlog') { slot.st = 'backlog'; slot.since = Date.now(); } await mcSleep(500); continue; }
       const job = MC.q.shift();
       if (!job) { if (slot.st !== 'waiting') { slot.st = 'waiting'; slot.since = Date.now(); } await mcSleep(300); continue; }
@@ -8827,7 +8830,7 @@ function paintAdBoostAcc() {
 function mcBoost(on) {
   if (on === MC.boost) return;
   MC.boost = on; MC.stop++;                                           // the normal one-engine counting steps aside meanwhile
-  if (on) { MC.boostAt = Date.now(); MC.boostDone = MC.done; MC.boostPos = MC.pos; MC.q = []; MC.outbox = []; MC.own = {}; MC.syncs = MC.syncErr = 0; MC.syncMs = null; mcSyncLoop(); for (let k = 0; k < mcLaneCount(); k++) setTimeout(() => mcLane(k), k * 300); }
+  if (on) { MC.boostAt = Date.now(); MC.boostDone = MC.done; MC.boostPos = MC.pos; MC.q = []; MC.outbox = []; MC.own = {}; MC.filled = false; MC.syncs = MC.syncErr = 0; MC.syncMs = null; mcSyncLoop(); for (let k = 0; k < mcLaneCount(); k++) setTimeout(() => mcLane(k), k * 300); }
   paintAdBoost();
 }
 async function paintAdBoost(fresh) {
@@ -8838,7 +8841,7 @@ async function paintAdBoost(fresh) {
   // time left from positions per minute (games finish in bursts, so a count of finished games guesses badly at first)
   const posRate = mins > 1 ? (MC.pos - (MC.boostPos || 0)) / mins : 0, perGame = MC.jobs ? MC.need / MC.jobs : 0, eta = posRate && perGame && left !== '?' ? Math.ceil((left * perGame) / posRate) : 0;
   const etaTxt = eta ? ` · about ${eta < 90 ? eta + ' min' : (eta / 60).toFixed(1) + ' h'} to go` : left ? ' · working out the time left' : '';
-  const ST = { backlog: 'paused: sending results first', waiting: 'waiting for a game', count: 'counting', verify: 'double-checking a brilliant move', engfail: 'engine stopped, retrying', paused: 'paused while you play' };
+  const ST = { filling: 'waiting until the tab has all its games', backlog: 'paused: sending results first', waiting: 'waiting for a game', count: 'counting', verify: 'double-checking a brilliant move', engfail: 'engine stopped, retrying', paused: 'paused while you play' };
   const secs = (ms) => (ms < 60e3 ? Math.round(ms / 1000) + ' s' : Math.floor(ms / 60e3) + ' min ' + Math.round((ms % 60e3) / 1000) + ' s');
   const pos = MC.pos - (MC.boostPos || 0), errs = MC.lanes.reduce((a, x) => a + (x.errs || 0), 0);
   const lanes = [...MC.lanes].sort((x, y) => x.k - y.k).map((x) => {
