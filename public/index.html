@@ -73,17 +73,17 @@
   body[data-view="welcome"] .app { display: block; }
   body[data-view="welcome"] .side { display: none; }
   .side { background: var(--side); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; padding: 14px 0; }
-  .brand { display: flex; align-items: center; gap: 8px; padding: 2px 18px 10px; font-size: 1.55rem; font-weight: 800; letter-spacing: -.02em; }
+  .brand { display: flex; align-items: center; gap: 8px; padding: 4px 18px 18px; font-size: 1.55rem; font-weight: 800; letter-spacing: -.02em; }
   .brand img { width: 34px; height: 34px; }
   .brand b { color: var(--green); }
   .srvcode { font: 700 1rem ui-monospace, monospace; letter-spacing: .08em; user-select: all; }
   .brand .srvname { font-size: .5em; font-weight: 700; letter-spacing: 0; color: var(--muted); border: 1px solid currentColor; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
   .nav { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
   .navh { font-size: .68rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #8b8987; padding: 8px 22px 1px; } .navh:first-child { padding-top: 0; }
-  .nav button { background: none; box-shadow: none; border-radius: 0; justify-content: flex-start; padding: 5px 18px; min-height: 32px; font-size: .93rem; color: #c3c2c1; gap: 14px; border-left: 4px solid transparent; }
+  .nav button { background: none; box-shadow: none; border-radius: 0; justify-content: flex-start; padding: 12px 18px; min-height: 48px; font-size: 1rem; color: #c3c2c1; gap: 14px; border-left: 4px solid transparent; }
   .nav button:hover { background: #ffffff0d; filter: none; color: #fff; }
   .nav button:active { transform: none; }
-  .nav button svg { width: 20px; height: 20px; }
+  .nav button svg { width: 22px; height: 22px; }
   .nav button.on { color: #fff; background: #ffffff0f; border-left-color: var(--green); }
   .userbox { margin-top: auto; padding: 10px 18px 2px; border-top: 1px solid var(--line); }
   .userbox .nm { font-weight: 800; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4986,11 +4986,13 @@ async function send(from, to, promo) {
   sending = true;
   const id = ++sendSeq;
   const base = snap, baseAt = snapAt, baseSig = sig;
+  // what our clock showed as the move was made: the server gives back the time the network took (up to a second)
+  const cl = base.clock && base.clock.running === base.you ? Math.max(0, Math.round(base.clock[base.you] - (Date.now() - baseAt))) : undefined;
   applyOptimistic(m);
   // in the background: the board already moved. Network blips are retried (the server's ply check makes retries safe).
   let r, tries = 0;
   for (;;) {
-    r = await api('move', { code: gameCode, from, to, promo, ply: base.moves.length });
+    r = await api('move', { code: gameCode, from, to, promo, ply: base.moves.length, cl });
     if (r.status !== undefined || tries >= 8 || view !== 'game') break;
     await new Promise((ok) => setTimeout(ok, Math.min(250 * 2 ** tries++, 2000)));
   }
