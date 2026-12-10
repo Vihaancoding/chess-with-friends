@@ -6,13 +6,17 @@
   const UNIT = {
     brilliant: (v) => [v, v === 1 ? 'brilliant move' : 'brilliant moves'], accuracy: (v) => [v.toFixed(1) + '%', 'accuracy'], blunders: (v) => [v, v === 1 ? 'blunder' : 'blunders'],
     mate: (v) => [v, v === 1 ? 'move to mate' : 'moves to mate'], streak: (v) => [v, 'wins in a row'], rating: (v) => [v, 'rating'], upset: (v) => ['+' + v, 'rating gap beaten'],
+    longest: (v) => [v, 'moves'], competitive: (v) => [v, v === 1 ? 'lead change' : 'lead changes'], marathon: (v) => [v, v === 1 ? 'minute' : 'minutes'],
+    closecall: (v) => [(v / 1000).toFixed(1) + ' s', 'left on the clock'], checks: (v) => [v, v === 1 ? 'check' : 'checks'],
   };
-  const ICON = { brilliant: '!!', accuracy: '◎', blunders: '??', mate: '#', streak: '🔥', rating: '★', upset: '⚡' };
+  const ICON = { brilliant: '!!', accuracy: '◎', blunders: '??', mate: '#', streak: '🔥', rating: '★', upset: '⚡', longest: '↔', competitive: '⇄', marathon: '⏱', closecall: '⏳', checks: '+' };
   const when = (t) => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const day = (t) => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
   const span = (ms) => { const d = Math.floor(ms / DAY), h = Math.floor(ms / 3600e3), m = Math.max(1, Math.round(ms / 60e3)); return d >= 1 ? `${d} day${d === 1 ? '' : 's'}` : h >= 1 ? `${h} hour${h === 1 ? '' : 's'}` : `${m} minute${m === 1 ? '' : 's'}`; };
   const valHTML = (cat, v) => { const [n, u] = UNIT[cat](v); return `<b class="rcv">${esc(String(n))}</b><span class="rcu">${esc(u)}</span>`; };
   const who = (name) => `<span class="who">${avImg(name, 24)}<span class="plink" data-name="${esc(name)}">${esc(name)}</span></span>`;
+  const whoOf = (e) => (e.vs ? `<span class="rcpair">${who(e.name)}<span class="muted">vs</span>${who(e.vs)}</span>` : who(e.name));   // game records belong to both players
+  const nm = (e) => (e.vs ? `${e.name} vs ${e.vs}` : e.name);
 
   // ---------------------------------------------------------------- the Hall of Fame
   Z.enter = async function () {
@@ -41,11 +45,11 @@
       const p = r.prev;
       return `<div class="rccard fx-${x.fx}"><div class="rcl"><span class="rci">${esc(ICON[x.cat])}</span>${esc(x.label)}</div>
         <div class="rcval">${valHTML(x.cat, r.val)}</div>
-        <div class="rcwho">${who(r.name)}<span class="muted">${esc(day(r.at))}${r.cat2 ? ` · ${esc(r.cat2)}` : ''}</span></div>
-        <div class="rcprev muted">${p ? `Previous: ${esc(p.name)}, ${esc(UNIT[x.cat](p.val).join(' '))}.${p.held >= 60e3 ? ` It stood for ${esc(span(p.held))}.` : ''}` : 'The first holder.'}</div>
+        <div class="rcwho">${whoOf(r)}<span class="muted">${esc(day(r.at))}${r.cat2 ? ` · ${esc(r.cat2)}` : ''}</span></div>
+        <div class="rcprev muted">${p ? `Previous: ${esc(nm(p))}, ${esc(UNIT[x.cat](p.val).join(' '))}.${p.held >= 60e3 ? ` It stood for ${esc(span(p.held))}.` : ''}` : 'The first holder.'}</div>
         ${r.game ? `<button class="small rcgo" data-rcg="${esc(r.game)}">Watch the game</button>` : ''}</div>`;
     }).join(''));
-    const past = Z.tab === 'sea' && d.past.length ? `<h2 class="rch2">Past seasons</h2>${d.past.map((p) => `<div class="rcpast"><b>Season ${p.no}</b> <span class="muted">${esc(day(p.start))} to ${esc(day(p.end))}</span><div class="rcpastl">${p.recs.map((r) => `<span>${esc(r.label)}: <b>${esc(r.name)}</b> (${esc(UNIT[r.cat](r.val).join(' '))})</span>`).join('')}</div></div>`).join('')}` : '';
+    const past = Z.tab === 'sea' && d.past.length ? `<h2 class="rch2">Past seasons</h2>${d.past.map((p) => `<div class="rcpast"><b>Season ${p.no}</b> <span class="muted">${esc(day(p.start))} to ${esc(day(p.end))}</span><div class="rcpastl">${p.recs.map((r) => `<span>${esc(r.label)}: <b>${esc(nm(r))}</b> (${esc(UNIT[r.cat](r.val).join(' '))})</span>`).join('')}</div></div>`).join('')}` : '';
     const feed = d.feed.length ? `<h2 class="rch2">Latest records broken</h2><div class="rcfeed">${d.feed.map((f) => `<div class="rcfrow fx-${f.cat === 'blunders' ? 'blunder' : f.cat === 'streak' ? 'fire' : 'gold'}"><span class="rci">${esc(ICON[f.cat])}</span><div><b>${esc(f.scope === 'all' ? 'Server record' : 'Season record')}: ${esc(f.label)}</b><div class="muted">${esc(f.text)}</div></div><span class="muted rcft">${esc(when(f.at))}</span>${f.game ? `<button class="small" data-rcg="${esc(f.game)}">Game</button>` : ''}</div>`).join('')}</div>` : '';
     setHTML($('#rcFeed'), past + feed);
   };
@@ -70,11 +74,11 @@
   Z.announce = function (e) {
     if ($('#recfx')) { q = [...q.filter((x) => x.cat !== e.cat), e].slice(-3); return; }
     const o = document.createElement('div'); o.id = 'recfx'; o.className = `recfx fx-${e.fx}`; o.setAttribute('role', 'alert'); o.setAttribute('aria-live', 'assertive');
-    const prev = e.prev ? `Previous record: ${esc(e.prev.name)}, ${esc(UNIT[e.cat](e.prev.val).join(' '))}` : 'The first record in this category';
+    const prev = e.prev ? `Previous record: ${esc(nm(e.prev))}, ${esc(UNIT[e.cat](e.prev.val).join(' '))}` : 'The first record in this category';
     o.innerHTML = `<div class="rcbits" aria-hidden="true">${bits(e.fx)}</div>
       <div class="rcbox"><div class="rchd">${esc(e.head)}</div><div class="rctt">${esc(e.title)}</div>
         <div class="rcbig">${e.fx === 'fire' ? `<b class="rcv" id="rcCount">${e.prev ? e.prev.val : 0}</b><span class="rcu">${esc(UNIT[e.cat](e.val)[1])}</span>` : valHTML(e.cat, e.val)}</div>
-        <div class="rcname">${avImg(e.name, 32)}<b>${esc(e.name)}</b></div>
+        <div class="rcname">${avImg(e.name, 32)}<b>${esc(e.name)}</b>${e.vs ? `<span class="muted">vs</span>${avImg(e.vs, 32)}<b>${esc(e.vs)}</b>` : ''}</div>
         ${e.fx === 'blunder' ? `<div class="rcjoke">${esc(e.text.split('. ').slice(-1)[0])}</div>` : ''}
         <div class="rcmeta">${prev} · ${esc(when(e.at))}</div>
         <div class="rcacts">${e.game ? `<button class="small primary" data-rcg="${esc(e.game)}">Watch the game</button>` : ''}<button class="small" data-rchall="1">Hall of Fame</button></div></div>`;

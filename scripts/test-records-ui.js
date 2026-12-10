@@ -26,7 +26,7 @@ const SHOT = process.env.SHOT;
   console.log('the Hall of Fame');
   await p.click('#navRecords'); await p.waitForSelector('#rcGrid .rccard', { timeout: 10000 });
   const mate = p.locator('.rccard', { hasText: 'Fastest checkmate' });
-  ok('the page lists every record; the fastest mate has its holder, value, date and the game', (await p.$$('#rcGrid .rccard')).length === 7 && /bob/.test(await mate.textContent()) && /2\s*moves to mate/.test(await mate.textContent()) && (await mate.locator('[data-rcg]').count()) === 1, await mate.textContent());
+  ok('the page lists every record; the fastest mate has its holder, value, date and the game', (await p.$$('#rcGrid .rccard')).length === 12 && /bob/.test(await mate.textContent()) && /2\s*moves to mate/.test(await mate.textContent()) && (await mate.locator('[data-rcg]').count()) === 1, await mate.textContent());
   ok('an empty category invites someone to set it', /No record yet/.test(await p.locator('.rccard', { hasText: 'Most blunders' }).textContent()), null);
   ok('the address is /?records', /\?records/.test(p.url()), p.url());
   if (SHOT) await p.screenshot({ path: SHOT + '-hall.png' });
