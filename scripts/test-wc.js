@@ -131,7 +131,7 @@ const tick = () => { off += 31e3; };                                        // p
     ok('the address is /?wc', /\?wc/.test(p.url()), p.url());
     if (SHOT) await p.screenshot({ path: SHOT + '-page.png', fullPage: true });
     await p.click('#navRecords'); await p.waitForSelector('.rcwall', { timeout: 8000 });
-    ok('the Hall of Fame has the Champions wall', (await p.$$('.rcwr')).length === 2 && /bob/.test(await p.textContent('.rcwr.now')), await p.textContent('.rcwall'));
+    ok('the Hall of Fame has the Champions wall', (await p.$$('.rcwr:not(.rctr)')).length === 2 && /bob/.test(await p.textContent('.rcwr.now')), await p.textContent('.rcwall'));
     if (SHOT) await p.locator('.rcwall').screenshot({ path: SHOT + '-wall.png' });
     await br.close();
   }

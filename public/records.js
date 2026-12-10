@@ -14,6 +14,12 @@
   const day = (t) => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
   const span = (ms) => { const d = Math.floor(ms / DAY), h = Math.floor(ms / 3600e3), m = Math.max(1, Math.round(ms / 60e3)); return d >= 1 ? `${d} day${d === 1 ? '' : 's'}` : h >= 1 ? `${h} hour${h === 1 ? '' : 's'}` : `${m} minute${m === 1 ? '' : 's'}`; };
   const valHTML = (cat, v) => { const [n, u] = UNIT[cat](v); return `<b class="rcv">${esc(String(n))}</b><span class="rcu">${esc(u)}</span>`; };
+  // the title's records, from the World Championship (lib/wc.js records())
+  const titleRecs = (wc) => {
+    const r = wc.records || {}, row = (t, x, v) => (x ? `<div class="rcwr rctr"><span class="rci">👑</span><b class="rctl">${t}</b>${who(x.name)}<span class="muted">${v}</span></div>` : '');
+    const h = row('Most titles', r.titles, r.titles && `${r.titles.n}`) + row('Longest reign', r.reign, r.reign && ((x) => `${x} day${x === 1 ? '' : 's'}`)(Math.max(1, Math.round(r.reign.ms / 86400e3)))) + row('Most title defences', r.defences, r.defences && `${r.defences.n}`) + row('Most wins over a reigning Champion', r.beats, r.beats && `${r.beats.n}`);
+    return h ? `<h2 class="rch2">Title records</h2><div class="rcwall">${h}</div>` : '';
+  };
   const who = (name) => `<span class="who">${avImg(name, 24)}<span class="plink" data-name="${esc(name)}">${esc(name)}</span></span>`;
   const whoOf = (e) => (e.vs ? `<span class="rcpair">${who(e.name)}<span class="muted">vs</span>${who(e.vs)}</span>` : who(e.name));   // game records belong to both players
   const nm = (e) => (e.vs ? `${e.name} vs ${e.vs}` : e.name);
@@ -50,7 +56,7 @@
         <div class="rcprev muted">${p ? `Previous: ${esc(nm(p))}, ${esc(UNIT[x.cat](p.val).join(' '))}.${p.held >= 60e3 ? ` It stood for ${esc(span(p.held))}.` : ''}` : 'The first holder.'}</div>
         ${r.game ? `<button class="small rcgo" data-rcg="${esc(r.game)}">Watch the game</button>` : ''}</div>`;
     }).join(''));
-    const wc = Z.wc, wall = wc && wc.reigns && wc.reigns.length ? `<h2 class="rch2">Champions wall</h2><div class="rcwall">${wc.reigns.map((r) => `<div class="rcwr${r.to ? '' : ' now'}"><span class="rci">🏆</span>${who(r.name)}<span class="muted">${esc(day(r.from))} to ${r.to ? esc(day(r.to)) : 'now'} · ${r.defences || 0} defence${r.defences === 1 ? '' : 's'}${r.beat ? ` · ${r.vacant ? 'won the vacant title against' : 'won it from'} ${esc(r.beat)}` : ''}</span></div>`).join('')}<button class="small" type="button" data-rcwc="1">World Championship</button></div>` : '';
+    const wc = Z.wc, wall = wc && wc.reigns && wc.reigns.length ? `<h2 class="rch2">Champions wall</h2><div class="rcwall">${wc.reigns.map((r) => `<div class="rcwr${r.to ? '' : ' now'}"><span class="rci">🏆</span>${who(r.name)}<span class="muted">${esc(day(r.from))} to ${r.to ? esc(day(r.to)) : 'now'} · ${r.defences || 0} defence${r.defences === 1 ? '' : 's'}${r.beat ? ` · ${r.vacant ? 'won the vacant title against' : 'won it from'} ${esc(r.beat)}` : ''}</span></div>`).join('')}<button class="small" type="button" data-rcwc="1">World Championship</button></div>${titleRecs(wc)}` : '';
     const past = Z.tab === 'sea' && d.past.length ? `<h2 class="rch2">Past seasons</h2>${d.past.map((p) => `<div class="rcpast"><b>Season ${p.no}</b> <span class="muted">${esc(day(p.start))} to ${esc(day(p.end))}</span><div class="rcpastl">${p.recs.map((r) => `<span>${esc(r.label)}: <b>${esc(nm(r))}</b> (${esc(UNIT[r.cat](r.val).join(' '))})</span>`).join('')}</div></div>`).join('')}` : '';
     const feed = d.feed.length ? `<h2 class="rch2">Latest records broken</h2><div class="rcfeed">${d.feed.map((f) => `<div class="rcfrow fx-${f.cat === 'blunders' ? 'blunder' : f.cat === 'streak' ? 'fire' : 'gold'}"><span class="rci">${esc(ICON[f.cat])}</span><div><b>${esc(f.scope === 'all' ? 'Server record' : 'Season record')}: ${esc(f.label)}</b><div class="muted">${esc(f.text)}</div></div><span class="muted rcft">${esc(when(f.at))}</span>${f.game ? `<button class="small" data-rcg="${esc(f.game)}">Game</button>` : ''}</div>`).join('')}</div>` : '';
     setHTML($('#rcFeed'), wall + past + feed);

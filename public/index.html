@@ -1674,7 +1674,32 @@
   .wc-wall { width: 100%; border-collapse: collapse; font-size: .92rem; } .wc-wall th { text-align: left; color: var(--muted); font-weight: 700; padding: 6px 8px 6px 0; }
   .wc-wall td { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); } .wc-wall .r { text-align: right; } .wc-wall tr.now td { color: #fff; } .wc-wall tr.now { background: #f7c63110; }
   .rcwall { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } .rcwr { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; background: #ffffff08; width: 100%; box-sizing: border-box; }
-  .rcwr.now { background: #f7c63114; border: 1px solid #f7c63155; } .rcwall button { margin-top: 6px; }
+  .rctl { min-width: 16em; } .rcwr.now { background: #f7c63114; border: 1px solid #f7c63155; } .rcwall button { margin-top: 6px; }
+  .wck { border-radius: 50%; } .wck.b { filter: invert(1) hue-rotate(180deg) drop-shadow(0 0 1px #fff8); } .wck.w { filter: drop-shadow(0 0 1px #0009); }
+  .wctag { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 7px 12px; border-radius: 8px; background: #f7c63114; border: 1px solid #f7c63144; font-size: .86rem; cursor: pointer; } .wctag b { color: var(--gold); }
+  .wc-cbtn { margin-top: 10px; } .wc-wn { display: inline-flex; align-items: center; gap: 6px; } .wc-kth { width: 26px; height: 26px; object-fit: contain; }
+  .wc-coron { display: flex; align-items: center; gap: 18px; padding: 16px 20px; border-radius: 14px; background: linear-gradient(90deg, #f7c6311f, #f7c63105); border: 1px solid #f7c63155; }
+  .wc-kimg { width: 64px; height: 64px; object-fit: contain; flex: none; } .wc-cn { font-size: 1.1rem; font-weight: 800; margin: 2px 0 4px; } .wc-cn .who { gap: 6px; }
+  .wc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .wc-two .panel { margin: 0; } .wc-note { margin: 0 0 10px; font-size: .86rem; line-height: 1.45; }
+  .wc-lb { list-style: none; margin: 0; padding: 0; } .wc-lb li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); } .wc-lb li b { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .wc-rk { width: 1.4em; text-align: right; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .wc-log { list-style: none; margin: 10px 0 0; padding: 0; font-size: .86rem; } .wc-log li { display: flex; align-items: center; gap: 8px; padding: 4px 0; } .wc-log button { margin-left: auto; }
+  .wc-recs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; } .wc-rec { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 10px; background: #ffffff06; } .wc-rec b { font-size: 1.1rem; }
+  .wc-edit h3 { margin: 0 0 4px; font-size: 1rem; } .wc-ed2 { display: grid; grid-template-columns: 1fr 1.25fr; gap: 28px; }
+  .wc-lab { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; } .wc-lab input:not([type=color]) { font-size: .95rem; }
+  .wc-lab input[type=color] { width: 100%; height: 36px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: transparent; cursor: pointer; } .wc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wc-mini { display: grid; grid-template-columns: repeat(4, 1fr); width: 128px; height: 128px; border-radius: 6px; overflow: hidden; margin: 2px 0 14px; } .wc-mini i { display: block; }
+  .wc-pad { position: relative; width: 240px; height: 240px; border-radius: 10px; overflow: hidden; background: repeating-conic-gradient(#3a3835 0 25%, #33312e 0 50%) 0 0 / 24px 24px; border: 1px solid var(--line); }
+  .wc-pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; z-index: 1; }
+  .wc-guide { position: absolute; inset: 14px; background: url(/piece/cburnett/wK.svg) center / contain no-repeat; opacity: .13; }
+  .wc-tools { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; } .wc-pal { display: flex; align-items: center; gap: 6px; }
+  .wc-sw { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid #ffffff30; cursor: pointer; } .wc-sw.on { outline: 2px solid var(--gold); outline-offset: 2px; }
+  #wcCol { width: 30px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+  .wc-pal input[type=color] { width: 30px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .wc-tb { display: flex; flex-wrap: wrap; gap: 6px; } .wc-tb button.on { background: var(--gold); color: #1b1b1b; }
+  .wc-kprev { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: .85rem; } .wc-kp { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 6px; } .wc-kp.l { background: var(--light); } .wc-kp.d { background: var(--dark); } .wc-kp img { width: 50px; height: 50px; }
+  .wc-kp img:not([src]), .wc-kimg:not([src]), .wc-kth:not([src]) { visibility: hidden; }
+  .pfwc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .pfchip { font-size: .78rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #ffffff10; color: #d6d6d6; } .pfchip.gold { background: #f7c63122; color: var(--gold); }
 </style>
 </head>
 <body data-view="welcome">
@@ -2050,7 +2075,7 @@
 
 <!-- profile -->
 <div id="profile" class="hidden">
-  <div class="phead"><div class="avatar w" id="pfAvatar"></div><div><h1 class="ptitle" id="pfName"></h1><div class="muted" id="pfSub" style="font-weight:600"></div></div><span class="pfacts"><button id="pfGamesBtn">Game archive</button><button id="pfClone" title="Play a bot that plays like this player">Play their style</button><button class="primary" id="pfChallenge">Challenge</button></span></div>
+  <div class="phead"><div class="avatar w" id="pfAvatar"></div><div><h1 class="ptitle" id="pfName"></h1><div class="muted" id="pfSub" style="font-weight:600"></div><div id="pfWc" class="pfwc hidden"></div></div><span class="pfacts"><button id="pfGamesBtn">Game archive</button><button id="pfClone" title="Play a bot that plays like this player">Play their style</button><button class="primary" id="pfChallenge">Challenge</button></span></div>
   <div class="rcards" id="pfCards"></div>
   <div class="rcards" id="pfStreakCards"></div>
   <div class="panel" style="margin-bottom:16px"><h2 class="ph"><span>Rating history · <span id="pfCatName"></span></span></h2><div id="pfGraph"></div></div>
@@ -2157,6 +2182,7 @@
     <div class="boardrow"><div id="evalbar" class="hidden" title="Engine evaluation"><div id="evfill"></div><span id="evtxt"></span></div>
     <div id="boardwrap"><div id="board"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><div id="pausedOv" class="hidden"><div><b>Game paused</b><span id="pausedTxt">Clocks are stopped</span><button class="primary" id="resumeBtn">Resume</button></div></div></div></div>
     <div class="player" id="bottom"></div>
+    <div id="wcTag" class="wctag hidden"></div>
   </div>
   <aside class="side-panel">
     <div id="statuscard"><div id="status"></div><div id="sub"></div>
@@ -2286,6 +2312,7 @@
       <div class="label" style="margin-top:0">Board</div><div class="swatches" id="boardSwatches"></div>
       <div class="label">Pieces</div><div class="swatches" id="pieceSwatches"></div>
       <label class="sktoggle"><input type="checkbox" id="badgeToggle"> Show move badges in games against the computer (Brilliant, Best, …)</label>
+      <label class="sktoggle"><input type="checkbox" id="coronToggle"> Show the World Champion's king on every board during a coronation</label>
       <label class="sktoggle"><input type="checkbox" id="presToggle"> Show a quiet note when players come online or go offline (never during your games)</label>
       <label class="sktoggle"><input type="checkbox" id="dmgShowToggle"> Show The Damage Report on the main page (saved to your account, Shift+D toggles it)</label>
       <label class="sktoggle"><input type="checkbox" id="dmgOutToggle"> Let my games be featured in The Damage Report</label>
@@ -2346,7 +2373,9 @@ function applyBoardColors() {
   document.documentElement.style.setProperty('--dark', d);
 }
 applyBoardColors();
+let WCK_SRC = null;                       // the World Champion's drawn king, when it replaces the kings in this game (paintWcGame)
 function pieceHTML(p) {
+  if (p[1] === 'K' && WCK_SRC && view === 'game') return `<img class="piece wck ${p[0]}" src="${WCK_SRC}" alt="" draggable="false">`;
   const g = GLYPH[p[1]] + '\uFE0E';
   return `<img class="piece" src="${PIECE_CDN}${p}.svg" alt="" draggable="false" onerror="if(this.src.indexOf('${PIECE_LOCAL}')<0)this.src='${PIECE_LOCAL}${p}.svg';else{this.outerHTML='<span class=&quot;glyph ${p[0]}&quot;>${g}</span>'}">`;
 }
@@ -3052,7 +3081,7 @@ function paintSkinModal() {
   for (let sq = 0; sq < 64; sq++) h += `<div class="sq ${((sq >> 3) + (sq & 7)) % 2 ? 'd' : 'l'}">${st.board[sq] ? pieceHTML(st.board[sq]) : ''}</div>`;
   setHTML($('#skinPreview'), h);
 }
-function openSkins() { $('#skinModal').classList.remove('hidden'); $('#badgeToggle').checked = SKIN.badges !== false; $('#evalToggle').checked = SKIN.evalbar !== false; $('#presToggle').checked = SKIN.presence !== false; $('#dmgShowToggle').checked = !DMG.hide; $('#dmgOutToggle').checked = !DMG.out; paintSkinModal(); paintSounds(); paintEngPick(); paintLowTime(); }
+function openSkins() { $('#skinModal').classList.remove('hidden'); $('#badgeToggle').checked = SKIN.badges !== false; $('#evalToggle').checked = SKIN.evalbar !== false; $('#presToggle').checked = SKIN.presence !== false; $('#coronToggle').checked = SKIN.coron !== false; $('#dmgShowToggle').checked = !DMG.hide; $('#dmgOutToggle').checked = !DMG.out; paintSkinModal(); paintSounds(); paintEngPick(); paintLowTime(); }
 // ----- analysis engine: ours (bot.js) or Stockfish (sfengine.js); both answer the same "analyze" messages -----
 const ENGINES = { ours: 'Ours', stockfish: 'Stockfish' };
 const useStockfish = () => SKIN.engine === 'stockfish' && window.Stockfish && Stockfish.available;
@@ -3127,7 +3156,7 @@ async function pollLobby(full = true) {
       $('#claimForm').classList.toggle('hidden', !(wantAdmin && !r.user.admin));
       $('#announce').textContent = r.announce || '';
       $('#announce').classList.toggle('hidden', !r.announce);
-      if (r.wc) { const was = WCS && WCS.champ; WCS = r.wc; if (was !== WCS.champ) paintKing(); paintWcBanner(); }
+      if (r.wc) setWcs(r.wc);
       renderLive(r.live, r.user.name); renderMyGames(r.mine || []); loadCycles();
       curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
       renderChat(r.chat, r.user.admin, r.user.muted);
@@ -4644,6 +4673,7 @@ function render() {
   const { H, live, state, upto } = viewInfo();
   const flip = (snap.pov || you) === 'b';
   const mine = you === 'w' || you === 'b';
+  paintWcGame();
   paintBoard();
   paintFw();
   paintShut();
@@ -5923,6 +5953,52 @@ let wcP = null;
 const wcJs = () => wcP || (wcP = loadScript('/wc.js').catch((e) => { wcP = null; throw e; }));
 async function enterWc() { await wcJs(); WcPage.enter(); }
 $('#navWc').onclick = () => enterWc();
+// ----- World Championship on the board: the Champion's board and drawn king in their games; during a coronation the king
+// is on every game (players can switch that off in Board, pieces & sounds) -----
+let wckSig = '';
+const WCK = {};                                                     // lower-case name -> { at, img } drawn kings, loaded once each
+function wcKingImg(name, at) {
+  const key = String(name).toLowerCase(), k = WCK[key];
+  if (k && k.at === at) return k.img || null;
+  if (!k || (k.at !== at && !k.loading)) {
+    WCK[key] = { at, loading: true };
+    api('wc_king', { name }).then((r) => { WCK[key] = r.ok ? { at: r.at, img: r.img } : { at, img: null }; if (view === 'game' && snap) render(); }).catch(() => {});
+  }
+  return null;
+}
+// the title at a glance (WCS): from the main page's check-in, or fetched here when a game or profile is opened straight from a link
+let wcsAt = 0, wcsBusy = false;
+function setWcs(w) {
+  const was = WCS && WCS.champ, sig0 = WCS && JSON.stringify([WCS.board, WCS.kingAt, WCS.coron, WCS.coronAt]);
+  WCS = w; wcsAt = Date.now();
+  if (was !== WCS.champ) paintKing();
+  paintWcBanner();
+  if (sig0 !== JSON.stringify([WCS.board, WCS.kingAt, WCS.coron, WCS.coronAt]) && view === 'game' && snap) render();
+  if (view === 'profile' && pfData) paintPfWc(pfData.name);
+}
+function ensureWcs() {
+  if (wcsBusy || !user || Date.now() - wcsAt < 60e3) return;
+  wcsBusy = true; wcsAt = Date.now();
+  api('wc_brief').then((r) => { if (r.ok) setWcs(r.wc); }).catch(() => {}).finally(() => { wcsBusy = false; });
+}
+function paintWcGame() {
+  ensureWcs();
+  const P = (snap && snap.players) || {}, names = [P.w, P.b].filter(Boolean).map((x) => x.name.toLowerCase());
+  const champ = WCS && WCS.champ && names.includes(WCS.champ.toLowerCase());
+  const co = WCS && WCS.coron && WCS.coron.until > Date.now() ? WCS.coron : null;
+  let src = null, tag = '', board = champ && WCS.board;
+  if (champ && WCS.kingAt) src = wcKingImg(WCS.champ, WCS.kingAt);
+  else if (co && SKIN.coron !== false) { src = wcKingImg(co.name, WCS.coronAt); if (src) tag = `<b>${co.defence ? 'Title defended' : 'Coronation'}</b>: <span class="plink" data-name="${esc(co.name)}">${esc(co.name)}</span>'s king is on every board for ${fmtLeft(co.until - Date.now())} more`; }
+  if (champ) tag = `<b>${esc(board ? board.name : 'World Champion')}</b>: a game of the World Champion, <span class="plink" data-name="${esc(WCS.champ)}">${esc(WCS.champ)}</span>`;
+  const el = $('#board');
+  if (board) { el.style.setProperty('--light', board.l); el.style.setProperty('--dark', board.d); } else { el.style.removeProperty('--light'); el.style.removeProperty('--dark'); }
+  const sig = String(src && src.length) + (src ? src.slice(-24) : '');
+  if (sig !== wckSig) { wckSig = sig; for (const e of sqEls) if (e) e._p = null; }
+  WCK_SRC = src;
+  const t = $('#wcTag'); t.innerHTML = tag ? `<span class="wctro">🏆</span><span>${tag}</span>` : ''; t.classList.toggle('hidden', !tag);
+}
+const fmtLeft = (ms) => { const d = Math.floor(ms / 86400e3), h = Math.floor((ms % 86400e3) / 3600e3), m = Math.max(1, Math.ceil((ms % 3600e3) / 60e3)); return d ? `${d} d ${h} h` : h ? `${h} h` : `${m} min`; };
+$('#wcTag').addEventListener('click', (e) => { if (!e.target.closest('.plink')) enterWc(); });
 function paintWcBanner() {
   const el = $('#wcBanner'), c = WCS && WCS.cycle; if (!el) return;
   let h = '';
@@ -6277,6 +6353,11 @@ function drawEval(v) {
   t.className = cp >= 0 ? 'w' : 'b';
   bar.title = end ? 'Game over' : `Evaluation ${fmtEval(cp)} (White's view)`;
 }
+$('#coronToggle').addEventListener('change', (e) => {
+  SKIN.coron = e.target.checked;
+  try { localStorage.setItem('chess:skin', JSON.stringify(SKIN)); } catch {}
+  if (view === 'game' && snap) render();
+});
 $('#presToggle').addEventListener('change', (e) => {
   SKIN.presence = e.target.checked;
   try { localStorage.setItem('chess:skin', JSON.stringify(SKIN)); } catch {}
@@ -8075,6 +8156,7 @@ function paintProfile() {
   $('#pfName').textContent = r.name;
   const total = r.w + r.l + r.d;
   $('#pfSub').textContent = `${total} game${total === 1 ? '' : 's'} · ${r.w}W ${r.l}L ${r.d}D` + (r.joined ? ` · joined ${new Date(r.joined).toLocaleDateString()}` : '') + (r.cycle ? ` · cycles: ${r.cycle.played} of ${r.cycle.owed} played` : '');
+  paintPfWc(r.name);
   $('#pfCards').innerHTML = ['bullet', 'blitz', 'rapid', 'classical'].map((c) => {
     const x = r.ratings[c];
     return `<div class="rcard ${c === pfCat ? 'on' : ''}" data-cat="${c}"><div class="rc-l">${CAT_NAME[c]}</div><div class="rc-r">${ratingTxt(x.r, x.prov)}</div><div class="rc-s">${x.n ? `${x.n} game${x.n === 1 ? '' : 's'} · best ${x.peak}` : 'No rated games'}</div></div>`;
@@ -8083,6 +8165,18 @@ function paintProfile() {
   drawGraph(r.ratings[pfCat].hist || []);
 }
 
+// World Championship honours on a profile: the title, a former title, Championship points, Beat the Champion
+function paintPfWc(name) {
+  ensureWcs();
+  const el = $('#pfWc'); if (!el) return;
+  const W = WCS || {}, n = String(name).toLowerCase(), find = (m) => { const k = Object.keys(m || {}).find((x) => x.toLowerCase() === n); return k ? m[k] : 0; };
+  const chips = [];
+  if (W.champ && W.champ.toLowerCase() === n) chips.push('<span class="pfchip gold">🏆 World Champion</span>');
+  else if ((W.formers || []).some((x) => x.toLowerCase() === n)) chips.push('<span class="pfchip">Former World Champion</span>');
+  const b = find(W.beats); if (b) chips.push(`<span class="pfchip gold">Beat the Champion${b > 1 ? ` ×${b}` : ''}</span>`);
+  const p = find(W.points); if (p) chips.push(`<span class="pfchip">${p} Championship point${p === 1 ? '' : 's'}</span>`);
+  el.innerHTML = chips.join(''); el.classList.toggle('hidden', !chips.length);
+}
 // ---------- game archive: every finished game, listed from the server's index; filtered and sorted in the browser ----------
 const GA = { name: null, rows: null, shown: 25, lists: new Map(), full: new Map(), loading: new Map(),
   f: { q: '', res: '', cat: '', when: '', op: '', sort: 'new' } };
