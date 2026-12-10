@@ -168,7 +168,7 @@
   .sq .coord { position: absolute; font-size: .72rem; font-weight: 700; pointer-events: none; }
   .sq.l .coord { color: var(--dark); } .sq.d .coord { color: var(--light); }
   .coord.f { right: 4px; bottom: 1px; } .coord.r { left: 4px; top: 1px; }
-  img.piece { width: 100%; height: 100%; position: relative; z-index: 1; pointer-events: none; -webkit-user-drag: none; }
+  img.piece, svg.piece { width: 100%; height: 100%; position: relative; z-index: 1; pointer-events: none; -webkit-user-drag: none; }
   .glyph { font-size: 70cqmin; line-height: 1; position: relative; z-index: 1; font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", serif; }
   .glyph.w { color: #fff; -webkit-text-stroke: 1.2px #222; } .glyph.b { color: #1c1c1c; -webkit-text-stroke: .6px #000; }
 
@@ -273,7 +273,7 @@
   #admin tbody tr:nth-child(1) td:first-child, #admin tbody tr:nth-child(2) td:first-child, #admin tbody tr:nth-child(3) td:first-child { color: inherit; }
 
   #board { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
-  .sq.dragging img.piece { opacity: .3; }
+  .sq.dragging img.piece, .sq.dragging svg.piece { opacity: .3; }
   /* an illegal move: the piece shakes on its square; when the king is the reason, it shakes too and its square flashes red */
   .piece.shake, .glyph.shake { animation: pshake .32s ease-in-out; }
   @keyframes pshake { 0%, 100% { transform: none; } 20% { transform: translateX(-11%); } 40% { transform: translateX(10%); } 60% { transform: translateX(-7%); } 80% { transform: translateX(4%); } }
@@ -329,7 +329,7 @@
   .sq.hint::after { width: 30%; height: 30%; background: rgba(0, 0, 0, .18); }
   .sq.hint.cap::after { width: 100%; height: 100%; background: radial-gradient(circle, transparent 57%, rgba(0, 0, 0, .18) 58%); }
   .sq.hint.cap:hover { box-shadow: none; }
-  .sq.dragging img.piece { opacity: .35; }
+  .sq.dragging img.piece, .sq.dragging svg.piece { opacity: .35; }
 
   #boardwrap { position: relative; }
   /* evaluation bar: White's share of the bar grows from White's side of the board */
@@ -1674,7 +1674,28 @@
   .wc-wall { width: 100%; border-collapse: collapse; font-size: .92rem; } .wc-wall th { text-align: left; color: var(--muted); font-weight: 700; padding: 6px 8px 6px 0; }
   .wc-wall td { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); } .wc-wall .r { text-align: right; } .wc-wall tr.now td { color: #fff; } .wc-wall tr.now { background: #f7c63110; }
   .rcwall { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } .rcwr { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; background: #ffffff08; width: 100%; box-sizing: border-box; }
-  .rcwr.now { background: #f7c63114; border: 1px solid #f7c63155; } .rcwall button { margin-top: 6px; }
+  .rctl { min-width: 16em; } .rcwr.now { background: #f7c63114; border: 1px solid #f7c63155; } .rcwall button { margin-top: 6px; }
+  .wck { filter: drop-shadow(0 1px 1px #0006); }
+  .wctag { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 7px 12px; border-radius: 8px; background: #f7c63114; border: 1px solid #f7c63144; font-size: .86rem; cursor: pointer; } .wctag b { color: var(--gold); }
+  .wc-cbtn { margin-top: 10px; } .wc-wn { display: inline-flex; align-items: center; gap: 6px; } .wc-kth { width: 26px; height: 26px; }
+  .wc-coron { display: flex; align-items: center; gap: 18px; padding: 16px 20px; border-radius: 14px; background: linear-gradient(90deg, #f7c6311f, #f7c63105); border: 1px solid #f7c63155; }
+  .wc-kimg { display: flex; gap: 2px; flex: none; } .wc-kimg svg { width: 56px; height: 56px; } .wc-cn { font-size: 1.1rem; font-weight: 800; margin: 2px 0 4px; } .wc-cn .who { gap: 6px; }
+  .wc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .wc-two .panel { margin: 0; } .wc-note { margin: 0 0 10px; font-size: .86rem; line-height: 1.45; }
+  .wc-lb { list-style: none; margin: 0; padding: 0; } .wc-lb li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); } .wc-lb li b { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .wc-rk { width: 1.4em; text-align: right; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .wc-log { list-style: none; margin: 10px 0 0; padding: 0; font-size: .86rem; } .wc-log li { display: flex; align-items: center; gap: 8px; padding: 4px 0; } .wc-log button { margin-left: auto; }
+  .wc-recs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; } .wc-rec { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 10px; background: #ffffff06; } .wc-rec b { font-size: 1.1rem; }
+  .wc-edit h3 { margin: 0 0 4px; font-size: 1rem; } .wc-ed2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 32px; }
+  .wc-lab { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; } .wc-lab input:not([type=color]) { font-size: .95rem; }
+  .wc-lab input[type=color] { width: 100%; height: 36px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: transparent; cursor: pointer; } .wc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wc-mini { display: grid; grid-template-columns: repeat(4, 1fr); width: 128px; height: 128px; border-radius: 6px; overflow: hidden; margin: 2px 0 14px; } .wc-mini i { display: block; }
+  .pfwc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .pfchip { font-size: .78rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #ffffff10; color: #d6d6d6; } .pfchip.gold { background: #f7c63122; color: var(--gold); }
+  .wc-kstage { display: grid; grid-template-columns: repeat(4, 76px); border-radius: 8px; overflow: hidden; width: max-content; margin: 6px 0 16px; box-shadow: 0 6px 18px #0005; }
+  .wc-kstage span { width: 76px; height: 76px; display: grid; place-items: center; } .wc-kstage svg { width: 68px; height: 68px; filter: drop-shadow(0 1px 1px #0006); }
+  .wc-opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; } .wc-fin, .wc-crest { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 8px; font-size: .85rem; }
+  .wc-fin i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0004; } .wc-crest svg { width: 26px; height: 26px; } .wc-opts .on { box-shadow: inset 0 0 0 2px var(--gold); color: #fff; }
+  .wc-mono span { font-weight: 600; font-size: .78rem; } .wc-mono input { width: 5.5em; font-size: 1.1rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; text-align: center; }
+  .wc-gem { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: .9rem; font-weight: 600; cursor: pointer; } .wc-gem input { width: 16px; height: 16px; margin: 0; }
 </style>
 </head>
 <body data-view="welcome">
@@ -2050,7 +2071,7 @@
 
 <!-- profile -->
 <div id="profile" class="hidden">
-  <div class="phead"><div class="avatar w" id="pfAvatar"></div><div><h1 class="ptitle" id="pfName"></h1><div class="muted" id="pfSub" style="font-weight:600"></div></div><span class="pfacts"><button id="pfGamesBtn">Game archive</button><button id="pfClone" title="Play a bot that plays like this player">Play their style</button><button class="primary" id="pfChallenge">Challenge</button></span></div>
+  <div class="phead"><div class="avatar w" id="pfAvatar"></div><div><h1 class="ptitle" id="pfName"></h1><div class="muted" id="pfSub" style="font-weight:600"></div><div id="pfWc" class="pfwc hidden"></div></div><span class="pfacts"><button id="pfGamesBtn">Game archive</button><button id="pfClone" title="Play a bot that plays like this player">Play their style</button><button class="primary" id="pfChallenge">Challenge</button></span></div>
   <div class="rcards" id="pfCards"></div>
   <div class="rcards" id="pfStreakCards"></div>
   <div class="panel" style="margin-bottom:16px"><h2 class="ph"><span>Rating history · <span id="pfCatName"></span></span></h2><div id="pfGraph"></div></div>
@@ -2157,6 +2178,7 @@
     <div class="boardrow"><div id="evalbar" class="hidden" title="Engine evaluation"><div id="evfill"></div><span id="evtxt"></span></div>
     <div id="boardwrap"><div id="board"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><div id="pausedOv" class="hidden"><div><b>Game paused</b><span id="pausedTxt">Clocks are stopped</span><button class="primary" id="resumeBtn">Resume</button></div></div></div></div>
     <div class="player" id="bottom"></div>
+    <div id="wcTag" class="wctag hidden"></div>
   </div>
   <aside class="side-panel">
     <div id="statuscard"><div id="status"></div><div id="sub"></div>
@@ -2286,6 +2308,7 @@
       <div class="label" style="margin-top:0">Board</div><div class="swatches" id="boardSwatches"></div>
       <div class="label">Pieces</div><div class="swatches" id="pieceSwatches"></div>
       <label class="sktoggle"><input type="checkbox" id="badgeToggle"> Show move badges in games against the computer (Brilliant, Best, …)</label>
+      <label class="sktoggle"><input type="checkbox" id="coronToggle"> Show the World Champion's king on every board during a coronation</label>
       <label class="sktoggle"><input type="checkbox" id="presToggle"> Show a quiet note when players come online or go offline (never during your games)</label>
       <label class="sktoggle"><input type="checkbox" id="dmgShowToggle"> Show The Damage Report on the main page (saved to your account, Shift+D toggles it)</label>
       <label class="sktoggle"><input type="checkbox" id="dmgOutToggle"> Let my games be featured in The Damage Report</label>
@@ -2346,7 +2369,9 @@ function applyBoardColors() {
   document.documentElement.style.setProperty('--dark', d);
 }
 applyBoardColors();
+let WCK_SRC = null;                       // the World Champion's king design, when it replaces the kings in this game (paintWcGame)
 function pieceHTML(p) {
+  if (p[1] === 'K' && WCK_SRC && view === 'game') return wcKingTag(WCK_SRC, p[0], 'piece wck');
   const g = GLYPH[p[1]] + '\uFE0E';
   return `<img class="piece" src="${PIECE_CDN}${p}.svg" alt="" draggable="false" onerror="if(this.src.indexOf('${PIECE_LOCAL}')<0)this.src='${PIECE_LOCAL}${p}.svg';else{this.outerHTML='<span class=&quot;glyph ${p[0]}&quot;>${g}</span>'}">`;
 }
@@ -3052,7 +3077,7 @@ function paintSkinModal() {
   for (let sq = 0; sq < 64; sq++) h += `<div class="sq ${((sq >> 3) + (sq & 7)) % 2 ? 'd' : 'l'}">${st.board[sq] ? pieceHTML(st.board[sq]) : ''}</div>`;
   setHTML($('#skinPreview'), h);
 }
-function openSkins() { $('#skinModal').classList.remove('hidden'); $('#badgeToggle').checked = SKIN.badges !== false; $('#evalToggle').checked = SKIN.evalbar !== false; $('#presToggle').checked = SKIN.presence !== false; $('#dmgShowToggle').checked = !DMG.hide; $('#dmgOutToggle').checked = !DMG.out; paintSkinModal(); paintSounds(); paintEngPick(); paintLowTime(); }
+function openSkins() { $('#skinModal').classList.remove('hidden'); $('#badgeToggle').checked = SKIN.badges !== false; $('#evalToggle').checked = SKIN.evalbar !== false; $('#presToggle').checked = SKIN.presence !== false; $('#coronToggle').checked = SKIN.coron !== false; $('#dmgShowToggle').checked = !DMG.hide; $('#dmgOutToggle').checked = !DMG.out; paintSkinModal(); paintSounds(); paintEngPick(); paintLowTime(); }
 // ----- analysis engine: ours (bot.js) or Stockfish (sfengine.js); both answer the same "analyze" messages -----
 const ENGINES = { ours: 'Ours', stockfish: 'Stockfish' };
 const useStockfish = () => SKIN.engine === 'stockfish' && window.Stockfish && Stockfish.available;
@@ -3127,7 +3152,7 @@ async function pollLobby(full = true) {
       $('#claimForm').classList.toggle('hidden', !(wantAdmin && !r.user.admin));
       $('#announce').textContent = r.announce || '';
       $('#announce').classList.toggle('hidden', !r.announce);
-      if (r.wc) { const was = WCS && WCS.champ; WCS = r.wc; if (was !== WCS.champ) paintKing(); paintWcBanner(); }
+      if (r.wc) setWcs(r.wc);
       renderLive(r.live, r.user.name); renderMyGames(r.mine || []); loadCycles();
       curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
       renderChat(r.chat, r.user.admin, r.user.muted);
@@ -4644,6 +4669,7 @@ function render() {
   const { H, live, state, upto } = viewInfo();
   const flip = (snap.pov || you) === 'b';
   const mine = you === 'w' || you === 'b';
+  paintWcGame();
   paintBoard();
   paintFw();
   paintShut();
@@ -5923,6 +5949,63 @@ let wcP = null;
 const wcJs = () => wcP || (wcP = loadScript('/wc.js').catch((e) => { wcP = null; throw e; }));
 async function enterWc() { await wcJs(); WcPage.enter(); }
 $('#navWc').onclick = () => enterWc();
+// ----- World Championship on the board: the Champion's board and drawn king in their games; during a coronation the king
+// is on every game (players can switch that off in Board, pieces & sounds) -----
+let wckSig = '';
+// The Champion's king: the board's own king, in the same flat line art, picked out in the site's gold (crest, cap and
+// top band), with a crown (the site's crown mark) or a cross on top, and optionally a monogram (up to 2 letters or digits)
+// set in gold on the base in place of its lower bands, in the site's font. Returns the SVG markup (see wcKingTag).
+const WC_FIN = { gold: ['Gold', '#f7c631'] };
+const WC_CREST = { crown: 'Crown', cross: 'Cross' };
+const wcKingCache = new Map();
+function wcKingSvg(k, side) {
+  k = k || {}; const c = WC_CREST[k.crest] ? k.crest : 'crown', mono = String(k.mono || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2), key = `${c}|${mono}|${side}`;
+  if (wcKingCache.has(key)) return wcKingCache.get(key);
+  const gold = WC_FIN.gold[1], w = side !== 'b', body = 'M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z';
+  const crest = c === 'crown'
+    ? `<path d="M16.6 11.2l-1.2-6.4 3.9 3.3 3.2-5.4 3.2 5.4 3.9-3.3-1.2 6.4z" fill="${gold}" stroke-width="1.3"/>`
+    : `<path d="M21.2 2.6h2.6v2.9h2.9v2.6h-2.9v3.6h-2.6V8.1h-2.9V5.5h2.9z" fill="${gold}" stroke-width="1.2"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${crest}
+<path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="${gold}" stroke-linecap="butt" stroke-linejoin="miter"/><path d="${body}" fill="${w ? '#fff' : '#000'}"/>
+${w ? '' : '<path d="M32 29.5s8.5-4 6.03-9.65C34.15 14 25 18 22.5 24.5l.01 2.1-.01-2.1C20 18 9.906 14 6.997 19.85c-2.497 5.65 4.853 9 4.853 9" stroke="#ececec"/>'}
+<path d="M11.5 30c5.5-3 15.5-3 21 0" stroke="${gold}" stroke-width="2.2"/>${mono ? '' : `<path d="M11.5 33.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" stroke="${w ? '#000' : '#ececec'}"/>`}<path d="${body}"/></g>
+${mono ? `<text x="22.5" y="37.8" text-anchor="middle" style="font-family: var(--font)" font-weight="800" font-size="${mono.length > 1 ? 7.6 : 9}" letter-spacing="${mono.length > 1 ? -0.3 : 0}" fill="${gold}" stroke="#000" stroke-width="${w ? 1.5 : 1}" stroke-linejoin="round" paint-order="stroke">${mono}</text>` : ''}</svg>`;
+  wcKingCache.set(key, svg); return svg;
+}
+// as an inline picture (it can then use the site's font for the monogram, which a picture file can't)
+const wcKingTag = (k, side, cls = '', label = '') => wcKingSvg(k, side).replace('<svg ', `<svg class="${cls}" role="img" aria-label="${esc(label || (side === 'b' ? 'Black king' : 'White king'))}" `);
+// the title at a glance (WCS): from the main page's check-in, or fetched here when a game or profile is opened straight from a link
+let wcsAt = 0, wcsBusy = false;
+function setWcs(w) {
+  const was = WCS && WCS.champ, sig0 = WCS && JSON.stringify([WCS.board, WCS.king, WCS.coron]);
+  WCS = w; wcsAt = Date.now();
+  if (was !== WCS.champ) paintKing();
+  paintWcBanner();
+  if (sig0 !== JSON.stringify([WCS.board, WCS.king, WCS.coron]) && view === 'game' && snap) render();
+  if (view === 'profile' && pfData) paintPfWc(pfData.name);
+}
+function ensureWcs() {
+  if (wcsBusy || !user || Date.now() - wcsAt < 60e3) return;
+  wcsBusy = true; wcsAt = Date.now();
+  api('wc_brief').then((r) => { if (r.ok) setWcs(r.wc); }).catch(() => {}).finally(() => { wcsBusy = false; });
+}
+function paintWcGame() {
+  ensureWcs();
+  const P = (snap && snap.players) || {}, names = [P.w, P.b].filter(Boolean).map((x) => x.name.toLowerCase());
+  const champ = WCS && WCS.champ && names.includes(WCS.champ.toLowerCase());
+  const co = WCS && WCS.coron && WCS.coron.until > Date.now() ? WCS.coron : null;
+  let king = null, tag = '', board = champ && WCS.board;
+  if (champ) { king = WCS.king; tag = `<b>${esc(board ? board.name : 'World Champion')}</b>: a game of the World Champion, <span class="plink" data-name="${esc(WCS.champ)}">${esc(WCS.champ)}</span>`; }
+  else if (co && SKIN.coron !== false) { king = co.king; tag = `<b>${co.defence ? 'Title defended' : 'Coronation'}</b>: <span class="plink" data-name="${esc(co.name)}">${esc(co.name)}</span>'s king is on every board for ${fmtLeft(co.until - Date.now())} more`; }
+  const el = $('#board');
+  if (board) { el.style.setProperty('--light', board.l); el.style.setProperty('--dark', board.d); } else { el.style.removeProperty('--light'); el.style.removeProperty('--dark'); }
+  const src = king || null, sig = src ? JSON.stringify(src) : '';
+  if (sig !== wckSig) { wckSig = sig; for (const e of sqEls) if (e) e._p = null; }
+  WCK_SRC = src;
+  const t = $('#wcTag'); t.innerHTML = tag ? `<span class="wctro">🏆</span><span>${tag}</span>` : ''; t.classList.toggle('hidden', !tag);
+}
+const fmtLeft = (ms) => { const d = Math.floor(ms / 86400e3), h = Math.floor((ms % 86400e3) / 3600e3), m = Math.max(1, Math.ceil((ms % 3600e3) / 60e3)); return d ? `${d} d ${h} h` : h ? `${h} h` : `${m} min`; };
+$('#wcTag').addEventListener('click', (e) => { if (!e.target.closest('.plink')) enterWc(); });
 function paintWcBanner() {
   const el = $('#wcBanner'), c = WCS && WCS.cycle; if (!el) return;
   let h = '';
@@ -6277,6 +6360,11 @@ function drawEval(v) {
   t.className = cp >= 0 ? 'w' : 'b';
   bar.title = end ? 'Game over' : `Evaluation ${fmtEval(cp)} (White's view)`;
 }
+$('#coronToggle').addEventListener('change', (e) => {
+  SKIN.coron = e.target.checked;
+  try { localStorage.setItem('chess:skin', JSON.stringify(SKIN)); } catch {}
+  if (view === 'game' && snap) render();
+});
 $('#presToggle').addEventListener('change', (e) => {
   SKIN.presence = e.target.checked;
   try { localStorage.setItem('chess:skin', JSON.stringify(SKIN)); } catch {}
@@ -8075,6 +8163,7 @@ function paintProfile() {
   $('#pfName').textContent = r.name;
   const total = r.w + r.l + r.d;
   $('#pfSub').textContent = `${total} game${total === 1 ? '' : 's'} · ${r.w}W ${r.l}L ${r.d}D` + (r.joined ? ` · joined ${new Date(r.joined).toLocaleDateString()}` : '') + (r.cycle ? ` · cycles: ${r.cycle.played} of ${r.cycle.owed} played` : '');
+  paintPfWc(r.name);
   $('#pfCards').innerHTML = ['bullet', 'blitz', 'rapid', 'classical'].map((c) => {
     const x = r.ratings[c];
     return `<div class="rcard ${c === pfCat ? 'on' : ''}" data-cat="${c}"><div class="rc-l">${CAT_NAME[c]}</div><div class="rc-r">${ratingTxt(x.r, x.prov)}</div><div class="rc-s">${x.n ? `${x.n} game${x.n === 1 ? '' : 's'} · best ${x.peak}` : 'No rated games'}</div></div>`;
@@ -8083,6 +8172,18 @@ function paintProfile() {
   drawGraph(r.ratings[pfCat].hist || []);
 }
 
+// World Championship honours on a profile: the title, a former title, Championship points, Beat the Champion
+function paintPfWc(name) {
+  ensureWcs();
+  const el = $('#pfWc'); if (!el) return;
+  const W = WCS || {}, n = String(name).toLowerCase(), find = (m) => { const k = Object.keys(m || {}).find((x) => x.toLowerCase() === n); return k ? m[k] : 0; };
+  const chips = [];
+  if (W.champ && W.champ.toLowerCase() === n) chips.push('<span class="pfchip gold">🏆 World Champion</span>');
+  else if ((W.formers || []).some((x) => x.toLowerCase() === n)) chips.push('<span class="pfchip">Former World Champion</span>');
+  const b = find(W.beats); if (b) chips.push(`<span class="pfchip gold">Beat the Champion${b > 1 ? ` ×${b}` : ''}</span>`);
+  const p = find(W.points); if (p) chips.push(`<span class="pfchip">${p} Championship point${p === 1 ? '' : 's'}</span>`);
+  el.innerHTML = chips.join(''); el.classList.toggle('hidden', !chips.length);
+}
 // ---------- game archive: every finished game, listed from the server's index; filtered and sorted in the browser ----------
 const GA = { name: null, rows: null, shown: 25, lists: new Map(), full: new Map(), loading: new Map(),
   f: { q: '', res: '', cat: '', when: '', op: '', sort: 'new' } };

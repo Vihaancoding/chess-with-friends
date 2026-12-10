@@ -14,7 +14,7 @@
     stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); if (typeof stopRivals === 'function') stopRivals(); if (window.Lounge) Lounge.stop();
     view = 'wcpage'; gameCode = null; history.replaceState(null, '', '/?wc'); show('wcpage');
     document.title = 'World Championship · Chess';
-    if (!Z.data) $('#wcpage').innerHTML = '<h1 class="ptitle">World Championship</h1><div class="muted">Loading…</div>';
+    if (!Z.data) { $('#wcpage').innerHTML = '<h1 class="ptitle">World Championship</h1><div class="muted">Loading…</div>'; ED.for = null; }
     window.scrollTo(0, 0);
     Z.load();
     clearInterval(Z.timer); Z.timer = setInterval(() => { if (view !== 'wcpage') return clearInterval(Z.timer); if (!document.hidden) Z.load(); }, 15000);
@@ -22,7 +22,7 @@
   Z.load = async function () {
     const r = await api('wc_get');
     if (view !== 'wcpage') return;
-    if (!r.ok) { setHTML($('#wcpage'), `<h1 class="ptitle">World Championship</h1><div class="muted">${esc(r.error || 'Could not load the championship.')}</div>`); return; }
+    if (!r.ok) { ED.for = null; setHTML($('#wcpage'), `<h1 class="ptitle">World Championship</h1><div class="muted">${esc(r.error || 'Could not load the championship.')}</div>`); return; }
     Z.data = r; Z.paint();
   };
 
@@ -31,7 +31,7 @@
     const c = d.champ, days = Math.max(1, Math.round((d.now - c.since) / DAY));
     return `<section class="wc-champ"><div class="wc-tro">${TROPHY}</div><div><div class="wc-k">World Champion</div>
       <div class="wc-name">${who(c.name, 40)}</div>
-      <div class="muted">Champion since ${esc(day(c.since))} (${days} day${days === 1 ? '' : 's'}) · ${c.defences || 0} title defence${c.defences === 1 ? '' : 's'}</div></div></section>`;
+      <div class="muted">Champion since ${esc(day(c.since))} (${days} day${days === 1 ? '' : 's'}) · ${c.defences || 0} title defence${c.defences === 1 ? '' : 's'}</div>${user && user.name.toLowerCase() === c.name.toLowerCase() ? '<button class="small primary wc-cbtn" type="button" data-wcedit="1">Draw your king and set your board</button>' : ''}</div></section>`;
   }
 
   function cycleCard(d) {
@@ -75,21 +75,97 @@
   function wall(d) {
     if (!d.reigns.length) return '';
     return `<section class="panel"><h2 class="ph"><span>Champions wall</span></h2><table class="wc-wall"><thead><tr><th>Champion</th><th>Reign</th><th class="r">Days</th><th class="r">Defences</th><th>Took the title</th></tr></thead><tbody>
-      ${d.reigns.map((r) => `<tr${r.to ? '' : ' class="now"'}><td>${who(r.name)}</td><td>${esc(day(r.from))} to ${r.to ? esc(day(r.to)) : '<b>now</b>'}</td><td class="r">${Math.max(1, Math.round(((r.to || d.now) - r.from) / DAY))}</td><td class="r">${r.defences || 0}</td><td><span class="wc-took">${r.beat ? `<span class="muted">${r.vacant ? 'vacant, beat' : 'from'}</span>${who(r.beat)}` : ''}${r.game ? `<button class="small" type="button" data-wcg="${esc(r.game)}">Game</button>` : ''}</span></td></tr>`).join('')}
+      ${d.reigns.map((r) => `<tr${r.to ? '' : ' class="now"'}><td><span class="wc-wn">${who(r.name)}${wcKingTag((d.perks[r.name] || {}).king, 'w', 'wc-kth', `${r.name}'s king`)}</span></td><td>${esc(day(r.from))} to ${r.to ? esc(day(r.to)) : '<b>now</b>'}</td><td class="r">${Math.max(1, Math.round(((r.to || d.now) - r.from) / DAY))}</td><td class="r">${r.defences || 0}</td><td><span class="wc-took">${r.beat ? `<span class="muted">${r.vacant ? 'vacant, beat' : 'from'}</span>${who(r.beat)}` : ''}${r.game ? `<button class="small" type="button" data-wcg="${esc(r.game)}">Game</button>` : ''}</span></td></tr>`).join('')}
     </tbody></table></section>`;
   }
   const tcText = (tc) => (tc ? `${tc.base / 60} min${tc.inc ? ` + ${tc.inc} s` : ''}${tc.stage ? `, then +${tc.stage.add / 60} min after move ${tc.stage.at} and ${tc.stage.inc} s a move` : ''}` : 'no clock');
 
+  // the Champion's perks: coronation, Championship points, Beat the Champion, records
+  function coronCard(d) {
+    const c = d.coron; if (!c) return '';
+    return `<section class="wc-coron"><span class="wc-kimg">${wcKingTag(c.king, 'w', '', `${c.name}'s king, white`)}${wcKingTag(c.king, 'b', '', `${c.name}'s king, black`)}</span><div><div class="wc-k">${c.defence ? 'Title defended' : 'Coronation'}</div>
+      <div class="wc-cn">${who(c.name)}'s king is on every board on the server</div><div class="muted">${esc(left(c.until - d.now))} left. Anyone can switch it off in Board, pieces &amp; sounds.</div></div></section>`;
+  }
+  function recordsCard(d) {
+    const r = d.records || {}, cell = (t, x, v) => `<div class="wc-rec"><div class="wc-role">${t}</div>${x ? `${who(x.name)}<b>${v}</b>` : '<span class="muted">No one yet</span>'}</div>`;
+    return `<section class="panel"><h2 class="ph"><span>Title records</span></h2><div class="wc-recs">
+      ${cell('Most titles', r.titles, r.titles && `${r.titles.n} title${r.titles.n === 1 ? '' : 's'}`)}
+      ${cell('Longest reign', r.reign, r.reign && `${((x) => `${x} day${x === 1 ? '' : 's'}`)(Math.max(1, Math.round(r.reign.ms / DAY)))}`)}
+      ${cell('Most defences', r.defences, r.defences && `${r.defences.n}`)}
+      ${cell('Most wins over a Champion', r.beats, r.beats && `${r.beats.n}`)}</div></section>`;
+  }
+  function boards(d) {
+    const pts = d.points || [], bts = d.beats || [];
+    const list = (L, unit, empty) => L.length ? `<ol class="wc-lb">${L.slice(0, 10).map((x, i) => `<li><span class="wc-rk">${i + 1}</span>${who(x.name)}<b>${x.n}${unit}</b></li>`).join('')}</ol>` : `<div class="muted">${empty}</div>`;
+    const log = (d.beatLog || []).slice(0, 5).map((x) => `<li>${who(x.name)}<span class="muted">beat ${esc(x.champ)} · ${esc(day(x.at))}</span>${x.game ? `<button class="small" type="button" data-wcg="${esc(x.game)}">Game</button>` : ''}</li>`).join('');
+    return `<div class="wc-two"><section class="panel"><h2 class="ph"><span>Championship points</span></h2><p class="muted wc-note">${d.cfg.candWin} for every Candidates match won, ${d.cfg.candFinal} more for reaching the final. Separate from your rating.</p>${list(pts, ' pts', 'Points are given when the Candidates finish.')}</section>
+      <section class="panel"><h2 class="ph"><span>Beat the Champion</span></h2><p class="muted wc-note">Win a rated game against the reigning Champion and you get the badge. Every win counts.</p>${list(bts, '×', d.champ ? `Nobody has beaten ${esc(d.champ.name)} yet.` : 'There is no Champion yet.')}${log ? `<ul class="wc-log">${log}</ul>` : ''}</section></div>`;
+  }
+
+  // ----- the Champion's editor: their board and their king's design (kept out of the 15 s repaint, so choices aren't lost) -----
+  const ED = { for: null, king: null };
+  function editor(d) {
+    const el = $('#wcEdit'); if (!el) return;
+    const mine = d.champ && user && d.champ.name.toLowerCase() === user.name.toLowerCase();
+    if (!mine) { el.innerHTML = ''; ED.for = null; return; }
+    if (ED.for === d.champ.name) return;
+    ED.for = d.champ.name;
+    const p = d.perks[d.champ.name] || {}, b = p.board || { name: `${d.champ.name}'s Board`, l: '#f3e7c4', d: '#b8862f' };
+    ED.king = { finish: 'gold', crest: 'crown', ...(p.king || {}) };
+    el.innerHTML = `<section class="panel wc-edit"><h2 class="ph"><span>Your Champion's perks</span><span class="muted wc-ph">Only you can change these</span></h2>
+      <div class="wc-ed2">
+        <div><h3>Your king</h3><p class="muted wc-note">Your games are played with a gold king: crowned or with a cross, and your monogram if you like. For ${d.cfg.coronDays} days after you win the title (${d.cfg.coronDefDays} after a defence) it is on every board on the server.</p>
+          <div class="wc-kstage" id="wckStage"></div>
+          <div class="wc-lab">On top</div><div class="wc-opts" id="wckCrest">${Object.entries(WC_CREST).map(([k, v]) => `<button type="button" class="wc-crest" data-wkc="${k}">${wcKingTag({ crest: k }, 'w', '', v)}${esc(v)}</button>`).join('')}</div>
+          <label class="wc-lab wc-mono">Monogram <span>Up to 2 letters or digits, in gold on the base. Leave empty for none.</span><input id="wckMono" maxlength="2" autocomplete="off" spellcheck="false" placeholder="${esc(d.champ.name.slice(0, 1).toUpperCase())}"></label>
+          <button class="primary" type="button" id="wckSave">Save my king</button> <span class="muted" id="wckMsg"></span></div>
+        <div><h3>Your board</h3><p class="muted wc-note">Used in every game you play as Champion, for you, your opponent and everyone watching.</p>
+          <label class="wc-lab">Name<input id="wcbName" maxlength="32" value="${esc(b.name)}"></label>
+          <div class="wc-cols"><label class="wc-lab">Light squares<input type="color" id="wcbL" value="${esc(b.l)}"></label><label class="wc-lab">Dark squares<input type="color" id="wcbD" value="${esc(b.d)}"></label></div>
+          <div class="wc-mini" id="wcbPrev"></div>
+          <button class="primary" type="button" id="wcbSave">Save board</button> <span class="muted" id="wcbMsg"></span></div>
+      </div></section>`;
+    $('#wckMono').value = ED.king.mono || '';
+    $('#wckMono').addEventListener('input', (e) => { const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2); if (e.target.value !== v) e.target.value = v; ED.king.mono = v; prevKing(); });
+    const prevBoard = () => { const l = $('#wcbL').value, k = $('#wcbD').value; $('#wcbPrev').innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="background:${((i >> 2) + i) % 2 ? k : l}"></i>`).join(''); prevKing(); };
+    $('#wcbL').addEventListener('input', prevBoard); $('#wcbD').addEventListener('input', prevBoard); prevBoard();
+    $('#wcbSave').addEventListener('click', async () => {
+      const r = await api('wc_perks_save', { board: { name: $('#wcbName').value, l: $('#wcbL').value, d: $('#wcbD').value } });
+      $('#wcbMsg').textContent = r.ok ? 'Saved. Your next games use it.' : r.error || 'Could not save.'; if (r.ok) { Z.data = r; paintMain(); }
+    });
+    $('#wckSave').addEventListener('click', async () => {
+      const r = await api('wc_perks_save', { king: ED.king });
+      $('#wckMsg').textContent = r.ok ? 'Saved. Your games use it now.' : r.error || 'Could not save.'; if (r.ok) { Z.data = r; paintMain(); }
+    });
+    prevKing();
+  }
+  // the design on four squares: white and black, on the light and dark squares of the board being set
+  function prevKing() {
+    const k = ED.king, l = $('#wcbL') ? $('#wcbL').value : '#f3e7c4', dk = $('#wcbD') ? $('#wcbD').value : '#b8862f';
+    $('#wckStage').innerHTML = [['w', l], ['b', dk], ['b', l], ['w', dk]].map(([c, bg]) => `<span style="background:${bg}">${wcKingTag(k, c)}</span>`).join('');
+    document.querySelectorAll('[data-wkc]').forEach((b) => b.classList.toggle('on', b.dataset.wkc === k.crest));
+  }
+  document.addEventListener('click', (e) => {
+    if (view !== 'wcpage' || !e.target.closest('#wcEdit') || !ED.king) return;
+    const c = e.target.closest('[data-wkc]'); if (c) { ED.king.crest = c.dataset.wkc; prevKing(); }
+  });
+
+  function paintMain() {
+    const d = Z.data; if (!d) return;
+    setHTML($('#wcMain'), `<header class="wc-head"><h1 class="ptitle">World Championship</h1><p class="muted">One title for the whole server. Every ${d.cfg.cycleDays} days the Candidates decide a Challenger, who plays the Champion in a best-of-${d.cfg.n} title match.</p></header>
+      ${champCard(d)}${coronCard(d)}${cycleCard(d)}${boards(d)}${recordsCard(d)}${wall(d)}`);
+  }
   Z.paint = function () {
     const d = Z.data; if (!d) return;
-    setHTML($('#wcpage'), `<header class="wc-head"><h1 class="ptitle">World Championship</h1><p class="muted">One title for the whole server. Every ${d.cfg.cycleDays} days the Candidates decide a Challenger, who plays the Champion in a best-of-${d.cfg.n} title match.</p></header>
-      ${champCard(d)}${cycleCard(d)}${wall(d)}`);
+    if (!$('#wcMain')) $('#wcpage').innerHTML = '<div id="wcMain"></div><div id="wcEdit"></div>';
+    paintMain(); editor(d);
   };
   document.addEventListener('click', async (e) => {
     if (view !== 'wcpage') return;
     const t = e.target.closest('[data-wctour]'); if (t) return enterTours(t.dataset.wctour);
     const g = e.target.closest('[data-wcg]'); if (g) return enterArchive(g.dataset.wcg, {});
     const w = e.target.closest('[data-wcwatch]'); if (w) return enterGame(w.dataset.wcwatch);
+    if (e.target.closest('[data-wcedit]')) { const x = $('#wcEdit'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (e.target.closest('[data-wcstart]')) { const r = await api('admin_wc_start'); if (r.ok) { Z.data = r; Z.paint(); } }
   });
 })();
