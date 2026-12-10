@@ -31,7 +31,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   const A = await (await br.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   A.on('dialog', (d) => d.dismiss()); await A.route(/cdn\.jsdelivr\.net|fonts\.g/, (r) => r.abort());
   await A.addInitScript((x) => localStorage.setItem('chess:user', JSON.stringify(x)), O);
-  await A.goto(`http://localhost:${PORT}/?admin`); await A.click('#navAdmin'); await A.waitForSelector('[data-areq]');
+  await A.goto(`http://localhost:${PORT}/?admin`); await A.click('#userMenuBtn'); await A.click('#navAdmin'); await A.waitForSelector('[data-areq]');
   ok('the admin sees both requests', (await A.$$('[data-areq]')).length === 2, null);
   const card = await A.$('[data-areq]:has-text("Zed")');
   await (await card.$('[data-asv]')).selectOption({ label: 'Room 12' }); await (await card.$('[data-aact="approve"]')).click();

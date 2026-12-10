@@ -47,7 +47,7 @@ async function game(w, b, tc, ucis, end) {
     await page.waitForSelector('#lobby:not(.hidden)');
 
     // ----- archive list -----
-    await page.click('#navProfile');
+    await page.click('#userMenuBtn'); await page.click('#navProfile');
     await page.waitForSelector('#pfGames .grow.ga[data-id]');
     const rows = () => page.$$eval('#pfGames .grow.ga', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
     let r = await rows();

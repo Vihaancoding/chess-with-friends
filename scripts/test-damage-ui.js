@@ -162,7 +162,7 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   await A.keyboard.press('Shift+D'); await A.waitForSelector('#dmgcard:not(.hidden)');
 
   console.log('opting out');
-  await A.click('#navSkin');
+  await A.click('#userMenuBtn'); await A.click('#navSkin');
   await A.waitForSelector('#skinModal:not(.hidden)');
   ok('the settings show both switches', await A.isChecked('#dmgShowToggle') && await A.isChecked('#dmgOutToggle'));
   await A.uncheck('#dmgOutToggle'); await sleep(400);

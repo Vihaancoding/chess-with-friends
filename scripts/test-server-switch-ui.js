@@ -17,7 +17,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   const br = await chromium.launch();
   const open = async (u, w = 1280) => { const c = await br.newContext({ viewport: { width: w, height: 900 } }); const p = await c.newPage(); p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); p.on('dialog', (d) => d.accept()); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (r) => r.abort()); await c.addInitScript((x) => localStorage.setItem('chess:user', JSON.stringify(x)), u); await p.goto(`http://localhost:${PORT}/${u === O ? '?admin' : ''}`); return p; };
   const A = await open(O);
-  await A.click('#navAdmin'); await A.waitForSelector('[data-act="access"]');
+  await A.click('#userMenuBtn'); await A.click('#navAdmin'); await A.waitForSelector('[data-act="access"]');
   await A.click('[data-name="zed"][data-act="access"]'); await A.waitForSelector('#sheet input[type=checkbox]');
   ok('the admin gets a tick-list, their server is fixed', (await A.$$('#sheet input[type=checkbox]')).length === 2 && (await A.$$('#sheet input:disabled')).length === 1, null);
   await A.check('#sheet input:not(:disabled)'); await A.click('#sheetSave'); await A.waitForSelector('#sheet', { state: 'detached' });
