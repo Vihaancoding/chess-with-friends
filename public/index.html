@@ -1609,6 +1609,13 @@
   #dmgModal .acts { display: flex; gap: 8px; flex-wrap: wrap; }
   @media (max-width: 520px) { .dmgsc b { font-size: 2.5rem; } .dmgbig .dmgsc b { font-size: 3.2rem; } .dmgln { font-size: .96rem; } .dmgbig .dmgln { font-size: 1.05rem; } .dmgcd { padding: 12px 12px; } }
   @media (prefers-reduced-motion: reduce) { #dmgstrip { scroll-behavior: auto; } .dmgskel { animation: none; } }
+  #srvstats .ssbig { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+  #srvstats .ssbig > div { background: #ffffff08; border-radius: 8px; padding: 10px 8px; text-align: center; }
+  #srvstats .ssbig b { display: block; font-size: 1.35rem; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+  #srvstats .ssbig span { font-size: .72rem; color: var(--muted); font-weight: 600; }
+  #srvstats .sssmall { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  #srvstats .sssmall > div { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: .85rem; }
+  #srvstats .sssmall span { color: var(--muted); } #srvstats .sssmall b { font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body data-view="welcome">
@@ -1822,6 +1829,7 @@
       </div>
       <div id="err"></div>
     </div>
+    <div class="panel" id="srvstats" role="region" aria-label="Server stats"><h2 class="ph"><span>Server stats</span><span class="muted" id="ssAt" style="font-size:.75rem;font-weight:600"></span></h2><div id="ssBody"><div class="muted">Loading…</div></div></div>
     <div class="panel hidden" id="mygames"><h2 class="ph"><span>Your games</span></h2><div id="mygamelist"></div><div class="muted" style="font-size:.8rem;margin-top:8px">Unfinished games end in a draw a day after they start (no rating change).</div></div>
     <div class="panel hidden" id="roomcard"><h2 class="ph"><span>Rooms</span><button class="small" id="rmAll">See all</button></h2><div id="roomlist"><div class="muted">Private rooms for you and your friends: chat and play each other.</div></div></div>
     </div>
@@ -2941,7 +2949,7 @@ function enterLobby() {
   stopGame(); stopAdmin(); stopLobby(); gameCode = null; view = 'lobby';
   history.replaceState(null, '', '/');
   show('lobby'); $('#err').textContent = ''; drawPreview(); paintBotResume(); paintLocalResume(); paintNotify(); resendResults();
-  lobbyTick = 0; pollLobby(true); ensureSessionSubs(); paintRtDot(); loungeBadge(); loadStreaks(); loadHunt(); loadSitePoll(); maybeWhatsNew();
+  lobbyTick = 0; pollLobby(true); ensureSessionSubs(); paintRtDot(); loungeBadge(); loadStreaks(); loadHunt(); loadSitePoll(); loadSiteStats(); maybeWhatsNew();
   // with live updates on, polling is only a safety net
   lobbyTimer = setInterval(() => {
     if (document.hidden) return;
@@ -3309,7 +3317,7 @@ $('#mygamelist').addEventListener('click', async (e) => {
 // ----- customize the home screen: show/hide and reorder the main page's cards (saved on this device) -----
 const HOME_CARDS = {
   left: [['previewwrap', 'Board preview'], ['cyclecard', 'Competitive cycle'], ['rvwatch', 'Rivalries to watch'], ['tourcard', 'Tournaments'], ['livecard', 'Live games'], ['onlinecard', 'Players'], ['chatcard', 'Lobby chat']],
-  right: [['mygames', 'Your games']],
+  right: [['mygames', 'Your games'], ['srvstats', 'Server stats']],
   bottom: [['lbcard', 'Leaderboard'], ['shcard', 'Streak hunt'], ['strkcard', 'Win streaks']],
 };
 const HOME_COLS = { left: 'Left column', right: 'Under Play Chess', bottom: 'Below' };
@@ -4032,6 +4040,19 @@ function paintAdAnalysis(a) {
 }
 // ----- the site poll (main page): vote once, then see how everyone answered; tap another answer to change it -----
 let sitePoll = null;
+// ----- server stats card: totals over every game played on this server -----
+async function loadSiteStats() {
+  const r = await api('site_stats');
+  if (!r.ok || !r.totals) { if (!r.ok) $('#ssBody').innerHTML = '<div class="muted">Couldn\'t load the stats.</div>'; return; }
+  const t = r.totals, n = (x) => Number(x || 0).toLocaleString(), pct = (x) => t.games ? Math.round(100 * x / t.games) + '%' : '0%';
+  const big = [['Games played', t.games], ['Moves played', t.moves], ['Checkmates', t.checkmates], ['Draws', t.draws]];
+  const small = [['Resignations', t.resignations], ['Wins on time', t.timeouts], ['Stalemates', t.stalemates], ['Players', t.players],
+    ['Games today', t.today], ['Avg. game', t.games ? Math.round(t.moves / t.games / 2) + ' moves' : '–'], ['Longest game', Math.ceil(t.longest / 2) + ' moves'], ['Checkmate rate', pct(t.checkmates)]];
+  setHTML($('#ssBody'), `<div class="ssbig">${big.map(([k, v]) => `<div><b>${n(v)}</b><span>${k}</span></div>`).join('')}</div>
+    <div class="sssmall">${small.map(([k, v]) => `<div><span>${k}</span><b>${typeof v === 'number' ? n(v) : esc(v)}</b></div>`).join('')}</div>`);
+  const m = Math.round((Date.now() - r.at) / 60e3);
+  $('#ssAt').textContent = m < 1 ? 'updated just now' : `updated ${m} min ago`;
+}
 async function loadSitePoll() { const r = await api('poll_get'); if (r.ok) { sitePoll = r.poll; paintSitePoll(); } }
 function paintSitePoll() {
   const el = $('#sitePoll'), p = sitePoll; if (!el) return;
