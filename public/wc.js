@@ -111,14 +111,13 @@
     if (ED.for === d.champ.name) return;
     ED.for = d.champ.name;
     const p = d.perks[d.champ.name] || {}, b = p.board || { name: `${d.champ.name}'s Board`, l: '#f3e7c4', d: '#b8862f' };
-    ED.king = { finish: 'gold', crest: 'cross', gem: false, ...(p.king || {}) };
+    ED.king = { finish: 'gold', crest: 'cross', ...(p.king || {}) };
     el.innerHTML = `<section class="panel wc-edit"><h2 class="ph"><span>Your Champion's perks</span><span class="muted wc-ph">Only you can change these</span></h2>
       <div class="wc-ed2">
         <div><h3>Your king</h3><p class="muted wc-note">The king your games are played with. For ${d.cfg.coronDays} days after you win the title (${d.cfg.coronDefDays} after a defence) it is on every board on the server.</p>
           <div class="wc-kstage" id="wckStage"></div>
-          <div class="wc-lab">Finish</div><div class="wc-opts" id="wckFin">${Object.entries(WC_FIN).map(([k, v]) => `<button type="button" class="wc-fin" data-wkf="${k}"><i style="background:linear-gradient(135deg,${v[1]},${v[2]} 50%,${v[3]})"></i>${esc(v[0])}</button>`).join('')}</div>
+          <div class="wc-lab">Metal</div><div class="wc-opts" id="wckFin">${Object.entries(WC_FIN).map(([k, v]) => `<button type="button" class="wc-fin" data-wkf="${k}"><i style="background:linear-gradient(135deg,${v[2]},${v[3]} 55%,${v[4]})"></i>${esc(v[0])}</button>`).join('')}</div>
           <div class="wc-lab">Crest</div><div class="wc-opts" id="wckCrest">${Object.entries(WC_CREST).map(([k, v]) => `<button type="button" class="wc-crest" data-wkc="${k}"><img alt="" data-crest="${k}">${esc(v)}</button>`).join('')}</div>
-          <label class="wc-gem"><input type="checkbox" id="wckGem"> A jewel set in the band</label>
           <button class="primary" type="button" id="wckSave">Save my king</button> <span class="muted" id="wckMsg"></span></div>
         <div><h3>Your board</h3><p class="muted wc-note">Used in every game you play as Champion, for you, your opponent and everyone watching.</p>
           <label class="wc-lab">Name<input id="wcbName" maxlength="32" value="${esc(b.name)}"></label>
@@ -126,8 +125,6 @@
           <div class="wc-mini" id="wcbPrev"></div>
           <button class="primary" type="button" id="wcbSave">Save board</button> <span class="muted" id="wcbMsg"></span></div>
       </div></section>`;
-    $('#wckGem').checked = !!ED.king.gem;
-    $('#wckGem').addEventListener('change', (e) => { ED.king.gem = e.target.checked; prevKing(); });
     const prevBoard = () => { const l = $('#wcbL').value, k = $('#wcbD').value; $('#wcbPrev').innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="background:${((i >> 2) + i) % 2 ? k : l}"></i>`).join(''); prevKing(); };
     $('#wcbL').addEventListener('input', prevBoard); $('#wcbD').addEventListener('input', prevBoard); prevBoard();
     $('#wcbSave').addEventListener('click', async () => {
@@ -146,7 +143,7 @@
     $('#wckStage').innerHTML = [['w', l], ['b', dk], ['b', l], ['w', dk]].map(([c, bg]) => `<span style="background:${bg}"><img src="${wcKingSvg(k, c)}" alt="${c === 'w' ? 'White' : 'Black'} king"></span>`).join('');
     document.querySelectorAll('[data-wkf]').forEach((b) => b.classList.toggle('on', b.dataset.wkf === k.finish));
     document.querySelectorAll('[data-wkc]').forEach((b) => b.classList.toggle('on', b.dataset.wkc === k.crest));
-    document.querySelectorAll('img[data-crest]').forEach((im) => { im.src = wcKingSvg({ ...k, crest: im.dataset.crest, gem: false }, 'w'); });
+    document.querySelectorAll('img[data-crest]').forEach((im) => { im.src = wcKingSvg({ ...k, crest: im.dataset.crest }, 'w'); });
   }
   document.addEventListener('click', (e) => {
     if (view !== 'wcpage' || !e.target.closest('#wcEdit') || !ED.king) return;
