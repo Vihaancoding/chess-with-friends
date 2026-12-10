@@ -1631,7 +1631,14 @@
   #srvstats .ssdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 5px; vertical-align: 1px; animation: sspulse 2s infinite; }
   @keyframes sspulse { 50% { opacity: .35; } }
   #adPrep .prow { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
-  #emergRev { display: flex; flex-direction: column; gap: 8px; }
+  #emergRev { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 14px; font-weight: 700; background: #4a3b24; }
+  #emergRev .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  #emergRepForm { display: flex; flex-direction: column; gap: 6px; } #emergRepForm.hidden { display: none; }
+  #emergRepForm label { font-size: .85rem; } #emergRepForm label .muted { font-weight: 600; color: #d9c9a8; }
+  #emergNote { width: 100%; resize: vertical; min-height: 54px; font: inherit; font-weight: 500; font-size: .9rem; }
+  #emergBtn { white-space: nowrap; gap: 8px; } #emergBtn svg { flex: none; width: 18px; height: 18px; }
+  #emergDone { padding: 10px 14px; font-weight: 700; font-size: .9rem; }
+  #pausedOv .away { display: block; margin-top: 6px; font-variant-numeric: tabular-nums; color: #e9e8e6; font-weight: 700; }
 </style>
 </head>
 <body data-view="welcome">
@@ -2134,7 +2141,12 @@
       <div id="clpBody" aria-live="polite"></div>
     </div>
     <div class="panel hidden" id="drawbox"><span id="drawtxt"></span><span class="row"><button class="primary small" id="drawYes">Accept</button><button class="small" id="drawNo">Decline</button></span></div>
-    <div class="panel hidden" id="emergRev" role="group" aria-label="Review the emergency pause"><span id="emergRevTxt"></span><span class="row"><button class="small" id="emergOk">Real need</button><button class="small danger" id="emergRep">Used for an advantage</button></span></div>
+    <div class="panel hidden" id="emergRev" role="group" aria-labelledby="emergRevTxt">
+      <span id="emergRevTxt"></span>
+      <span class="row" id="emergRevAsk"><button class="small" id="emergOk">Real need</button><button class="small danger" id="emergRep">Used for an advantage</button></span>
+      <form id="emergRepForm" class="hidden"><label for="emergNote">What happened? <span class="muted">(optional, the admins read it)</span></label><textarea id="emergNote" rows="2" maxlength="300" placeholder="e.g. paused in a lost position and came back with a strong move"></textarea><span class="row"><button class="small danger" type="submit">Send report</button><button class="small" type="button" id="emergRepCancel">Cancel</button></span></form>
+    </div>
+    <div class="panel hidden" id="emergDone" role="status"></div>
     <div class="panel hidden" id="pausebox"><span>Your opponent wants to pause the game</span><span class="row"><button class="primary small" id="pauseYes">Accept</button><button class="small" id="pauseNo">Decline</button></span></div>
     <div class="panel" id="invite">
       <div class="muted" style="font-size:.85rem;font-weight:600">Game code — send this to your friend</div>
@@ -2156,11 +2168,11 @@
     </div>
     <div class="actions">
       <button id="pauseBtn" class="hidden">Pause</button>
-      <button id="emergBtn" class="hidden" title="Once per game: pauses straight away, for as long as you need. Your opponent can report it if it looks like it was for an advantage.">Emergency pause</button>
       <button id="anBtn" class="hidden">Analyze</button>
       <button id="drawBtn" class="hidden">Offer draw</button>
       <button id="resign"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4"/><path d="M4 4h13l-2 4 2 4H4"/></svg> Resign</button>
       <button id="rematch" class="primary hidden">Rematch</button>
+      <button id="emergBtn" class="hidden" title="Once per game: stops the clocks straight away, for as long as you need. Your opponent can report it if it looks like it was used for an advantage."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg> Emergency pause</button>
       <button id="leave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg> Lobby</button>
     </div>
     <div class="panel hidden" id="anpanel">
@@ -4038,7 +4050,7 @@ function paintAdPrep(list) {
   const dur = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s'; };
   setHTML($('#adPrep'), `<h2 class="ph">Emergency pause reports <span class="muted" style="font-size:.85rem;font-weight:600">${list.length}</span></h2>` + (list.length
     ? list.map((r) => `<div class="prow"><div><b>${esc(r.by)}</b> paused for ${dur(r.dur)}${r.own ? ' on their own move' : ''}, at move ${Math.floor(r.ply / 2) + 1}. Reported by <b>${esc(r.from)}</b> ${esc(new Date(r.at).toLocaleString())}.${r.note ? `<div class="muted">“${esc(r.note)}”</div>` : ''}</div>
-      <div class="acts">${r.game ? `<button class="small" data-prgame="${esc(r.game)}">Open game</button>` : ''}<button class="small" data-prclose="${esc(r.id)}">Close</button></div></div>`).join('')
+      <div class="acts">${r.game && r.done ? `<button class="small" data-prgame="${esc(r.game)}">Open game</button>` : `<span class="muted" style="font-size:.8rem">${r.game ? 'Game still on' : ''}</span>`}<button class="small" data-prclose="${esc(r.id)}">Close</button></div></div>`).join('')
     : '<div class="muted">No reports.</div>'));
 }
 $('#adPrep').addEventListener('click', async (e) => {
@@ -4700,6 +4712,10 @@ function render() {
     if (rb.disabled) rb.disabled = false;
     setText(rb, "I'm back");
     setText($('#pausedTxt'), mineP ? 'Emergency pause. Clocks are stopped for as long as you need.' : `${who ? who.name : 'Your opponent'} took an emergency pause. Clocks are stopped until they are back.`);
+    EP.awayAt = snapAt - (snap.pausedFor || 0);
+    let aw = $('#pausedAway');
+    if (!mineP && !aw) { aw = Object.assign(document.createElement('span'), { id: 'pausedAway', className: 'away' }); $('#pausedTxt').after(aw); }
+    if (aw) aw.classList.toggle('hidden', mineP);
   } else if (snap.paused) {
     const rr = snap.resumeReady || [], ready = rr.includes(you), rb = $('#resumeBtn');
     rb.classList.toggle('hidden', !mine);
@@ -4707,11 +4723,13 @@ function render() {
     setText(rb, ready ? 'Waiting for opponent…' : 'Resume');
     setText($('#pausedTxt'), rr.length && !ready ? 'Your opponent is ready to continue' : 'Clocks are stopped');
   }
+  { const aw = $('#pausedAway'); if (aw && !(snap.paused && snap.pauseKind === 'emerg')) aw.classList.add('hidden'); }
   const ask = mine && snap.emergAsk;                                    // after their emergency pause: was it a real need?
   $('#emergRev').classList.toggle('hidden', !ask);
+  if (ask && EP.ask !== ask.at) { EP.ask = ask.at; $('#emergRepForm').classList.add('hidden'); $('#emergRevAsk').classList.remove('hidden'); $('#emergNote').value = ''; }
   if (ask) {
     const sec = Math.round(ask.dur / 1000), d = sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)} min ${sec % 60} s`;
-    setText($('#emergRevTxt'), `${ask.name} took an emergency pause for ${d}${ask.turn === ask.by ? ' on their own move' : ''}. Was it a real need?`);
+    setText($('#emergRevTxt'), `${ask.name} took an emergency pause for ${d}${ask.turn === ask.by ? ', on their own move' : ''}. Was it a real need?`);
   }
   $('#anBtn').classList.toggle('hidden', !status.over || !(snap.hist || []).length);
   const incoming = canDraw && snap.drawOffer && snap.drawOffer !== you;
@@ -6792,14 +6810,34 @@ $('#mpEnd').onclick = async () => {
 };
 
 // ---------- pause ----------
-const pauseCall = async (route, body) => { const r = await api(route, { code: gameCode, ...(body || {}) }); if (!r.ok) setText($('#sub'), r.error || 'Something went wrong.'); kick(); };
+const pauseCall = async (route, body) => { const r = await api(route, { code: gameCode, ...(body || {}) }); if (!r.ok) setText($('#sub'), r.error || 'Something went wrong.'); kick(); return r; };
 $('#pauseBtn').onclick = () => pauseCall('pause_request');
 $('#pauseYes').onclick = () => pauseCall('pause_respond', { accept: true });
 $('#pauseNo').onclick = () => pauseCall('pause_respond', { accept: false });
 $('#resumeBtn').onclick = () => pauseCall('unpause');
-$('#emergBtn').onclick = () => { if (confirm('Use your one emergency pause for this game?\n\nThe clocks stop straight away, for as long as you need, and only you can continue the game. Your opponent can report it if it looks like it was used for an advantage.')) pauseCall('pause_emergency'); };
-$('#emergOk').onclick = () => pauseCall('pause_review', { report: false });
-$('#emergRep').onclick = () => { const note = prompt('Report this pause to the admins. Anything to add? (optional)'); if (note === null) return; pauseCall('pause_review', { report: true, note }); };
+const EP = { busy: false, ask: 0, awayAt: 0 };
+$('#emergBtn').onclick = async () => {
+  if (EP.busy || !confirm('Use your one emergency pause for this game?\n\nThe clocks stop straight away, for as long as you need, and only you can continue the game. Your opponent can report it if it looks like it was used for an advantage.')) return;
+  EP.busy = true; $('#emergBtn').disabled = true;
+  try { await pauseCall('pause_emergency'); } finally { EP.busy = false; $('#emergBtn').disabled = false; }
+};
+const emergSent = (txt) => { const d = $('#emergDone'); setText(d, txt); d.classList.remove('hidden'); clearTimeout(EP.doneT); EP.doneT = setTimeout(() => d.classList.add('hidden'), 6000); };
+$('#emergOk').onclick = async () => { $('#emergOk').disabled = true; const r = await pauseCall('pause_review', { report: false }); $('#emergOk').disabled = false; if (r.ok) emergSent('Thanks. Nothing was reported.'); };
+$('#emergRep').onclick = () => { $('#emergRevAsk').classList.add('hidden'); $('#emergRepForm').classList.remove('hidden'); $('#emergNote').focus(); };
+$('#emergRepCancel').onclick = () => { $('#emergRepForm').classList.add('hidden'); $('#emergRevAsk').classList.remove('hidden'); $('#emergRep').focus(); };
+$('#emergRepForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
+  const r = await pauseCall('pause_review', { report: true, note: $('#emergNote').value });
+  btn.disabled = false; if (r.ok) emergSent('Report sent to the admins. Thanks.');
+};
+// while the opponent is away on an emergency pause: how long, counted every second
+setInterval(() => {
+  if (!snap || !snap.paused || snap.pauseKind !== 'emerg' || snap.pauseBy === snap.you) return;
+  const el = $('#pausedAway'); if (!el) return;
+  const s = Math.max(0, Math.floor((Date.now() - EP.awayAt) / 1000));
+  setText(el, `Away for ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+}, 1000);
 
 // ---------- draw offers ----------
 $('#drawBtn').onclick = async () => {
