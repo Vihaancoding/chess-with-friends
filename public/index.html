@@ -1675,31 +1675,26 @@
   .wc-wall td { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); } .wc-wall .r { text-align: right; } .wc-wall tr.now td { color: #fff; } .wc-wall tr.now { background: #f7c63110; }
   .rcwall { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } .rcwr { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; background: #ffffff08; width: 100%; box-sizing: border-box; }
   .rctl { min-width: 16em; } .rcwr.now { background: #f7c63114; border: 1px solid #f7c63155; } .rcwall button { margin-top: 6px; }
-  .wck { border-radius: 50%; } .wck.b { filter: invert(1) hue-rotate(180deg) drop-shadow(0 0 1px #fff8); } .wck.w { filter: drop-shadow(0 0 1px #0009); }
+  .wck { filter: drop-shadow(0 1px 1px #0006); }
   .wctag { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 7px 12px; border-radius: 8px; background: #f7c63114; border: 1px solid #f7c63144; font-size: .86rem; cursor: pointer; } .wctag b { color: var(--gold); }
   .wc-cbtn { margin-top: 10px; } .wc-wn { display: inline-flex; align-items: center; gap: 6px; } .wc-kth { width: 26px; height: 26px; object-fit: contain; }
   .wc-coron { display: flex; align-items: center; gap: 18px; padding: 16px 20px; border-radius: 14px; background: linear-gradient(90deg, #f7c6311f, #f7c63105); border: 1px solid #f7c63155; }
-  .wc-kimg { width: 64px; height: 64px; object-fit: contain; flex: none; } .wc-cn { font-size: 1.1rem; font-weight: 800; margin: 2px 0 4px; } .wc-cn .who { gap: 6px; }
+  .wc-kimg { display: flex; gap: 2px; flex: none; } .wc-kimg img { width: 56px; height: 56px; } .wc-cn { font-size: 1.1rem; font-weight: 800; margin: 2px 0 4px; } .wc-cn .who { gap: 6px; }
   .wc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .wc-two .panel { margin: 0; } .wc-note { margin: 0 0 10px; font-size: .86rem; line-height: 1.45; }
   .wc-lb { list-style: none; margin: 0; padding: 0; } .wc-lb li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); } .wc-lb li b { margin-left: auto; font-variant-numeric: tabular-nums; }
   .wc-rk { width: 1.4em; text-align: right; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
   .wc-log { list-style: none; margin: 10px 0 0; padding: 0; font-size: .86rem; } .wc-log li { display: flex; align-items: center; gap: 8px; padding: 4px 0; } .wc-log button { margin-left: auto; }
   .wc-recs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; } .wc-rec { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 10px; background: #ffffff06; } .wc-rec b { font-size: 1.1rem; }
-  .wc-edit h3 { margin: 0 0 4px; font-size: 1rem; } .wc-ed2 { display: grid; grid-template-columns: 1fr 1.25fr; gap: 28px; }
+  .wc-edit h3 { margin: 0 0 4px; font-size: 1rem; } .wc-ed2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 32px; }
   .wc-lab { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; } .wc-lab input:not([type=color]) { font-size: .95rem; }
   .wc-lab input[type=color] { width: 100%; height: 36px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: transparent; cursor: pointer; } .wc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .wc-mini { display: grid; grid-template-columns: repeat(4, 1fr); width: 128px; height: 128px; border-radius: 6px; overflow: hidden; margin: 2px 0 14px; } .wc-mini i { display: block; }
-  .wc-pad { position: relative; width: 240px; height: 240px; border-radius: 10px; overflow: hidden; background: repeating-conic-gradient(#3a3835 0 25%, #33312e 0 50%) 0 0 / 24px 24px; border: 1px solid var(--line); }
-  .wc-pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; z-index: 1; }
-  .wc-guide { position: absolute; inset: 14px; background: url(/piece/cburnett/wK.svg) center / contain no-repeat; opacity: .13; }
-  .wc-tools { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; } .wc-pal { display: flex; align-items: center; gap: 6px; }
-  .wc-sw { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid #ffffff30; cursor: pointer; } .wc-sw.on { outline: 2px solid var(--gold); outline-offset: 2px; }
-  #wcCol { width: 30px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
-  .wc-pal input[type=color] { width: 30px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; }
-  .wc-tb { display: flex; flex-wrap: wrap; gap: 6px; } .wc-tb button.on { background: var(--gold); color: #1b1b1b; }
-  .wc-kprev { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: .85rem; } .wc-kp { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 6px; } .wc-kp.l { background: var(--light); } .wc-kp.d { background: var(--dark); } .wc-kp img { width: 50px; height: 50px; }
-  .wc-kp img:not([src]), .wc-kimg:not([src]), .wc-kth:not([src]) { visibility: hidden; }
   .pfwc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .pfchip { font-size: .78rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #ffffff10; color: #d6d6d6; } .pfchip.gold { background: #f7c63122; color: var(--gold); }
+  .wc-kstage { display: grid; grid-template-columns: repeat(4, 76px); border-radius: 8px; overflow: hidden; width: max-content; margin: 6px 0 16px; box-shadow: 0 6px 18px #0005; }
+  .wc-kstage span { width: 76px; height: 76px; display: grid; place-items: center; } .wc-kstage img { width: 68px; height: 68px; filter: drop-shadow(0 1px 1px #0006); }
+  .wc-opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; } .wc-fin, .wc-crest { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 8px; font-size: .85rem; }
+  .wc-fin i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0004; } .wc-crest img { width: 26px; height: 26px; } .wc-opts .on { box-shadow: inset 0 0 0 2px var(--gold); color: #fff; }
+  .wc-gem { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: .9rem; font-weight: 600; cursor: pointer; } .wc-gem input { width: 16px; height: 16px; margin: 0; }
 </style>
 </head>
 <body data-view="welcome">
@@ -2373,9 +2368,9 @@ function applyBoardColors() {
   document.documentElement.style.setProperty('--dark', d);
 }
 applyBoardColors();
-let WCK_SRC = null;                       // the World Champion's drawn king, when it replaces the kings in this game (paintWcGame)
+let WCK_SRC = null;                       // { w, b }: the World Champion's king, when it replaces the kings in this game (paintWcGame)
 function pieceHTML(p) {
-  if (p[1] === 'K' && WCK_SRC && view === 'game') return `<img class="piece wck ${p[0]}" src="${WCK_SRC}" alt="" draggable="false">`;
+  if (p[1] === 'K' && WCK_SRC && view === 'game') return `<img class="piece wck" src="${WCK_SRC[p[0]]}" alt="" draggable="false">`;
   const g = GLYPH[p[1]] + '\uFE0E';
   return `<img class="piece" src="${PIECE_CDN}${p}.svg" alt="" draggable="false" onerror="if(this.src.indexOf('${PIECE_LOCAL}')<0)this.src='${PIECE_LOCAL}${p}.svg';else{this.outerHTML='<span class=&quot;glyph ${p[0]}&quot;>${g}</span>'}">`;
 }
@@ -5956,24 +5951,40 @@ $('#navWc').onclick = () => enterWc();
 // ----- World Championship on the board: the Champion's board and drawn king in their games; during a coronation the king
 // is on every game (players can switch that off in Board, pieces & sounds) -----
 let wckSig = '';
-const WCK = {};                                                     // lower-case name -> { at, img } drawn kings, loaded once each
-function wcKingImg(name, at) {
-  const key = String(name).toLowerCase(), k = WCK[key];
-  if (k && k.at === at) return k.img || null;
-  if (!k || (k.at !== at && !k.loading)) {
-    WCK[key] = { at, loading: true };
-    api('wc_king', { name }).then((r) => { WCK[key] = r.ok ? { at: r.at, img: r.img } : { at, img: null }; if (view === 'game' && snap) render(); }).catch(() => {});
-  }
-  return null;
+// The Champion's king: the classic king, in an ivory (white) or ebony (black) body, trimmed in the chosen metal or stone,
+// with a crest on top and an optional jewel on the band. Returns an image URL; the same design for both sides.
+const WC_FIN = { gold: ['Gold', '#fbe7a1', '#d4a53c', '#7d5a1c', '#c2213b'], silver: ['Silver', '#ffffff', '#9aa5b1', '#434d57', '#2f62d6'],
+  rose: ['Rose gold', '#ffdcca', '#d08b6f', '#77402f', '#5b2a86'], emerald: ['Emerald', '#c2f7de', '#2fa673', '#124f35', '#f2c94c'],
+  sapphire: ['Sapphire', '#cfe0ff', '#3f6fd6', '#1a3070', '#f2f4f7'], crimson: ['Crimson', '#ffc9c9', '#c23b4a', '#62121c', '#f2c94c'] };
+const WC_CREST = { cross: 'Cross', orb: 'Orb', star: 'Star', crown: 'Crown' };
+const wcKingCache = new Map();
+function wcKingSvg(k, side) {
+  k = k || {}; const f = WC_FIN[k.finish] ? k.finish : 'gold', c = WC_CREST[k.crest] ? k.crest : 'cross', key = `${f}|${c}|${!!k.gem}|${side}`;
+  if (wcKingCache.has(key)) return wcKingCache.get(key);
+  const [, lt, md, dk, gem] = WC_FIN[f], w = side !== 'b', body = w ? ['#fffdf6', '#e4d6b8'] : ['#4d463f', '#110f0e'];
+  const crest = {
+    cross: `<path d="M22.5 11.6V4.6M19.6 7.3h5.8" stroke="url(#m)" stroke-width="2.4" fill="none"/>`,
+    orb: `<circle cx="22.5" cy="8.9" r="2.7" fill="url(#m)" stroke="${dk}" stroke-width=".8"/><path d="M22.5 6.2V2.6M20.9 4.2h3.2" stroke="url(#m)" stroke-width="1.7" fill="none"/>`,
+    star: `<path d="M22.5 3.2l1.25 2.85 3.1.3-2.35 2.05.7 3.05-2.7-1.6-2.7 1.6.7-3.05-2.35-2.05 3.1-.3z" fill="url(#m)" stroke="${dk}" stroke-width=".7"/>`,
+    crown: `<path d="M18.7 11.3l-.4-5.2 2.3 2.2 1.9-3.6 1.9 3.6 2.3-2.2-.4 5.2z" fill="url(#m)" stroke="${dk}" stroke-width=".7"/><circle cx="22.5" cy="4.4" r=".9" fill="${gem}"/>`,
+  }[c];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><defs><linearGradient id="m" gradientUnits="userSpaceOnUse" x1="6" y1="4" x2="39" y2="41"><stop offset="0" stop-color="${lt}"/><stop offset=".45" stop-color="${md}"/><stop offset="1" stop-color="${dk}"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${body[0]}"/><stop offset="1" stop-color="${body[1]}"/></linearGradient></defs>
+<g stroke-linecap="round" stroke-linejoin="round">${crest}<path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="url(#b)" stroke="url(#m)" stroke-width="1.6"/>
+<path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z" fill="url(#b)" stroke="url(#m)" stroke-width="1.6"/>
+${w ? '' : `<path d="M32 29.5s8.5-4 6.03-9.65C34.15 14 25 18 22.5 24.5l.01 2.1-.01-2.1C20 18 9.906 14 6.997 19.85c-2.497 5.65 4.853 9 4.853 9" fill="none" stroke="url(#m)" stroke-width=".9" opacity=".75"/>`}
+<path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" fill="none" stroke="url(#m)" stroke-width="1.8"/>
+${k.gem ? `<path d="M22.5 29.4l2 1.9-2 1.9-2-1.9z" fill="${gem}" stroke="${dk}" stroke-width=".6"/><path d="M21.9 30.4l.6-.5" stroke="#fff" stroke-width=".5" opacity=".8"/>` : ''}</g></svg>`;
+  const url = 'data:image/svg+xml,' + encodeURIComponent(svg);
+  wcKingCache.set(key, url); return url;
 }
 // the title at a glance (WCS): from the main page's check-in, or fetched here when a game or profile is opened straight from a link
 let wcsAt = 0, wcsBusy = false;
 function setWcs(w) {
-  const was = WCS && WCS.champ, sig0 = WCS && JSON.stringify([WCS.board, WCS.kingAt, WCS.coron, WCS.coronAt]);
+  const was = WCS && WCS.champ, sig0 = WCS && JSON.stringify([WCS.board, WCS.king, WCS.coron]);
   WCS = w; wcsAt = Date.now();
   if (was !== WCS.champ) paintKing();
   paintWcBanner();
-  if (sig0 !== JSON.stringify([WCS.board, WCS.kingAt, WCS.coron, WCS.coronAt]) && view === 'game' && snap) render();
+  if (sig0 !== JSON.stringify([WCS.board, WCS.king, WCS.coron]) && view === 'game' && snap) render();
   if (view === 'profile' && pfData) paintPfWc(pfData.name);
 }
 function ensureWcs() {
@@ -5986,13 +5997,12 @@ function paintWcGame() {
   const P = (snap && snap.players) || {}, names = [P.w, P.b].filter(Boolean).map((x) => x.name.toLowerCase());
   const champ = WCS && WCS.champ && names.includes(WCS.champ.toLowerCase());
   const co = WCS && WCS.coron && WCS.coron.until > Date.now() ? WCS.coron : null;
-  let src = null, tag = '', board = champ && WCS.board;
-  if (champ && WCS.kingAt) src = wcKingImg(WCS.champ, WCS.kingAt);
-  else if (co && SKIN.coron !== false) { src = wcKingImg(co.name, WCS.coronAt); if (src) tag = `<b>${co.defence ? 'Title defended' : 'Coronation'}</b>: <span class="plink" data-name="${esc(co.name)}">${esc(co.name)}</span>'s king is on every board for ${fmtLeft(co.until - Date.now())} more`; }
-  if (champ) tag = `<b>${esc(board ? board.name : 'World Champion')}</b>: a game of the World Champion, <span class="plink" data-name="${esc(WCS.champ)}">${esc(WCS.champ)}</span>`;
+  let king = null, tag = '', board = champ && WCS.board;
+  if (champ) { king = WCS.king; tag = `<b>${esc(board ? board.name : 'World Champion')}</b>: a game of the World Champion, <span class="plink" data-name="${esc(WCS.champ)}">${esc(WCS.champ)}</span>`; }
+  else if (co && SKIN.coron !== false) { king = co.king; tag = `<b>${co.defence ? 'Title defended' : 'Coronation'}</b>: <span class="plink" data-name="${esc(co.name)}">${esc(co.name)}</span>'s king is on every board for ${fmtLeft(co.until - Date.now())} more`; }
   const el = $('#board');
   if (board) { el.style.setProperty('--light', board.l); el.style.setProperty('--dark', board.d); } else { el.style.removeProperty('--light'); el.style.removeProperty('--dark'); }
-  const sig = String(src && src.length) + (src ? src.slice(-24) : '');
+  const src = king ? { w: wcKingSvg(king, 'w'), b: wcKingSvg(king, 'b') } : null, sig = src ? src.w + src.b : '';
   if (sig !== wckSig) { wckSig = sig; for (const e of sqEls) if (e) e._p = null; }
   WCK_SRC = src;
   const t = $('#wcTag'); t.innerHTML = tag ? `<span class="wctro">🏆</span><span>${tag}</span>` : ''; t.classList.toggle('hidden', !tag);

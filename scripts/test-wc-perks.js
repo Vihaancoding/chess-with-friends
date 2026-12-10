@@ -1,6 +1,6 @@
-// World Championship perks: Championship points, the Champion's board and drawn king (in their games; on every game during a
-// coronation, unless switched off), Beat the Champion, the title records, an admin taking a drawing down.
-// Run: node scripts/test-wc-perks.js (needs Playwright, ~40 s)
+// World Championship perks: Championship points, the Champion's board and king design (in their games; on every game during a
+// coronation, unless switched off), Beat the Champion, the title records.
+// Run: node scripts/test-wc-perks.js (needs Playwright, ~50 s)
 process.env.PORT = String(4900 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k'; delete process.env.STATS_SERVER;
 const PORT = process.env.PORT, origLog = console.log; console.log = () => {};
 require('../server.js'); console.log = origLog;
@@ -12,19 +12,17 @@ const realNow = Date.now; let off = 0; Date.now = () => realNow() + off;
 const api = async (route, body, who) => { const r = await fetch(`http://localhost:${PORT}/api?r=${route}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-name': who.name, 'x-token': who.token } : {}) }, body: JSON.stringify(body || {}) }); return { ...(await r.json()), http: r.status }; };
 const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8, DAY = 86400e3;
 const tick = () => { off += 31e3; };
-const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 (async () => {
   console.log('the pure rules');
   {
     const d = WC.norm(null); WC.startCycle(d, 0, 't'); WC.startMatch(d, { champ: 'a', challenger: 'b', vacant: true }, 'R', 0);
     WC.finish(d, 'b', { b: 5 }, 'score', 1000, null);
-    ok('a new Champion with no king yet: the coronation waits for the drawing', d.coron.name === 'b' && d.coron.until === 0 && d.coron.ms === 3 * DAY && !WC.coronNow(d, 2000), d.coron);
-    WC.kingDrawn(d, 'b', 5000);
-    ok('drawn: 3 days of coronation from then', d.coron.until === 5000 + 3 * DAY && WC.coronNow(d, 6000).name === 'b' && !WC.coronNow(d, 5000 + 3 * DAY + 1), d.coron);
+    ok('a new Champion: 3 days of coronation from the crowning, with the classic gold king', d.coron.name === 'b' && d.coron.until === 1000 + 3 * DAY && WC.coronNow(d, 2000).king.finish === 'gold' && !WC.coronNow(d, 1000 + 3 * DAY + 1), d.coron);
+    ok('only real designs are accepted', !WC.cleanKing({ finish: 'plastic', crest: 'cross' }) && !WC.cleanKing({ finish: 'gold', crest: '<b>' }) && JSON.stringify(WC.cleanKing({ finish: 'emerald', crest: 'orb', gem: 1, x: 2 })) === '{"finish":"emerald","crest":"orb","gem":true}', null);
     WC.startCycle(d, 10, 't2'); WC.startMatch(d, { champ: 'b', challenger: 'c', vacant: false }, 'R2', 10);
     WC.finish(d, 'b', { b: 4, c: 4 }, 'retains', 9e9, null);
-    ok('a defence by a Champion who already has a king: 1 day, starting now', d.coron.ms === DAY && d.coron.until === 9e9 + DAY && d.coron.defence, d.coron);
+    ok('a defence: 1 day', d.coron.ms === DAY && d.coron.until === 9e9 + DAY && d.coron.defence, d.coron);
     const t = { ko: { rounds: [[{ a: 'p', b: 'q', res: 'a' }, { a: 'r', b: null, res: 'a', by: 'bye' }], [{ a: 'p', b: 'r', res: 'b' }]] } };
     ok('Candidates points: 5 a match won (not a bye), 10 for each finalist', JSON.stringify(WC.candPoints(t)) === JSON.stringify({ p: 15, r: 15 }), WC.candPoints(t));
   }
@@ -55,21 +53,18 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   ok('the Candidates give points: ann 15 (a match won and the final), bob 10 (the final)', pts.ann === 15 && pts.bob === 10, w.points);
   const code1 = w.cycle.match.code; for (let i = 0; i < 5; i++) await game(code1, 'bob'); await sleep(300); tick();
   w = await api('wc_get', {}, A);
-  ok('ann is Champion; no king drawn yet, so no coronation yet', w.champ.name === 'ann' && !w.coron, [w.champ, w.coron]);
+  ok('ann is Champion: the coronation is on', w.champ.name === 'ann' && w.coron && w.coron.name === 'ann', [w.champ, w.coron]);
 
   console.log('the perks');
   ok('only the Champion can set them', (await api('wc_perks_save', { board: { name: 'x', l: '#ffffff', d: '#000000' } }, B)).http === 403, null);
   ok('a board needs two colours', (await api('wc_perks_save', { board: { name: 'x', l: 'red', d: '#000000' } }, A)).http === 400, null);
   w = await api('wc_perks_save', { board: { name: 'Ann <b>Arena</b>', l: '#F3E7C4', d: '#8b2f2f' } }, A);
   ok('the board is saved (name cleaned, colours lower-case)', w.perks.ann.board.name === 'Ann bArena/b' && w.perks.ann.board.l === '#f3e7c4', w.perks);
-  ok('a king that is not a PNG is refused', (await api('wc_perks_save', { king: 'data:image/svg+xml;base64,PHN2Zz4=' }, A)).http === 400, null);
-  ok('a king that is too big is refused', (await api('wc_perks_save', { king: 'data:image/png;base64,' + 'A'.repeat(100000) }, A)).http === 400, null);
-  const t0 = Date.now(); w = await api('wc_perks_save', { king: PNG }, A);
-  ok('the king is saved; the 3-day coronation starts now', w.perks.ann.kingAt >= t0 && w.coron && w.coron.name === 'ann' && Math.abs(w.coron.until - (w.perks.ann.kingAt + 3 * DAY)) < 5, w.coron);
-  const k = await api('wc_king', { name: 'ANN' }, D);
-  ok('anyone can fetch the drawing', k.img === PNG, k);
+  ok('a made-up king design is refused', (await api('wc_perks_save', { king: { finish: 'plastic', crest: 'cross' } }, A)).http === 400, null);
+  w = await api('wc_perks_save', { king: { finish: 'sapphire', crest: 'crown', gem: true } }, A);
+  ok('the king design is saved', w.perks.ann.king.finish === 'sapphire' && w.perks.ann.king.crest === 'crown' && w.coron.king.finish === 'sapphire', w.perks);
   const me = await api('me', {}, D);
-  ok('the main page knows the board, the king and the coronation', me.wc.board && me.wc.board.d === '#8b2f2f' && me.wc.kingAt && me.wc.coron && me.wc.coronAt === me.wc.kingAt, me.wc);
+  ok('the main page knows the board, the king and the coronation', me.wc.board && me.wc.board.d === '#8b2f2f' && me.wc.king.crest === 'crown' && me.wc.coron && me.wc.coron.king.crest === 'crown', me.wc);
 
   console.log('Beat the Champion');
   const g = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, C); await api('join', { code: g.code }, A);
@@ -88,27 +83,23 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     await ctx.addInitScript(([x, o]) => { const n = Date.now; Date.now = () => n() + o; localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:whatsnew', 'x'); localStorage.setItem('chess:help', '0'); }, [who, off]);
     return p;
   };
-  console.log('the Champion draws a king');
+  console.log('the Champion designs a king');
   {
     const p = await page(A);
-    await p.goto(`http://localhost:${PORT}/?wc`); await p.waitForSelector('#wcCanvas', { timeout: 8000 });
-    ok('the Champion sees the editor; the page has the coronation, points, Beat the Champion and records', !!(await p.$('.wc-coron')) && /Championship points/.test(await p.textContent('#wcMain')) && /Beat the Champion/.test(await p.textContent('#wcMain')) && (await p.$$('.wc-rec')).length === 4, null);
-    await sleep(800);                                                         // the saved king loads into the pad first
-    await p.click('[data-wcx]');
-    const bx = await p.locator('#wcCanvas').boundingBox();
-    await p.click('[data-wcc="#e5534b"]'); await p.click('[data-wcs="16"]');
-    await p.mouse.move(bx.x + 60, bx.y + 200); await p.mouse.down(); await p.mouse.move(bx.x + 120, bx.y + 40, { steps: 8 }); await p.mouse.move(bx.x + 180, bx.y + 200, { steps: 8 }); await p.mouse.up();
-    await p.click('[data-wcc="#f7c631"]');
-    await p.mouse.move(bx.x + 80, bx.y + 140); await p.mouse.down(); await p.mouse.move(bx.x + 160, bx.y + 140, { steps: 6 }); await p.mouse.up();
+    await p.goto(`http://localhost:${PORT}/?wc`); await p.waitForSelector('#wckStage img', { timeout: 8000 });
+    ok('the Champion sees the designer; the page has the coronation, points, Beat the Champion and records', !!(await p.$('.wc-coron')) && /Championship points/.test(await p.textContent('#wcMain')) && /Beat the Champion/.test(await p.textContent('#wcMain')) && (await p.$$('.wc-rec')).length === 4, null);
+    ok('it starts from the saved design', await p.$eval('[data-wkf="sapphire"]', (e) => e.classList.contains('on')) && await p.$eval('#wckGem', (e) => e.checked), null);
+    await p.click('[data-wkf="gold"]'); await p.click('[data-wkc="orb"]');
+    await p.waitForTimeout(16000);                                            // the page's own 15 s refresh must not undo the choice
+    ok('choices survive the page refreshing', await p.$eval('[data-wkc="orb"]', (e) => e.classList.contains('on')), null);
     await p.click('#wckSave'); await p.waitForFunction(() => /Saved/.test(document.querySelector('#wckMsg').textContent), null, { timeout: 5000 }).catch(() => {});
-    ok('drawn with the mouse and saved', /Saved/.test(await p.textContent('#wckMsg')), await p.textContent('#wckMsg'));
-    await sleep(16000);                                                       // the page's own 15 s refresh must not wipe the pad
-    ok('the drawing survives the page refreshing', await p.evaluate(() => { const a = document.querySelector('#wcCanvas').getContext('2d').getImageData(0, 0, 200, 200).data; for (let i = 3; i < a.length; i += 4) if (a[i]) return true; return false; }), null);
+    ok('saved', /Saved/.test(await p.textContent('#wckMsg')), await p.textContent('#wckMsg'));
     if (SHOT) await p.screenshot({ path: SHOT + '-editor.png', fullPage: true });
+    if (SHOT) await p.locator('.wc-edit').screenshot({ path: SHOT + '-designer.png' });
     await p.context().close();
   }
-  const king = (await api('wc_king', { name: 'ann' }, D)).img;
-  ok('the drawing on the server is the new one', king && king !== PNG && king.length > 300, king && king.length);
+  w = await api('wc_get', {}, A);
+  ok('the server has the new design', w.perks.ann.king.finish === 'gold' && w.perks.ann.king.crest === 'orb' && w.perks.ann.king.gem, w.perks.ann.king);
 
   console.log('on the board');
   const g2 = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, A); await api('join', { code: g2.code }, D);
@@ -116,7 +107,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   {
     const p = await page(C);
     await p.goto(`http://localhost:${PORT}/?game=${g2.code}`); await p.waitForSelector('#board .sq'); await p.waitForSelector('#board img.wck', { timeout: 8000 }).catch(() => {});
-    ok('a game of the Champion: both kings are the drawing, for a viewer too', (await p.$$('#board img.wck')).length === 2, null);
+    ok('a game of the Champion: both kings are the Champion\'s king, for a viewer too', (await p.$$('#board img.wck')).length === 2, null);
     ok('…on the Champion\'s board, named under it', (await p.evaluate(() => getComputedStyle(document.querySelector('#board')).getPropertyValue('--dark').trim())) === '#8b2f2f' && /Ann bArena\/b/.test(await p.textContent('#wcTag')), await p.textContent('#wcTag'));
     if (SHOT) { await p.keyboard.press('Escape'); await sleep(2500); await p.screenshot({ path: SHOT + '-champgame.png' }); }
     await p.goto(`http://localhost:${PORT}/?game=${g3.code}`); await p.waitForSelector('#board .sq'); await p.waitForSelector('#board img.wck', { timeout: 8000 }).catch(() => {});
@@ -131,7 +122,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     ok('the Hall of Fame has the title records', /Most titles/.test(await p.textContent('#rcFeed')) && /Most wins over a reigning Champion/.test(await p.textContent('#rcFeed')), await p.textContent('#rcFeed'));
     await p.context().close();
   }
-  console.log('after the coronation, and an admin taking a drawing down');
+  console.log('after the coronation');
   off += 3 * DAY + 60e3;
   {
     const g4 = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, B); await api('join', { code: g4.code }, C);
@@ -140,9 +131,6 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     ok('3 days on, other games have ordinary kings again', (await p.$$('#board img.wck')).length === 0, null);
     await p.context().close();
   }
-  w = await api('admin_wc_king_remove', { name: 'ann' }, ADM);
-  ok('an admin takes it down: gone from the server', !w.perks.ann.kingAt && (await api('wc_king', { name: 'ann' }, D)).http === 404, w.perks);
-  ok('only an admin can', (await api('admin_wc_king_remove', { name: 'ann' }, B)).http === 403, null);
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
