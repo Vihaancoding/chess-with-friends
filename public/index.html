@@ -8801,6 +8801,7 @@ async function mcLane(k) {
       if (!MC.filled) { if (slot.st !== 'filling') { slot.st = 'filling'; slot.since = Date.now(); } await mcSleep(300); continue; }
       if (mcBacklog()) { if (slot.st !== 'backlog') { slot.st = 'backlog'; slot.since = Date.now(); } await mcSleep(500); continue; }
       const job = MC.q.shift();
+      if (!job && MC.filled && MC.lanes.every((x) => !x.run || x === slot) && Date.now() > (MC.dryUntil || 0)) MC.filled = false;   // ran out: refill to the target before starting again
       if (!job) { if (slot.st !== 'waiting') { slot.st = 'waiting'; slot.since = Date.now(); } await mcSleep(300); continue; }
       slot.run = { id: job.id, at: 0, of: job.need.length, verify: !!job.verify, plies: job.hist.length }; if (!job.verify) { MC.jobs++; MC.need += job.need.length; }
       slot.st = job.verify ? 'verify' : 'count'; slot.since = Date.now(); MC.own[job.id] = slot;
