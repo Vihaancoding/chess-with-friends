@@ -28,8 +28,9 @@
     if (!Z.data) setHTML($('#rcGrid'), '<div class="muted">Loading…</div>');
     else Z.paint();
     window.scrollTo(0, 0);
-    const r = await api('records_get');
+    const [r, w] = await Promise.all([api('records_get'), api('wc_get')]);
     if (view !== 'records') return;
+    Z.wc = w.ok ? w : null;
     if (!r.ok) { setHTML($('#rcGrid'), `<div class="muted">${esc(r.error || 'Could not load the records.')}</div>`); return; }
     Z.data = r; Z.paint();
   };
@@ -49,11 +50,13 @@
         <div class="rcprev muted">${p ? `Previous: ${esc(nm(p))}, ${esc(UNIT[x.cat](p.val).join(' '))}.${p.held >= 60e3 ? ` It stood for ${esc(span(p.held))}.` : ''}` : 'The first holder.'}</div>
         ${r.game ? `<button class="small rcgo" data-rcg="${esc(r.game)}">Watch the game</button>` : ''}</div>`;
     }).join(''));
+    const wc = Z.wc, wall = wc && wc.reigns && wc.reigns.length ? `<h2 class="rch2">Champions wall</h2><div class="rcwall">${wc.reigns.map((r) => `<div class="rcwr${r.to ? '' : ' now'}"><span class="rci">🏆</span>${who(r.name)}<span class="muted">${esc(day(r.from))} to ${r.to ? esc(day(r.to)) : 'now'} · ${r.defences || 0} defence${r.defences === 1 ? '' : 's'}${r.beat ? ` · ${r.vacant ? 'won the vacant title against' : 'won it from'} ${esc(r.beat)}` : ''}</span></div>`).join('')}<button class="small" type="button" data-rcwc="1">World Championship</button></div>` : '';
     const past = Z.tab === 'sea' && d.past.length ? `<h2 class="rch2">Past seasons</h2>${d.past.map((p) => `<div class="rcpast"><b>Season ${p.no}</b> <span class="muted">${esc(day(p.start))} to ${esc(day(p.end))}</span><div class="rcpastl">${p.recs.map((r) => `<span>${esc(r.label)}: <b>${esc(nm(r))}</b> (${esc(UNIT[r.cat](r.val).join(' '))})</span>`).join('')}</div></div>`).join('')}` : '';
     const feed = d.feed.length ? `<h2 class="rch2">Latest records broken</h2><div class="rcfeed">${d.feed.map((f) => `<div class="rcfrow fx-${f.cat === 'blunders' ? 'blunder' : f.cat === 'streak' ? 'fire' : 'gold'}"><span class="rci">${esc(ICON[f.cat])}</span><div><b>${esc(f.scope === 'all' ? 'Server record' : 'Season record')}: ${esc(f.label)}</b><div class="muted">${esc(f.text)}</div></div><span class="muted rcft">${esc(when(f.at))}</span>${f.game ? `<button class="small" data-rcg="${esc(f.game)}">Game</button>` : ''}</div>`).join('')}</div>` : '';
-    setHTML($('#rcFeed'), past + feed);
+    setHTML($('#rcFeed'), wall + past + feed);
   };
   document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-rcwc]')) { enterWc(); return; }
     const t = e.target.closest('#records [data-rct]'); if (t) { Z.tab = t.dataset.rct; Z.paint(); return; }
     const g = e.target.closest('#records [data-rcg], #recfx [data-rcg]'); if (g) { Z.close(); enterArchive(g.dataset.rcg, { back: view === 'records' ? 'records' : null }); return; }
     const h = e.target.closest('#recfx [data-rchall]'); if (h) { Z.close(); Z.enter(); return; }

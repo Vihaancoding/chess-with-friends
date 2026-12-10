@@ -8,6 +8,7 @@ const Tour = require('../public/tournament.js');
 
 let failed = 0, passed = 0;
 const ok = (name, cond, got) => { if (cond) { passed++; console.log('  ✓', name); } else { failed++; console.log('  ✗', name, '\n      got:', JSON.stringify(got)); } };
+const noWc = (t) => !/^World Championship/.test(t.name);   // the World Championship's own Candidates open by themselves
 function call(route, body, who) {
   return new Promise((resolve) => {
     const req = { method: 'POST', url: '/api?r=' + route, headers: who ? { 'x-name': who.name, 'x-token': who.token } : {}, body };
@@ -84,14 +85,14 @@ const tc = { base: 300, inc: 0 };
   r = await call('tour_start', { id }, P.ann);
   ok('cannot start below the minimum', r.status === 400 && /at least 4/.test(r.error), r);
   let inv = await call('me', {}, P.bob);
-  ok('an open tournament shows as an invitation on the main page', inv.tourOpen.length === 1 && inv.tourOpen[0].id === id && inv.tourOpen[0].name === 'Autumn Cup' && inv.tourOpen[0].n === 1, inv.tourOpen);
-  ok('…but not to players already in it', (await call('me', {}, P.ann)).tourOpen.length === 0);
+  ok('an open tournament shows as an invitation on the main page', inv.tourOpen.filter(noWc).length === 1 && inv.tourOpen.filter(noWc)[0].id === id && inv.tourOpen.filter(noWc)[0].name === 'Autumn Cup' && inv.tourOpen.filter(noWc)[0].n === 1, inv.tourOpen);
+  ok('…but not to players already in it', (await call('me', {}, P.ann)).tourOpen.filter(noWc).length === 0);
   for (const n of ['bob', 'cat', 'dan', 'eve', 'fay']) await call('tour_join', { id }, P[n]);
-  ok('joining removes the invitation', (await call('me', {}, P.bob)).tourOpen.length === 0);
+  ok('joining removes the invitation', (await call('me', {}, P.bob)).tourOpen.filter(noWc).length === 0);
   r = await call('tour_join', { id }, P.bob);
   ok('joining twice is harmless', r.tour.players.length === 6);
   await call('tour_leave', { id }, P.fay);
-  r = await call('tour_list', {}, P.gus);
+  r = await call('tour_list', {}, P.gus); r.tours = r.tours.filter(noWc);
   ok('listed with its player count', r.tours.length === 1 && r.tours[0].n === 5 && r.tours[0].name === 'Autumn Cup', r.tours);
   await call('tour_join', { id }, P.fay);
   r = await call('tour_start', { id }, P.bob);
@@ -188,7 +189,7 @@ const tc = { base: 300, inc: 0 };
   const gf = await play(r.tour, fin);
   r = await call('tour_get', { id }, P.gus);
   ok('a champion', r.tour.phase === 'done' && r.tour.champion === gf.white && r.tour.ended > 0, [r.tour.phase, r.tour.champion]);
-  r = await call('tour_list', {}, P.gus);
+  r = await call('tour_list', {}, P.gus); r.tours = r.tours.filter(noWc);
   ok('the list shows the champion', r.tours[0].phase === 'done' && r.tours[0].champion === gf.white);
   me = await call('me', {}, P.ann);
   ok('no matches left to play', me.tourNext.length === 0, me.tourNext);
