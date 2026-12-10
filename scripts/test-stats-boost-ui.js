@@ -49,6 +49,8 @@ const LINES = ['d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8', 'e2e4 c7c5 g
   const t0 = Date.now();
   const calls = { stats_job: 0, stats_submit: 0, stats_sync: 0 }; p.on('request', (q) => { const m = /r=(stats_\w+)/.exec(q.url()); if (m && m[1] in calls) calls[m[1]]++; });
   await p.click('#adBoostBtn');
+  { const st = await p.evaluate(async () => { const seen = []; for (let k = 0; k < 40 && !MC.filled; k++) { seen.push(MC.lanes.some((x) => x.run)); await new Promise((r) => setTimeout(r, 50)); } return { early: seen.some(Boolean), filled: MC.filled, q: MC.q.length }; });
+    ok('engines start only once the tab has its games (here: all 8 there are)', !st.early && st.filled, st); }
   const lanes = await p.waitForFunction(() => MC.lanes.length >= 2 && MC.lanes.filter((x) => x.run).length >= 2, null, { timeout: 20000 }).then(() => p.evaluate(() => ({ n: MC.lanes.length, games: MC.lanes.map((x) => x.run && x.run.id) })), () => null);
   ok('several engines run at once, each on a different game', lanes && lanes.n >= 2 && new Set(lanes.games.filter(Boolean)).size === lanes.games.filter(Boolean).length, lanes);
   if (process.env.SHOT) { await sleep(1200); await (await p.$('#adBoost')).screenshot({ path: process.env.SHOT + '-lanes.png' }); }
