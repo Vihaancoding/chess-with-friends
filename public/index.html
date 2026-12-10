@@ -8738,20 +8738,26 @@ const mcSleep = async (ms) => { for (const t = Date.now() + ms; MC.boost && Date
 // Count faster keeps a few games ready in this tab (MC.q) and one sync loop talks to the server in batches: finished results
 // go up and new games come back in the same call, so the engines never wait on the server between games.
 MC.q = []; MC.outbox = []; MC.own = {};
-const mcHave = () => [...MC.q.map((j) => j.id), ...MC.lanes.filter((x) => x.run).map((x) => x.run.id), ...MC.outbox.map((x) => x.id)];
-// more than MC_BACKLOG results not yet sent: engines start no new game and the tab asks for none until they're sent,
-// so sending and fetching don't pile up on each other
-const MC_BACKLOG = 30, mcBacklog = () => MC.outbox.length > MC_BACKLOG;
+const mcHave = () => [...(MC.inflight || []), ...MC.q.map((j) => j.id), ...MC.lanes.filter((x) => x.run).map((x) => x.run.id), ...MC.outbox.map((x) => x.id)];
+// more than MC_BACKLOG results not yet sent: engines start no new game and the tab asks for none, and they stay paused
+// until it's down to MC_RESUME (so it doesn't flip between 30 and 29)
+const MC_BACKLOG = 30, MC_RESUME = 15;
+const mcBacklog = () => { if (MC.outbox.length > MC_BACKLOG) MC.held = true; else if (MC.outbox.length <= MC_RESUME) MC.held = false; return !!MC.held; };
 // games kept ready: about 6 per engine, topped up as soon as 4 have been used
 const mcReadyTarget = () => mcLaneCount() * 6;
 const mcNeedGames = () => !mcBacklog() && MC.q.length <= mcReadyTarget() - (MC.filled ? 4 : 1) && Date.now() > (MC.dryUntil || 0);
-async function mcSyncOnce(final) {
-  // small batches: the server has 10 s per call, and finishing a game takes it many reads and writes
-  // the tab holds about 4 games per engine and tops up below 2 per engine, so the engines never wait on the server
-  const done = MC.outbox.splice(0, 8), release = final ? MC.q.splice(0).map((j) => j.id) : [];
-  const want = final || !mcNeedGames() ? 0 : Math.min(16, Math.max(0, mcReadyTarget() - MC.q.length));
+// One server call. Sending results and fetching games are separate calls that run side by side: up to MC_SENDERS sends at
+// once (recording a finished game takes the server many reads and writes, so one call gets through only a few), and one fetch.
+const MC_SENDERS = 3;
+async function mcSyncOnce(final, mode = 'both') {
+  const done = mode === 'fetch' ? [] : MC.outbox.splice(0, 4), release = final ? MC.q.splice(0).map((j) => j.id) : [];
+  const want = final || mode === 'send' || !mcNeedGames() ? 0 : Math.min(16, Math.max(0, mcReadyTarget() - MC.q.length));
   if (!done.length && !release.length && !want) return;
-  const t0 = Date.now(), r = await api('stats_sync', { tab: MC.tab, done: done.map(({ id, res }) => ({ id, res })), release, want, have: mcHave() });
+  MC.inflight = MC.inflight || new Set(); for (const x of done) MC.inflight.add(x.id);   // being sent: a fetch at the same time must not get them back
+  let r; const t0 = Date.now();
+  try { r = await api('stats_sync', { tab: MC.tab, done: done.map(({ id, res }) => ({ id, res })), release, want, have: mcHave() }); }
+  catch (e) { MC.outbox.unshift(...done); throw e; }
+  finally { for (const x of done) MC.inflight.delete(x.id); }
   MC.syncMs = Date.now() - t0; MC.syncs = (MC.syncs || 0) + 1;
   if (!r.ok) { MC.outbox.unshift(...done.filter((x) => (x.tries = (x.tries || 0) + 1) < 5)); MC.syncErr = (MC.syncErr || 0) + 1; MC.syncWhy = r.error || 'no answer'; return; }
   const again = new Set(r.retry || []); MC.outbox.unshift(...done.filter((x) => again.has(x.id)));   // the server ran short of time: next call
@@ -8759,7 +8765,7 @@ async function mcSyncOnce(final) {
     const slot = MC.own[x.id]; delete MC.own[x.id];
     if (x.gone) continue;                                              // already recorded by a call that timed out
     if (x.error) { if (slot) slot.errs = (slot.errs || 0) + 1; continue; }
-    if (x.done) { MC.done++; if (slot) slot.games = (slot.games || 0) + 1; }
+    if (x.done) { MC.done++; MC.sent = (MC.sent || 0) + 1; if (slot) slot.games = (slot.games || 0) + 1; }
     else if (x.next && !final) MC.q.unshift(x.next);                   // a brilliant move to double-check: next in line
   }
   const have = new Set(mcHave());
@@ -8771,15 +8777,18 @@ async function mcSyncOnce(final) {
   if (done.length) MC.sentAt = Date.now();
   if (r.pending != null) MC.pend = r.pending;
 }
+const mcCall = (mode, k) => { MC[k] = (MC[k] || 0) + 1; mcSyncOnce(false, mode).catch((e) => { MC.syncErr = (MC.syncErr || 0) + 1; MC.syncWhy = (e && e.message) || 'error'; }).finally(() => { MC[k]--; }); };
 async function mcSyncLoop() {
+  MC.sending = MC.fetching = 0;
   while (MC.boost && user) {
-    // a call only when there's a batch of results (or one waiting 15 s) or the tab is running low on games
-    const send = MC.outbox.length >= 4 || (MC.outbox.length && Date.now() - (MC.sentAt || MC.boostAt) > 15000);
-    if (send || mcNeedGames()) { try { await mcSyncOnce(); } catch (e) { MC.syncErr = (MC.syncErr || 0) + 1; MC.syncWhy = (e && e.message) || "error"; } }
-    await mcSleep(500);
+    // sends: a batch of 4 (or one waiting 15 s), up to MC_SENDERS at once; a fetch when the tab is running low on games
+    for (let k = MC.sending; k < MC_SENDERS && (MC.outbox.length >= 4 || (MC.outbox.length && Date.now() - (MC.sentAt || MC.boostAt) > 15000)); k++) mcCall('send', 'sending');
+    if (!MC.fetching && mcNeedGames()) mcCall('fetch', 'fetching');
+    await mcSleep(300);
   }
+  for (let t = 0; t < 40 && (MC.sending || MC.fetching); t++) await new Promise((x) => setTimeout(x, 250));
   await new Promise((x) => setTimeout(x, 1500));                     // let stopped engines hand in what they finished
-  for (let k = 0; k < 8 && (k === 0 || MC.outbox.length); k++) { try { await mcSyncOnce(true); } catch { break; } }
+  for (let k = 0; k < 12 && (k === 0 || MC.outbox.length); k++) { try { await mcSyncOnce(true); } catch { break; } }
 }
 async function mcLane(k) {
   // keep: a stopped search still sends the positions it finished; a hidden tab keeps counting (only playing a game pauses it)
@@ -8856,9 +8865,9 @@ async function paintAdBoost(fresh) {
       ${MC.why && !MC.q.length && MC.lanes.every((x) => !x.run) ? `<div style="font-size:.85rem;margin:0 0 6px;padding:8px 10px;border-radius:8px;background:#ffb02015;color:#ffd27a">No game this tab can count right now:${MC.why.own ? ` ${MC.why.own} are games you played (someone else has to count those: add a helper account below)` : ''}${MC.why.held ? `${MC.why.own ? ';' : ''} ${MC.why.held} are being counted by other engines` : ''}${MC.why.recheck ? `${MC.why.own || MC.why.held ? ';' : ''} ${MC.why.recheck} need a second check by a different account` : ''}${!MC.why.own && !MC.why.held && !MC.why.recheck ? ' the server found none to give out' : ''}.</div>` : ''}
       <div class="adboostbars">
         <div><span>Games ready in this tab <b>${MC.q.length} / ${mcReadyTarget()}</b></span><div class="stprogbar"><i style="width:${Math.min(100, Math.round((100 * MC.q.length) / mcReadyTarget()))}%"></i></div></div>
-        <div><span>Results waiting to send <b>${MC.outbox.length} / ${MC_BACKLOG}</b>${mcBacklog() ? ' · engines paused until sent' : ''}</span><div class="stprogbar${mcBacklog() ? ' warn' : ''}"><i style="width:${Math.min(100, Math.round((100 * MC.outbox.length) / MC_BACKLOG))}%"></i></div></div>
+        <div><span>Results waiting to send <b>${MC.outbox.length} / ${MC_BACKLOG}</b>${mcBacklog() ? ` · engines paused until it's down to ${MC_RESUME}` : ''}</span><div class="stprogbar${mcBacklog() ? ' warn' : ''}"><i style="width:${Math.min(100, Math.round((100 * MC.outbox.length) / MC_BACKLOG))}%"></i></div></div>
       </div>
-      <div class="muted" style="font-size:.85rem;margin:0 0 6px">${MC.syncs || 0} server call${MC.syncs === 1 ? '' : 's'}${MC.syncMs != null ? ` (last took ${secs(MC.syncMs)})` : ''}${MC.syncErr ? ` · ${MC.syncErr} failed (last: ${esc(MC.syncWhy || 'error')})` : ''}</div>
+      <div class="muted" style="font-size:.85rem;margin:0 0 6px">${MC.syncs || 0} server call${MC.syncs === 1 ? '' : 's'}${MC.sending ? ` · sending ${MC.sending} batch${MC.sending === 1 ? '' : 'es'} now` : ''}${MC.syncMs != null ? ` (last took ${secs(MC.syncMs)})` : ''}${MC.syncErr ? ` · ${MC.syncErr} failed (last: ${esc(MC.syncWhy || 'error')})` : ''}</div>
       <table class="adboostt">${lanes}</table>`
     : `<div class="adcyrow"><span><b>${left === '?' ? 'Games' : left + ' game' + (left === 1 ? '' : 's')} waiting to be counted.</b> Count them faster here: this tab runs ${mcLaneCount()} Stockfish engines at once while it stays open.</span><button class="small primary" id="adBoostBtn" ${left ? '' : 'disabled'}>Count faster</button></div>`);
   el.onclick = (e) => { if (e.target.id !== 'adBoostBtn') return; const on = !MC.boost; MC.auto = false; MC.userStop = !on; mcBoost(on); };   // Stop by hand: a helper account stays stopped this visit   // on the panel: the button is redrawn every second
