@@ -5104,7 +5104,20 @@ function chatToast(m, awayCode) {
   }
   showToast('💬', `<span class="ct-n">${esc(m.n)}</span>${m.s === 's' ? ' <span class="muted">(spectator)</span>' : ''}: <span class="ct-t">${esc(m.t)}</span>`, awayCode ? 'Tap to go back to your game' : 'Tap to reply', awayCode);
 }
+// Crunch time: you're playing and your clock is low (15 s or less up to 3-minute games, 30 s in longer ones). Nothing pops up
+// over the board then: toasts (records, challenges, anonymous games, ...) and their chimes wait until it's over (CRUNCH.q).
+const CRUNCH = { q: [] };
+function crunch() {
+  if (!helpPlaying() || !snap.clock || !snap.tc) return false;
+  const c = snap.you, left = snap.clock[c] - (snap.clock.running === c ? Date.now() - snapAt : 0);
+  return left <= (snap.tc.base <= 180 ? 15e3 : 30e3);
+}
+setInterval(() => {                                                    // over (time added, game ended, or you left): the held ones, one at a time
+  if (!CRUNCH.q.length || crunch() || $('#chatToast').classList.contains('show')) return;
+  showToast(...CRUNCH.q.shift());
+}, 1000);
 function showToast(icon, html, more, awayCode) {
+  if (crunch()) { CRUNCH.q = [...CRUNCH.q, [icon, html, more, awayCode]].slice(-5); return; }   // the latest few, shown after
   const t = $('#chatToast');
   t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.streaks = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.classList.remove('shbig');
   t.innerHTML = `<span class="ct-i">${icon}</span><div>${html}<div class="ct-more">${more}</div></div>`;
@@ -6405,6 +6418,7 @@ try { if (window.indexedDB) indexedDB.deleteDatabase('chess-sounds'); } catch {}
 function challengeChime() { [659, 880, 1175].forEach((f, i) => tone(f, 0.35, { vol: 0.13, delay: i * 0.12 })); tone(1175, 0.5, { vol: 0.09, delay: 0.5 }); }
 function sfx(kind) {
   if (!audible()) return;
+  if ((kind === 'challenge' || kind === 'chAccepted') && crunch()) return;   // a toast's chime: not in crunch time
   if (kind === 'challenge') return challengeChime();
   if (kind === 'shutup' || kind === 'shutup2') return suSound(kind === 'shutup2');
   if (kind === 'chAccepted') return [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, { vol: 0.12, delay: i * 0.09 }));
