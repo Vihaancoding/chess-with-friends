@@ -4939,11 +4939,13 @@ async function send(from, to, promo) {
   sending = true;
   const id = ++sendSeq;
   const base = snap, baseAt = snapAt, baseSig = sig;
+  // what our clock showed as the move was made: the server gives back the time the network took (up to a second)
+  const cl = base.clock && base.clock.running === base.you ? Math.max(0, Math.round(base.clock[base.you] - (Date.now() - baseAt))) : undefined;
   applyOptimistic(m);
   // in the background: the board already moved. Network blips are retried (the server's ply check makes retries safe).
   let r, tries = 0;
   for (;;) {
-    r = await api('move', { code: gameCode, from, to, promo, ply: base.moves.length });
+    r = await api('move', { code: gameCode, from, to, promo, ply: base.moves.length, cl });
     if (r.status !== undefined || tries >= 8 || view !== 'game') break;
     await new Promise((ok) => setTimeout(ok, Math.min(250 * 2 ** tries++, 2000)));
   }
