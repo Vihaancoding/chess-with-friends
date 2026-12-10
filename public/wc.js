@@ -27,11 +27,11 @@
   };
 
   function champCard(d) {
-    if (!d.champ) return `<section class="wc-champ vacant"><div class="wc-tro">${TROPHY}</div><div><div class="wc-k">World Champion</div><div class="wc-name muted">The title is vacant</div><div class="muted">The first title match decides it.</div></div></section>`;
+    if (!d.champ) return `<section class="wc-champ vacant"><div class="wc-tro">${TROPHY}</div><div><h2 class="wc-name muted">The title is vacant</h2><div class="muted">No one is World Champion yet. The first title match decides it.</div></div></section>`;
     const c = d.champ, days = Math.max(1, Math.round((d.now - c.since) / DAY));
-    return `<section class="wc-champ"><div class="wc-tro">${TROPHY}</div><div><div class="wc-k">World Champion</div>
-      <div class="wc-name">${who(c.name, 40)}</div>
-      <div class="muted">Champion since ${esc(day(c.since))} (${days} day${days === 1 ? '' : 's'}) · ${c.defences || 0} title defence${c.defences === 1 ? '' : 's'}</div>${user && user.name.toLowerCase() === c.name.toLowerCase() ? '<button class="small primary wc-cbtn" type="button" data-wcedit="1">Draw your king and set your board</button>' : ''}</div></section>`;
+    return `<section class="wc-champ"><div class="wc-tro">${TROPHY}</div><div>
+      <h2 class="wc-name">${who(c.name, 40)}</h2>
+      <div class="wc-sub">World Champion since ${esc(day(c.since))} (${days} day${days === 1 ? '' : 's'}) · ${c.defences || 0} title defence${c.defences === 1 ? '' : 's'}</div>${user && user.name.toLowerCase() === c.name.toLowerCase() ? '<button class="small primary wc-cbtn" type="button" data-wcedit="1">Design your king and board</button>' : ''}</div></section>`;
   }
 
   function cycleCard(d) {
@@ -75,7 +75,7 @@
   function wall(d) {
     if (!d.reigns.length) return '';
     return `<section class="panel"><h2 class="ph"><span>Champions wall</span></h2><table class="wc-wall"><thead><tr><th>Champion</th><th>Reign</th><th class="r">Days</th><th class="r">Defences</th><th>Took the title</th></tr></thead><tbody>
-      ${d.reigns.map((r) => `<tr${r.to ? '' : ' class="now"'}><td><span class="wc-wn">${who(r.name)}${wcKingTag((d.perks[r.name] || {}).king, 'w', 'wc-kth', `${r.name}'s king`)}</span></td><td>${esc(day(r.from))} to ${r.to ? esc(day(r.to)) : '<b>now</b>'}</td><td class="r">${Math.max(1, Math.round(((r.to || d.now) - r.from) / DAY))}</td><td class="r">${r.defences || 0}</td><td><span class="wc-took">${r.beat ? `<span class="muted">${r.vacant ? 'vacant, beat' : 'from'}</span>${who(r.beat)}` : ''}${r.game ? `<button class="small" type="button" data-wcg="${esc(r.game)}">Game</button>` : ''}</span></td></tr>`).join('')}
+      ${d.reigns.map((r) => `<tr${r.to ? '' : ' class="now"'}><td><span class="wc-wn">${who(r.name)}${wcKingTag((d.perks[r.name] || {}).king, 'w', 'wc-kth', `${r.name}'s king`)}</span></td><td>${esc(day(r.from))} to ${r.to ? esc(day(r.to)) : '<b>now</b>'}</td><td class="r">${Math.max(1, Math.round(((r.to || d.now) - r.from) / DAY))}</td><td class="r">${r.defences || 0}</td><td><span class="wc-took">${r.beat ? `<span class="muted">${r.vacant ? 'beat' : 'from'}</span>${who(r.beat)}${r.vacant ? '<span class="muted">for the vacant title</span>' : ''}` : ''}${r.game ? `<button class="small" type="button" data-wcg="${esc(r.game)}">Game</button>` : ''}</span></td></tr>`).join('')}
     </tbody></table></section>`;
   }
   const tcText = (tc) => (tc ? `${tc.base / 60} min${tc.inc ? ` + ${tc.inc} s` : ''}${tc.stage ? `, then +${tc.stage.add / 60} min after move ${tc.stage.at} and ${tc.stage.inc} s a move` : ''}` : 'no clock');
@@ -83,23 +83,24 @@
   // the Champion's perks: coronation, Championship points, Beat the Champion, records
   function coronCard(d) {
     const c = d.coron; if (!c) return '';
-    return `<section class="wc-coron"><span class="wc-kimg">${wcKingTag(c.king, 'w', '', `${c.name}'s king, white`)}${wcKingTag(c.king, 'b', '', `${c.name}'s king, black`)}</span><div><div class="wc-k">${c.defence ? 'Title defended' : 'Coronation'}</div>
-      <div class="wc-cn">${who(c.name)}'s king is on every board on the server</div><div class="muted">${esc(left(c.until - d.now))} left. Anyone can switch it off in Board, pieces &amp; sounds.</div></div></section>`;
+    return `<section class="wc-coron"><span class="wc-kimg">${wcKingTag(c.king, 'w', '', `${c.name}'s king, white`)}${wcKingTag(c.king, 'b', '', `${c.name}'s king, black`)}</span><div>
+      <h2 class="wc-cn">${c.defence ? 'Title defended' : 'Coronation'}: <span class="plink" data-name="${esc(c.name)}">${esc(c.name)}</span>'s king is on every board</h2><div class="muted">${esc(left(c.until - d.now))} left. Anyone can switch it off in Board, pieces &amp; sounds.</div></div></section>`;
   }
   function recordsCard(d) {
-    const r = d.records || {}, cell = (t, x, v) => `<div class="wc-rec"><div class="wc-role">${t}</div>${x ? `${who(x.name)}<b>${v}</b>` : '<span class="muted">No one yet</span>'}</div>`;
-    return `<section class="panel"><h2 class="ph"><span>Title records</span></h2><div class="wc-recs">
-      ${cell('Most titles', r.titles, r.titles && `${r.titles.n} title${r.titles.n === 1 ? '' : 's'}`)}
-      ${cell('Longest reign', r.reign, r.reign && `${((x) => `${x} day${x === 1 ? '' : 's'}`)(Math.max(1, Math.round(r.reign.ms / DAY)))}`)}
-      ${cell('Most defences', r.defences, r.defences && `${r.defences.n}`)}
-      ${cell('Most wins over a Champion', r.beats, r.beats && `${r.beats.n}`)}</div></section>`;
+    const r = d.records || {}, pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const row = (t, x, v) => `<li><span class="wc-rl">${t}</span>${x ? `${who(x.name)}<b>${v}</b>` : '<span class="muted">No one yet</span>'}</li>`;
+    return `<section class="panel"><h2 class="ph"><span>Title records</span></h2><ul class="wc-recl">
+      ${row('Most titles', r.titles, r.titles && pl(r.titles.n, 'title'))}
+      ${row('Longest reign', r.reign, r.reign && pl(Math.max(1, Math.round(r.reign.ms / DAY)), 'day'))}
+      ${row('Most title defences', r.defences, r.defences && pl(r.defences.n, 'defence'))}
+      ${row('Most wins over a reigning Champion', r.beats, r.beats && pl(r.beats.n, 'win'))}</ul></section>`;
   }
   function boards(d) {
     const pts = d.points || [], bts = d.beats || [];
-    const list = (L, unit, empty) => L.length ? `<ol class="wc-lb">${L.slice(0, 10).map((x, i) => `<li><span class="wc-rk">${i + 1}</span>${who(x.name)}<b>${x.n}${unit}</b></li>`).join('')}</ol>` : `<div class="muted">${empty}</div>`;
+    const list = (L, unit, empty) => L.length ? `<ol class="wc-lb">${L.slice(0, 10).map((x, i) => `<li><span class="wc-rk">${i + 1}</span>${who(x.name)}<b>${x.n}${unit(x.n)}</b></li>`).join('')}</ol>` : `<div class="muted">${empty}</div>`;
     const log = (d.beatLog || []).slice(0, 5).map((x) => `<li>${who(x.name)}<span class="muted">beat ${esc(x.champ)} · ${esc(day(x.at))}</span>${x.game ? `<button class="small" type="button" data-wcg="${esc(x.game)}">Game</button>` : ''}</li>`).join('');
-    return `<div class="wc-two"><section class="panel"><h2 class="ph"><span>Championship points</span></h2><p class="muted wc-note">${d.cfg.candWin} for every Candidates match won, ${d.cfg.candFinal} more for reaching the final. Separate from your rating.</p>${list(pts, ' pts', 'Points are given when the Candidates finish.')}</section>
-      <section class="panel"><h2 class="ph"><span>Beat the Champion</span></h2><p class="muted wc-note">Win a rated game against the reigning Champion and you get the badge. Every win counts.</p>${list(bts, '×', d.champ ? `Nobody has beaten ${esc(d.champ.name)} yet.` : 'There is no Champion yet.')}${log ? `<ul class="wc-log">${log}</ul>` : ''}</section></div>`;
+    return `<div class="wc-two"><section class="panel"><h2 class="ph"><span>Championship points</span></h2><p class="muted wc-note">${d.cfg.candWin} for every Candidates match won, ${d.cfg.candFinal} more for reaching the final. Separate from your rating.</p>${list(pts, () => ' pts', 'Points are given when the Candidates finish.')}</section>
+      <section class="panel"><h2 class="ph"><span>Beat the Champion</span></h2><p class="muted wc-note">Win a rated game against the reigning Champion and you get the badge. Every win counts.</p>${list(bts, (n) => ` win${n === 1 ? '' : 's'}`, d.champ ? `Nobody has beaten ${esc(d.champ.name)} yet.` : 'There is no Champion yet.')}${log ? `<ul class="wc-log">${log}</ul>` : ''}</section></div>`;
   }
 
   // ----- the Champion's editor: their board and their king's design (kept out of the 15 s repaint, so choices aren't lost) -----

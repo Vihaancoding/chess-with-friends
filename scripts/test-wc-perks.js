@@ -87,7 +87,7 @@ const tick = () => { off += 31e3; };
   {
     const p = await page(A);
     await p.goto(`http://localhost:${PORT}/?wc`); await p.waitForSelector('#wckStage svg', { timeout: 8000 });
-    ok('the Champion sees the designer; the page has the coronation, points, Beat the Champion and records', !!(await p.$('.wc-coron')) && /Championship points/.test(await p.textContent('#wcMain')) && /Beat the Champion/.test(await p.textContent('#wcMain')) && (await p.$$('.wc-rec')).length === 4, null);
+    ok('the Champion sees the designer; the page has the coronation, points, Beat the Champion and records', !!(await p.$('.wc-coron')) && /Championship points/.test(await p.textContent('#wcMain')) && /Beat the Champion/.test(await p.textContent('#wcMain')) && (await p.$$('.wc-recl li')).length === 4, null);
     ok('it starts from the saved design', await p.$eval('[data-wkc="cross"]', (e) => e.classList.contains('on')), null);
     await p.click('[data-wkc="crown"]'); await p.fill('#wckMono', 'ax');
     await p.waitForTimeout(16000);                                            // the page's own 15 s refresh must not undo the choice
