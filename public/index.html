@@ -1609,18 +1609,23 @@
   #dmgModal .acts { display: flex; gap: 8px; flex-wrap: wrap; }
   @media (max-width: 520px) { .dmgsc b { font-size: 2.5rem; } .dmgbig .dmgsc b { font-size: 3.2rem; } .dmgln { font-size: .96rem; } .dmgbig .dmgln { font-size: 1.05rem; } .dmgcd { padding: 12px 12px; } }
   @media (prefers-reduced-motion: reduce) { #dmgstrip { scroll-behavior: auto; } .dmgskel { animation: none; } }
-  #srvstats .flapt { width: 100%; border-collapse: collapse; }
-  #srvstats .flapt th { text-align: left; font-weight: 600; color: var(--muted); font-size: .85rem; padding: 5px 0; }
-  #srvstats .flapt td { text-align: right; padding: 3px 0; }
-  #srvstats .flapt tr + tr { border-top: 1px solid #ffffff0a; }
-  #srvstats .flapt tr.big th { color: #e9e8e6; font-size: .95rem; font-weight: 700; }
+  #srvstats .sselo { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: linear-gradient(90deg, #81b64c22, #ffffff06); border: 1px solid #81b64c44; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  #srvstats .sselo .sslab { font-size: .8rem; font-weight: 700; color: #e9e8e6; text-transform: uppercase; letter-spacing: .06em; }
+  #srvstats .sslvl { font-size: .8rem; color: var(--green); font-weight: 700; margin-top: 2px; }
+  #srvstats .sselo .flap i { font-size: 1.6rem; width: 1.05em; }
+  #srvstats .ssbig { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+  #srvstats .ssbig > div { background: #ffffff08; border-radius: 8px; padding: 10px 4px 8px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #srvstats .ssbig .flap i { font-size: 1.15rem; width: 1.05em; } #srvstats .ssbig .flap i.sep { width: .4em; }
+  #srvstats .ssbig .sslab { font-size: .72rem; color: var(--muted); font-weight: 600; line-height: 1.2; }
+  #srvstats .sssmall { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  #srvstats .sssmall > div { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: .85rem; }
+  #srvstats .sssmall > div > span:first-child { color: var(--muted); }
+  #srvstats .sssmall .flap i { font-size: .8rem; }
   #srvstats .flap { display: inline-flex; gap: 2px; perspective: 300px; }
   #srvstats .flap i { position: relative; font-style: normal; display: inline-block; width: 1.05em; text-align: center; line-height: 1.45; font: 700 .9rem/1.45 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
     color: #f3f2ee; background: linear-gradient(#1b1a18 0 50%, #22211e 50% 100%); border-radius: 3px; box-shadow: inset 0 0 0 1px #ffffff10, 0 1px 0 #0006; white-space: pre; }
   #srvstats .flap i::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #0009; }
   #srvstats .flap i.sep { width: .5em; background: none; box-shadow: none; color: var(--muted); } #srvstats .flap i.sep::after { display: none; }
-  #srvstats .flapt tr.big .flap i { font-size: 1.25rem; width: 1.1em; }
-  #srvstats .flapt tr.big .flap i.sep { width: .45em; }
   #srvstats .flap i.flip { animation: flapdown .14s ease-in; transform-origin: 50% 50%; }
   @keyframes flapdown { 0% { transform: rotateX(70deg); filter: brightness(.6); } 100% { transform: rotateX(0); filter: none; } }
   #srvstats .ssdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 5px; vertical-align: 1px; animation: sspulse 2s infinite; }
@@ -4077,18 +4082,22 @@ async function loadSiteStats() {
   FLAP.timer = setTimeout(() => { if (view === 'lobby') loadSiteStats(); }, document.hidden ? 30e3 : 10e3);
   const r = await api('site_stats');
   if (!r.ok || !r.totals) { if (!r.ok && !FLAP.rows) $('#ssBody').innerHTML = '<div class="muted">Couldn\'t load the stats.</div>'; return; }
-  const t = r.totals, now = r.now || { games: 0, moves: 0 }, n = (x) => Number(x || 0).toLocaleString();
-  const rows = [
-    ['Games played', n(t.games), 1], ['Moves played', n(t.moves + now.moves), 1], ['Checkmates', n(t.checkmates), 1], ['Draws', n(t.draws), 1],
-    ['Playing now', n(now.games)], ['Games today', n(t.today)], ['Resignations', n(t.resignations)], ['Wins on time', n(t.timeouts)],
-    ['Stalemates', n(t.stalemates)], ['Players', n(t.players)], ['Average game', t.games ? Math.round(t.moves / t.games / 2) + '\u2009mv' : '0\u2009mv'],
-    ['Longest game', Math.ceil(t.longest / 2) + '\u2009mv'], ['Checkmate rate', (t.games ? Math.round(100 * t.checkmates / t.games) : 0) + '%'],
-  ];
+  const t = r.totals, now = r.now || { games: 0, moves: 0 }, e = r.elo || {}, n = (x) => Number(x || 0).toLocaleString(), cat = (c) => (e.cats && e.cats[c] != null ? String(e.cats[c]) : '–');
+  const big = [['Games played', n(t.games)], ['Moves played', n(t.moves + now.moves)], ['Checkmates', n(t.checkmates)], ['Draws', n(t.draws)]];
+  const small = [['Playing now', n(now.games)], ['Games today', n(t.today)], ['Resignations', n(t.resignations)], ['Wins on time', n(t.timeouts)],
+    ['Stalemates', n(t.stalemates)], ['Players', n(t.players)], ['Average game', (t.games ? Math.round(t.moves / t.games / 2) : 0) + ' mv'],
+    ['Longest game', Math.ceil(t.longest / 2) + ' mv'], ['Checkmate rate', (t.games ? Math.round(100 * t.checkmates / t.games) : 0) + '%'],
+    ['Bullet avg.', cat('bullet')], ['Blitz avg.', cat('blitz')], ['Rapid avg.', cat('rapid')], ['Classical avg.', cat('classical')]];
   if (!FLAP.rows) {
-    $('#ssBody').innerHTML = `<table class="flapt">${rows.map(([k, , big], i) => `<tr class="${big ? 'big' : ''}"><th>${esc(k)}</th><td><span class="flap" data-fl="${i}"></span></td></tr>`).join('')}</table>`;
+    $('#ssBody').innerHTML = `<div class="sselo"><div><div class="sslab">Server Elo</div><div class="sslvl" id="ssLvl"></div></div><span class="flap" data-fl="elo"></span></div>
+      <div class="ssbig">${big.map(([k], i) => `<div><span class="flap" data-fl="b${i}"></span><span class="sslab">${esc(k)}</span></div>`).join('')}</div>
+      <div class="sssmall">${small.map(([k], i) => `<div><span>${esc(k)}</span><span class="flap" data-fl="s${i}"></span></div>`).join('')}</div>`;
     FLAP.rows = true;
   }
-  rows.forEach(([, v], i) => { const el = $(`#ssBody [data-fl="${i}"]`); if (el) flapSet(el, v); });
+  const put = (id, v) => { const el = $(`#ssBody [data-fl="${id}"]`); if (el) flapSet(el, v); };
+  put('elo', e.elo != null ? String(e.elo) : '–');
+  big.forEach(([, v], i) => put('b' + i, v)); small.forEach(([, v], i) => put('s' + i, v));
+  $('#ssLvl').textContent = e.level ? `${e.level} · ${n(e.rated)} rated player${e.rated === 1 ? '' : 's'}` : 'No rated games yet';
   $('#ssAt').innerHTML = '<span class="ssdot"></span>live';
 }
 async function loadSitePoll() { const r = await api('poll_get'); if (r.ok) { sitePoll = r.poll; paintSitePoll(); } }

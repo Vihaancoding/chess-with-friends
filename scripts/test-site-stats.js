@@ -28,6 +28,8 @@ const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
   ok('14 moves', t.moves === 14, t.moves);
   ok('2 checkmates, 1 draw, 1 resignation', t.checkmates === 2 && t.draws === 1 && t.resignations === 1, t);
   ok('3 players, longest game 7 moves, 4 today', t.players === 3 && t.longest === 7 && t.today === 4, t);
+  ok('server Elo: the average of the 3 rated players, around the 1200 start', r.elo && r.elo.rated === 3 && Math.abs(r.elo.elo - 1200) < 150 && r.elo.level === 'Intermediate', r.elo);
+  ok('and an average for the time control they played', r.elo && r.elo.cats && r.elo.cats.rapid != null && r.elo.cats.bullet == null, r.elo && r.elo.cats);
   ok('needs sign in', !(await api('site_stats', {})).totals, null);
   { // games in progress count their moves, and a finished game is added straight away (no wait for the recount)
     const c = await play(B, A, 'e2e4 e7e5 g1f3');
@@ -42,11 +44,13 @@ const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
   const p = await br.newPage({ viewport: { width: 1366, height: 860 } });
   await p.addInitScript((u) => localStorage.setItem('chess:user', JSON.stringify(u)), A);
   await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#srvstats .flap i'); await sleep(2500);   // let the tiles finish flipping
-  const row = (k) => p.evaluate((k) => { const tr = [...document.querySelectorAll('#srvstats tr')].find((x) => x.querySelector('th').textContent === k); return tr && tr.querySelector('.flap').textContent.trim(); }, k);
+  const IDS = { 'Games played': 'b0', 'Moves played': 'b1', Checkmates: 'b2', Draws: 'b3', Resignations: 's2', Players: 's5', 'Server Elo': 'elo' };
+  const row = (k) => p.evaluate((id) => document.querySelector(`#srvstats [data-fl="${id}"]`).textContent.trim(), IDS[k]);
   ok('the board shows games, moves, checkmates and draws', (await row('Games played')) === '5' && (await row('Moves played')) === '17' && (await row('Checkmates')) === '2' && (await row('Draws')) === '1',
     [await row('Games played'), await row('Moves played'), await row('Checkmates'), await row('Draws')]);
   ok('and the smaller totals', (await row('Resignations')) === '2' && (await row('Players')) === '3', [await row('Resignations'), await row('Players')]);
-  ok('each digit is its own tile', (await p.$$('#srvstats tr.big .flap i')).length >= 4, null);
+  ok('each digit is its own tile', (await p.$$('#srvstats .ssbig .flap i')).length >= 4, null);
+  ok('the server Elo is on the board, with its level', /^1\d{3}$/.test(await row('Server Elo')) && /Intermediate · 3 rated players/.test(await p.textContent('#ssLvl')), [await row('Server Elo'), await p.textContent('#ssLvl')]);
   { // a game finishing while the page is open: the board flips to the new number on its next refresh
     const c = await play(B, A, 'e2e4'); await api('resign', { code: c }, A); await sleep(300);
     await p.evaluate(() => loadSiteStats()); await sleep(2000);
