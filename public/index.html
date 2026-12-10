@@ -168,7 +168,7 @@
   .sq .coord { position: absolute; font-size: .72rem; font-weight: 700; pointer-events: none; }
   .sq.l .coord { color: var(--dark); } .sq.d .coord { color: var(--light); }
   .coord.f { right: 4px; bottom: 1px; } .coord.r { left: 4px; top: 1px; }
-  img.piece { width: 100%; height: 100%; position: relative; z-index: 1; pointer-events: none; -webkit-user-drag: none; }
+  img.piece, svg.piece { width: 100%; height: 100%; position: relative; z-index: 1; pointer-events: none; -webkit-user-drag: none; }
   .glyph { font-size: 70cqmin; line-height: 1; position: relative; z-index: 1; font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", serif; }
   .glyph.w { color: #fff; -webkit-text-stroke: 1.2px #222; } .glyph.b { color: #1c1c1c; -webkit-text-stroke: .6px #000; }
 
@@ -273,7 +273,7 @@
   #admin tbody tr:nth-child(1) td:first-child, #admin tbody tr:nth-child(2) td:first-child, #admin tbody tr:nth-child(3) td:first-child { color: inherit; }
 
   #board { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
-  .sq.dragging img.piece { opacity: .3; }
+  .sq.dragging img.piece, .sq.dragging svg.piece { opacity: .3; }
   /* an illegal move: the piece shakes on its square; when the king is the reason, it shakes too and its square flashes red */
   .piece.shake, .glyph.shake { animation: pshake .32s ease-in-out; }
   @keyframes pshake { 0%, 100% { transform: none; } 20% { transform: translateX(-11%); } 40% { transform: translateX(10%); } 60% { transform: translateX(-7%); } 80% { transform: translateX(4%); } }
@@ -329,7 +329,7 @@
   .sq.hint::after { width: 30%; height: 30%; background: rgba(0, 0, 0, .18); }
   .sq.hint.cap::after { width: 100%; height: 100%; background: radial-gradient(circle, transparent 57%, rgba(0, 0, 0, .18) 58%); }
   .sq.hint.cap:hover { box-shadow: none; }
-  .sq.dragging img.piece { opacity: .35; }
+  .sq.dragging img.piece, .sq.dragging svg.piece { opacity: .35; }
 
   #boardwrap { position: relative; }
   /* evaluation bar: White's share of the bar grows from White's side of the board */
@@ -1677,9 +1677,9 @@
   .rctl { min-width: 16em; } .rcwr.now { background: #f7c63114; border: 1px solid #f7c63155; } .rcwall button { margin-top: 6px; }
   .wck { filter: drop-shadow(0 1px 1px #0006); }
   .wctag { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 7px 12px; border-radius: 8px; background: #f7c63114; border: 1px solid #f7c63144; font-size: .86rem; cursor: pointer; } .wctag b { color: var(--gold); }
-  .wc-cbtn { margin-top: 10px; } .wc-wn { display: inline-flex; align-items: center; gap: 6px; } .wc-kth { width: 26px; height: 26px; object-fit: contain; }
+  .wc-cbtn { margin-top: 10px; } .wc-wn { display: inline-flex; align-items: center; gap: 6px; } .wc-kth { width: 26px; height: 26px; }
   .wc-coron { display: flex; align-items: center; gap: 18px; padding: 16px 20px; border-radius: 14px; background: linear-gradient(90deg, #f7c6311f, #f7c63105); border: 1px solid #f7c63155; }
-  .wc-kimg { display: flex; gap: 2px; flex: none; } .wc-kimg img { width: 56px; height: 56px; } .wc-cn { font-size: 1.1rem; font-weight: 800; margin: 2px 0 4px; } .wc-cn .who { gap: 6px; }
+  .wc-kimg { display: flex; gap: 2px; flex: none; } .wc-kimg svg { width: 56px; height: 56px; } .wc-cn { font-size: 1.1rem; font-weight: 800; margin: 2px 0 4px; } .wc-cn .who { gap: 6px; }
   .wc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .wc-two .panel { margin: 0; } .wc-note { margin: 0 0 10px; font-size: .86rem; line-height: 1.45; }
   .wc-lb { list-style: none; margin: 0; padding: 0; } .wc-lb li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); } .wc-lb li b { margin-left: auto; font-variant-numeric: tabular-nums; }
   .wc-rk { width: 1.4em; text-align: right; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -1691,9 +1691,9 @@
   .wc-mini { display: grid; grid-template-columns: repeat(4, 1fr); width: 128px; height: 128px; border-radius: 6px; overflow: hidden; margin: 2px 0 14px; } .wc-mini i { display: block; }
   .pfwc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .pfchip { font-size: .78rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #ffffff10; color: #d6d6d6; } .pfchip.gold { background: #f7c63122; color: var(--gold); }
   .wc-kstage { display: grid; grid-template-columns: repeat(4, 76px); border-radius: 8px; overflow: hidden; width: max-content; margin: 6px 0 16px; box-shadow: 0 6px 18px #0005; }
-  .wc-kstage span { width: 76px; height: 76px; display: grid; place-items: center; } .wc-kstage img { width: 68px; height: 68px; filter: drop-shadow(0 1px 1px #0006); }
+  .wc-kstage span { width: 76px; height: 76px; display: grid; place-items: center; } .wc-kstage svg { width: 68px; height: 68px; filter: drop-shadow(0 1px 1px #0006); }
   .wc-opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; } .wc-fin, .wc-crest { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 8px; font-size: .85rem; }
-  .wc-fin i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0004; } .wc-crest img { width: 26px; height: 26px; } .wc-opts .on { box-shadow: inset 0 0 0 2px var(--gold); color: #fff; }
+  .wc-fin i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0004; } .wc-crest svg { width: 26px; height: 26px; } .wc-opts .on { box-shadow: inset 0 0 0 2px var(--gold); color: #fff; }
   .wc-mono span { font-weight: 600; font-size: .78rem; } .wc-mono input { width: 5.5em; font-size: 1.1rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; text-align: center; }
   .wc-gem { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: .9rem; font-weight: 600; cursor: pointer; } .wc-gem input { width: 16px; height: 16px; margin: 0; }
 </style>
@@ -2369,9 +2369,9 @@ function applyBoardColors() {
   document.documentElement.style.setProperty('--dark', d);
 }
 applyBoardColors();
-let WCK_SRC = null;                       // { w, b }: the World Champion's king, when it replaces the kings in this game (paintWcGame)
+let WCK_SRC = null;                       // the World Champion's king design, when it replaces the kings in this game (paintWcGame)
 function pieceHTML(p) {
-  if (p[1] === 'K' && WCK_SRC && view === 'game') return `<img class="piece wck" src="${WCK_SRC[p[0]]}" alt="" draggable="false">`;
+  if (p[1] === 'K' && WCK_SRC && view === 'game') return wcKingTag(WCK_SRC, p[0], 'piece wck');
   const g = GLYPH[p[1]] + '\uFE0E';
   return `<img class="piece" src="${PIECE_CDN}${p}.svg" alt="" draggable="false" onerror="if(this.src.indexOf('${PIECE_LOCAL}')<0)this.src='${PIECE_LOCAL}${p}.svg';else{this.outerHTML='<span class=&quot;glyph ${p[0]}&quot;>${g}</span>'}">`;
 }
@@ -5954,7 +5954,7 @@ $('#navWc').onclick = () => enterWc();
 let wckSig = '';
 // The Champion's king: the board's own king, in the same flat line art, picked out in the site's gold (crest, cap and
 // top band), with a crown (the site's crown mark) or a cross on top, and optionally a monogram (up to 2 letters or digits)
-// set in gold on the base in place of its lower bands. Returns an image URL.
+// set in gold on the base in place of its lower bands, in the site's font. Returns the SVG markup (see wcKingTag).
 const WC_FIN = { gold: ['Gold', '#f7c631'] };
 const WC_CREST = { crown: 'Crown', cross: 'Cross' };
 const wcKingCache = new Map();
@@ -5969,10 +5969,11 @@ function wcKingSvg(k, side) {
 <path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="${gold}" stroke-linecap="butt" stroke-linejoin="miter"/><path d="${body}" fill="${w ? '#fff' : '#000'}"/>
 ${w ? '' : '<path d="M32 29.5s8.5-4 6.03-9.65C34.15 14 25 18 22.5 24.5l.01 2.1-.01-2.1C20 18 9.906 14 6.997 19.85c-2.497 5.65 4.853 9 4.853 9" stroke="#ececec"/>'}
 <path d="M11.5 30c5.5-3 15.5-3 21 0" stroke="${gold}" stroke-width="2.2"/>${mono ? '' : `<path d="M11.5 33.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" stroke="${w ? '#000' : '#ececec'}"/>`}<path d="${body}"/></g>
-${mono ? `<text x="22.5" y="37.8" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-weight="800" font-size="${mono.length > 1 ? 7.6 : 9}" letter-spacing="${mono.length > 1 ? -0.3 : 0}" fill="${gold}" stroke="#000" stroke-width="${w ? 1.5 : 1}" stroke-linejoin="round" paint-order="stroke">${mono}</text>` : ''}</svg>`;
-  const url = 'data:image/svg+xml,' + encodeURIComponent(svg);
-  wcKingCache.set(key, url); return url;
+${mono ? `<text x="22.5" y="37.8" text-anchor="middle" style="font-family: var(--font)" font-weight="800" font-size="${mono.length > 1 ? 7.6 : 9}" letter-spacing="${mono.length > 1 ? -0.3 : 0}" fill="${gold}" stroke="#000" stroke-width="${w ? 1.5 : 1}" stroke-linejoin="round" paint-order="stroke">${mono}</text>` : ''}</svg>`;
+  wcKingCache.set(key, svg); return svg;
 }
+// as an inline picture (it can then use the site's font for the monogram, which a picture file can't)
+const wcKingTag = (k, side, cls = '', label = '') => wcKingSvg(k, side).replace('<svg ', `<svg class="${cls}" role="img" aria-label="${esc(label || (side === 'b' ? 'Black king' : 'White king'))}" `);
 // the title at a glance (WCS): from the main page's check-in, or fetched here when a game or profile is opened straight from a link
 let wcsAt = 0, wcsBusy = false;
 function setWcs(w) {
@@ -5998,7 +5999,7 @@ function paintWcGame() {
   else if (co && SKIN.coron !== false) { king = co.king; tag = `<b>${co.defence ? 'Title defended' : 'Coronation'}</b>: <span class="plink" data-name="${esc(co.name)}">${esc(co.name)}</span>'s king is on every board for ${fmtLeft(co.until - Date.now())} more`; }
   const el = $('#board');
   if (board) { el.style.setProperty('--light', board.l); el.style.setProperty('--dark', board.d); } else { el.style.removeProperty('--light'); el.style.removeProperty('--dark'); }
-  const src = king ? { w: wcKingSvg(king, 'w'), b: wcKingSvg(king, 'b') } : null, sig = src ? src.w + src.b : '';
+  const src = king || null, sig = src ? JSON.stringify(src) : '';
   if (sig !== wckSig) { wckSig = sig; for (const e of sqEls) if (e) e._p = null; }
   WCK_SRC = src;
   const t = $('#wcTag'); t.innerHTML = tag ? `<span class="wctro">🏆</span><span>${tag}</span>` : ''; t.classList.toggle('hidden', !tag);

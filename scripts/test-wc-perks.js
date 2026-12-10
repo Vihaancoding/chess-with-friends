@@ -86,7 +86,7 @@ const tick = () => { off += 31e3; };
   console.log('the Champion designs a king');
   {
     const p = await page(A);
-    await p.goto(`http://localhost:${PORT}/?wc`); await p.waitForSelector('#wckStage img', { timeout: 8000 });
+    await p.goto(`http://localhost:${PORT}/?wc`); await p.waitForSelector('#wckStage svg', { timeout: 8000 });
     ok('the Champion sees the designer; the page has the coronation, points, Beat the Champion and records', !!(await p.$('.wc-coron')) && /Championship points/.test(await p.textContent('#wcMain')) && /Beat the Champion/.test(await p.textContent('#wcMain')) && (await p.$$('.wc-rec')).length === 4, null);
     ok('it starts from the saved design', await p.$eval('[data-wkc="cross"]', (e) => e.classList.contains('on')), null);
     await p.click('[data-wkc="crown"]'); await p.fill('#wckMono', 'ax');
@@ -106,15 +106,15 @@ const tick = () => { off += 31e3; };
   const g3 = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, B); await api('join', { code: g3.code }, C);
   {
     const p = await page(C);
-    await p.goto(`http://localhost:${PORT}/?game=${g2.code}`); await p.waitForSelector('#board .sq'); await p.waitForSelector('#board img.wck', { timeout: 8000 }).catch(() => {});
-    ok('a game of the Champion: both kings are the Champion\'s king, for a viewer too', (await p.$$('#board img.wck')).length === 2, null);
+    await p.goto(`http://localhost:${PORT}/?game=${g2.code}`); await p.waitForSelector('#board .sq'); await p.waitForSelector('#board .wck', { timeout: 8000 }).catch(() => {});
+    ok('a game of the Champion: both kings are the Champion\'s king, for a viewer too', (await p.$$('#board .wck')).length === 2, null);
     ok('…on the Champion\'s board, named under it', (await p.evaluate(() => getComputedStyle(document.querySelector('#board')).getPropertyValue('--dark').trim())) === '#8b2f2f' && /Ann bArena\/b/.test(await p.textContent('#wcTag')), await p.textContent('#wcTag'));
     if (SHOT) { await p.keyboard.press('Escape'); await sleep(2500); await p.screenshot({ path: SHOT + '-champgame.png' }); }
-    await p.goto(`http://localhost:${PORT}/?game=${g3.code}`); await p.waitForSelector('#board .sq'); await p.waitForSelector('#board img.wck', { timeout: 8000 }).catch(() => {});
-    ok('coronation: any other game has the king too, on its usual board', (await p.$$('#board img.wck')).length === 2 && /Coronation/.test(await p.textContent('#wcTag')) && !(await p.evaluate(() => document.querySelector('#board').style.getPropertyValue('--dark'))), await p.textContent('#wcTag'));
+    await p.goto(`http://localhost:${PORT}/?game=${g3.code}`); await p.waitForSelector('#board .sq'); await p.waitForSelector('#board .wck', { timeout: 8000 }).catch(() => {});
+    ok('coronation: any other game has the king too, on its usual board', (await p.$$('#board .wck')).length === 2 && /Coronation/.test(await p.textContent('#wcTag')) && !(await p.evaluate(() => document.querySelector('#board').style.getPropertyValue('--dark'))), await p.textContent('#wcTag'));
     if (SHOT) await p.screenshot({ path: SHOT + '-coron.png' });
     await p.evaluate(() => { SKIN.coron = false; render(); });
-    ok('switched off in the settings: ordinary kings', (await p.$$('#board img.wck')).length === 0 && (await p.$eval('#wcTag', (e) => e.classList.contains('hidden'))), null);
+    ok('switched off in the settings: ordinary kings', (await p.$$('#board .wck')).length === 0 && (await p.$eval('#wcTag', (e) => e.classList.contains('hidden'))), null);
     await p.goto(`http://localhost:${PORT}/?u=cat`).catch(() => {});
     await p.evaluate(() => enterProfile('cat')); await p.waitForSelector('#pfWc:not(.hidden)', { timeout: 8000 }).catch(() => {});
     ok('cat\'s profile shows Beat the Champion', /Beat the Champion/.test(await p.textContent('#pfWc')), await p.textContent('#pfWc'));
@@ -128,7 +128,7 @@ const tick = () => { off += 31e3; };
     const g4 = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, B); await api('join', { code: g4.code }, C);
     const p = await page(C);
     await p.goto(`http://localhost:${PORT}/?game=${g4.code}`); await p.waitForSelector('#board .sq'); await sleep(1200);
-    ok('3 days on, other games have ordinary kings again', (await p.$$('#board img.wck')).length === 0, null);
+    ok('3 days on, other games have ordinary kings again', (await p.$$('#board .wck')).length === 0, null);
     await p.context().close();
   }
   await br.close();

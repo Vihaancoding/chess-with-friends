@@ -75,7 +75,7 @@
   function wall(d) {
     if (!d.reigns.length) return '';
     return `<section class="panel"><h2 class="ph"><span>Champions wall</span></h2><table class="wc-wall"><thead><tr><th>Champion</th><th>Reign</th><th class="r">Days</th><th class="r">Defences</th><th>Took the title</th></tr></thead><tbody>
-      ${d.reigns.map((r) => `<tr${r.to ? '' : ' class="now"'}><td><span class="wc-wn">${who(r.name)}<img class="wc-kth" src="${wcKingSvg((d.perks[r.name] || {}).king, 'w')}" alt="" title="${esc(r.name)}'s king"></span></td><td>${esc(day(r.from))} to ${r.to ? esc(day(r.to)) : '<b>now</b>'}</td><td class="r">${Math.max(1, Math.round(((r.to || d.now) - r.from) / DAY))}</td><td class="r">${r.defences || 0}</td><td><span class="wc-took">${r.beat ? `<span class="muted">${r.vacant ? 'vacant, beat' : 'from'}</span>${who(r.beat)}` : ''}${r.game ? `<button class="small" type="button" data-wcg="${esc(r.game)}">Game</button>` : ''}</span></td></tr>`).join('')}
+      ${d.reigns.map((r) => `<tr${r.to ? '' : ' class="now"'}><td><span class="wc-wn">${who(r.name)}${wcKingTag((d.perks[r.name] || {}).king, 'w', 'wc-kth', `${r.name}'s king`)}</span></td><td>${esc(day(r.from))} to ${r.to ? esc(day(r.to)) : '<b>now</b>'}</td><td class="r">${Math.max(1, Math.round(((r.to || d.now) - r.from) / DAY))}</td><td class="r">${r.defences || 0}</td><td><span class="wc-took">${r.beat ? `<span class="muted">${r.vacant ? 'vacant, beat' : 'from'}</span>${who(r.beat)}` : ''}${r.game ? `<button class="small" type="button" data-wcg="${esc(r.game)}">Game</button>` : ''}</span></td></tr>`).join('')}
     </tbody></table></section>`;
   }
   const tcText = (tc) => (tc ? `${tc.base / 60} min${tc.inc ? ` + ${tc.inc} s` : ''}${tc.stage ? `, then +${tc.stage.add / 60} min after move ${tc.stage.at} and ${tc.stage.inc} s a move` : ''}` : 'no clock');
@@ -83,7 +83,7 @@
   // the Champion's perks: coronation, Championship points, Beat the Champion, records
   function coronCard(d) {
     const c = d.coron; if (!c) return '';
-    return `<section class="wc-coron"><span class="wc-kimg"><img src="${wcKingSvg(c.king, 'w')}" alt="${esc(c.name)}'s king, white"><img src="${wcKingSvg(c.king, 'b')}" alt="${esc(c.name)}'s king, black"></span><div><div class="wc-k">${c.defence ? 'Title defended' : 'Coronation'}</div>
+    return `<section class="wc-coron"><span class="wc-kimg">${wcKingTag(c.king, 'w', '', `${c.name}'s king, white`)}${wcKingTag(c.king, 'b', '', `${c.name}'s king, black`)}</span><div><div class="wc-k">${c.defence ? 'Title defended' : 'Coronation'}</div>
       <div class="wc-cn">${who(c.name)}'s king is on every board on the server</div><div class="muted">${esc(left(c.until - d.now))} left. Anyone can switch it off in Board, pieces &amp; sounds.</div></div></section>`;
   }
   function recordsCard(d) {
@@ -116,7 +116,7 @@
       <div class="wc-ed2">
         <div><h3>Your king</h3><p class="muted wc-note">Your games are played with a gold king: crowned or with a cross, and your monogram if you like. For ${d.cfg.coronDays} days after you win the title (${d.cfg.coronDefDays} after a defence) it is on every board on the server.</p>
           <div class="wc-kstage" id="wckStage"></div>
-          <div class="wc-lab">On top</div><div class="wc-opts" id="wckCrest">${Object.entries(WC_CREST).map(([k, v]) => `<button type="button" class="wc-crest" data-wkc="${k}"><img alt="" data-crest="${k}">${esc(v)}</button>`).join('')}</div>
+          <div class="wc-lab">On top</div><div class="wc-opts" id="wckCrest">${Object.entries(WC_CREST).map(([k, v]) => `<button type="button" class="wc-crest" data-wkc="${k}">${wcKingTag({ crest: k }, 'w', '', v)}${esc(v)}</button>`).join('')}</div>
           <label class="wc-lab wc-mono">Monogram <span>Up to 2 letters or digits, in gold on the base. Leave empty for none.</span><input id="wckMono" maxlength="2" autocomplete="off" spellcheck="false" placeholder="${esc(d.champ.name.slice(0, 1).toUpperCase())}"></label>
           <button class="primary" type="button" id="wckSave">Save my king</button> <span class="muted" id="wckMsg"></span></div>
         <div><h3>Your board</h3><p class="muted wc-note">Used in every game you play as Champion, for you, your opponent and everyone watching.</p>
@@ -142,9 +142,8 @@
   // the design on four squares: white and black, on the light and dark squares of the board being set
   function prevKing() {
     const k = ED.king, l = $('#wcbL') ? $('#wcbL').value : '#f3e7c4', dk = $('#wcbD') ? $('#wcbD').value : '#b8862f';
-    $('#wckStage').innerHTML = [['w', l], ['b', dk], ['b', l], ['w', dk]].map(([c, bg]) => `<span style="background:${bg}"><img src="${wcKingSvg(k, c)}" alt="${c === 'w' ? 'White' : 'Black'} king"></span>`).join('');
+    $('#wckStage').innerHTML = [['w', l], ['b', dk], ['b', l], ['w', dk]].map(([c, bg]) => `<span style="background:${bg}">${wcKingTag(k, c)}</span>`).join('');
     document.querySelectorAll('[data-wkc]').forEach((b) => b.classList.toggle('on', b.dataset.wkc === k.crest));
-    document.querySelectorAll('img[data-crest]').forEach((im) => { im.src = wcKingSvg({ crest: im.dataset.crest }, 'w'); });
   }
   document.addEventListener('click', (e) => {
     if (view !== 'wcpage' || !e.target.closest('#wcEdit') || !ED.king) return;
