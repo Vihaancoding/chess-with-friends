@@ -129,10 +129,14 @@ const tick = () => { off += 31e3; };                                        // p
     await p.click('#navWc'); await p.waitForSelector('#wcpage .wc-champ', { timeout: 8000 });
     ok('the page shows the Champion, the open Candidates and the wall', /bob/.test(await p.textContent('.wc-champ')) && /Candidates/.test(await p.textContent('#wcpage')) && (await p.$$('.wc-wall tbody tr')).length === 2, await p.textContent('#wcpage'));
     ok('the address is /?wc', /\?wc/.test(p.url()), p.url());
+    ok('it is called World Championship #4, not a cycle', /World Championship #4/.test(await p.textContent('.wc-cycle')) && !/Cycle #/.test(await p.textContent('#wcpage')), await p.textContent('.wc-cycle h2'));
+    await api('tour_join', { id: (await api('wc_get', {}, C)).cycle.tour }, C); await p.evaluate(() => WcPage.load()); await p.waitForSelector('.wc-in', { timeout: 5000 }).catch(() => {});
+    ok('signed up: no sign-up button, it says you are in', /You're in the Candidates/.test(await p.textContent('.wc-cycle')) && !/Sign up for the Candidates/.test(await p.textContent('.wc-cycle')), await p.textContent('.wc-cycle'));
+    if (SHOT) await p.locator('.wc-cycle').screenshot({ path: SHOT + '-joined.png' });
     if (SHOT) await p.screenshot({ path: SHOT + '-page.png', fullPage: true });
     await p.click('#navRecords'); await p.waitForSelector('.rcwall', { timeout: 8000 });
     ok('the Hall of Fame has the Champions wall', (await p.$$('.rcwr:not(.rctr)')).length === 2 && /bob/.test(await p.textContent('.rcwr.now')), await p.textContent('.rcwall'));
-    if (SHOT) await p.locator('.rcwall').screenshot({ path: SHOT + '-wall.png' });
+    if (SHOT) await p.locator('.rcwall').first().screenshot({ path: SHOT + '-wall.png' });
     await br.close();
   }
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
