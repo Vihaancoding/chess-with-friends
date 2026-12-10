@@ -89,7 +89,7 @@
   .userbox .nm { font-weight: 800; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .userbox .elo { color: var(--gold); font-weight: 800; }
   .userbox .rec { color: var(--muted); font-size: .8rem; }
-  .userbox button { margin-top: 10px; width: 100%; min-height: 32px; font-size: .8rem; } .userbox .ubtns { display: flex; gap: 8px; } .userbox .ubtns button { flex: 1; padding: 0 6px; white-space: nowrap; margin-top: 8px; }
+  .userbox button { margin-top: 10px; width: 100%; min-height: 32px; font-size: .8rem; } .userbox { position: relative; display: flex; align-items: center; padding-bottom: 10px; } .userbox > .avwrap { flex: 1; } #userMenuBtn { margin: 0; width: 32px; min-height: 32px; padding: 0; background: none; box-shadow: none; color: #c3c2c1; flex: none; } #userMenuBtn:hover { background: #ffffff12; filter: none; color: #fff; } #userMenuBtn svg { width: 18px; height: 18px; transition: transform .15s; } #userMenuBtn[aria-expanded="true"] svg { transform: rotate(180deg); } #userMenu { position: absolute; left: 10px; right: 10px; bottom: calc(100% + 6px); background: #262421; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px #0008; padding: 6px; z-index: 50; } #userMenu button { margin: 0; width: 100%; min-height: 34px; background: none; box-shadow: none; justify-content: flex-start; gap: 12px; padding: 4px 10px; font-size: .92rem; color: #d6d5d4; border-radius: 6px; } #userMenu button:hover { background: #ffffff14; filter: none; color: #fff; } #userMenu button svg { width: 18px; height: 18px; } #userMenu #signout { border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; margin-top: 4px; padding-top: 6px; }
   main.content { min-width: 0; }
   @media (max-width: 900px) {
     .app { grid-template-columns: minmax(0, 1fr); }
@@ -100,7 +100,7 @@
     .nav button { flex: none; padding: 8px 10px; min-height: 40px; border-left: 0; border-bottom: 3px solid transparent; font-size: .9rem; gap: 6px; }
     .nav button.on { border-bottom-color: var(--green); }
     .userbox { margin: 0 0 0 auto; padding: 0; border: 0; display: flex; align-items: center; gap: 10px; }
-    .userbox .rec { display: none; } .userbox button { margin: 0; width: auto; }
+    .userbox .rec { display: none; } .userbox button { margin: 0; width: auto; } .userbox { padding-bottom: 0; } #userMenu { top: calc(100% + 6px); bottom: auto; left: auto; right: 0; width: 210px; }
   }
 
   /* ---------- sign-in ---------- */
@@ -1636,14 +1636,17 @@
     <div class="navh">Stats</div>
     <button id="navLb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg> Leaderboard</button>
     <button id="navRecords"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="m12 6 1 2 2 .3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 8.3l2-.3z"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/></svg> Hall of Fame</button>
-    <div class="navh">You</div>
-    <button id="navProfile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> Profile</button>
-    <button id="navSkin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2.3a1.7 1.7 0 0 0-1.2 2.9A1.8 1.8 0 0 1 12 22z"/><circle cx="7.5" cy="10.5" r="1.2"/><circle cx="12" cy="7" r="1.2"/><circle cx="16.5" cy="10.5" r="1.2"/></svg> Board &amp; pieces</button>
-    <button id="navAdmin" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg> Admin</button>
   </div>
   <div class="userbox">
     <div class="avwrap"><img id="meAv" class="avi" width="36" height="36" alt="" hidden onerror="this.hidden=true" onload="this.hidden=false"><div><div class="nm" id="meName" title="Your profile"><span class="sk" style="width:90px"></span></div><div><span class="elo" id="meElo"><span class="sk" style="width:70px;height:.9em"></span></span> <span class="rec" id="meRec"></span></div></div></div>
-    <div class="ubtns"><button class="small" id="whatsNew" title="What's new">What's new</button><button class="small" id="signout">Sign out</button></div>
+    <button id="userMenuBtn" title="Your menu" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button>
+    <div id="userMenu" class="hidden" role="menu">
+    <button id="navProfile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> Profile</button>
+    <button id="navSkin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2.3a1.7 1.7 0 0 0-1.2 2.9A1.8 1.8 0 0 1 12 22z"/><circle cx="7.5" cy="10.5" r="1.2"/><circle cx="12" cy="7" r="1.2"/><circle cx="16.5" cy="10.5" r="1.2"/></svg> Board &amp; pieces</button>
+    <button id="navAdmin" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg> Admin</button>
+      <button id="whatsNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg> What's new</button>
+      <button id="signout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg> Sign out</button>
+    </div>
   </div>
 </nav>
 
@@ -2646,6 +2649,13 @@ $('#reqBox').addEventListener('submit', async (e) => {
   if (!r.ok) { $('#reqErr').textContent = r.error || 'Could not send that.'; $('#reqGo').disabled = false; return; }
   $('#reqOk').textContent = r.approved ? 'You are already approved: go back and sign up with this email.' : 'Request sent. When an admin approves it, come back and sign up with this email address.';
 });
+(() => { const b = $('#userMenuBtn'), m = $('#userMenu');
+  const set = (o) => { m.classList.toggle('hidden', !o); b.setAttribute('aria-expanded', o); };
+  b.onclick = (e) => { e.stopPropagation(); set(m.classList.contains('hidden')); };
+  m.addEventListener('click', () => set(false));
+  document.addEventListener('click', (e) => { if (!m.contains(e.target) && e.target !== b) set(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+})();
 $('#signout').onclick = () => { localStorage.removeItem('chess:user'); location.href = '/'; };
 
 async function boot() {

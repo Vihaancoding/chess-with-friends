@@ -39,9 +39,9 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   await p.click('#splashOk'); ok('Got it closes it', !(await p.$('#splash')), null);
   await p.goto(`http://localhost:${PORT}/?whatsnew`); await sleep(1800);
   ok('and it does not come back after a reload', !(await p.$('#splash')), null);
-  await p.click('#whatsNew'); ok('the sidebar link opens it again', !!(await p.$('#splash')), null);
+  await p.click('#userMenuBtn'); await p.click('#whatsNew'); ok('the sidebar link opens it again', !!(await p.$('#splash')), null);
   await p.keyboard.press('Escape'); ok('Escape closes it', !(await p.$('#splash')), null);
-  await p.click('#whatsNew'); await p.click('#splashAct'); await sleep(600);
+  await p.click('#userMenuBtn'); await p.click('#whatsNew'); await p.click('#splashAct'); await sleep(600);
   ok('"See my cycle" goes home to the cycle card', !(await p.$('#splash')) && (await p.evaluate(() => view)) === 'lobby' && await p.isVisible('#cyclecard'), null);
   const ctx2 = await br.newContext({ viewport: { width: 1280, height: 900 } }); const q = await ctx2.newPage();
   await ctx2.addInitScript((x) => localStorage.setItem('chess:user', JSON.stringify(x)), U); await q.route(/cdn\.jsdelivr\.net|fonts\.g/, (r) => r.abort());
