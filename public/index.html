@@ -1609,13 +1609,22 @@
   #dmgModal .acts { display: flex; gap: 8px; flex-wrap: wrap; }
   @media (max-width: 520px) { .dmgsc b { font-size: 2.5rem; } .dmgbig .dmgsc b { font-size: 3.2rem; } .dmgln { font-size: .96rem; } .dmgbig .dmgln { font-size: 1.05rem; } .dmgcd { padding: 12px 12px; } }
   @media (prefers-reduced-motion: reduce) { #dmgstrip { scroll-behavior: auto; } .dmgskel { animation: none; } }
-  #srvstats .ssbig { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
-  #srvstats .ssbig > div { background: #ffffff08; border-radius: 8px; padding: 10px 8px; text-align: center; }
-  #srvstats .ssbig b { display: block; font-size: 1.35rem; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
-  #srvstats .ssbig span { font-size: .72rem; color: var(--muted); font-weight: 600; }
-  #srvstats .sssmall { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
-  #srvstats .sssmall > div { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: .85rem; }
-  #srvstats .sssmall span { color: var(--muted); } #srvstats .sssmall b { font-variant-numeric: tabular-nums; }
+  #srvstats .flapt { width: 100%; border-collapse: collapse; }
+  #srvstats .flapt th { text-align: left; font-weight: 600; color: var(--muted); font-size: .85rem; padding: 5px 0; }
+  #srvstats .flapt td { text-align: right; padding: 3px 0; }
+  #srvstats .flapt tr + tr { border-top: 1px solid #ffffff0a; }
+  #srvstats .flapt tr.big th { color: #e9e8e6; font-size: .95rem; font-weight: 700; }
+  #srvstats .flap { display: inline-flex; gap: 2px; perspective: 300px; }
+  #srvstats .flap i { position: relative; font-style: normal; display: inline-block; width: 1.05em; text-align: center; line-height: 1.45; font: 700 .9rem/1.45 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    color: #f3f2ee; background: linear-gradient(#1b1a18 0 50%, #22211e 50% 100%); border-radius: 3px; box-shadow: inset 0 0 0 1px #ffffff10, 0 1px 0 #0006; white-space: pre; }
+  #srvstats .flap i::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #0009; }
+  #srvstats .flap i.sep { width: .5em; background: none; box-shadow: none; color: var(--muted); } #srvstats .flap i.sep::after { display: none; }
+  #srvstats .flapt tr.big .flap i { font-size: 1.25rem; width: 1.1em; }
+  #srvstats .flapt tr.big .flap i.sep { width: .45em; }
+  #srvstats .flap i.flip { animation: flapdown .14s ease-in; transform-origin: 50% 50%; }
+  @keyframes flapdown { 0% { transform: rotateX(70deg); filter: brightness(.6); } 100% { transform: rotateX(0); filter: none; } }
+  #srvstats .ssdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 5px; vertical-align: 1px; animation: sspulse 2s infinite; }
+  @keyframes sspulse { 50% { opacity: .35; } }
 </style>
 </head>
 <body data-view="welcome">
@@ -4040,18 +4049,47 @@ function paintAdAnalysis(a) {
 }
 // ----- the site poll (main page): vote once, then see how everyone answered; tap another answer to change it -----
 let sitePoll = null;
-// ----- server stats card: totals over every game played on this server -----
+// ----- server stats card: a split-flap board of totals over every game on this server, refreshed every 10 s -----
+// Each digit is a tile; when a number changes, its tiles flip through the digits in between, like a station board.
+const FLAP = { rows: null, timer: 0, steps: new WeakMap() };
+const flapCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function flapSet(el, text) {
+  const w = Math.max(text.length, el.children.length);                     // never shrinks, so the board doesn't jump
+  text = text.padStart(w, ' ');
+  while (el.children.length < w) el.prepend(Object.assign(document.createElement('i'), { textContent: ' ' }));
+  [...el.children].forEach((t, i) => {
+    const to = text[i], sep = !/[0-9 ]/.test(to);
+    t.className = sep ? 'sep' : '';
+    if (t.textContent === to) return;
+    clearTimeout(FLAP.steps.get(t));
+    if (sep || flapCalm() || !/[0-9 ]/.test(t.textContent)) { t.textContent = to; return; }
+    const digits = ' 0123456789', path = [];                               // flip through each character in between
+    for (let k = digits.indexOf(t.textContent); digits[k] !== to && path.length < 11; ) { k = (k + 1) % digits.length; path.push(digits[k]); }
+    const step = (n) => {
+      t.textContent = path[n]; t.classList.remove('flip'); void t.offsetWidth; t.classList.add('flip');
+      if (n + 1 < path.length) FLAP.steps.set(t, setTimeout(() => step(n + 1), 70));
+    };
+    FLAP.steps.set(t, setTimeout(() => step(0), (w - i) * 35));            // right to left, a little apart
+  });
+}
 async function loadSiteStats() {
+  clearTimeout(FLAP.timer);
+  FLAP.timer = setTimeout(() => { if (view === 'lobby') loadSiteStats(); }, document.hidden ? 30e3 : 10e3);
   const r = await api('site_stats');
-  if (!r.ok || !r.totals) { if (!r.ok) $('#ssBody').innerHTML = '<div class="muted">Couldn\'t load the stats.</div>'; return; }
-  const t = r.totals, n = (x) => Number(x || 0).toLocaleString(), pct = (x) => t.games ? Math.round(100 * x / t.games) + '%' : '0%';
-  const big = [['Games played', t.games], ['Moves played', t.moves], ['Checkmates', t.checkmates], ['Draws', t.draws]];
-  const small = [['Resignations', t.resignations], ['Wins on time', t.timeouts], ['Stalemates', t.stalemates], ['Players', t.players],
-    ['Games today', t.today], ['Avg. game', t.games ? Math.round(t.moves / t.games / 2) + ' moves' : '–'], ['Longest game', Math.ceil(t.longest / 2) + ' moves'], ['Checkmate rate', pct(t.checkmates)]];
-  setHTML($('#ssBody'), `<div class="ssbig">${big.map(([k, v]) => `<div><b>${n(v)}</b><span>${k}</span></div>`).join('')}</div>
-    <div class="sssmall">${small.map(([k, v]) => `<div><span>${k}</span><b>${typeof v === 'number' ? n(v) : esc(v)}</b></div>`).join('')}</div>`);
-  const m = Math.round((Date.now() - r.at) / 60e3);
-  $('#ssAt').textContent = m < 1 ? 'updated just now' : `updated ${m} min ago`;
+  if (!r.ok || !r.totals) { if (!r.ok && !FLAP.rows) $('#ssBody').innerHTML = '<div class="muted">Couldn\'t load the stats.</div>'; return; }
+  const t = r.totals, now = r.now || { games: 0, moves: 0 }, n = (x) => Number(x || 0).toLocaleString();
+  const rows = [
+    ['Games played', n(t.games), 1], ['Moves played', n(t.moves + now.moves), 1], ['Checkmates', n(t.checkmates), 1], ['Draws', n(t.draws), 1],
+    ['Playing now', n(now.games)], ['Games today', n(t.today)], ['Resignations', n(t.resignations)], ['Wins on time', n(t.timeouts)],
+    ['Stalemates', n(t.stalemates)], ['Players', n(t.players)], ['Average game', t.games ? Math.round(t.moves / t.games / 2) + '\u2009mv' : '0\u2009mv'],
+    ['Longest game', Math.ceil(t.longest / 2) + '\u2009mv'], ['Checkmate rate', (t.games ? Math.round(100 * t.checkmates / t.games) : 0) + '%'],
+  ];
+  if (!FLAP.rows) {
+    $('#ssBody').innerHTML = `<table class="flapt">${rows.map(([k, , big], i) => `<tr class="${big ? 'big' : ''}"><th>${esc(k)}</th><td><span class="flap" data-fl="${i}"></span></td></tr>`).join('')}</table>`;
+    FLAP.rows = true;
+  }
+  rows.forEach(([, v], i) => { const el = $(`#ssBody [data-fl="${i}"]`); if (el) flapSet(el, v); });
+  $('#ssAt').innerHTML = '<span class="ssdot"></span>live';
 }
 async function loadSitePoll() { const r = await api('poll_get'); if (r.ok) { sitePoll = r.poll; paintSitePoll(); } }
 function paintSitePoll() {

@@ -29,14 +29,29 @@ const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
   ok('2 checkmates, 1 draw, 1 resignation', t.checkmates === 2 && t.draws === 1 && t.resignations === 1, t);
   ok('3 players, longest game 7 moves, 4 today', t.players === 3 && t.longest === 7 && t.today === 4, t);
   ok('needs sign in', !(await api('site_stats', {})).totals, null);
+  { // games in progress count their moves, and a finished game is added straight away (no wait for the recount)
+    const c = await play(B, A, 'e2e4 e7e5 g1f3');
+    const r2 = await api('site_stats', {}, A);
+    ok('a game in progress shows as playing now, with its moves', r2.now && r2.now.games === 1 && r2.now.moves >= 1, r2.now);
+    await api('resign', { code: c }, A); await sleep(300);
+    const t3 = (await api('site_stats', {}, A)).totals;
+    ok('once it ends it is in the totals right away', t3.games === 5 && t3.moves === 17 && t3.resignations === 2, t3);
+  }
 
   const { chromium } = require('playwright'); const br = await chromium.launch();
   const p = await br.newPage({ viewport: { width: 1366, height: 860 } });
   await p.addInitScript((u) => localStorage.setItem('chess:user', JSON.stringify(u)), A);
-  await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#srvstats .ssbig');
-  const txt = (await p.textContent('#srvstats')).replace(/\s+/g, ' ');
-  ok('the card shows games, moves, checkmates and draws', /4 ?Games played/.test(txt) && /14 ?Moves played/.test(txt) && /2 ?Checkmates/.test(txt) && /1 ?Draws/.test(txt), txt);
-  ok('and the smaller totals', /Resignations ?1/.test(txt) && /Players ?3/.test(txt), txt);
+  await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#srvstats .flap i'); await sleep(2500);   // let the tiles finish flipping
+  const row = (k) => p.evaluate((k) => { const tr = [...document.querySelectorAll('#srvstats tr')].find((x) => x.querySelector('th').textContent === k); return tr && tr.querySelector('.flap').textContent.trim(); }, k);
+  ok('the board shows games, moves, checkmates and draws', (await row('Games played')) === '5' && (await row('Moves played')) === '17' && (await row('Checkmates')) === '2' && (await row('Draws')) === '1',
+    [await row('Games played'), await row('Moves played'), await row('Checkmates'), await row('Draws')]);
+  ok('and the smaller totals', (await row('Resignations')) === '2' && (await row('Players')) === '3', [await row('Resignations'), await row('Players')]);
+  ok('each digit is its own tile', (await p.$$('#srvstats tr.big .flap i')).length >= 4, null);
+  { // a game finishing while the page is open: the board flips to the new number on its next refresh
+    const c = await play(B, A, 'e2e4'); await api('resign', { code: c }, A); await sleep(300);
+    await p.evaluate(() => loadSiteStats()); await sleep(2000);
+    ok('a new game flips the board', (await row('Games played')) === '6' && (await row('Resignations')) === '3', await row('Games played'));
+  }
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
