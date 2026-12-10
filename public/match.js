@@ -3,6 +3,7 @@
 //   ft  first to n wins (3, 5, 10): draws don't count
 //   mar marathon: no end, keep going and keep score; either player can stop it between games
 // tie: a level best-of ends drawn instead of going to Armageddon (tournament group games).
+// wc + keep: a World Championship title match (best of 8); level after 8 games, the Champion (keep) keeps the title.
 // Colours alternate every game. In Armageddon Black has less time but a draw counts as a Black win.
 // Players are stored by name because colours swap. Shared by the server and the page (window.Match).
 (function (root) {
@@ -13,9 +14,10 @@
   function clean(m) {
     if (!m || !SIZES[m.fmt]) return null;
     const n = m.fmt === 'mar' ? 0 : m.n | 0;
+    if (m.wc && m.fmt === 'bo' && n === 8) return { fmt: 'bo', n, wc: true, ...(typeof m.keep === 'string' && m.keep ? { keep: m.keep } : {}) };   // a World Championship title match
     return SIZES[m.fmt].includes(n) ? { fmt: m.fmt, n, ...(m.tie && m.fmt === 'bo' ? { tie: true } : {}) } : null;
   }
-  const start = (f, past = [], no = 1) => ({ fmt: f.fmt, n: f.n, ...(f.tie ? { tie: true } : {}), p: null, games: [], done: false, winner: null, why: null, arma: false, no, past });
+  const start = (f, past = [], no = 1) => ({ fmt: f.fmt, n: f.n, ...(f.tie ? { tie: true } : {}), ...(f.wc ? { wc: true } : {}), ...(f.keep ? { keep: f.keep } : {}), p: null, games: [], done: false, winner: null, why: null, arma: false, no, past });
 
   const label = (m) => (m.fmt === 'bo' ? (m.n === 1 ? 'One game' : `Best of ${m.n}`) : m.fmt === 'ft' ? `First to ${m.n} wins` : 'Marathon');
   const short = (m) => (m.fmt === 'bo' ? `Bo${m.n}` : m.fmt === 'ft' ? `FT${m.n}` : 'Marathon');
@@ -48,7 +50,7 @@
     if (m.fmt === 'bo') {
       if (last && last.arma) return finish(last.win, 'armageddon');
       for (const x of [a, b]) if (s.pts[x] > m.n / 2) return finish(x, 'score');
-      if (m.games.length >= m.n) { if (m.tie) return finish(null, 'level'); m.arma = true; }   // level after n games: drawn, or one decider
+      if (m.games.length >= m.n) { if (m.keep) return finish(m.keep, 'retains'); if (m.tie) return finish(null, 'level'); m.arma = true; }   // level after n games: the Champion keeps the title, drawn, or one decider
     } else if (m.fmt === 'ft') {
       for (const x of [a, b]) if (s.wins[x] >= m.n) return finish(x, 'score');
     }
