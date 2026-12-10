@@ -606,6 +606,12 @@
   #pausedOv { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; background: rgba(20, 19, 17, .72); border-radius: 5px; }
   #boardwrap.paused #board, #boardwrap.paused #arrows { filter: blur(18px) grayscale(1); pointer-events: none; user-select: none; }   /* hide the position while paused */
   #boardwrap.paused .mbadge, #boardwrap.paused .mtoast { visibility: hidden; }
+  /* an emergency pause hides the position completely: no pieces, highlights or arrows, and no move list, opening or material to rebuild it from */
+  #game.epaused #board, #game.epaused #arrows { visibility: hidden; }
+  #game.epaused #boardwrap { background: repeating-conic-gradient(#3a3835 0 25%, #2f2d2b 0 50%) 0 0 / 25% 25%; border-radius: 6px; }
+  #game.epaused #moves > *, #game.epaused #opening, #game.epaused #opPanel, #game.epaused .capt, #game.epaused .adv { visibility: hidden; }
+  #game.epaused #moves { position: relative; }
+  #game.epaused #moves::before { content: 'Moves are hidden during the pause'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 600; font-size: .9rem; }
   #pausedOv > div { background: var(--panel); border-radius: 12px; padding: 18px 22px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; box-shadow: 0 20px 40px -12px #000; }
   #pausedOv b { font-size: 1.3rem; }
   #pausedTxt { color: var(--muted); font-weight: 600; font-size: .9rem; }
@@ -4704,6 +4710,7 @@ function render() {
   $('#pausebox').classList.toggle('hidden', !(canPause && !snap.paused && snap.pauseReq && snap.pauseReq !== you));
   $('#pausedOv').classList.toggle('hidden', !snap.paused);
   $('#boardwrap').classList.toggle('paused', !!snap.paused);
+  $('#game').classList.toggle('epaused', !!snap.paused && snap.pauseKind === 'emerg' && !status.over);
   const eb = $('#emergBtn'), emergUsed = !!(snap.emerg || {})[you];
   eb.classList.toggle('hidden', !canPause || !!snap.paused || emergUsed);
   if (snap.paused && snap.pauseKind === 'emerg') {                      // an emergency pause: only the player who took it ends it
