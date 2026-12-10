@@ -109,12 +109,13 @@ const tick = () => { off += 31e3; };
     await p.goto(`http://localhost:${PORT}/?game=${g2.code}`); await p.waitForSelector('#board .sq'); await p.waitForSelector('#board .wck', { timeout: 8000 }).catch(() => {});
     ok('a game of the Champion: both kings are the Champion\'s king, for a viewer too', (await p.$$('#board .wck')).length === 2, null);
     ok('…on the Champion\'s board, named under it', (await p.evaluate(() => getComputedStyle(document.querySelector('#board')).getPropertyValue('--dark').trim())) === '#8b2f2f' && /Ann bArena\/b/.test(await p.textContent('#wcTag')), await p.textContent('#wcTag'));
+    ok('the Champion\'s name is written across the board', (await p.textContent('#wcMark')) === 'ANN' && !(await p.$eval('#wcMark', (e) => e.classList.contains('hidden'))), await p.textContent('#wcMark'));
     if (SHOT) { await p.keyboard.press('Escape'); await sleep(2500); await p.screenshot({ path: SHOT + '-champgame.png' }); }
     await p.goto(`http://localhost:${PORT}/?game=${g3.code}`); await p.waitForSelector('#board .sq'); await p.waitForSelector('#board .wck', { timeout: 8000 }).catch(() => {});
-    ok('coronation: any other game has the king too, on its usual board', (await p.$$('#board .wck')).length === 2 && /Coronation/.test(await p.textContent('#wcTag')) && !(await p.evaluate(() => document.querySelector('#board').style.getPropertyValue('--dark'))), await p.textContent('#wcTag'));
+    ok('coronation: any other game has the king and the name too, on its usual board', (await p.$$('#board .wck')).length === 2 && (await p.textContent('#wcMark')) === 'ANN' && /Coronation/.test(await p.textContent('#wcTag')) && !(await p.evaluate(() => document.querySelector('#board').style.getPropertyValue('--dark'))), await p.textContent('#wcTag'));
     if (SHOT) await p.screenshot({ path: SHOT + '-coron.png' });
     await p.evaluate(() => { SKIN.coron = false; render(); });
-    ok('switched off in the settings: ordinary kings', (await p.$$('#board .wck')).length === 0 && (await p.$eval('#wcTag', (e) => e.classList.contains('hidden'))), null);
+    ok('switched off in the settings: ordinary kings, no name', (await p.$$('#board .wck')).length === 0 && (await p.$eval('#wcMark', (e) => e.classList.contains('hidden'))) && (await p.$eval('#wcTag', (e) => e.classList.contains('hidden'))), null);
     await p.goto(`http://localhost:${PORT}/?u=cat`).catch(() => {});
     await p.evaluate(() => enterProfile('cat')); await p.waitForSelector('#pfWc:not(.hidden)', { timeout: 8000 }).catch(() => {});
     ok('cat\'s profile shows Beat the Champion', /Beat the Champion/.test(await p.textContent('#pfWc')), await p.textContent('#pfWc'));

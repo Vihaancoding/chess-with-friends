@@ -1696,6 +1696,8 @@
   .wc-fin i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0004; } .wc-crest svg { width: 26px; height: 26px; } .wc-opts .on { box-shadow: inset 0 0 0 2px var(--gold); color: #fff; }
   .wc-mono span { font-weight: 600; font-size: .78rem; } .wc-mono input { width: 5.5em; font-size: 1.1rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; text-align: center; }
   .wc-gem { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: .9rem; font-weight: 600; cursor: pointer; } .wc-gem input { width: 16px; height: 16px; margin: 0; }
+  #wcMark { position: absolute; inset: 0; z-index: 2; pointer-events: none; } #wcMark svg { width: 100%; height: 100%; display: block; }
+  #wcMark text { fill: var(--gold); opacity: .2; font-family: var(--font); font-weight: 800; letter-spacing: .04em; } #game.epaused #wcMark { display: none; }
 </style>
 </head>
 <body data-view="welcome">
@@ -2176,7 +2178,7 @@
   <div class="boardcol">
     <div class="player" id="top"></div>
     <div class="boardrow"><div id="evalbar" class="hidden" title="Engine evaluation"><div id="evfill"></div><span id="evtxt"></span></div>
-    <div id="boardwrap"><div id="board"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><div id="pausedOv" class="hidden"><div><b>Game paused</b><span id="pausedTxt">Clocks are stopped</span><button class="primary" id="resumeBtn">Resume</button></div></div></div></div>
+    <div id="boardwrap"><div id="board"></div><div id="wcMark" class="hidden" aria-hidden="true"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><div id="pausedOv" class="hidden"><div><b>Game paused</b><span id="pausedTxt">Clocks are stopped</span><button class="primary" id="resumeBtn">Resume</button></div></div></div></div>
     <div class="player" id="bottom"></div>
     <div id="wcTag" class="wctag hidden"></div>
   </div>
@@ -6002,6 +6004,14 @@ function paintWcGame() {
   const src = king || null, sig = src ? JSON.stringify(src) : '';
   if (sig !== wckSig) { wckSig = sig; for (const e of sqEls) if (e) e._p = null; }
   WCK_SRC = src;
+  // the Champion's name, written large and faint across the board wherever their king is
+  const mark = king ? (champ ? WCS.champ : co.name) : '', mk = $('#wcMark');
+  if (mk.dataset.n !== mark) {
+    mk.dataset.n = mark;
+    const n = mark.toUpperCase();
+    mk.innerHTML = mark ? `<svg viewBox="0 0 800 800" preserveAspectRatio="none"><text x="400" y="400" text-anchor="middle" dominant-baseline="central" font-size="${Math.min(150, Math.round(1300 / Math.max(4, n.length)))}" ${n.length > 9 ? 'textLength="700" lengthAdjust="spacingAndGlyphs"' : ''}>${esc(n)}</text></svg>` : '';
+  }
+  mk.classList.toggle('hidden', !mark);
   const t = $('#wcTag'); t.innerHTML = tag ? `<span class="wctro">🏆</span><span>${tag}</span>` : ''; t.classList.toggle('hidden', !tag);
 }
 const fmtLeft = (ms) => { const d = Math.floor(ms / 86400e3), h = Math.floor((ms % 86400e3) / 3600e3), m = Math.max(1, Math.ceil((ms % 3600e3) / 60e3)); return d ? `${d} d ${h} h` : h ? `${h} h` : `${m} min`; };
