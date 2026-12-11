@@ -165,7 +165,7 @@ flowchart LR
 | `api/fairplay.js` | 29 | The fair-play check, in its own function so that Stockfish never runs where moves and chat are served. |
 | `api/index.js` | 2 |  |
 | `server.js` | 40 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
-| `lib/app.js` | 5836 | API handler shared by local server.js and the Vercel function (api/index.js). |
+| `lib/app.js` | 5833 | API handler shared by local server.js and the Vercel function (api/index.js). |
 | `lib/cycles.js` | 469 | Competitive match cycles. Pure functions: lib/app.js keeps the state document ("cycles", one per server), loads ratings, |
 | `lib/damage.js` | 358 | The Damage Report: how brutal was this one game? Everything here is deterministic and runs on the server, from a |
 | `lib/damagebank.js` | 636 | The fallback bank for The Damage Report: lines used when the AI is down, slow or rejected. Each one is a template |
@@ -194,7 +194,7 @@ flowchart LR
 | `lib/streaks.js` | 70 | Win streaks, from each player's very first completed game. Pure and deterministic: the stats are always rebuilt from the player's |
 | `lib/studyai.js` | 96 | Study chat: a player asks about an opening, an endgame or a position and gets a short answer plus lines to play through. |
 | `lib/tribunal.js` | 74 | Fair-play tribunal: pure rules. When the engine check is sure enough a game is forfeited, a case opens, the community |
-| `lib/wc.js` | 165 | WORLD CHAMPIONSHIP: one title per server, contested every two weeks. Pure functions on the state document ("wc"); |
+| `lib/wc.js` | 154 | WORLD CHAMPIONSHIP: one title per server, contested every two weeks. Pure functions on the state document ("wc"); |
 | `public/analysis.js` | 366 | Analysis board core: SAN, the move tree (variations, comments, NAGs), PGN import/export, and the Game Review |
 | `public/anboard.js` | 404 | Analysis board: a free board with variations, comments, PGN/FEN, live Stockfish lines and a Game Review that labels |
 | `public/boardkit.js` | 190 | Board kit: the play board from live games (public/index.html's #board), packaged for the Analysis and Study boards. |
@@ -219,7 +219,7 @@ flowchart LR
 | `public/style.js` | 507 | Play against a style: reads how someone plays from their archived games, and plays like them. |
 | `public/tournament.js` | 278 | Server-wide tournaments: sign-ups, then group stages and/or a knockout bracket. |
 | `public/wc.js` | 177 | WORLD CHAMPIONSHIP: the page (current cycle, title match, Champions wall). Loaded on demand by index.html. |
-| `public/index.html` | 9815 |  |
+| `public/index.html` | 9814 |  |
 
 ## API routes (201, all in lib/app.js, called as POST /api?r=<name>)
 
