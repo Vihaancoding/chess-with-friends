@@ -4625,8 +4625,20 @@ function lowTimeCheck(age) {
   }
 }
 let playBeat = 0;
+// replaying a finished game: both clocks as they stood after `ply` moves (from the clock recorded after each move)
+function clockAt(ply) {
+  const ck = snap && snap.ck, tc = snap && snap.tc;
+  if (!ck || !tc || ply == null || ply > ck.length) return null;
+  const at = (c) => { for (let i = ply - 1; i >= 0; i--) if ((i % 2 === 0) === (c === 'w')) return ck[i]; return tc.base * 1000; };
+  return { w: at('w'), b: at('b'), running: null };
+}
 function drawClocks() {
   if (!snap || !snap.clock) return;
+  const rc = snap.status.over ? clockAt(viewPly === null ? (snap.hist || []).length : viewPly) : null;
+  if (rc) {                                                                 // a finished game: the clock replays with the moves
+    for (const c of ['w', 'b']) { const el = document.querySelector(`.clock[data-c="${c}"]`); if (!el) continue; setText(el, fmt(rc[c])); if (el.className !== 'clock') el.className = 'clock'; }
+    return;
+  }
   const age = Date.now() - snapAt;
   lowTimeCheck(age);
   if ((snap.you === 'w' || snap.you === 'b') && !snap.status.over && !isArchive() && !isLocal() && Date.now() - playBeat > 3000) {   // tell engine tabs (study chat, analysis) to pause
@@ -7602,7 +7614,8 @@ function archiveSnap(g) {
   return {
     code: 'ARCHIVE', you, state, moves: g.moves.slice(0, n), last: n ? g.hist[n - 1] : null,
     status: { over: true, result: g.result, reason: g.reason, check: Chess.inCheck(state, state.turn) },
-    players: g.players, present: { w: false, b: false }, tc: g.tc, clock: null,
+    players: g.players, present: { w: false, b: false }, tc: g.tc, ck: g.tc && g.ck && g.ck.length === g.hist.length ? g.ck : null,
+    clock: g.tc && g.ck && g.ck.length === g.hist.length ? { w: 0, b: 0, running: null } : null,
     delta: g.ratings ? { w: g.ratings.w.delta, b: g.ratings.b.delta } : null, rematch: [], hist: g.hist.slice(0, n), drawOffer: null, watching: 0,
     cat: g.cat, ratings: g.ratings, unrated: !g.rated, startedAt: g.startedAt, endedAt: g.endedAt, v: 0, paused: false, pauseReq: null, resumeReady: [],
   };
