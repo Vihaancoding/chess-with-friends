@@ -1,4 +1,4 @@
-// A challenge pops up like a chat message wherever you are (not on the lobby, which has the banner, and not during your own
+// A challenge pops up like a chat message wherever you are (the lobby and your own game too; mid-game it can only be declined, not
 // game), with Accept and Decline. Run: node scripts/test-challenge-toast-ui.js (needs Playwright)
 const { chromium } = require('playwright');
 process.env.PORT = String(4480 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k';
@@ -19,8 +19,13 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await api('challenge', { to: 'ann', tc: { base: 300, inc: 0 } }, B);
   await p.waitForSelector('#chatToast.show [data-tca="accept"]', { timeout: 15000 }).catch(() => {});
   const txt = await p.evaluate(() => $('#chatToast').classList.contains('show') ? $('#chatToast').textContent : '');
-  ok('on another page, a challenge pops up like a message: who, time control, Accept and Decline', /bob/.test(txt) && /challenges you/.test(txt) && /5 \+ 0/.test(txt) && /Accept/.test(txt) && /Decline/.test(txt), txt);
-  if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, clip: { x: 380, y: 0, width: 520, height: 150 } });
+  ok('on another page, a challenge pops up like a message: who, time control, Accept and Decline', /bob/.test(txt) && /challenge/i.test(txt) && /5 \+ 0/.test(txt) && /Accept/.test(txt) && /Decline/.test(txt), txt);
+  await sleep(400);
+  const box = await p.evaluate(() => { const r = $('#chatToast').getBoundingClientRect(); return { cy: r.top + r.height / 2, h: innerHeight }; });
+  ok('it pops up in the middle of the screen', Math.abs(box.cy - box.h / 2) < 20, box);
+  const look = await p.evaluate(() => { const t = $('#chatToast'), cs = getComputedStyle(t), m = t.querySelector('.chp-m'); return { align: cs.textAlign, bl: cs.borderLeftWidth, br: cs.borderRightWidth, line: m ? m.innerText : '', oneLine: m ? m.getBoundingClientRect().height < 30 : false, focus: document.activeElement && document.activeElement.dataset.tca }; });
+  ok('a real pop-up: centred text, rating and time control on one line, an even border, Accept focused', look.align === 'center' && /^1\d{3} · \w+ 5 \+ 0$/.test(look.line) && look.oneLine && look.bl === look.br && look.focus === 'accept', look);
+  if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
   await p.click('#chatToast [data-tca="decline"]'); await sleep(800);
   const ob = await api('ping', {}, B);
   ok('Decline: the pop-up goes, and the challenger is told', !(await p.evaluate(() => $('#chatToast').classList.contains('show'))) && ob.outbox && ob.outbox.status === 'declined', ob.outbox);
@@ -30,14 +35,17 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await p.click('#chatToast [data-tca="accept"]'); await sleep(1500);
   const g = await p.evaluate(() => ({ view, code: gameCode, you: snap && snap.you }));
   ok('Accept: straight into the game', g.view === 'game' && g.code && g.code !== 'ARCHIVE', g);
-  // during your own game: no pop-up (the sound and the lobby banner still tell you)
+  // during your own game: the same ping, but only Decline (accepting would start a second game while your clock runs)
   await api('challenge', { to: 'ann', tc: { base: 300, inc: 0 } }, B); await sleep(2500);
-  ok('never during your own game', !(await p.evaluate(() => $('#chatToast').classList.contains('show') && !!$('#chatToast [data-tca]'))));
-  await api('cancel', {}, B);
-  // on the lobby the banner is already there: no pop-up on top of it
+  const mid = await p.evaluate(() => ({ show: $('#chatToast').classList.contains('show'), acc: !!$('#chatToast [data-tca="accept"]'), dec: !!$('#chatToast [data-tca="decline"]'), txt: $('#chatToast').innerText, mid: $('#chatToast').classList.contains('chmid') }));
+  ok('during your own game: a ping with Decline only, at the top (off the board)', mid.show && !mid.mid && !mid.acc && mid.dec && /bob/.test(mid.txt) && /Finish your game/.test(mid.txt), mid);
+  await api('cancel', {}, B); await sleep(2500);
+  // on the lobby: the pop-up too, as well as the banner
   await p.evaluate(() => enterLobby()); await sleep(800);
   await api('challenge', { to: 'ann', tc: { base: 180, inc: 2 } }, B); await sleep(2500);
-  ok('not on the lobby (the banner shows it there)', !(await p.evaluate(() => $('#chatToast').classList.contains('show') && !!$('#chatToast [data-tca]'))) && /bob/.test(await p.textContent('#banners')));
+  ok('on the lobby: a ping with Accept, and the banner', await p.evaluate(() => $('#chatToast').classList.contains('show') && !!$('#chatToast [data-tca="accept"]')) && /bob/.test(await p.textContent('#banners')));
+  await p.keyboard.press('Escape'); await sleep(300);
+  ok('Esc closes it', !(await p.evaluate(() => $('#chatToast').classList.contains('show'))));
   // RAISE THE STAKES: challenging someone you have a tournament match with offers that match instead
   console.log('tournament: raise the stakes');
   await api('resign', { code: g.code }, A); await sleep(300);
