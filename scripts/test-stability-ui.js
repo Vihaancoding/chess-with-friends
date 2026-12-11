@@ -67,6 +67,17 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await p.click('#navRecords'); await p.waitForFunction(() => document.body.dataset.view === 'records', null, { timeout: 8000 }).catch(() => {});
   ok('…and a retry once the connection is back opens it', await p.evaluate(() => document.body.dataset.view === 'records'), await p.evaluate(() => document.body.dataset.view));
 
+  console.log('live updates come on even if the first try failed');
+  const q = await br.newPage({ viewport: { width: 1280, height: 900 } });
+  q.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await q.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
+  await q.addInitScript((u) => { localStorage.setItem('chess:user', JSON.stringify(u)); localStorage.setItem('chess:help', '0'); }, A);
+  let cfgDown = 2;
+  await q.route(/r=config\b/, (r) => (cfgDown-- > 0 ? r.abort() : r.continue()));
+  await q.goto(`http://localhost:${PORT}/`); await q.waitForSelector('#lobby:not(.hidden)');
+  await q.waitForFunction(() => rtLobbyLive, null, { timeout: 15000 }).catch(() => {});
+  ok('the connection dropped while the page opened: live updates still come on', await q.evaluate(() => rtLobbyLive && RTC.mode === 'sse'), await q.evaluate(() => [rtLobbyLive, RTC.mode]));
+  await q.close();
+
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

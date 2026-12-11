@@ -2472,7 +2472,10 @@ const loadScript = (src) => new Promise((ok, no) => { const el = document.create
 function rtInit() {
   if (RTC.ready) return RTC.ready;
   RTC.ready = (async () => {
-    const c = await api('config');
+    let c = await api('config');
+    for (let wait = 1000; !c.ok && !(c.status && c.status < 500); wait = Math.min(wait * 2, 30000)) {   // no answer (the connection dropped
+      await new Promise((ok) => setTimeout(ok, wait)); c = await api('config');                          // as the page opened): try again; polling covers the gap
+    }
     RTC.mode = c.ok ? c.rt : 'none';
     RTC.ice = (c.ok && c.ice) || [{ urls: 'stun:stun.l.google.com:19302' }];
     if (RTC.mode === 'supabase') {
