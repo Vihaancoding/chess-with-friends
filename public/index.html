@@ -3358,7 +3358,8 @@ document.addEventListener('click', (e) => {
 });
 // ----- play reminders: a pop-up on any page that keeps nudging you to play the games waiting for you (tournament and
 // Candidates matches, your title match, cycle games). The most pressing one first; every 15 minutes (5 while an opponent is
-// waiting in the room). "Later" waits 30 minutes. Never during a game or crunch time, nor over another pop-up. -----
+// waiting in the room). "Later" waits 30 minutes. Shown while watching a game too; never in your own game, in crunch
+// time, nor over another pop-up. -----
 const NG = { every: 15 * 60e3, waiting: 5 * 60e3, later: 30 * 60e3, first: 90e3 };
 const ngState = () => { try { return JSON.parse(localStorage.getItem('chess:nudge')) || {}; } catch { return {}; } };
 const ngSave = (o) => { try { localStorage.setItem('chess:nudge', JSON.stringify(o)); } catch {} };
@@ -3399,8 +3400,10 @@ function ngItems(d) {
   }
   return out.sort((a, b) => a.rank - b.rank);
 }
+// on a game page: only while watching someone else's game (spectating, or a replay); never in your own game or a bot game
+const ngOwnGame = () => view === 'game' && (isBot() || (!isArchive() && !!snap && snap.you !== 's'));
 async function nudgeTick(force) {
-  if (!user || document.hidden || helpPlaying() || crunch() || isLocal() || view === 'game' || view === 'auth') return;
+  if (!user || document.hidden || helpPlaying() || crunch() || isLocal() || ngOwnGame() || view === 'auth') return;
   if ($('#chatToast').classList.contains('show')) return;
   const st = ngState(), now = Date.now();
   if (!force && (now - ngLoadedAt < NG.first || now < (st.until || 0))) return;
@@ -3408,7 +3411,7 @@ async function nudgeTick(force) {
   const items = ngItems(d); if (!items.length) return;
   const it = items[0], gap = it.wait ? NG.waiting : NG.every;
   if (!force && now - (st.last || 0) < gap) return;
-  if (helpPlaying() || view === 'game' || $('#chatToast').classList.contains('show')) return;   // something started while it loaded
+  if (helpPlaying() || ngOwnGame() || $('#chatToast').classList.contains('show')) return;   // something started while it loaded
   const n = (st.n && st.n[it.key]) || 0, w = it.words(n);
   st.last = now; st.until = 0; st.n = { ...(st.n || {}), [it.key]: n + 1 }; ngSave(st);
   sfx('turn');

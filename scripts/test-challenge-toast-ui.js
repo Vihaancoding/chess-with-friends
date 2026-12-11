@@ -11,6 +11,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
 (async () => {
   await sleep(300);
   const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
+  const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   const A = await su('ann'), B = await su('bob'), C = await su('cat');
   const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage();
   p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
@@ -46,6 +47,15 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   ok('on the lobby: a ping with Accept, and the banner', await p.evaluate(() => $('#chatToast').classList.contains('show') && !!$('#chatToast [data-tca="accept"]')) && /bob/.test(await p.textContent('#banners')));
   await p.keyboard.press('Escape'); await sleep(300);
   ok('Esc closes it', !(await p.evaluate(() => $('#chatToast').classList.contains('show'))));
+  // watching someone else's game: the full pop-up, with Accept
+  await api('cancel', {}, B); await sleep(1500);
+  const W1 = await su('wil'), W2 = await su('xan');
+  const wg = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, W1); await api('join', { code: wg.code }, W2);
+  await api('move', { code: wg.code, from: sq('e2'), to: sq('e4') }, W1); await api('move', { code: wg.code, from: sq('e7'), to: sq('e5') }, W2);
+  await p.evaluate((c) => watchLive(c), wg.code); await sleep(1500);
+  await api('challenge', { to: 'ann', tc: { base: 300, inc: 0 } }, B); await sleep(2500);
+  const wv = await p.evaluate(() => ({ view, you: snap && snap.you, show: $('#chatToast').classList.contains('show'), mid: $('#chatToast').classList.contains('chmid'), acc: !!$('#chatToast [data-tca="accept"]') }));
+  ok('while watching a game: the centred pop-up, with Accept', wv.view === 'game' && wv.you === 's' && wv.show && wv.mid && wv.acc, wv);
   // RAISE THE STAKES: challenging someone you have a tournament match with offers that match instead
   console.log('tournament: raise the stakes');
   await api('resign', { code: g.code }, A); await sleep(300);
