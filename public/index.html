@@ -8600,8 +8600,11 @@ $('#tune').addEventListener('click', (e) => {
   const n = e.target.closest('.plink'); if (n) return enterProfile(n.dataset.name);
 });
 // notification preferences: the categories you want to hear about (this device), on top of the browser's own permission
-const TUNE_CATS = [['tactics', 'Tactical battles'], ['comeback', 'Comebacks'], ['scramble', 'Time scrambles'], ['brilliant', 'Brilliant moves'], ['high', 'High-rated games'], ['streak', 'Players on big streaks'], ['motm', 'Match of the moment']];
-let TP = (() => { try { return { on: true, cats: { tactics: 1, comeback: 1, scramble: 1, brilliant: 1, streak: 1, motm: 1 }, ...(JSON.parse(localStorage.getItem('chess:tune')) || {}) }; } catch { return { on: true, cats: {} }; } })();
+const TUNE_CATS = [['tactics', 'Tactical battles'], ['comeback', 'Comebacks'], ['scramble', 'Time scrambles'], ['brilliant', 'Brilliant moves'], ['high', 'High-rated games'], ['streak', 'Players on big streaks'], ['motm', 'Match of the moment'], ['start', 'Any live game starting, even quiet ones']];
+let TP = (() => {
+  const def = { tactics: 1, comeback: 1, scramble: 1, brilliant: 1, streak: 1, motm: 1, start: 1 };
+  try { const sv = JSON.parse(localStorage.getItem('chess:tune')) || {}; return { on: true, ...sv, cats: { ...def, ...(sv.cats || {}) } }; } catch { return { on: true, cats: def }; }
+})();
 const saveTP = () => { try { localStorage.setItem('chess:tune', JSON.stringify(TP)); } catch {} };
 function paintTunePrefs() {
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
