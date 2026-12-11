@@ -1,0 +1,58 @@
+// Browser stability: timers that must not pile up when moving between screens, screens that must not get stuck after a
+// failed request, and slow answers for a page you already left that must not paint over the one you are on.
+// Run: node scripts/test-stability-ui.js (needs Playwright)
+const { chromium } = require('playwright');
+process.env.PORT = String(4960 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k'; delete process.env.STATS_SERVER;
+const PORT = process.env.PORT, origLog = console.log; console.log = () => {};
+require('../server.js'); console.log = origLog;
+let failed = 0, passed = 0;
+const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { failed++; console.log('  ✗', n, '\n      got:', JSON.stringify(g)); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const api = async (route, body, who) => { const r = await fetch(`http://localhost:${PORT}/api?r=${route}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-name': who.name, 'x-token': who.token } : {}) }, body: JSON.stringify(body || {}) }); return { status: r.status, ...(await r.json()) }; };
+(async () => {
+  await sleep(300);
+  const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
+  const A = await su('ann'), B = await su('bob');
+  const br = await chromium.launch(); const p = await br.newPage({ viewport: { width: 1280, height: 900 } });
+  p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
+  await p.addInitScript((u) => {
+    localStorage.setItem('chess:user', JSON.stringify(u)); localStorage.setItem('chess:help', '0');
+    // count the live intervals per callback name, so a timer left running by an earlier screen shows up
+    const si = window.setInterval, ci = window.clearInterval, live = new Map();
+    window.__iv = live;
+    window.setInterval = function (fn, ms, ...a) { const id = si.call(window, fn, ms, ...a); live.set(id, (fn && fn.name) || 'anon'); return id; };
+    window.clearInterval = function (id) { live.delete(id); return ci.call(window, id); };
+    window.__ivCount = (name) => [...live.values()].filter((n) => n === name).length;
+  }, A);
+  await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#lobby:not(.hidden)'); await sleep(500);
+
+  console.log('timers do not pile up');
+  const g1 = await api('create', { tc: { base: 300, inc: 0 } }, B); await api('join', { code: g1.code }, A);
+  const g2 = await api('create', { tc: { base: 300, inc: 0 } }, B); await api('join', { code: g2.code }, A);
+  await p.evaluate((c) => enterGame(c), g1.code); await sleep(400);
+  await p.evaluate((c) => enterGame(c), g2.code); await sleep(400);   // straight from one game to the next (a rematch, a toast)
+  ok('one game to another: a single clock timer', (await p.evaluate(() => __ivCount('drawClocks'))) === 1, await p.evaluate(() => __ivCount('drawClocks')));
+  await p.evaluate(() => enterBot(makeBot(1, 'w', null))); await sleep(300);
+  await p.evaluate((c) => enterGame(c), g1.code); await sleep(400);
+  ok('a computer game, then an online one: a single clock timer', (await p.evaluate(() => __ivCount('drawClocks'))) === 1, await p.evaluate(() => __ivCount('drawClocks')));
+  await p.evaluate(() => enterLobby()); await sleep(300);
+  ok('back in the lobby: no clock timer', (await p.evaluate(() => __ivCount('drawClocks'))) === 0, await p.evaluate(() => __ivCount('drawClocks')));
+
+  console.log('a failed request does not lose a challenge or leave it stuck');
+  await api('challenge', { to: 'ann', tc: { base: 300, inc: 0 } }, B);
+  await p.waitForSelector('#banners [data-a="accept"]', { timeout: 15000 });
+  let drop = true;
+  await p.route(/r=accept\b/, (r) => (drop ? r.abort() : r.continue()));
+  await p.click('#banners [data-a="accept"]'); await sleep(600);
+  const st = await p.evaluate(() => ({ view, btn: (document.querySelector('#banners [data-a="accept"]') || {}).textContent, dis: (document.querySelector('#banners [data-a="accept"]') || {}).disabled, err: $('#err').textContent, toast: $('#chatToast').classList.contains('show') && /Joining/.test($('#chatToast').textContent) }));
+  ok('accept with the connection down: the challenge stays, Accept works again, and says why', st.view === 'lobby' && st.btn === 'Accept' && st.dis === false && /Connection/.test(st.err) && !st.toast, st);
+  drop = false;
+  await p.click('#banners [data-a="accept"]');
+  await p.waitForFunction(() => view === 'game', null, { timeout: 8000 }).catch(() => {});
+  ok('…and the second try joins the game', await p.evaluate(() => view === 'game'), await p.evaluate(() => view));
+  await p.evaluate(() => enterLobby()); await sleep(300);
+
+  await br.close();
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

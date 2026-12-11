@@ -3070,7 +3070,9 @@ async function acceptChallenge(id) {
   const res = await api('accept', { id });
   busyIds.delete(id);
   if (res.ok) { hideChatToast(); return enterGame(res.code, res.snap); }
-  goneIds.add(id); syncChallenges(curInbox, curOut);
+  if (res.status && res.status < 500) goneIds.add(id);                // really gone; a dropped connection keeps it to try again
+  else if ($('#chatToast').dataset.ch === id) hideChatToast();         // ...and its pop-up doesn't stay on "Joining…"
+  syncChallenges(curInbox, curOut);
   if (view === 'lobby') { $('#err').textContent = res.error; pollLobby(true); } else showToast('♟', `<span class="ct-t">${esc(res.error || 'That challenge is gone.')}</span>`, '');
 }
 function declineChallenge(id) {
@@ -4614,7 +4616,7 @@ function enterGame(code, seed) {
   roomH = { m: onRtMove, s: () => kick(), c: onGameChat, cd: onGameChatDel, r: onSignal, st };
   if (!roomSubscribe(code) && roomConn) st(true);           // came back to a game we kept listening to while away
   kick();
-  clockTimer = setInterval(drawClocks, 200);
+  clearInterval(clockTimer); clockTimer = setInterval(drawClocks, 200);   // straight from another game (a rematch, a pop-up): its timer goes
 }
 
 // The board shows immediately; only the player/game details wait for the server.
@@ -7438,8 +7440,8 @@ function enterBot(b) {
   $('#over').classList.add('hidden'); document.title = baseTitle;
   history.replaceState(null, '', b.coach ? '?coach=game' : b.local ? '?local=1' : '?bot=1');
   show('game'); hideGameChat();
-  clockTimer = setInterval(drawClocks, 200);
-  botTimer = setInterval(botTick, 250);
+  clearInterval(clockTimer); clockTimer = setInterval(drawClocks, 200);
+  clearInterval(botTimer); botTimer = setInterval(botTick, 250);
   if (b.clone && !b.clone.P) b.clone.P = cloneCached(b.clone.name);
   botSave(); pushBot(); paintCoach(); paintClone(); botThink();
 }
