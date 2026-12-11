@@ -46,6 +46,29 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await p.click('#sitePoll [data-spv="3"]'); await sleep(500);
   const pv = await api('poll_get', {}, A);
   ok('a vote is recorded on the new poll (my answer, 1 vote), separate from the Rooms poll', pv.poll.id === 'proving-week-2026-12' && pv.poll.mine === 3 && pv.poll.counts.join() === '0,0,0,1,0', pv.poll);
+  // the live poll: pause time limit, with a box for players' own ideas
+  app.setSitePoll('pause');
+  await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#sitePoll:not(.hidden) #spIdea', { timeout: 8000 }).catch(() => {});
+  const qt = await p.textContent('#sitePoll');
+  ok('pause poll: question, the idea, five answers and an idea box', /time limit on pauses/.test(qt) && /never come back/.test(qt) && (await p.$$('#sitePoll [data-spv]')).length === 5 && !!(await p.$('#spIdea')), qt);
+  ok('the pause poll is the one running', (await api('poll_get', {}, B)).poll.id === 'pause-limit-2026-12');
+  await p.fill('#spIdea', 'Let the other player claim a draw after 3 minutes'); await p.click('#sitePoll [type="submit"]'); await sleep(600);
+  ok('sending an idea shows it back, with Edit', /claim a draw after 3 minutes/.test(await p.textContent('#sitePoll .spmine')) && !!(await p.$('#sitePoll [data-spi="edit"]')), await p.textContent('#sitePoll'));
+  await p.click('#sitePoll [data-spv="3"]'); await sleep(500);
+  ok('voting keeps the idea', /claim a draw/.test(await p.textContent('#sitePoll')) && (await api('poll_get', {}, A)).poll.myIdea.length > 10);
+  await p.click('#sitePoll [data-spi="edit"]'); await sleep(200);
+  ok('Edit opens the box with my idea in it', /claim a draw/.test(await p.inputValue('#spIdea')));
+  await sleep(5200);
+  await p.fill('#spIdea', 'Claim a draw after 3 minutes, or a win after an emergency pause'); await p.click('#sitePoll [type="submit"]'); await sleep(600);
+  ok('the edited idea replaces the old one', /or a win after an emergency pause/.test(await p.textContent('#sitePoll .spmine')));
+  ok('too short is refused', (await api('poll_idea', { id: 'pause-limit-2026-12', t: 'no' }, B)).status === 400);
+  ok('an idea for an old poll is refused', (await api('poll_idea', { id: 'rooms-2026-12', t: 'something long enough' }, B)).status === 404);
+  await api('poll_idea', { id: 'pause-limit-2026-12', t: 'Ban people who abandon paused games' }, B);
+  await p.evaluate(() => enterAdmin()); await sleep(1500);
+  const ad = await p.textContent('#adPoll');
+  ok('admins read every idea, with who wrote it and how they voted', /Players' ideas \(2\)/.test(ad) && /bob/.test(ad) && /Ban people who abandon/.test(ad) && /voted: Fix it another way/.test(ad), ad);
+  ok('players never see other people\'s ideas', !(await api('poll_get', {}, B)).poll.ideas);
+  if (process.env.SHOT) { await p.evaluate(() => enterLobby()); await sleep(1500); await (await p.$('#sitePoll')).screenshot({ path: process.env.SHOT + '-4.png' }); }
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
