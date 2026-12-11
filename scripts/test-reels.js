@@ -4,7 +4,7 @@
 // (scripts/fixtures/damage-games.json). Run: node scripts/test-reels.js
 delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_KEY; process.env.ADMIN_KEY = 'k';
 const RT = require('../lib/realtime');
-const pushed = []; const realPublish = RT.publish; RT.publish = async (topic, ev, data) => { if (ev === 'tune') pushed.push(data); return realPublish(topic, ev, data); };
+const pushed = []; const realPublish = RT.publish; RT.publish = async (topic, ev, data) => { if (ev === 'tune' && data.type !== 'start') pushed.push(data); return realPublish(topic, ev, data); };   // the 'game started' alert is tested in test-tune-start
 const E = require('../public/excite.js'), R = require('../lib/reels'), handler = require('../lib/app'), store = require('../lib/store');
 const fx = require('./fixtures/damage-games.json');
 let failed = 0, passed = 0;
