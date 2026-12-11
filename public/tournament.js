@@ -210,7 +210,7 @@
     return ROUND_NAMES[n] || `Round ${r}`;
   };
 
-  // a fixture's result: res 'a' | 'b' | 'draw', score [a's game points, b's], by 'played' | 'awarded'
+  // a fixture's result: res 'a' | 'b' | 'draw', score [a's game points, b's], by 'played' | 'awarded' | 'inactive' (the loser is inactive)
   function record(t, id, res, score, by, now) {
     const f = find(t, id);
     if (!f) throw new Error('No such match.');

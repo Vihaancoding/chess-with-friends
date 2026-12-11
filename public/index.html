@@ -9471,7 +9471,7 @@ $('#tourNew').addEventListener('submit', async (e) => {
 });
 
 // one tournament
-const fxScore = (f) => (f.by === 'bye' ? 'bye' : f.by === 'awarded' ? (f.res === 'draw' ? '½–½' : f.res === 'a' ? '1–0' : '0–1') : f.score ? `${half(f.score[0])}–${half(f.score[1])}` : f.room ? 'live' : 'vs');
+const fxScore = (f) => (f.by === 'bye' ? 'bye' : f.by === 'awarded' || f.by === 'inactive' ? (f.res === 'draw' ? '½–½' : f.res === 'a' ? '1–0' : '0–1') : f.score ? `${half(f.score[0])}–${half(f.score[1])}` : f.room ? 'live' : 'vs');
 // organizers set results by hand only in "Edit results" mode, so the normal view stays clean
 let tourEdit = false;
 function fxActions(t, f, next) {
@@ -9515,14 +9515,14 @@ function bracketHTML(t, run) {
   const row = (f, side) => {
     const n = f[side], w = Tour.winnerOf(f);
     if (!n) return `<div class="kp tbd"><span class="sd"></span><span class="nm">${f.by === 'bye' ? 'bye' : 'TBD'}</span><span class="sc"></span></div>`;
-    const sc = f.score && f.by !== 'awarded' ? half(f.score[side === 'a' ? 0 : 1]) : w ? (w === n ? '✓' : '') : '';
+    const sc = f.score && f.by !== 'awarded' && f.by !== 'inactive' ? half(f.score[side === 'a' ? 0 : 1]) : w ? (w === n ? '✓' : '') : '';
     const byeTag = byes.has(n) && f.id.startsWith('k2-') ? ' <span class="kbyetag" title="Went straight through the play-in round">bye</span>' : '';
     return `<div class="kp${w ? (w === n ? ' w' : ' l') : ''}"><span class="sd">${seed(n)}</span><span class="nm">${esc(n)}${n === user.name ? ' <span class="youtag">you</span>' : ''}${byeTag}</span><span class="sc">${sc}</span></div>`;
   };
   const foot = (f) => {
     const mine = f.a === user.name || f.b === user.name;
     if (f.by === 'bye') return '<span>Bye: through to the next round</span>';
-    if (f.res) return `<span>${f.by === 'awarded' ? 'Set by the organizer' : 'Final score'}</span>${f.room ? `<button class="small" data-twatch="${f.room}">Replay</button>` : ''}`;
+    if (f.res) return `<span>${f.by === 'awarded' ? 'Set by the organizer' : f.by === 'inactive' ? `${esc(f.res === 'a' ? f.b : f.a)} was inactive` : 'Final score'}</span>${f.room ? `<button class="small" data-twatch="${f.room}">Replay</button>` : ''}`;
     if (!f.a || !f.b) return '<span>Waiting for the winners</span>';
     if (mine) return `<span>${f.id === next ? 'Your next game' : 'Your game'}</span>${fxActions(t, f, next)}`;
     if (f.room) return '<span class="klive"><i></i>Live</span>' + `<button class="small" data-twatch="${f.room}">Watch</button>`;
