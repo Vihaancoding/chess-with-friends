@@ -2910,12 +2910,15 @@ function answerAlert(kind, who, key) {
 const seenChIds = new Set();
 function alertChallenge(c) {
   sfx('challenge');
+  // the same pop-up as a chat ping in a game, wherever you are (lobby included). Mid-game you can only decline:
+  // accepting would start a second game while your clock runs, so it waits in the lobby until you've finished.
   const playing = view === 'game' && snap && !snap.status.over && (snap.you === 'w' || snap.you === 'b');
-  if (view !== 'lobby' && !playing) {
-    showToast('♟', `<span class="ct-n">${esc(c.from)}</span> <span class="ct-t">challenges you${c.fromElo ? ` (${esc(String(c.fromElo))})` : ''} · ${esc(tcLabel(c.tc))}</span>
-      <div class="ct-acts"><button class="small primary" data-tca="accept" data-id="${esc(c.id)}">Accept</button><button class="small" data-tca="decline" data-id="${esc(c.id)}">Decline</button></div>`, 'Tap to see it in the lobby');
-    const t = $('#chatToast'); t.dataset.ch = c.id; t.dataset.lobby = '1';
-    clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 30000);   // longer than a chat pop-up: someone is waiting
+  if (!crunch()) {
+    showToast('⚔', `<span class="ct-n">${esc(c.from)}</span>${c.fromElo ? ` <span class="muted">(${esc(String(c.fromElo))})</span>` : ''}: <span class="ct-t">challenges you · ${esc(tcLabel(c.tc))}${c.match ? ` · ${esc(Match.label(c.match))} match` : ''}</span>
+      <div class="ct-acts">${playing ? '' : `<button class="small primary" data-tca="accept" data-id="${esc(c.id)}">Accept</button>`}<button class="small" data-tca="decline" data-id="${esc(c.id)}">Decline</button></div>`,
+      playing ? 'Finish your game first: it waits in the lobby' : view === 'lobby' ? 'Expires in 10 minutes' : 'Tap to see it in the lobby');
+    const t = $('#chatToast'); t.dataset.ch = c.id; t.dataset.lobby = playing ? '' : '1';
+    clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, playing ? 8000 : 30000);   // longer than a chat ping: someone is waiting
   }
   if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
   try {
@@ -5354,6 +5357,7 @@ $('#chatToast').onclick = (e) => {
   hideChatToast();
   const code = $('#chatToast').dataset.code;
   const tt = $('#chatToast').dataset;
+  if (tt.ch && (view === 'lobby' || !tt.lobby)) return;                         // a challenge ping: tapping it (not its buttons) just closes it
   if (tt.profile) { tt.profile = ''; return enterProfile(user.name); }
   if (tt.game) { const g = tt.game; tt.game = ''; return enterArchive(g); }
   if (tt.watch) { const c = tt.watch; tt.watch = ''; return watchLive(c); }
