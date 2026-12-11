@@ -19,10 +19,12 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await api('challenge', { to: 'ann', tc: { base: 300, inc: 0 } }, B);
   await p.waitForSelector('#chatToast.show [data-tca="accept"]', { timeout: 15000 }).catch(() => {});
   const txt = await p.evaluate(() => $('#chatToast').classList.contains('show') ? $('#chatToast').textContent : '');
-  ok('on another page, a challenge pops up like a message: who, time control, Accept and Decline', /bob/.test(txt) && /challenges you/.test(txt) && /5 \+ 0/.test(txt) && /Accept/.test(txt) && /Decline/.test(txt), txt);
+  ok('on another page, a challenge pops up like a message: who, time control, Accept and Decline', /bob/.test(txt) && /challenge/i.test(txt) && /5 \+ 0/.test(txt) && /Accept/.test(txt) && /Decline/.test(txt), txt);
   await sleep(400);
   const box = await p.evaluate(() => { const r = $('#chatToast').getBoundingClientRect(); return { cy: r.top + r.height / 2, h: innerHeight }; });
   ok('it pops up in the middle of the screen', Math.abs(box.cy - box.h / 2) < 20, box);
+  const look = await p.evaluate(() => { const t = $('#chatToast'), cs = getComputedStyle(t), m = t.querySelector('.chp-m'); return { align: cs.textAlign, bl: cs.borderLeftWidth, br: cs.borderRightWidth, line: m ? m.innerText : '', oneLine: m ? m.getBoundingClientRect().height < 30 : false, focus: document.activeElement && document.activeElement.dataset.tca }; });
+  ok('a real pop-up: centred text, rating and time control on one line, an even border, Accept focused', look.align === 'center' && /^1\d{3} · \w+ 5 \+ 0$/.test(look.line) && look.oneLine && look.bl === look.br && look.focus === 'accept', look);
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
   await p.click('#chatToast [data-tca="decline"]'); await sleep(800);
   const ob = await api('ping', {}, B);
@@ -42,6 +44,8 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await p.evaluate(() => enterLobby()); await sleep(800);
   await api('challenge', { to: 'ann', tc: { base: 180, inc: 2 } }, B); await sleep(2500);
   ok('on the lobby: a ping with Accept, and the banner', await p.evaluate(() => $('#chatToast').classList.contains('show') && !!$('#chatToast [data-tca="accept"]')) && /bob/.test(await p.textContent('#banners')));
+  await p.keyboard.press('Escape'); await sleep(300);
+  ok('Esc closes it', !(await p.evaluate(() => $('#chatToast').classList.contains('show'))));
   // RAISE THE STAKES: challenging someone you have a tournament match with offers that match instead
   console.log('tournament: raise the stakes');
   await api('resign', { code: g.code }, A); await sleep(300);
