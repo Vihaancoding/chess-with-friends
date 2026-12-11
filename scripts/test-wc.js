@@ -98,9 +98,10 @@ const tick = () => { off += 31e3; };                                        // p
   for (let i = 0; i < 6; i++) { off += 2.5 * DAY; tick(); await api('wc_get', {}, A); await game(code3, null); }   // a game every 2.5 days, for 15 days
   tick(); w = await api('wc_get', {}, A);
   ok('a match still being played after 15 days keeps going', w.cycle.phase === 'match' && !w.match.done, [w.cycle.phase, w.match && w.match.games.length]);
-  ok('the page says when an idle match would be decided', w.match.stallAt > Date.now() && w.match.stallAt - Date.now() <= 3 * DAY, w.match.stallAt);
-  off += 3 * DAY + 60e3; tick(); w = await api('wc_get', {}, A);
-  ok('3 days without a game: the leader takes it, bob is champion', w.champ.name === 'bob' && w.cycle.result.why === 'deadline', [w.champ, w.cycle.result]);
+  off += 30 * DAY; tick(); w = await api('wc_get', {}, A);
+  ok('30 idle days: the leader does not take the title, the match waits', w.cycle.phase === 'match' && !w.match.done && w.champ.name === 'ann', [w.cycle.phase, w.champ]);
+  await game(code3, 'ann'); tick(); w = await api('wc_get', {}, A);       // 8th game: bob wins 5-3
+  ok('the match played out: bob is champion', w.champ.name === 'bob' && w.cycle.result.why === 'score', [w.champ, w.cycle.result]);
   ok('ann is now a former champion, her reign closed', w.formers.includes('ann') && w.reigns.find((r) => r.name === 'ann').to && w.reigns.find((r) => r.name === 'ann').lostTo === 'bob', [w.formers, w.reigns]);
 
   // ----- the staged clock in an ordinary room -----
