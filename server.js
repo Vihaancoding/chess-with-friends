@@ -7,6 +7,9 @@ const handler = require('./lib/app');
 const store = require('./lib/store');
 const realtime = require('./lib/realtime');
 const DEV_LATENCY = +process.env.DEV_LATENCY_MS || 0;
+// One long-running process serves every game: a stray rejected promise in background work must be logged, not take the
+// whole server (and every game in progress) down with it, which is Node's default.
+process.on('unhandledRejection', (e) => console.error('unhandled rejection:', e && e.stack ? e.stack : e));
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -36,4 +39,6 @@ http.createServer((req, res) => {
   console.log('');
 });
 // competitive cycles: deadlines, reminders and new cycles on time even when nobody is browsing
-if (handler.cycleSweep && !process.env.NO_CYCLE_SWEEP) setInterval(() => handler.cycleSweep().catch(() => {}), 60e3).unref();
+// (one sweep at a time: with a slow database a sweep can outlast the minute, and overlapping ones would pile up)
+let sweeping = false;
+if (handler.cycleSweep && !process.env.NO_CYCLE_SWEEP) setInterval(() => { if (sweeping) return; sweeping = true; handler.cycleSweep().catch(() => {}).finally(() => { sweeping = false; }); }, 60e3).unref();
