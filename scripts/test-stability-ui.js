@@ -52,6 +52,21 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   ok('…and the second try joins the game', await p.evaluate(() => view === 'game'), await p.evaluate(() => view));
   await p.evaluate(() => enterLobby()); await sleep(300);
 
+  console.log('pages loaded on first use');
+  await p.route(/\/puzzles\.js/, async (r) => { await sleep(1500); r.continue(); });
+  await p.click('#navPuzzles'); await sleep(200); await p.click('#navTour'); await sleep(2200);
+  ok('a slow page you already left does not pull you back to it', await p.evaluate(() => view === 'tours' && document.body.dataset.view === 'tours'), await p.evaluate(() => [view, document.body.dataset.view]));
+  await p.click('#navPuzzles'); await p.waitForFunction(() => document.body.dataset.view === 'puzzles', null, { timeout: 8000 }).catch(() => {});
+  ok('…and it opens normally the next time', await p.evaluate(() => document.body.dataset.view === 'puzzles'), await p.evaluate(() => document.body.dataset.view));
+  await p.evaluate(() => enterLobby()); await sleep(300);
+  let down = true;
+  await p.route(/\/records\.js/, (r) => (down ? r.abort() : r.continue()));
+  await p.click('#navRecords'); await sleep(600);
+  ok('a page that cannot load says so (and no error)', await p.evaluate(() => $('#chatToast').classList.contains('show') && /Could not load that page/.test($('#chatToast').textContent) && view === 'lobby'), await p.evaluate(() => [view, $('#chatToast').textContent]));
+  down = false; await p.evaluate(() => hideChatToast());
+  await p.click('#navRecords'); await p.waitForFunction(() => document.body.dataset.view === 'records', null, { timeout: 8000 }).catch(() => {});
+  ok('…and a retry once the connection is back opens it', await p.evaluate(() => document.body.dataset.view === 'records'), await p.evaluate(() => document.body.dataset.view));
+
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
