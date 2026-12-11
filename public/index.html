@@ -552,6 +552,25 @@
     padding: 10px 14px; background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 10px; box-shadow: 0 8px 24px #0008;
     cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
   #chatToast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  /* a challenge: a real pop-up in the middle of the screen. Full border (no side stripe), centred, the page dimmed behind it */
+  #chatToast.chmid { top: 50%; width: min(340px, calc(100vw - 32px)); max-width: none; flex-direction: column; align-items: center; gap: 0; text-align: center;
+    padding: 28px 24px 20px; border: 1px solid #ffffff1a; border-radius: 14px; background: var(--panel);
+    transform: translate(-50%, calc(-50% + 12px)) scale(.97); transition: opacity .18s var(--ease-out), transform .22s var(--ease-out);
+    box-shadow: 0 0 0 100vmax #0000008c, 0 24px 60px #000c; cursor: default; }
+  #chatToast.chmid.show { transform: translate(-50%, -50%) scale(1); }
+  #chatToast.chmid .chp-av { position: relative; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--btn); font-size: 1.6rem; font-weight: 800; margin-bottom: 12px; }
+  #chatToast.chmid .chp-av .avi { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+  #chatToast.chmid .chp-av .chp-sw { position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: #1d2a12; box-shadow: 0 0 0 3px var(--panel); }
+  #chatToast.chmid .chp-av .chp-sw svg { width: 14px; height: 14px; }
+  #chatToast.chmid .chp-k { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  #chatToast.chmid .chp-n { font-size: 1.35rem; font-weight: 800; line-height: 1.2; margin-top: 2px; overflow-wrap: anywhere; }
+  #chatToast.chmid .chp-m { font-weight: 700; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  #chatToast.chmid .chp-m b { color: var(--text); }
+  #chatToast.chmid .chp-x { display: inline-block; margin-top: 8px; padding: 2px 10px; border-radius: 999px; background: #f7c63124; color: var(--gold); font-size: .78rem; font-weight: 800; }
+  #chatToast.chmid .chp-a { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 20px; }
+  #chatToast.chmid .chp-a button { min-height: 44px; }
+  #chatToast.chmid .chp-f { margin-top: 12px; font-size: .75rem; font-weight: 700; color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { #chatToast.chmid, #chatToast.chmid.show { transition: opacity .18s; transform: translate(-50%, -50%); } }
   #chatToast .ct-i { font-size: 1.1rem; line-height: 1.3; } #chatToast .ct-n { font-weight: 800; } #chatToast .ct-t { word-break: break-word; font-weight: 600; }
   #chatToast .ct-acts { display: flex; gap: 8px; margin-top: 8px; } #chatToast .ct-acts button { min-height: 32px; }
   #chatToast .ct-more { color: var(--muted); font-size: .75rem; font-weight: 700; margin-top: 2px; }
@@ -1698,7 +1717,6 @@
   .wc-recl { list-style: none; margin: 0; padding: 0; } .wc-recl li { display: grid; grid-template-columns: 17em 14em auto; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .wc-recl li:last-child { border-bottom: 0; } .wc-rl { color: var(--muted); font-weight: 700; font-size: .88rem; } .wc-recl b { font-variant-numeric: tabular-nums; }
   .wctro { display: inline-flex; color: var(--gold); } .wctro svg { width: 16px; height: 16px; }
-  .wc-stall { display: block; font-size: .8rem; font-weight: 600; margin-top: 2px; }
   .wc-in { display: flex; align-items: flex-start; gap: 10px; } .wc-ok { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--accent, #81b64c); color: #fff; margin-top: 1px; } .wc-ok svg { width: 14px; height: 14px; }
 </style>
 </head>
@@ -2910,12 +2928,30 @@ function answerAlert(kind, who, key) {
 const seenChIds = new Set();
 function alertChallenge(c) {
   sfx('challenge');
+  // the same pop-up as a chat ping in a game, wherever you are (lobby included). Mid-game you can only decline:
+  // accepting would start a second game while your clock runs, so it waits in the lobby until you've finished.
   const playing = view === 'game' && snap && !snap.status.over && (snap.you === 'w' || snap.you === 'b');
-  if (view !== 'lobby' && !playing) {
-    showToast('♟', `<span class="ct-n">${esc(c.from)}</span> <span class="ct-t">challenges you${c.fromElo ? ` (${esc(String(c.fromElo))})` : ''} · ${esc(tcLabel(c.tc))}</span>
-      <div class="ct-acts"><button class="small primary" data-tca="accept" data-id="${esc(c.id)}">Accept</button><button class="small" data-tca="decline" data-id="${esc(c.id)}">Decline</button></div>`, 'Tap to see it in the lobby');
-    const t = $('#chatToast'); t.dataset.ch = c.id; t.dataset.lobby = '1';
-    clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 30000);   // longer than a chat pop-up: someone is waiting
+  if (!crunch()) {
+    if (playing) {                                                        // mid-game: a small ping at the top, like a chat message, off the board
+      showToast('⚔', `<span class="ct-n">${esc(c.from)}</span>${c.fromElo ? ` <span class="muted">(${esc(String(c.fromElo))})</span>` : ''}: <span class="ct-t">challenges you · ${esc(tcLabel(c.tc))}</span>
+        <div class="ct-acts"><button class="small" data-tca="decline" data-id="${esc(c.id)}">Decline</button></div>`, 'Finish your game first: it waits in the lobby');
+      const t = $('#chatToast'); t.dataset.ch = c.id;
+      clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 8000);
+    } else {
+      const cat = catOfTc(c.tc), catName = cat[0].toUpperCase() + cat.slice(1);
+      showToast('', '', '');
+      const t = $('#chatToast'); t.dataset.ch = c.id; t.dataset.lobby = '1'; t.classList.add('chmid');
+      t.setAttribute('role', 'alertdialog'); t.setAttribute('aria-label', `${c.from} challenges you`);
+      t.innerHTML = `<div class="chp-av" aria-hidden="true">${esc(c.from[0].toUpperCase())}${avImg(c.from, 64)}<span class="chp-sw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 14 2h3v3l-4.5 4.5M5 14l4 4M7 17l-3 3M3 19l2 2"/></svg></span></div>
+        <div class="chp-k">Challenge</div>
+        <div class="chp-n">${esc(c.from)}</div>
+        <div class="chp-m">${c.fromElo ? `<b>${esc(String(c.fromElo))}</b> · ` : ''}${esc(catName)} <b>${esc(tcLabel(c.tc))}</b></div>
+        ${c.match ? `<span class="chp-x">${esc(Match.label(c.match))} match</span>` : ''}
+        <div class="chp-a"><button data-tca="decline" data-id="${esc(c.id)}">Decline</button><button class="primary" data-tca="accept" data-id="${esc(c.id)}">Accept</button></div>
+        <div class="chp-f">Expires in 10 minutes · Esc to close</div>`;
+      clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 30000);   // someone is waiting
+      const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) t.querySelector('[data-tca="accept"]').focus({ preventScroll: true });
+    }
   }
   if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
   try {
@@ -5331,7 +5367,7 @@ setInterval(() => {                                                    // over (
 function showToast(icon, html, more, awayCode) {
   if (crunch()) { CRUNCH.q = [...CRUNCH.q, [icon, html, more, awayCode]].slice(-5); return; }   // the latest few, shown after
   const t = $('#chatToast');
-  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.streaks = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.classList.remove('shbig');
+  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.streaks = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.classList.remove('shbig', 'chmid'); t.removeAttribute('role'); t.removeAttribute('aria-label');
   t.innerHTML = `<span class="ct-i">${icon}</span><div>${html}<div class="ct-more">${more}</div></div>`;
   t.classList.add('show');
   clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 5000);
@@ -5348,6 +5384,7 @@ function turnAlert(opp, awayCode) {
   } catch {}
 }
 function hideChatToast() { clearTimeout(chatToastTimer); $('#chatToast').classList.remove('show'); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#chatToast').classList.contains('chmid') && $('#chatToast').classList.contains('show')) hideChatToast(); });
 $('#chatToast').onclick = (e) => {
   const aj = e && e.target.closest('button[data-anonjoin]');
   if (aj) { hideChatToast(); anonJs().then(() => Anon.joinTc(aj.dataset.anonjoin)); return; }
@@ -5363,9 +5400,11 @@ $('#chatToast').onclick = (e) => {
   }
   const ca = e && e.target.closest('button[data-tca]');
   if (ca) { const id = ca.dataset.id; if (ca.dataset.tca === 'accept') { ca.disabled = true; ca.textContent = 'Joining…'; acceptChallenge(id); } else declineChallenge(id); return; }
+  if ($('#chatToast').classList.contains('chmid')) return;                       // the challenge pop-up: only its buttons (or Esc) do anything
   hideChatToast();
   const code = $('#chatToast').dataset.code;
   const tt = $('#chatToast').dataset;
+  if (tt.ch) return;                                                             // a challenge ping: tapping it (not its buttons) just closes it
   if (tt.profile) { tt.profile = ''; return enterProfile(user.name); }
   if (tt.game) { const g = tt.game; tt.game = ''; return enterArchive(g); }
   if (tt.watch) { const c = tt.watch; tt.watch = ''; return watchLive(c); }

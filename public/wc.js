@@ -51,7 +51,7 @@
     }
     if (c.phase === 'match' && c.match) return `<section class="panel wc-cycle">${head}${matchBoard(d, c.match, d.match)}</section>`;
     const r = c.result || {};
-    const out = r.cancelled ? `<p>${esc(r.cancelled)}</p>` : `<p><b>${who(r.winner)}</b> ${r.retained ? 'kept the title' : 'won the title'}, ${esc(pts((r.score || {})[r.winner] || 0))}-${esc(pts((r.score || {})[r.loser] || 0))} against ${who(r.loser)}${r.why === 'deadline' ? ` (decided after ${d.cfg.stallDays} days without a game)` : r.why === 'retains' ? ' (a level match: the Champion keeps the title)' : r.why === 'armageddon' ? ' (in Armageddon)' : ''}.</p>`;
+    const out = r.cancelled ? `<p>${esc(r.cancelled)}</p>` : `<p><b>${who(r.winner)}</b> ${r.retained ? 'kept the title' : 'won the title'}, ${esc(pts((r.score || {})[r.winner] || 0))}-${esc(pts((r.score || {})[r.loser] || 0))} against ${who(r.loser)}${r.why === 'deadline' ? ' (decided on time)' : r.why === 'retains' ? ' (a level match: the Champion keeps the title)' : r.why === 'armageddon' ? ' (in Armageddon)' : ''}.</p>`;
     return `<section class="panel wc-cycle">${head}${out}<div class="muted">The next cycle opens ${esc(when2(d.next))} (in ${esc(left(d.next - d.now))}).</div>
       ${user && user.admin ? '<button class="small" type="button" data-wcstart="1">Start the next cycle now</button>' : ''}</section>`;
   }
@@ -71,7 +71,7 @@
     }).join('');
     const mine = user && (user.name === M.champ || user.name === M.challenger);
     return `<div class="wc-board">${side(M.champ, M.vacant ? 'Candidates finalist' : 'Champion')}<div class="wc-vs">vs</div>${side(M.challenger, M.vacant ? 'Candidates winner' : 'Challenger')}</div>
-      <dl class="wc-facts"><div><dt>Format</dt><dd>Best of ${n}, first to ${n / 2}½</dd></div><div><dt>If level</dt><dd>${M.vacant ? 'Armageddon decides' : `${esc(M.champ)} keeps the title`}</dd></div><div><dt>Clock</dt><dd>${esc(tcText(d.cfg.tc))}</dd></div><div><dt>Time limit</dt><dd>None while games are played${m && m.stallAt && !m.live ? `<span class="muted wc-stall">No game by ${esc(when2(m.stallAt))}: the leader takes it</span>` : ''}</dd></div></dl>
+      <dl class="wc-facts"><div><dt>Format</dt><dd>Best of ${n}, first to ${n / 2}½</dd></div><div><dt>If level</dt><dd>${M.vacant ? 'Armageddon decides' : `${esc(M.champ)} keeps the title`}</dd></div><div><dt>Clock</dt><dd>${esc(tcText(d.cfg.tc))}</dd></div><div><dt>Time limit</dt><dd>None: the match is played out</dd></div></dl>
       <ol class="wc-games">${slots}</ol>
       ${mine ? `<button class="primary" type="button" data-wcwatch="${esc(M.code)}">Go to your title match</button>` : ''}`;
   }
