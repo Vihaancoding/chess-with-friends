@@ -20,7 +20,10 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await p.waitForSelector('#chatToast.show [data-tca="accept"]', { timeout: 15000 }).catch(() => {});
   const txt = await p.evaluate(() => $('#chatToast').classList.contains('show') ? $('#chatToast').textContent : '');
   ok('on another page, a challenge pops up like a message: who, time control, Accept and Decline', /bob/.test(txt) && /challenges you/.test(txt) && /5 \+ 0/.test(txt) && /Accept/.test(txt) && /Decline/.test(txt), txt);
-  if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, clip: { x: 380, y: 0, width: 520, height: 150 } });
+  await sleep(400);
+  const box = await p.evaluate(() => { const r = $('#chatToast').getBoundingClientRect(); return { cy: r.top + r.height / 2, h: innerHeight }; });
+  ok('it pops up in the middle of the screen', Math.abs(box.cy - box.h / 2) < 20, box);
+  if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
   await p.click('#chatToast [data-tca="decline"]'); await sleep(800);
   const ob = await api('ping', {}, B);
   ok('Decline: the pop-up goes, and the challenger is told', !(await p.evaluate(() => $('#chatToast').classList.contains('show'))) && ob.outbox && ob.outbox.status === 'declined', ob.outbox);
@@ -32,8 +35,8 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   ok('Accept: straight into the game', g.view === 'game' && g.code && g.code !== 'ARCHIVE', g);
   // during your own game: the same ping, but only Decline (accepting would start a second game while your clock runs)
   await api('challenge', { to: 'ann', tc: { base: 300, inc: 0 } }, B); await sleep(2500);
-  const mid = await p.evaluate(() => ({ show: $('#chatToast').classList.contains('show'), acc: !!$('#chatToast [data-tca="accept"]'), dec: !!$('#chatToast [data-tca="decline"]'), txt: $('#chatToast').innerText }));
-  ok('during your own game: a ping with Decline only', mid.show && !mid.acc && mid.dec && /bob/.test(mid.txt) && /Finish your game/.test(mid.txt), mid);
+  const mid = await p.evaluate(() => ({ show: $('#chatToast').classList.contains('show'), acc: !!$('#chatToast [data-tca="accept"]'), dec: !!$('#chatToast [data-tca="decline"]'), txt: $('#chatToast').innerText, mid: $('#chatToast').classList.contains('chmid') }));
+  ok('during your own game: a ping with Decline only, at the top (off the board)', mid.show && !mid.mid && !mid.acc && mid.dec && /bob/.test(mid.txt) && /Finish your game/.test(mid.txt), mid);
   await api('cancel', {}, B); await sleep(2500);
   // on the lobby: the pop-up too, as well as the banner
   await p.evaluate(() => enterLobby()); await sleep(800);
