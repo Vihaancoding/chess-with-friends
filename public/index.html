@@ -8648,6 +8648,7 @@ function openGifPicker(onPick) {
     const pick = (u) => { closeSheet(); onPick(u); };
     const search = async () => {
       const r = await api('gif_search', { q: $('#gifQ').value });
+      if (!o.isConnected) return;                                       // closed while it searched
       if (!r.ok) return setHTML($('#gifRes'), esc(r.error || 'Search is not available.'));
       if (r.nokey) { $('#gifQ').disabled = true; $('#gifGo').disabled = true; return setHTML($('#gifRes'), 'GIF search is not set up on this server. Paste a link below instead.'); }
       setHTML($('#gifRes'), r.gifs.length ? `<div class="gifgrid">${r.gifs.map((g, i) => `<button data-i="${i}" aria-label="GIF ${i + 1}"><img src="${esc(g.prev)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : 'No GIFs found.');
@@ -9475,7 +9476,7 @@ function paintIdeas(feats) {
     <div style="min-width:0;flex:1"><h3>${esc(f.t)}${f.st !== 'open' ? `<span class="stbadge ${f.st}">${IDEA_ST[f.st]}</span>` : ''}</h3><div class="by">${esc(f.by)} · ${new Date(f.at).toLocaleDateString()}</div>${f.d ? `<p>${esc(f.d)}</p>` : ''}${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}
     ${ideasAdmin ? `<div class="acts" style="margin-top:8px"><select data-ist="${esc(f.id)}" aria-label="Status">${Object.entries(IDEA_ST).map(([k, v]) => `<option value="${k}"${k === f.st ? ' selected' : ''}>${v}</option>`).join('')}</select><input data-inote="${esc(f.id)}" value="${esc(f.note)}" maxlength="200" placeholder="Note for everyone (optional)" style="flex:1;min-width:120px"><button class="small" data-isave="${esc(f.id)}">Save</button><button class="small danger" data-idel="${esc(f.id)}">Delete</button></div>` : f.by === user.name ? `<div style="margin-top:6px"><button class="small" data-idel="${esc(f.id)}">Remove my idea</button></div>` : ''}</div></div>`).join('') : '<div class="muted" style="padding:8px 0">No ideas yet. Be the first.</div>');
 }
-async function ideasLoad() { const r = await api('feat_list'); if (!r.ok) return setText($('#ideasErr'), r.error || 'Could not load the ideas.'); ideasAdmin = r.admin; paintIdeas(r.feats); }
+async function ideasLoad() { const r = await api('feat_list'); if (!$('#ideasBody')) return; if (!r.ok) return setText($('#ideasErr'), r.error || 'Could not load the ideas.'); ideasAdmin = r.admin; paintIdeas(r.feats); }
 function openIdeas() {
   openSheet('Request a feature', `<div class="muted" style="font-weight:600;margin-bottom:8px">Tell us what to build next, and vote for ideas you like. The ones with the most votes get looked at first.</div>
     <form id="ideaForm"><input id="ideaT" maxlength="80" placeholder="Your idea, in a few words" autocomplete="off" aria-label="Your idea"><textarea id="ideaD" maxlength="600" rows="3" placeholder="Details (optional): what should it do?" aria-label="Details" style="margin-top:6px;width:100%"></textarea><button class="primary" type="submit" style="width:100%;margin-top:6px">Send idea</button></form>

@@ -67,6 +67,15 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await p.click('#navRecords'); await p.waitForFunction(() => document.body.dataset.view === 'records', null, { timeout: 8000 }).catch(() => {});
   ok('…and a retry once the connection is back opens it', await p.evaluate(() => document.body.dataset.view === 'records'), await p.evaluate(() => document.body.dataset.view));
 
+  console.log('pop-ups closed before their answer arrives');
+  await p.evaluate(() => enterLobby()); await sleep(300);
+  await p.route(/r=(gif_search|feat_list)\b/, async (r) => { await sleep(800); r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"nope"}' }); });
+  await p.evaluate(() => openGifPicker(() => {})); await sleep(100); await p.keyboard.press('Escape');
+  await p.evaluate(() => openIdeas()); await sleep(100); await p.keyboard.press('Escape');
+  await sleep(1200);
+  ok('closing the GIF picker or the ideas sheet while they load: no error', true);   // a page error above counts as a failure
+  await p.unroute(/r=(gif_search|feat_list)\b/);
+
   console.log('live updates come on even if the first try failed');
   const q = await br.newPage({ viewport: { width: 1280, height: 900 } });
   q.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await q.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
