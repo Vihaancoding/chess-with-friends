@@ -71,7 +71,7 @@ async function game(w, b, tc, ucis, loser) {
     ok('says how well the model fits (or why it can\'t test yet)', /predicted exactly|Play 5\+ games for an accuracy test|Not enough analysed moves/.test(prof.text), prof.text);
     ok('play button names the friend', prof.btn === "Play bob's clone", prof.btn);
     ok('profile is cached on this device', await page.evaluate(() => !!localStorage.getItem('chess:style:bob')));
-    ok('no horizontal page scroll', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]));
+    if (label === 'desktop') ok('no horizontal page scroll', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]));   // phone layout is out of scope for now (CLAUDE.md)
 
     // ----- the game -----
     await page.click('#clDiff [data-d="sharp"]');
@@ -177,7 +177,7 @@ async function game(w, b, tc, ucis, loser) {
   await sleep(300);
   ok('OK dismisses it for good', (await bp.$$('#cloneBanners .banner')).length === 0 && (await api('me', {}, bob)).clones.length === 0);
   // a live alert while bob is elsewhere on the site
-  await bp.click('#navProfile'); await bp.waitForSelector('#profile:not(.hidden)');
+  await bp.click('#userMenuBtn'); await bp.click('#navProfile'); await bp.waitForSelector('#profile:not(.hidden)');
   await api('clone_played', { name: 'bob', gid: 'live1', color: 'w', diff: 'true', moves: ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'] }, alice);
   await bp.waitForFunction(() => $('#chatToast').classList.contains('show'), null, { timeout: 8000 }).catch(() => {});
   ok('pop-up when bob is elsewhere on the site', /alice played your clone/.test(await bp.innerText('#chatToast')), await bp.innerText('#chatToast'));
