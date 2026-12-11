@@ -227,6 +227,17 @@
   .sitepoll .spq { font-size: 1.05rem; font-weight: 800; } .sitepoll .sps { font-weight: 600; margin: 2px 0 10px; color: #e8dcc0; }
   .sitepoll .spo { display: flex; gap: 8px; flex-wrap: wrap; } .sitepoll .spo button { min-height: 36px; padding: 6px 12px; background: #00000033; box-shadow: none; font-size: .88rem; }
   .sitepoll .spr { display: grid; gap: 6px; } .sitepoll .spbar { position: relative; display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 6px; background: #00000033; overflow: hidden; font-weight: 600; font-size: .88rem; cursor: pointer; }
+  .sitepoll .spidea { margin-top: 12px; padding-top: 12px; border-top: 1px solid #ffffff1a; } .sitepoll .spil { display: block; font-weight: 800; font-size: .85rem; margin-bottom: 6px; }
+  .sitepoll .spidea textarea { width: 100%; resize: vertical; min-height: 56px; padding: 8px 10px; border-radius: 6px; border: 1px solid #ffffff24; background: #00000040; color: var(--text); font: 600 .9rem/1.4 var(--font); }
+  .sitepoll .spidea textarea:focus { outline: 2px solid var(--gold); outline-offset: 0; border-color: transparent; }
+  .sitepoll .spiact { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; } .sitepoll .spiact .spnote { margin: 0 auto 0 0; } .sitepoll .spierr { color: #ffb4a8; }
+  .sitepoll .spmine { font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px 10px; border-radius: 6px; background: #00000033; }
+  .sitepoll .spideas { margin-top: 14px; padding-top: 12px; border-top: 1px solid #ffffff1a; display: grid; gap: 6px; } .sitepoll .spideas .spil .spnote { margin-left: 6px; font-weight: 600; }
+  .sitepoll .spirow { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 10px; border-radius: 6px; background: #00000033; } .sitepoll .spirow.own { outline: 1px solid #f7c63155; }
+  .sitepoll .spit { flex: 1; min-width: 0; display: grid; font-weight: 600; font-size: .88rem; overflow-wrap: anywhere; } .sitepoll .spby { font-size: .75rem; font-weight: 700; color: #e8dcc0b3; }
+  .sitepoll .spup { flex: none; min-height: 34px; min-width: 58px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: #00000040; box-shadow: none; font-variant-numeric: tabular-nums; }
+  .sitepoll .spup svg { width: 12px; height: 12px; } .sitepoll .spup.on { background: var(--gold); color: #2a2208; } .sitepoll .spup:disabled { opacity: .7; cursor: default; }
+  .sitepoll .spmore { justify-self: start; min-height: 32px; background: #00000033; box-shadow: none; }
   .sitepoll .spbar i { position: absolute; inset: 0 auto 0 0; background: #f7c63133; } .sitepoll .spbar span { position: relative; } .sitepoll .spbar.me { outline: 2px solid var(--gold); } .sitepoll .spnote { font-weight: 600; font-size: .8rem; margin-top: 8px; color: #e8dcc0; }
   .liverow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
   .liverow:first-child { border-top: 0; }
@@ -4245,9 +4256,40 @@ function paintSitePoll() {
   const body = p.mine == null
     ? `<div class="spo">${p.opts.map((o, i) => `<button data-spv="${i}">${esc(o)}</button>`).join('')}</div>`
     : `<div class="spr">${p.opts.map((o, i) => { const n = p.counts[i], pct = total ? Math.round((100 * n) / total) : 0; return `<div class="spbar${p.mine === i ? ' me' : ''}" data-spv="${i}" title="Change my answer"><i style="width:${pct}%"></i><span>${esc(o)}</span><span>${pct}% · ${n}</span></div>`; }).join('')}</div><div class="spnote">Thanks for answering. ${total} vote${total === 1 ? '' : 's'} so far. Tap another answer to change yours.</div>`;
-  setHTML(el, `<div class="spq">📊 ${esc(p.q)}</div><div class="sps">${esc(p.sub)}</div>${body}`);
+  const idea = !p.idea ? '' : p.myIdea && !SPI.edit
+    ? `<div class="spidea"><div class="spil">Your idea</div><div class="spmine">${esc(p.myIdea)}</div><div class="spiact"><span class="spnote">Sent. Thanks!</span><button class="small" data-spi="edit">Edit</button></div></div>`
+    : `<form class="spidea" data-spi="form"><label class="spil" for="spIdea">${esc(p.idea)}</label><textarea id="spIdea" maxlength="500" rows="2" placeholder="How would you stop players pausing and never coming back?">${esc(SPI.draft != null ? SPI.draft : p.myIdea || '')}</textarea>
+        <div class="spiact"><span class="spnote spierr" role="status">${esc(SPI.err || '')}</span>${p.myIdea ? '<button type="button" class="small" data-spi="cancel">Cancel</button>' : ''}<button class="small primary" type="submit">Send idea</button></div></form>`;
+  if (document.activeElement && document.activeElement.id === 'spIdea' && el.querySelector('#spIdea')) return;   // never repaint under someone typing
+  const all = p.ideas || [], shown = SPI.all ? all : all.slice(0, 6);
+  const ideas = !all.length ? '' : `<div class="spideas"><div class="spil">Players' ideas <span class="spnote">Back any you like</span></div>
+    ${shown.map((x) => `<div class="spirow${x.own ? ' own' : ''}"><div class="spit"><span>${esc(x.t)}</span><span class="spby">${x.own ? 'Your idea' : esc(x.name)}</span></div>
+      <button class="small spup${x.mine ? ' on' : ''}" ${x.own ? 'disabled title="Your own idea"' : `data-spup="${esc(x.k)}" aria-pressed="${x.mine}" title="${x.mine ? 'Stop backing this idea' : 'Back this idea'}"`}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 5 4 15h16z"/></svg>${x.n}</button></div>`).join('')}
+    ${all.length > 6 ? `<button class="small spmore" data-spall="1">${SPI.all ? 'Show fewer' : `Show all ${all.length} ideas`}</button>` : ''}</div>`;
+  setHTML(el, `<div class="spq">📊 ${esc(p.q)}</div><div class="sps">${esc(p.sub)}</div>${body}${idea}${ideas}`);
 }
+const SPI = { edit: false, draft: null, err: '', all: false };
+$('#sitePoll').addEventListener('input', (e) => { if (e.target.id === 'spIdea') SPI.draft = e.target.value; });
+$('#sitePoll').addEventListener('submit', async (e) => {
+  e.preventDefault(); if (!sitePoll) return;
+  const t = $('#spIdea').value.trim(), btn = e.target.querySelector('[type="submit"]'); btn.disabled = true;
+  const r = await api('poll_idea', { id: sitePoll.id, t });
+  btn.disabled = false;
+  if (!r.ok) { SPI.err = r.error || 'Could not send it.'; $('#spIdea').blur(); return paintSitePoll(); }
+  sitePoll.myIdea = r.myIdea; Object.assign(SPI, { edit: false, draft: null, err: '' }); $('#spIdea').blur(); paintSitePoll(); loadSitePoll();   // the ideas list, with mine in it
+});
 $('#sitePoll').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-spall]')) { SPI.all = !SPI.all; return paintSitePoll(); }
+  const up = e.target.closest('button[data-spup]');
+  if (up) {
+    const x = (sitePoll.ideas || []).find((i) => i.k === up.dataset.spup); if (!x) return;
+    x.mine = !x.mine; x.n += x.mine ? 1 : -1; paintSitePoll();                                    // straight away; put back if it fails
+    const r = await api('poll_idea_vote', { id: sitePoll.id, k: x.k });
+    if (!r.ok) { x.mine = !x.mine; x.n += x.mine ? 1 : -1; paintSitePoll(); }
+    return;
+  }
+  const sp = e.target.closest('button[data-spi]');
+  if (sp) { SPI.edit = sp.dataset.spi === 'edit'; SPI.draft = null; SPI.err = ''; paintSitePoll(); if (SPI.edit) { const ta = $('#spIdea'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } } return; }
   const b = e.target.closest('[data-spv]'); if (!b || !sitePoll || +b.dataset.spv === sitePoll.mine) return;
   const r = await api('poll_vote', { id: sitePoll.id, opt: +b.dataset.spv });
   if (r.ok) { sitePoll.mine = r.mine; sitePoll.counts = r.counts; paintSitePoll(); }
@@ -4296,9 +4338,10 @@ async function loadAdmin() {
   api('admin_pause_reports').then((x) => { if (x.ok && view === 'admin') paintAdPrep(x.reports); });
   api('poll_get').then((r) => {
     if (!r.ok || view !== 'admin') return; const p = r.poll;
+    $('#adPoll').onclick = async (e) => { const b = e.target.closest('[data-adpi]'); if (!b || !confirm('Remove this idea from the poll?')) return; const x = await api('poll_idea_vote', { id: p.id, k: b.dataset.adpi, del: true }); if (x.ok) loadAdmin(); else alert(x.error); };
     if (!p) return setHTML($('#adPoll'), '<h2 class="ph">Site poll</h2><div class="muted">No poll right now (set SITE_POLL in lib/app.js).</div>');
     const total = p.counts.reduce((a, b) => a + b, 0);
-    setHTML($('#adPoll'), `<h2 class="ph">Site poll <span class="muted" style="font-size:.85rem;font-weight:600">${total} vote${total === 1 ? '' : 's'}</span></h2><div style="font-weight:800">${esc(p.q)}</div><div class="muted" style="font-weight:600;margin-bottom:8px">${esc(p.sub)}</div>${p.opts.map((o, i) => `<div class="adana"><div class="adanh"><b>${esc(o)}</b><span class="muted">${p.counts[i]} · ${total ? Math.round((100 * p.counts[i]) / total) : 0}%</span></div><div class="adanb"><div class="stprogbar"><i style="width:${total ? Math.round((100 * p.counts[i]) / total) : 0}%"></i></div></div></div>`).join('')}`);
+    setHTML($('#adPoll'), `<h2 class="ph">Site poll <span class="muted" style="font-size:.85rem;font-weight:600">${total} vote${total === 1 ? '' : 's'}</span></h2><div style="font-weight:800">${esc(p.q)}</div><div class="muted" style="font-weight:600;margin-bottom:8px">${esc(p.sub)}</div>${p.opts.map((o, i) => `<div class="adana"><div class="adanh"><b>${esc(o)}</b><span class="muted">${p.counts[i]} · ${total ? Math.round((100 * p.counts[i]) / total) : 0}%</span></div><div class="adanb"><div class="stprogbar"><i style="width:${total ? Math.round((100 * p.counts[i]) / total) : 0}%"></i></div></div></div>`).join('')}${p.ideas ? `<h3 class="adcyh">Players' ideas (${p.ideas.length}), most backed first</h3>${p.ideas.length ? p.ideas.map((x) => `<div class="adcyrow"><span><b>▲ ${x.n}</b> · <b>${esc(x.name)}</b>${x.opt != null ? ` <span class="muted">(voted: ${esc(p.opts[x.opt])})</span>` : ''}: ${esc(x.t)} <span class="muted">· ${new Date(x.at).toLocaleString()}</span></span><button class="small" data-adpi="${esc(x.k)}">Remove</button></div>`).join('') : '<div class="muted">None yet.</div>'}` : ''}`);
   });
   if (view !== 'admin') return;
   if (!r.ok) { if (r.status === 403 || r.status === 401) enterLobby(); return; }
