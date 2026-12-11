@@ -67,8 +67,23 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await p.evaluate(() => enterAdmin()); await sleep(1500);
   const ad = await p.textContent('#adPoll');
   ok('admins read every idea, with who wrote it and how they voted', /Players' ideas \(2\)/.test(ad) && /bob/.test(ad) && /Ban people who abandon/.test(ad) && /voted: Fix it another way/.test(ad), ad);
-  ok('players never see other people\'s ideas', !(await api('poll_get', {}, B)).poll.ideas);
-  if (process.env.SHOT) { await p.evaluate(() => enterLobby()); await sleep(1500); await (await p.$('#sitePoll')).screenshot({ path: process.env.SHOT + '-4.png' }); }
+  // ideas are options: everyone sees them and backs them; not your own; new wording starts again; admins can remove
+  let bp = (await api('poll_get', {}, B)).poll, annIdea = bp.ideas.find((x) => x.name === 'ann');
+  ok('players see each other\'s ideas as options', bp.ideas.length === 2 && annIdea && !annIdea.own && bp.ideas.find((x) => x.name === 'bob').own && annIdea.opt === undefined, bp.ideas);
+  ok('backing my own idea is refused', (await api('poll_idea_vote', { id: bp.id, k: 'bob' }, B)).status === 400);
+  ok('backing someone else\'s idea counts', (await api('poll_idea_vote', { id: bp.id, k: 'ann' }, B)).on === true && (await api('poll_get', {}, B)).poll.ideas[0].n === 1);
+  await p.evaluate(() => enterLobby()); await p.waitForSelector('#sitePoll .spirow', { timeout: 8000 }).catch(() => {});
+  ok('the poll card lists the ideas, most backed first, with back buttons', (await p.$$('#sitePoll .spirow')).length === 2 && /Your idea/.test(await p.textContent('#sitePoll .spirow')) && !!(await p.$('#sitePoll [data-spup="bob"]')), await p.textContent('#sitePoll'));
+  await p.click('#sitePoll [data-spup="bob"]'); await sleep(600);
+  ok('clicking Back backs it (shown at once, saved)', /1/.test(await p.textContent('#sitePoll [data-spup="bob"]')) && (await api('poll_get', {}, B)).poll.ideas.find((x) => x.own).n === 1);
+  await p.click('#sitePoll [data-spup="bob"]'); await sleep(600);
+  ok('clicking again takes it back', (await api('poll_get', {}, B)).poll.ideas.find((x) => x.own).n === 0);
+  await sleep(5200); await api('poll_idea', { id: bp.id, t: 'Something quite different now' }, A);
+  ok('rewording an idea starts its backing again', (await api('poll_get', {}, B)).poll.ideas.find((x) => x.name === 'ann').n === 0);
+  ok('only admins can remove an idea', (await api('poll_idea_vote', { id: bp.id, k: 'ann', del: true }, B)).status === 403);
+  ok('an admin removes one', (await api('poll_idea_vote', { id: bp.id, k: 'bob', del: true }, A)).ok && (await api('poll_get', {}, B)).poll.ideas.length === 1);
+  await api('poll_idea', { id: bp.id, t: 'Ban people who abandon paused games' }, B); await api('poll_idea_vote', { id: bp.id, k: 'ann' }, B);
+  if (process.env.SHOT) { await p.evaluate(() => enterLobby()); await sleep(2000); await (await p.$('#sitePoll')).screenshot({ path: process.env.SHOT + '-4.png' }); }
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
