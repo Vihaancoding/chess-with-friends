@@ -580,6 +580,7 @@
   #chatToast.chmid .chp-x { display: inline-block; margin-top: 8px; padding: 2px 10px; border-radius: 999px; background: #f7c63124; color: var(--gold); font-size: .78rem; font-weight: 800; }
   #chatToast.chmid .chp-a { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 20px; }
   #chatToast.chmid .chp-a button { min-height: 44px; }
+  #chatToast.chmid .chp-a + .chp-f, #chatToast.chmid .chp-m + .chp-f { margin-top: 10px; }
   #chatToast.chmid .chp-f { margin-top: 12px; font-size: .75rem; font-weight: 700; color: var(--muted); }
   @media (prefers-reduced-motion: reduce) { #chatToast.chmid, #chatToast.chmid.show { transition: opacity .18s; transform: translate(-50%, -50%); } }
   #chatToast .ct-i { font-size: 1.1rem; line-height: 1.3; } #chatToast .ct-n { font-weight: 800; } #chatToast .ct-t { word-break: break-word; font-weight: 600; }
@@ -2429,7 +2430,7 @@ let prevMoves = null, prevOver = false, prevCode = null;
 let drag = null, lastDragEnd = 0, myElo = 1200, myRatings = null, lbCat = 'blitz', curMuted = false;
 let pollGen = 0, sending = false, pending = null, sendSeq = 0;
 
-const QUIET = new Set(['cam_signal', 'puzzle_move', 'puzzle_hint', 'puzzle_count', 'sync', 'ping', 'me', 'room', 'config', 'move', 'chat_send', 'profile', 'games', 'game_get', 'admin_overview', 'admin_servers', 'admin_fair', 'fair_report', 'game_chat', 'game_chat_send', 'rtc_signal', 'cam_poll']);   // background work or already shown instantly
+const QUIET = new Set(['nudge_get', 'cam_signal', 'puzzle_move', 'puzzle_hint', 'puzzle_count', 'sync', 'ping', 'me', 'room', 'config', 'move', 'chat_send', 'profile', 'games', 'game_get', 'admin_overview', 'admin_servers', 'admin_fair', 'fair_report', 'game_chat', 'game_chat_send', 'rtc_signal', 'cam_poll']);   // background work or already shown instantly
 let busyCount = 0, busyTimer = null, lastBtn = null, lastBtnAt = 0;
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) { lastBtn = b; lastBtnAt = Date.now(); } }, true);
 const API_TIMEOUT = { sync: 5000, ping: 5000, move: 6000 };   // heartbeats are tiny and a move is quick: retry sooner (move retries are safe)
@@ -3355,6 +3356,81 @@ document.addEventListener('click', (e) => {
   const p = e.target.closest('#cycRemind [data-cyplay]'); if (p) return cycPlay(p.dataset.cyplay);
   if (e.target.closest('#cycRemind [data-cyrlater]')) { const c = CYC && CYC.cur, s = cycRemSeen(); if (c) { s.bar = c.n + ':' + (cycBucket(c.left) || 'x'); cycRemSave(s); } $('#cycRemind').classList.add('hidden'); }
 });
+// ----- play reminders: a pop-up on any page that keeps nudging you to play the games waiting for you (tournament and
+// Candidates matches, your title match, cycle games). The most pressing one first; every 15 minutes (5 while an opponent is
+// waiting in the room). "Later" waits 30 minutes. Never during a game or crunch time, nor over another pop-up. -----
+const NG = { every: 15 * 60e3, waiting: 5 * 60e3, later: 30 * 60e3, first: 90e3 };
+const ngState = () => { try { return JSON.parse(localStorage.getItem('chess:nudge')) || {}; } catch { return {}; } };
+const ngSave = (o) => { try { localStorage.setItem('chess:nudge', JSON.stringify(o)); } catch {} };
+const ngLoadedAt = Date.now();
+const ICON_SWORDS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 14 2h3v3l-4.5 4.5M5 14l4 4M7 17l-3 3M3 19l2 2"/></svg>';
+const ICON_TROPHY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>';
+const ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>';
+// everything waiting, most pressing first; each with words that change from one reminder to the next (n = times shown)
+function ngItems(d) {
+  const out = [], pick = (arr, n) => arr[n % arr.length];
+  for (const t of (d && d.tours) || []) {
+    const kind = t.wc ? 'Candidates' : t.ko ? 'Knockout' : 'Tournament', key = 't:' + t.id + ':' + t.fx;
+    out.push({ key, who: t.opp, icon: t.wc ? ICON_TROPHY : ICON_SWORDS, rank: t.wait ? 0 : t.wc ? 2 : 3, wait: !!t.wait, play: { tour: t.id, fx: t.fx }, act: t.room ? 'Join the game' : 'Play now',
+      words: (n) => t.wait ? { k: 'Your opponent is here', h: `${t.opp} is waiting for you`, m: `In the game room for your ${t.stage} match (${agoText(t.wait)}). Don't leave them hanging.` }
+        : pick([
+          { k: kind, h: `${t.stage}: you vs ${t.opp}`, m: t.wc ? 'Win the Candidates and you play for the World Championship.' : t.ko ? 'Win it and you go through to the next round.' : 'Every point counts in the table.' },
+          { k: kind, h: `Your match vs ${t.opp} is ready`, m: `${t.name} is waiting on this one. Play it now and keep the tournament moving.` },
+          { k: kind, h: `${t.opp} is next`, m: t.ko ? 'One match between you and the next round. Go and take it.' : 'Take the points while you\'re here.' },
+          { k: kind, h: 'Your opponent is ready when you are', m: `${t.stage} of ${t.name}. It only takes one click to start.` },
+        ], n) });
+  }
+  const T = d && d.title;
+  if (T && !T.live) out.push({ key: 't:wc:' + T.no, who: T.opp, icon: ICON_TROPHY, rank: 1, play: { code: T.code }, act: 'Play the next game',
+    words: (n) => pick([
+      { k: `Title Race #${T.no} · title match`, h: T.champ ? `Defend your title against ${T.opp}` : `The title is within reach`, m: `Score ${T.mine}-${T.theirs} after ${T.games} game${T.games === 1 ? '' : 's'}. The next game is ready.` },
+      { k: `Title Race #${T.no} · title match`, h: 'The whole site is watching', m: `${T.opp} is waiting for the next game of the World Championship.` },
+      { k: `Title Race #${T.no} · title match`, h: T.mine >= T.theirs ? 'Keep the lead' : 'Time to strike back', m: `It's ${T.mine}-${T.theirs}. Every game counts.` },
+    ], n) });
+  const owed = cycOwed(), c = CYC && CYC.cur;
+  if (owed.length && c) {
+    const next = owed.find((f) => f.oppReady && !f.iReady) || owed.find((f) => !f.iReady) || owed[0];
+    out.push({ key: 'c:' + c.n, who: next.opp, icon: ICON_CLOCK, rank: next.oppReady ? 0 : c.left <= 6 * 3600e3 ? 1 : 4, wait: !!next.oppReady, play: { cycle: next.id }, act: `${next.room ? 'Join' : 'Play'} vs ${next.opp}`,
+      words: (n) => next.oppReady ? { k: 'Competitive cycle', h: `${next.opp} has shown up`, m: 'They pressed Play and are waiting. Press Play to show up too.' } : pick([
+        { k: 'Competitive cycle', h: `${owed.length} game${owed.length > 1 ? 's' : ''} to play · ${cycLeft(c.left)} left`, m: 'A game nobody shows up for counts as a no-show.' },
+        { k: 'Competitive cycle', h: `Your cycle game vs ${next.opp}`, m: 'Players close to your rating: the best way to climb.' },
+        { k: 'Competitive cycle', h: `${cycLeft(c.left)} left in this cycle`, m: `Play ${next.opp} now and don't let the games pile up.` },
+      ], n) });
+  }
+  return out.sort((a, b) => a.rank - b.rank);
+}
+async function nudgeTick(force) {
+  if (!user || document.hidden || helpPlaying() || crunch() || isLocal() || view === 'game' || view === 'auth') return;
+  if ($('#chatToast').classList.contains('show')) return;
+  const st = ngState(), now = Date.now();
+  if (!force && (now - ngLoadedAt < NG.first || now < (st.until || 0))) return;
+  const d = await api('nudge_get'); if (!d.ok) return;
+  const items = ngItems(d); if (!items.length) return;
+  const it = items[0], gap = it.wait ? NG.waiting : NG.every;
+  if (!force && now - (st.last || 0) < gap) return;
+  if (helpPlaying() || view === 'game' || $('#chatToast').classList.contains('show')) return;   // something started while it loaded
+  const n = (st.n && st.n[it.key]) || 0, w = it.words(n);
+  st.last = now; st.until = 0; st.n = { ...(st.n || {}), [it.key]: n + 1 }; ngSave(st);
+  sfx('turn');
+  showToast('', '', '');
+  const t = $('#chatToast'); t.classList.add('chmid'); t.dataset.nudge = JSON.stringify(it.play);
+  t.setAttribute('role', 'alertdialog'); t.setAttribute('aria-label', w.h);
+  t.innerHTML = `<div class="chp-av" aria-hidden="true">${esc(it.who[0].toUpperCase())}${avImg(it.who, 64)}<span class="chp-sw">${it.icon}</span></div>
+    <div class="chp-k">${esc(w.k)}</div><div class="chp-n">${esc(w.h)}</div><div class="chp-m">${esc(w.m)}</div>
+    ${items.length > 1 ? `<div class="chp-f">${items.length - 1} more game${items.length > 2 ? 's' : ''} waiting after this one</div>` : ''}
+    <div class="chp-a"><button data-ngo="later">Later</button><button class="primary" data-ngo="play">${esc(it.act)}</button></div>`;
+  clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 45000);
+  const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) t.querySelector('[data-ngo="play"]').focus({ preventScroll: true });
+}
+function nudgeAct(what) {
+  const t = $('#chatToast'), p = JSON.parse(t.dataset.nudge || 'null'); hideChatToast();
+  if (what === 'later') { const st = ngState(); st.until = Date.now() + NG.later; ngSave(st); return; }
+  if (!p) return;
+  if (p.tour) return tourPlay(p.tour, p.fx);
+  if (p.cycle) return cycPlay(p.cycle);
+  if (p.code) return enterGame(p.code);
+}
+setInterval(() => nudgeTick().catch(() => {}), 60e3);
 // checked on every page, not only the home page: every 5 minutes while signed in
 setInterval(() => { if (user && !document.hidden && !helpPlaying()) loadCycles(); }, 5 * 60e3);
 setTimeout(() => { if (user && !helpPlaying()) loadCycles(); }, 4000);                // and once soon after the page opens, on whatever page that is
@@ -5407,7 +5483,7 @@ setInterval(() => {                                                    // over (
 function showToast(icon, html, more, awayCode) {
   if (crunch()) { CRUNCH.q = [...CRUNCH.q, [icon, html, more, awayCode]].slice(-5); return; }   // the latest few, shown after
   const t = $('#chatToast');
-  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.streaks = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.classList.remove('shbig', 'chmid'); t.removeAttribute('role'); t.removeAttribute('aria-label');
+  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.streaks = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.dataset.nudge = ''; t.classList.remove('shbig', 'chmid'); t.removeAttribute('role'); t.removeAttribute('aria-label');
   t.innerHTML = `<span class="ct-i">${icon}</span><div>${html}<div class="ct-more">${more}</div></div>`;
   t.classList.add('show');
   clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 5000);
@@ -5440,6 +5516,8 @@ $('#chatToast').onclick = (e) => {
   }
   const ca = e && e.target.closest('button[data-tca]');
   if (ca) { const id = ca.dataset.id; if (ca.dataset.tca === 'accept') { ca.disabled = true; ca.textContent = 'Joining…'; acceptChallenge(id); } else declineChallenge(id); return; }
+  const ng = e && e.target.closest('button[data-ngo]');
+  if (ng) return nudgeAct(ng.dataset.ngo);
   if ($('#chatToast').classList.contains('chmid')) return;                       // the challenge pop-up: only its buttons (or Esc) do anything
   hideChatToast();
   const code = $('#chatToast').dataset.code;
