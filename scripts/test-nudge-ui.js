@@ -47,6 +47,14 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   ok('Play / Join takes ann into the match', g.view === 'game' && g.code && g.code !== 'ARCHIVE', g);
   await p.evaluate(() => nudgeTick(true)); await sleep(500);
   ok('never during a game', !(await pop()).show);
+  // watching someone else's game: the reminder still comes
+  const D = await su('dan'), E = await su('eve'), sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
+  const wg = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, D); await api('join', { code: wg.code }, E);
+  await api('move', { code: wg.code, from: sq('e2'), to: sq('e4') }, D); await api('move', { code: wg.code, from: sq('e7'), to: sq('e5') }, E);
+  await p.evaluate((c) => watchLive(c), wg.code); await sleep(1500);
+  const sp = await p.evaluate(() => [view, snap && snap.you]);
+  await p.evaluate(() => nudgeTick(true)); await sleep(600);
+  ok('while watching a game, the reminder still shows', sp[0] === 'game' && sp[1] === 's' && (await pop()).show, [sp, await pop()]);
   if (process.env.SHOT) { await p.evaluate(() => enterLobby()); await sleep(1000); await p.evaluate(() => nudgeTick(true)); await sleep(600); await p.screenshot({ path: process.env.SHOT }); }
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
