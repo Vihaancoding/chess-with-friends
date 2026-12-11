@@ -76,6 +76,19 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   ok('closing the GIF picker or the ideas sheet while they load: no error', true);   // a page error above counts as a failure
   await p.unroute(/r=(gif_search|feat_list)\b/);
 
+  console.log('opening the site during a connection blip');
+  {
+    const q = await br.newPage({ viewport: { width: 1280, height: 900 } });
+    q.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await q.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
+    await q.addInitScript((u) => { localStorage.setItem('chess:user', JSON.stringify(u)); localStorage.setItem('chess:help', '0'); }, A);
+    let down = 1;
+    await q.route(/r=resume\b/, (r) => (down-- > 0 ? r.abort() : r.continue()));
+    await q.goto(`http://localhost:${PORT}/`);
+    await q.waitForFunction(() => view !== 'welcome', null, { timeout: 10000 }).catch(() => {});
+    ok('a signed-in player is not sent to the sign-up page by one failed request', await q.evaluate(() => view === 'lobby'), await q.evaluate(() => view));
+    await q.close();
+  }
+
   console.log('live updates come on even if the first try failed');
   const q = await br.newPage({ viewport: { width: 1280, height: 900 } });
   q.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await q.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());

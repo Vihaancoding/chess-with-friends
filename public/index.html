@@ -2803,7 +2803,14 @@ async function boot() {
   const rt = new URLSearchParams(location.search).get('reset');
   if (rt) { resetToken = rt; setMode('reset'); return show('welcome'); }
   const saved = (() => { try { return JSON.parse(localStorage.getItem('chess:user')); } catch { return null; } })();
-  if (saved && (await login(saved.name, saved.token)).ok) return start();
+  if (saved) {
+    let r = await login(saved.name, saved.token);
+    for (let wait = 1000; !r.ok && !(r.status && r.status < 500) && wait <= 4000; wait *= 2) {   // no answer: the connection, not the account
+      await new Promise((ok) => setTimeout(ok, wait)); r = await login(saved.name, saved.token);
+    }
+    if (r.ok) return start();
+    if (!(r.status && r.status < 500)) $('#werr').textContent = "Couldn't reach the server. Check your connection, then reload the page.";
+  }
   const join = new URLSearchParams(location.search).get('join');      // an invite link: ?join=<server code>
   if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); }
   show('welcome');
