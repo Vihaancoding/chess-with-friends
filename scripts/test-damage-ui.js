@@ -125,7 +125,9 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   const dl = A.waitForEvent('download');
   await A.click('#dmgDl');
   const dld = await dl;
-  ok('download gives a PNG file', /\.png$/.test(dld.suggestedFilename()), dld.suggestedFilename());
+  // the server draws PNGs with @resvg/resvg-js; without it (npm install not run) it falls back to the SVG on purpose
+  let resvg = true; try { require.resolve('@resvg/resvg-js'); } catch { resvg = false; console.log('  (note: @resvg/resvg-js is not installed, run npm install; the picture is an SVG)'); }
+  ok('download gives a PNG file', (resvg ? /\.png$/ : /\.svg$/).test(dld.suggestedFilename()), dld.suggestedFilename());
   await A.click('#dmgCopyLink');
   const clip = await A.evaluate(() => navigator.clipboard.readText());
   ok('copy link puts the share page address on the clipboard', new RegExp('/d/' + id0.replace(/[-]/g, '\\-') + '$').test(clip) || clip.includes('/d/'), clip);

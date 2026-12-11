@@ -44,7 +44,8 @@ process.on('exit', () => { if (srv) srv.kill(); });
   await A.waitForSelector('#lobby:not(.hidden)');
   await A.click('#navTour');
   await A.waitForSelector('#tourHome:not(.hidden)');
-  ok('an empty list to start with', /No tournaments yet/.test(await A.textContent('#tourList')));
+  // the World Championship opens its Candidates tournament by itself, so that is the only one listed at first
+  ok('no tournaments but the Championship Candidates to start with', (await A.$$('#tourList .tl')).length === 1 && /World Championship Candidates/.test(await A.textContent('#tourList')), await A.textContent('#tourList'));
   await A.selectOption('#tnKind', 'gko'); await A.selectOption('#tnSize', '3');
   ok('the form explains the format', /groups of about 3/.test(await A.textContent('#tnDesc')));
   await A.selectOption('#tnKind', 'rr');
@@ -63,15 +64,15 @@ process.on('exit', () => { if (srv) srv.kill(); });
   await B.waitForSelector('#tourList .tl');
   ok('players can host a tournament too (the create form is open to everyone)', await B.isVisible('#tourNew') && await B.isHidden('#tourAdminNote'));
   await B.goto(`http://localhost:${PORT}/`);
-  await B.waitForSelector('#tourBanners .tinvite', { timeout: 15000 });
+  await B.waitForSelector(`#tourBanners [data-tbhide="${id}"]`, { timeout: 15000 });
   ok('the invitation shows in the lobby', /invited: Autumn Cup/.test(await B.textContent('#tourBanners')), await B.textContent('#tourBanners'));
   await shot(B, 't0-invite-phone');
-  await B.click('#tourBanners [data-tbhide]');
-  ok('"Not now" hides it', !(await B.$('#tourBanners .tinvite')));
+  await B.click(`#tourBanners [data-tbhide="${id}"]`);
+  ok('"Not now" hides it', !(await B.$(`#tourBanners [data-tbhide="${id}"]`)));
   await B.evaluate(() => { localStorage.removeItem('chess:tourHidden'); tourHidden.clear(); tourBanSig = ''; renderTourNext(tourLastNext, tourLastOpen); });
 
   console.log('join and start');
-  await B.click('#tourBanners [data-tbjoin]');
+  await B.click(`#tourBanners [data-tbjoin="${id}"]`);
   await B.waitForSelector('[data-tact="leave"]');
   ok('bob joins from a link', /bob/.test(await B.textContent('#tvBody')));
   for (const n of ['cat', 'dan', 'eve', 'fay']) await api('tour_join', { id }, P[n]);
@@ -79,7 +80,7 @@ process.on('exit', () => { if (srv) srv.kill(); });
   ok('the organizer sees the players arrive', true);
   ok('join news shows in the tournament chat', /dan joined/.test(await A.textContent('#tcLog')), await A.textContent('#tcLog'));
   await A.fill('#tcIn', 'Welcome everyone, good luck!');
-  await A.click('#tcForm button');
+  await A.click('#tcForm button[type=submit]');   // not the GIF button in front of it
   await B.waitForFunction(() => /Welcome everyone/.test(document.querySelector('#tcLog').textContent), null, { timeout: 8000 });
   ok('a chat message reaches the other players', true);
   await shot(A, 't1-signup');

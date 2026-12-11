@@ -28,7 +28,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   ok('the player has a server chip next to the logo', /Room 2/.test(await P.textContent('.brand .srvname')), null);
   await P.click('.brand .srvname');
   ok('it opens a sheet listing their servers, current one marked', (await P.isVisible('#sheet')) && /you are here/.test(await P.textContent('#sheet')) && (await P.$$('#sheet [data-to]')).length === 1, null);
-  ok('the sheet fits a phone', await P.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), null);
+  // (no phone-width check: the site is laptop/desktop only for now, see CLAUDE.md)
   if (process.env.SHOT) await P.screenshot({ path: process.env.SHOT + '-sheet.png' });
   await P.click('#sheet [data-to]');
   await P.waitForFunction(() => { const c = document.querySelector('.brand .srvname'); return c && /Server 1/.test(c.textContent); }, null, { timeout: 8000 });
