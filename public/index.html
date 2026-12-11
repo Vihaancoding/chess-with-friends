@@ -8546,7 +8546,8 @@ function enterTours(id) {
   if (id) { setHTML($('#tvHead'), '<span class="sk" style="width:240px;height:1.4em"></span>'); setHTML($('#tvMine'), ''); setHTML($('#tvBody'), ''); }
   else paintTourForm();
   loadTours();
-  tourTimer = setInterval(() => { if (!document.hidden) loadTours(); }, id ? 5000 : 30000);   // an open tournament: sign-ups and chat show within seconds
+  let busy = false;                                                   // a slow answer: don't stack another request on it
+  tourTimer = setInterval(() => { if (!document.hidden && !busy) { busy = true; loadTours().finally(() => { busy = false; }); } }, id ? 5000 : 30000);   // an open tournament: sign-ups and chat show within seconds
   clearInterval(tourClock); tourClock = setInterval(tickCountdowns, 1000);
   tcSig = ''; setHTML($('#tcLog'), ''); setText($('#tcErr'), '');
 }
