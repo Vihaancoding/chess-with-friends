@@ -33,8 +33,9 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   console.log('splash');
   await p.goto(`http://localhost:${PORT}/?whatsnew`); await p.waitForSelector('#splash', { timeout: 6000 });
   const t = await p.textContent('#splash');
-  ok('the splash announces competitive cycles: games, showing up, no-shows', /Competitive cycles/.test(t) && /Press Play to show up/.test(t) && /first missed game is only a warning/.test(t), t);
-  ok('it has a picture for each item', (await p.$$('#splash .item svg')).length === 3, null);
+  // the current announcement is the World Championship (the splash changes with each update)
+  ok('the splash announces the World Championship: Candidates, title match', /The World Championship/.test(t) && /Win the Candidates/.test(t) && /A real title match/.test(t), t);
+  ok('it has a picture for each item', (await p.$$('#splash .item svg')).length === await p.evaluate(() => WHATS_NEW.items.length), null);
   if (process.env.SHOT) { await sleep(400); await p.screenshot({ path: process.env.SHOT + '-splash.png' }); }
   await p.click('#splashOk'); ok('Got it closes it', !(await p.$('#splash')), null);
   await p.goto(`http://localhost:${PORT}/?whatsnew`); await sleep(1800);
@@ -42,7 +43,8 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   await p.click('#userMenuBtn'); await p.click('#whatsNew'); ok('the sidebar link opens it again', !!(await p.$('#splash')), null);
   await p.keyboard.press('Escape'); ok('Escape closes it', !(await p.$('#splash')), null);
   await p.click('#userMenuBtn'); await p.click('#whatsNew'); await p.click('#splashAct'); await sleep(600);
-  ok('"See my cycle" goes home to the cycle card', !(await p.$('#splash')) && (await p.evaluate(() => view)) === 'lobby' && await p.isVisible('#cyclecard'), null);
+  await p.waitForFunction(() => view === 'wcpage', null, { timeout: 8000 }).catch(() => {});
+  ok('"Enter the Candidates" opens the Championship page', !(await p.$('#splash')) && (await p.evaluate(() => view)) === 'wcpage', await p.evaluate(() => view));
   const ctx2 = await br.newContext({ viewport: { width: 1280, height: 900 } }); const q = await ctx2.newPage();
   await ctx2.addInitScript((x) => localStorage.setItem('chess:user', JSON.stringify(x)), U); await q.route(/cdn\.jsdelivr\.net|fonts\.g/, (r) => r.abort());
   await q.goto(`http://localhost:${PORT}/`); await sleep(1800);

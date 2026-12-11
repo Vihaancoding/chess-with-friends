@@ -15,7 +15,7 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, A);
   await p.goto(`http://localhost:${PORT}/`); await sleep(1200);
-  const apiCalls = []; p.on('request', (q) => { if (/\/api\?r=/.test(q.url()) && !/r=(ping|me|presence|poll_get|feat_list|online|pres)/.test(q.url())) apiCalls.push(q.url()); });
+  const apiCalls = []; p.on('request', (q) => { if (/\/api\?r=/.test(q.url()) && !/r=(ping|me|presence|poll_get|feat_list|online|pres|stats_job|stats_submit)/.test(q.url())) apiCalls.push(q.url()); });   // stats_job: the site-wide background move counting, not this page
   await p.click('#navAnalysis'); await p.waitForSelector('#anBoard .sq', { timeout: 10000 });
   ok('Analysis opens from the sidebar at /?analysis', await p.evaluate(() => view === 'analysis' && location.search === '?analysis'));
   await p.waitForFunction(() => document.querySelectorAll('#anLines .anline').length === 3, null, { timeout: 30000 }).catch(() => {});
