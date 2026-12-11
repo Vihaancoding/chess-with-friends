@@ -152,6 +152,29 @@ const ok = (name, cond, got) => { if (cond) { passed++; console.log('  ✓', nam
     ok('…and dropping it plays the move', (await T('get')).moves === 'e4 Nf6', await T('get'));
   }
 
+  console.log('\nA dropped premove is visible, queued squares stand out');
+  await T('setup', ['e2e4', 'e7e5']);
+  await T('pre', 'd7d6');
+  await opp('f1b5');                                                   // pinned: the premove is dropped
+  ok('the piece of a premove that became illegal shakes', await page.evaluate(() => !!sqEls[T.sq('d7')].querySelector('.shake')), null);
+  await T('setup', ['e2e4', 'e7e5', 'b1c3', 'f8b4']);
+  await T('pre', 'c7c6'); await opp('d1h5'); await T('pre', 'a7a6'); await opp('h5f7');
+  ok('…and when their check is why, my king flashes', await page.evaluate(() => !!sqEls[T.sq('e8')].querySelector('.kflash')), null);
+  await T('setup', ['e2e4', 'd7d5']);
+  await T('pre', 'd5e4');                                              // d5 is also the last move's square (yellow)
+  const tint = await page.evaluate(() => ['d5', 'e4'].map((q) => getComputedStyle(sqEls[T.sq(q)], '::before').backgroundColor));
+  ok('a queued premove square is blue even where the last move is highlighted', tint.every((c) => /30, 86, 200/.test(c)), tint);
+  await T('setup', START_W);
+  {
+    const B = await page.locator('#board').boundingBox(), s = B.width / 8;
+    const at = (q) => page.evaluate((q) => { const j = 63 - T.sq(q); return [(j & 7) + 0.5, (j >> 3) + 0.5]; }, q).then(([x, y]) => [B.x + x * s, B.y + y * s]);
+    const [x1, y1] = await at('g8'), [x2, y2] = await at('f6');
+    await page.mouse.move(x1, y1); await page.mouse.down(); await page.mouse.move(x1 + 10, y1 + 10, { steps: 3 });
+    await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' });
+    await page.mouse.move(x2, y2, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(120);
+    ok('a right-click during a drag puts the piece back (nothing queued)', !(await T('get')).q.length && (await T('get')).sel === null && !(await page.evaluate(() => !!drag || !!document.querySelector('.dragghost'))), await T('get'));
+  }
+
   console.log('\nWhich squares a premove may go to');
   await T('setup', START_W);
   ok('pawn: one or two forward and both diagonals', JSON.stringify(await T('targets', 'e7')) === '["d6","e5","e6","f6"]', await T('targets', 'e7'));
@@ -228,6 +251,12 @@ const ok = (name, cond, got) => { if (cond) { passed++; console.log('  ✓', nam
   await W.evaluate(async (code) => { const r = await api('join', { code }); enterGame(r.code, r.snap); }, code);
   await A.waitForTimeout(1200);
   ok('both players get moves pushed live in a game they just entered (not by polling)', await A.evaluate(() => rtRoomLive && typeof roomH.m === 'function') && await W.evaluate(() => rtRoomLive && typeof roomH.m === 'function'), [await A.evaluate(() => [rtRoomLive, Object.keys(roomH)]), await W.evaluate(() => [rtRoomLive, Object.keys(roomH)])]);
+  await A.evaluate(() => {                                            // log what happens after each pushed move
+    window.LOG = []; const f = window.fetch, rd = render, h = roomH.m;
+    window.fetch = (u, o) => { if (/r=move/.test(u)) LOG.push('fetch'); return f(u, o); };
+    window.render = (...a) => { LOG.push('render'); return rd(...a); };
+    roomH.m = (ev) => { LOG.push('recv:' + ev.v); return h(ev); };
+  });
   await A.route(/r=move/, async (r) => { const res = await r.fetch(); await new Promise((ok) => setTimeout(ok, 400)); r.fulfill({ response: res }); });
   await A.evaluate(() => { for (const [a, b] of [[12, 28], [1, 18], [5, 26], [6, 21]]) { clickSquare(a); clickSquare(b); } });   // e5 Nc6 Bc5 Nf6
   const waits = [];
@@ -238,7 +267,27 @@ const ok = (name, cond, got) => { if (cond) { passed++; console.log('  ✓', nam
     waits.push(Date.now() - t0);
   }
   ok('all four premoves are played online', (await W.evaluate(() => snap.moves.join(' '))) === 'e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6', await W.evaluate(() => snap.moves.join(' ')));
+  const order = await A.evaluate(() => LOG.join(' '));
+  const tk = order.split(' '), after = tk.map((x, i) => (/^recv:\d*[13579]$/.test(x) ? tk[i + 1] : null)).filter((x) => x !== null);   // White's moves are odd versions
+  ok('the premove request goes out before the board is redrawn', after.length === 4 && after.every((x) => x === 'fetch'), order);
   ok(`premove replies do not wait for the previous move's confirmation (ms: ${waits.join(', ')})`, waits.slice(1).every((ms) => ms < 300), waits);
+
+
+  // a rated game with a clock: the move reaches the opponent on their private channel, and a premoved reply costs no time
+  await A.unroute(/r=move/);
+  const code2 = await A.evaluate(async () => { const r = await api('create', { color: 'b', tc: { base: 60, inc: 0 } }); enterGame(r.code, r.snap); return r.code; });
+  await W.evaluate(async (code) => { const r = await api('join', { code }); enterGame(r.code, r.snap); }, code2);
+  await A.waitForTimeout(1200);
+  await A.evaluate(() => { for (const [a, b] of [[12, 28], [1, 18]]) { clickSquare(a); clickSquare(b); } });   // e5 Nc6
+  await W.evaluate(() => send(52, 36));
+  await W.waitForFunction(() => snap.moves.length >= 2, null, { polling: 5, timeout: 5000 });
+  await W.waitForTimeout(300);
+  const tNf3 = Date.now();
+  await W.evaluate(() => send(62, 45));                                // Nf3: Black's clock starts, the premove answers
+  await W.waitForFunction(() => snap.moves.length >= 4, null, { polling: 5, timeout: 5000 });
+  const reply = Date.now() - tNf3, bLeft = await W.evaluate(() => snap.clock.b);
+  ok(`in a rated timed game the premove is played on the private push (${reply} ms)`, reply < 300 && (await W.evaluate(() => snap.moves.join(' '))) === 'e4 e5 Nf3 Nc6', [reply, await W.evaluate(() => snap.moves.join(' '))]);
+  ok(`…and costs (almost) no clock time (${60000 - bLeft} ms charged)`, 60000 - bLeft < 150, bLeft);
 
   await br.close(); srv.kill();
   console.log(`\n${passed} passed, ${failed} failed`);

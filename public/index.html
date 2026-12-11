@@ -355,7 +355,9 @@
   #evalbar.busy #evtxt { opacity: .55; }
   @media (max-width: 600px) { #evalbar { width: 16px; } #evtxt { font-size: .52rem; } .boardrow { gap: 5px; } }
   #arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
-  .sq.premove { box-shadow: inset 0 0 0 200px rgba(30, 86, 200, .42); }
+  /* queued premoves: a tint that wins over the last-move yellow (a recapture lands on their move's square) and over hover */
+  .sq.premove::before { content: ""; position: absolute; inset: 0; background: rgba(30, 86, 200, .5); }
+  .sq.premove.sel::before { background: rgba(255, 255, 0, .42); }   /* the piece picked up still shows as picked */
   .sq.hint.pre::after { background: rgba(30, 86, 200, .5); }
   .sq.hint.pre.cap::after { background: radial-gradient(circle, transparent 57%, rgba(30, 86, 200, .5) 58%); }
   .levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -4742,6 +4744,8 @@ function applySnapshot(r) {
   sig = s; afterSnapshot(r);
   if (r.status.over) { premoves = []; if (CAM.on) { camStop(); camNote('The game is over: your camera was turned off.'); } }
   paintCamTab();
+  // online, a queued premove that can go now is sent before this position is drawn: its own move redraws the board
+  if (!isBot() && premoveReady() && runPremove()) return;
   render();
   queueMicrotask(runPremove);   // after the caller has finished reacting to this position
 }
@@ -5149,18 +5153,27 @@ function rejectMove(from, to) {
 function clearPremoves() { if (premoves.length) { premoves = []; drawOverlay(); } }
 // Called after every new position: if premoves are queued and it is now my turn, play the first (if still legal).
 // An illegal one cancels the whole queue, since the moves after it were planned on top of it.
+const premoveReady = () => !!(premoves.length && snap && !snap.status.over && !premoveTurn() && !snap.paused && !(sending && pending));
 function runPremove() {
-  if (!premoves.length || !snap) return;
-  if (snap.status.over) { clearPremoves(); paintBoard(); return; }
-  if (premoveTurn() || snap.paused) return;
-  if (sending && pending) { setTimeout(runPremove, 20); return; }
+  if (!premoves.length || !snap) return false;
+  if (snap.status.over) { clearPremoves(); paintBoard(); return false; }
+  if (premoveTurn() || snap.paused) return false;
+  if (sending && pending) { setTimeout(runPremove, 20); return false; }
   const pm = premoves.shift();
   const m = Chess.legalMoves(snap.state).find((x) => x.from === pm.from && x.to === pm.to && (x.promo || undefined) === pm.promo);
-  if (!m) { premoves = []; drawOverlay(); paintBoard(); return; }
+  if (!m) {                                                // no longer legal: the queue goes, and the piece shakes so it is clear why
+    premoves = []; drawOverlay(); paintBoard();
+    const p = snap.state.board[pm.from];
+    if (p && p[0] === snap.you) shakeSq(pm.from);
+    if (Chess.inCheck(snap.state, snap.you)) shakeSq(snap.state.board.indexOf(snap.you + 'K'), true);   // their check is why
+    sfx('illegal');
+    return false;
+  }
   if (!premoves.length) drawOverlay();
   const keep = selected;                                   // a piece picked for the next premove stays picked
   send(pm.from, pm.to, pm.promo);
   if (keep !== null && keep !== pm.from && snap && selected === null && (actBoard()[keep] || '')[0] === snap.you) { selected = keep; legal = movesFor(snap, keep); paintBoard(); }
+  return true;
 }
 
 // ----- persistent board: squares are built once; a paint only touches what changed -----
@@ -5286,11 +5299,14 @@ async function send(from, to, promo) {
   const base = snap, baseAt = snapAt, baseSig = sig;
   // what our clock showed as the move was made: the server gives back the time the network took (up to a second)
   const cl = base.clock && base.clock.running === base.you ? Math.max(0, Math.round(base.clock[base.you] - (Date.now() - baseAt))) : undefined;
+  // the request goes out before the board repaints (a premove reaches the server a render sooner), then the board moves.
+  // Network blips are retried (the server's ply check makes retries safe).
+  const body = { code: gameCode, from, to, promo, ply: base.moves.length, cl };
+  let first = api('move', body);
   applyOptimistic(m);
-  // in the background: the board already moved. Network blips are retried (the server's ply check makes retries safe).
   let r, tries = 0;
   for (;;) {
-    r = await api('move', { code: gameCode, from, to, promo, ply: base.moves.length, cl });
+    r = await (first || api('move', body)); first = null;
     if (r.status !== undefined || tries >= 8 || view !== 'game') break;
     await new Promise((ok) => setTimeout(ok, Math.min(250 * 2 ** tries++, 2000)));
   }
@@ -6665,7 +6681,10 @@ board.addEventListener('pointerdown', (e) => {
   if (!p || p[0] !== snap.you) return;                // my pieces only (on the opponent's turn this drags a premove)
   drag = { id: e.pointerId, from: sq, x: e.clientX, y: e.clientY, moved: false, ghost: null, size: sqEl.getBoundingClientRect().width, piece: p };
 });
+let dragKilled = false;                                // a right-click cancelled the drag: the left release that follows is not a click
 window.addEventListener('pointermove', (e) => {
+  // a right-click during a drag arrives as a pointermove (the left button is still held): it puts the piece back
+  if (drag && drag.moved && e.button === 2 && (e.buttons & 2)) { endDrag(null, true); dragKilled = true; return; }
   if (rdrag) { const sq = sqAt(e.clientX, e.clientY); if (sq !== null && sq !== rdrag.to) { rdrag.to = sq; drawOverlay(); } return; }
   if (!drag || e.pointerId !== drag.id) return;
   if (e.pointerType === 'mouse' && !(e.buttons & 1)) return endDrag(e, true);   // released outside the window: drop it, don't carry it on
@@ -6720,7 +6739,10 @@ function endDrag(e, cancel) {
   if (mine && legal.some((m) => m.from === d.from && m.to === to)) clickSquare(to, true);
   else { selected = null; legal = []; paintBoard(); if (mine && (actBoard()[to] || '')[0] !== snap.you) rejectMove(d.from, to); }   // dropped on my own piece: just put it back
 }
-window.addEventListener('pointerup', (e) => { if (e.button === 2 && rdrag) finishArrow(); else endDrag(e, false); });
+window.addEventListener('pointerup', (e) => {
+  if (dragKilled && e.button === 0 && !(e.buttons & 1)) { dragKilled = false; lastDragEnd = Date.now(); return; }
+  if (e.button === 2 && rdrag) finishArrow(); else endDrag(e, false);
+});
 window.addEventListener('pointercancel', (e) => { if (rdrag) { rdrag = null; drawOverlay(); } endDrag(e, true); });
 window.addEventListener('blur', () => endDrag(null, true));
 document.addEventListener('visibilitychange', () => {
