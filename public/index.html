@@ -4640,7 +4640,7 @@ function stopGame() {
 let roomH = {}, roomSubCode = null, roomConn = false, awayGame = null;
 function roomSubscribe(code) {
   if (rtRoomOff && roomSubCode === code) return false;      // already subscribed (kept while away)
-  roomUnsubscribe();
+  const h = roomH; roomUnsubscribe(); roomH = h;             // keep the handlers the caller just set (enterGame): wiping them dropped every pushed move
   roomSubCode = code;
   const call = (k) => (p) => roomH[k] && roomH[k](p);
   rtRoomOff = rtSubscribe('room:' + code, { m: call('m'), s: call('s'), c: call('c'), r: call('r') }, (ok) => { roomConn = ok; if (roomH.st) roomH.st(ok); });
@@ -4732,7 +4732,13 @@ function applySnapshot(r) {
   snap = r; snapAt = Date.now();
   const s = sigOf(r);
   if (s === sig) return;
-  if (!sig || sig.split('|')[0] !== String(r.moves.length) || sig.split('|')[1] !== r.you) { selected = null; legal = []; }
+  if (!sig || sig.split('|')[1] !== r.you) { selected = null; legal = []; }
+  else if (selected !== null && sig.split('|')[0] !== String(r.moves.length)) {
+    // a piece picked up while waiting (usually for a premove) stays picked when the opponent's move lands: its targets
+    // are worked out again for the new position, so the next click plays it instead of being ignored
+    const p = !r.status.over && (r.you === 'w' || r.you === 'b') ? actBoard()[selected] : null;
+    if (p && p[0] === r.you) legal = movesFor(r, selected); else { selected = null; legal = []; }
+  }
   sig = s; afterSnapshot(r);
   if (r.status.over) { premoves = []; if (CAM.on) { camStop(); camNote('The game is over: your camera was turned off.'); } }
   paintCamTab();
@@ -5152,7 +5158,9 @@ function runPremove() {
   const m = Chess.legalMoves(snap.state).find((x) => x.from === pm.from && x.to === pm.to && (x.promo || undefined) === pm.promo);
   if (!m) { premoves = []; drawOverlay(); paintBoard(); return; }
   if (!premoves.length) drawOverlay();
+  const keep = selected;                                   // a piece picked for the next premove stays picked
   send(pm.from, pm.to, pm.promo);
+  if (keep !== null && keep !== pm.from && snap && selected === null && (actBoard()[keep] || '')[0] === snap.you) { selected = keep; legal = movesFor(snap, keep); paintBoard(); }
 }
 
 // ----- persistent board: squares are built once; a paint only touches what changed -----

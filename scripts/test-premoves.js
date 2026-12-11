@@ -117,6 +117,41 @@ const ok = (name, cond, got) => { if (cond) { passed++; console.log('  ✓', nam
   await page.evaluate(() => { clickSquare(T.sq('g8')); clickSquare(T.sq('d4')); });
   ok('…but with a piece picked up, the first click only drops that piece', (await T('get')).q.join() === 'e7e5' && (await T('get')).sel === null, await T('get'));
 
+  console.log('\nA piece picked up while waiting stays picked when the opponent moves');
+  await T('setup', START_W);
+  await page.evaluate(() => clickSquare(T.sq('g8')));
+  await opp('e2e4');
+  ok('the picked piece is still picked after their move', (await T('get')).sel === 'g8', await T('get'));
+  ok('…showing its real moves now that it is my turn', await page.evaluate(() => legal.some((m) => m.from === T.sq('g8') && m.to === T.sq('f6')) && !legal.some((m) => m.re)), await page.evaluate(() => legal.length));
+  await page.evaluate(() => clickSquare(T.sq('f6')));
+  ok('the next click plays it (e4 Nf6)', (await T('get')).moves === 'e4 Nf6', await T('get'));
+
+  await T('setup', START_W);
+  await T('pre', 'e7e5');
+  await page.evaluate(() => clickSquare(T.sq('g8')));                 // picking the piece for a second premove
+  await opp('e2e4');
+  ok('the queued premove is played and the piece picked for the next one stays picked', (await T('get')).moves === 'e4 e5' && (await T('get')).sel === 'g8', await T('get'));
+  await page.evaluate(() => clickSquare(T.sq('f6')));
+  ok('…so the next click queues it', (await T('get')).q.join() === 'g8f6', await T('get'));
+
+  await T('setup', ['e2e4', 'd7d5', 'b1c3', 'g8f6']);
+  await page.evaluate(() => clickSquare(T.sq('d5')));
+  await opp('e4d5');
+  ok('a picked piece that gets captured is dropped', (await T('get')).sel === null, await T('get'));
+
+  await T('setup', START_W);
+  {
+    const B = await page.locator('#board').boundingBox(), s = B.width / 8;
+    const at = (q) => page.evaluate((q) => { const j = 63 - T.sq(q); return [(j & 7) + 0.5, (j >> 3) + 0.5]; }, q).then(([x, y]) => [B.x + x * s, B.y + y * s]);
+    const [x1, y1] = await at('g8'), [x2, y2] = await at('f6');
+    await page.mouse.move(x1, y1); await page.mouse.down(); await page.mouse.move(x1 + 10, y1 + 10, { steps: 3 });
+    await opp('e2e4');                                                 // their move lands while I am dragging a premove
+    const hints = await page.evaluate(() => legal.filter((m) => m.from === T.sq('g8')).length);
+    await page.mouse.move(x2, y2, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(80);
+    ok('a drag in progress keeps its targets when their move lands', hints === 2, hints);
+    ok('…and dropping it plays the move', (await T('get')).moves === 'e4 Nf6', await T('get'));
+  }
+
   console.log('\nWhich squares a premove may go to');
   await T('setup', START_W);
   ok('pawn: one or two forward and both diagonals', JSON.stringify(await T('targets', 'e7')) === '["d6","e5","e6","f6"]', await T('targets', 'e7'));
@@ -192,6 +227,7 @@ const ok = (name, cond, got) => { if (cond) { passed++; console.log('  ✓', nam
   const code = await A.evaluate(async () => { const r = await api('create', { color: 'b' }); enterGame(r.code, r.snap); return r.code; });
   await W.evaluate(async (code) => { const r = await api('join', { code }); enterGame(r.code, r.snap); }, code);
   await A.waitForTimeout(1200);
+  ok('both players get moves pushed live in a game they just entered (not by polling)', await A.evaluate(() => rtRoomLive && typeof roomH.m === 'function') && await W.evaluate(() => rtRoomLive && typeof roomH.m === 'function'), [await A.evaluate(() => [rtRoomLive, Object.keys(roomH)]), await W.evaluate(() => [rtRoomLive, Object.keys(roomH)])]);
   await A.route(/r=move/, async (r) => { const res = await r.fetch(); await new Promise((ok) => setTimeout(ok, 400)); r.fulfill({ response: res }); });
   await A.evaluate(() => { for (const [a, b] of [[12, 28], [1, 18], [5, 26], [6, 21]]) { clickSquare(a); clickSquare(b); } });   // e5 Nc6 Bc5 Nf6
   const waits = [];
