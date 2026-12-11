@@ -46,6 +46,10 @@ const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
   await room(B); await api('unpause', { code: c }, B); s = await room(B);
   ok('bob comes back and presses while ann\'s Resume stands: the game goes on', !s.paused, s.paused);
 
+  // no limit on how many times you can ask to pause
+  let asked = 0;
+  for (let i = 0; i < 5; i++) { const q = await api('pause_request', { code: c }, A); if (q.ok) asked++; await api('pause_respond', { code: c, accept: false }, B); }
+  ok('ann can ask to pause 5 times in one game (no limit)', asked === 5, asked);
   // 4: the pause screen counts the minute down
   const { chromium } = require('playwright');
   await api('move', { code: c, from: sq('b8'), to: sq('c6') }, B); await pause();
