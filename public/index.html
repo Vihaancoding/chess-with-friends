@@ -4880,11 +4880,8 @@ function render() {
     if (!mineP && !aw) { aw = Object.assign(document.createElement('span'), { id: 'pausedAway', className: 'away' }); $('#pausedTxt').after(aw); }
     if (aw) aw.classList.toggle('hidden', mineP);
   } else if (snap.paused) {
-    const rr = snap.resumeReady || [], ready = rr.includes(you), rb = $('#resumeBtn');
-    rb.classList.toggle('hidden', !mine);
-    if (rb.disabled !== ready) rb.disabled = ready;
-    setText(rb, ready ? 'Waiting for opponent…' : 'Resume');
-    setText($('#pausedTxt'), rr.length && !ready ? 'Your opponent is ready to continue' : 'Clocks are stopped');
+    $('#resumeBtn').classList.toggle('hidden', !mine);
+    paintResume();
   }
   { const aw = $('#pausedAway'); if (aw && !(snap.paused && snap.pauseKind === 'emerg')) aw.classList.add('hidden'); }
   const ask = mine && snap.emergAsk;                                    // after their emergency pause: was it a real need?
@@ -7067,6 +7064,18 @@ $('#pauseBtn').onclick = () => pauseCall('pause_request');
 $('#pauseYes').onclick = () => pauseCall('pause_respond', { accept: true });
 $('#pauseNo').onclick = () => pauseCall('pause_respond', { accept: false });
 $('#resumeBtn').onclick = () => pauseCall('unpause');
+// an agreed pause: a "Resume" lasts a minute (RESUME_TTL on the server), counted down here; once it runs out it has to be pressed again
+const RESUME_MS = 60e3;
+function resumeLeft(c) { const a = snap && snap.resumeAge && snap.resumeAge[c]; return a == null ? 0 : Math.max(0, RESUME_MS - a - (Date.now() - snapAt)); }
+function paintResume() {
+  if (!snap || !snap.paused || snap.pauseKind === 'emerg' || view !== 'game') return;
+  const you = snap.you, them = you === 'w' ? 'b' : 'w', rb = $('#resumeBtn');
+  const mineL = resumeLeft(you), theirL = resumeLeft(them), ready = mineL > 0, s = (ms) => `0:${String(Math.ceil(ms / 1000)).padStart(2, '0')}`;
+  if (rb.disabled !== ready) rb.disabled = ready;
+  setText(rb, ready ? `Waiting for opponent… ${s(mineL)}` : 'Resume');
+  setText($('#pausedTxt'), theirL > 0 && !ready ? `Your opponent is ready to continue. Press Resume within ${s(theirL)}` : ready ? 'Your Resume lasts a minute. If they miss it, press again.' : 'Clocks are stopped');
+}
+setInterval(paintResume, 500);
 const EP = { busy: false, ask: 0, awayAt: 0 };
 $('#emergBtn').onclick = async () => {
   if (EP.busy || !confirm('Use your one emergency pause for this game?\n\nThe clocks stop straight away, for as long as you need, and only you can continue the game. Your opponent can report it if it looks like it was used for an advantage.')) return;
