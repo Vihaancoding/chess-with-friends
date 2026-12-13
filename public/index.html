@@ -2433,7 +2433,7 @@ let prevMoves = null, prevOver = false, prevCode = null;
 let drag = null, lastDragEnd = 0, myElo = 1200, myRatings = null, lbCat = 'blitz', curMuted = false;
 let pollGen = 0, sending = false, pending = null, sendSeq = 0;
 
-const QUIET = new Set(['nudge_get', 'cam_signal', 'puzzle_move', 'puzzle_hint', 'puzzle_count', 'sync', 'ping', 'me', 'room', 'config', 'move', 'chat_send', 'profile', 'games', 'game_get', 'admin_overview', 'admin_servers', 'admin_fair', 'fair_report', 'game_chat', 'game_chat_send', 'rtc_signal', 'cam_poll']);   // background work or already shown instantly
+const QUIET = new Set(['nudge_get', 'cam_signal', 'puzzle_move', 'puzzle_hint', 'puzzle_count', 'sync', 'ping', 'me', 'room', 'config', 'move', 'chat_send', 'profile', 'games', 'game_get', 'admin_overview', 'admin_servers', 'admin_fair', 'fair_report', 'game_chat', 'game_chat_send', 'rtc_signal', 'cam_poll', 'engine_job', 'engine_submit']);   // background work or already shown instantly
 let busyCount = 0, busyTimer = null, lastBtn = null, lastBtnAt = 0;
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) { lastBtn = b; lastBtnAt = Date.now(); } }, true);
 const API_TIMEOUT = { sync: 5000, ping: 5000, move: 6000 };   // heartbeats are tiny and a move is quick: retry sooner (move retries are safe)
@@ -4594,7 +4594,7 @@ $('#areqList').addEventListener('click', async (e) => {
 });
 async function loadFairInv() {
   const r = await api('admin_fair_inv'); if (!r.ok) return;
-  setHTML($('#finvList'), r.items.length ? r.items.map((x) => `<div class="fpc" data-inv="${esc(x.id)}"><h3>${esc(x.name)} · ${esc(FAIR_LV[x.level][0])}</h3><div class="fpm">p = ${x.p.toExponential(1)} · game ${esc(x.gid)}</div>${x.evidence.map((e) => `<div style="font-size:.85rem">${esc(e)}</div>`).join('')}${x.corroboration.length ? `<div style="font-size:.85rem">Supporting: ${x.corroboration.map(esc).join('; ')}</div>` : ''}<div class="acts" style="margin-top:6px"><button class="small primary" data-invact="vote">Open community vote</button><button class="small" data-invact="dismiss">Dismiss</button><button class="small" data-invgame="${esc(x.gid)}">View game</button></div></div>`).join('') : '<span class="muted">Nothing waiting.</span>');
+  setHTML($('#finvList'), r.items.length ? r.items.map((x) => `<div class="fpc" data-inv="${esc(x.id)}"><h3>${esc(x.name)} · ${esc(FAIR_LV[x.level][0])}</h3><div class="fpm">p = ${x.p.toExponential(1)} · game ${esc(x.gid)}${x.src === 'browser' ? ' · analysed in players\' browsers (re-checked by a second one)' : ''}</div>${x.evidence.map((e) => `<div style="font-size:.85rem">${esc(e)}</div>`).join('')}${x.corroboration.length ? `<div style="font-size:.85rem">Supporting: ${x.corroboration.map(esc).join('; ')}</div>` : ''}<div class="acts" style="margin-top:6px"><button class="small primary" data-invact="vote">Open community vote</button><button class="small" data-invact="dismiss">Dismiss</button><button class="small" data-invgame="${esc(x.gid)}">View game</button></div></div>`).join('') : '<span class="muted">Nothing waiting.</span>');
 }
 $('#finvList').addEventListener('click', async (e) => {
   const c = e.target.closest('[data-inv]'), b = e.target.closest('[data-invact]'), g = e.target.closest('[data-invgame]');
@@ -9294,7 +9294,7 @@ const ago2 = (t, now) => { const m = Math.round((now - t) / 60000); return m < 1
 // pauses while you play a game or the tab is in the background.
 // tab: this tab's claim on a game; kept for the tab's life (sessionStorage) so a reload can take back the games it held
 const MC = { busy: false, eng: null, run: null, stop: 0, done: 0, tab: (() => { let t = ''; try { t = sessionStorage.getItem('chess:mctab') || ''; if (!t) { t = Math.random().toString(36).slice(2, 12); sessionStorage.setItem('chess:mctab', t); } } catch {} return t || Math.random().toString(36).slice(2, 12); })() };
-const statsBusy = () => MC.busy;
+const statsBusy = () => MC.busy || (typeof BJ !== 'undefined' && BJ.busy);
 // one game's positions in one go, on the engine kept for this; a scores list [{ i, s }] (s for the side to move)
 function mcSearch(job, tok, slot = MC, off = () => tok !== MC.stop || helpPlaying() || document.hidden) {
   const hist = job.hist, states = [Chess.initial()];
@@ -9459,10 +9459,10 @@ async function paintAdBoost(fresh) {
 setInterval(() => { if (MC.boost && view === 'admin') paintAdBoost(true); }, 1000);          // engine rows every second
 setInterval(() => { if (MC.boost && view === 'admin') paintAdBoost(); }, 15000);          // games left from the server
 async function mcCount() {
-  if (MC.boost || MC.busy || !user || !window.StockfishWorker || !(window.Stockfish && Stockfish.available) || document.hidden || helpPlaying() || HELP.busy) return;
+  if (MC.boost || MC.busy || !user || !window.StockfishWorker || !(window.Stockfish && Stockfish.available) || document.hidden || helpPlaying() || HELP.busy || BJ.busy) return;
   MC.busy = true;
   try {
-    while (user && !document.hidden && !helpPlaying()) {
+    while (user && !document.hidden && !helpPlaying() && !(BJ.want && !bjOff())) {                      // BJ.want: an engine job is waiting its turn
       const tok = MC.stop, r = await api('stats_job', { tab: MC.tab }); if (!r.ok || !r.job) break;
       MC.run = { id: r.job.id, at: 0, of: r.job.need.length, w: r.job.w || '?', b: r.job.b || '?', verify: r.job.verify };
       let res; try { res = await mcSearch(r.job, tok); } catch (e) { if (e.message !== 'cancelled') console.warn('move stats:', e && e.message); break; }
@@ -9470,10 +9470,62 @@ async function mcCount() {
       if (s.done) MC.done++;
       await new Promise((x) => setTimeout(x, view === 'lobby' ? 50 : 1500));               // on another page it goes gently
     }
-  } finally { MC.busy = false; MC.run = null; }
+  } finally { MC.busy = false; MC.run = null; if (BJ.want) setTimeout(bjTick, 500); }
 }
 setInterval(mcCount, 30000); setTimeout(mcCount, 6000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) MC.stop++; else setTimeout(mcCount, 1500); });
+// ===================== ENGINE JOBS (a server without an engine) =====================
+// On a small host the server runs no engine, so finished games' fair-play analysis and Damage Report evaluations are done
+// here, like the move stats: the server hands this browser a game it did not play in (engine_job), this browser searches the
+// positions it was given (Stockfish for fair play, our own engine for the Damage Report: the same searches the server would
+// run) and sends the results back in small batches (engine_submit). A second browser re-checks a sample. One job at a time,
+// only while the tab is visible, you aren't playing and nothing else is analysing; "Help analyse" in the settings turns it off.
+const BJ = { busy: false, want: false, stop: 0, done: 0, eng: null, bot: null };
+const bjOff = () => !user || document.hidden || helpPlaying() || MC.boost || !HELP.on;
+function bjSearch(job, need, tok) {
+  const hist = job.hist, states = [Chess.initial()], fair = job.kind === 'fair';
+  for (let k = 0; k < hist.length; k++) { const st = states[k], h = hist[k]; const m = Chess.legalMoves(st).find((x) => x.from === h.from && x.to === h.to && (x.promo || null) === (h.promo || null)); if (!m) return Promise.reject(new Error('illegal game')); states.push(Chess.apply(st, m)); }
+  if (fair && (!BJ.eng || BJ.eng.dead)) BJ.eng = new StockfishWorker();
+  if (!fair && !BJ.bot) BJ.bot = new Worker('bot.js');
+  const w = fair ? BJ.eng : BJ.bot, id = 'bj' + Math.random().toString(36).slice(2), out = [];
+  return new Promise((resolve, reject) => {
+    const end = (err) => {
+      clearTimeout(to); clearInterval(watch); w.onmessage = null; w.onerror = null;
+      if (!err) return resolve(out);
+      w.terminate(); if (fair) BJ.eng = null; else BJ.bot = null;   // stopped mid-search: start a fresh engine next time
+      reject(err);
+    };
+    const to = setTimeout(() => end(new Error('timeout')), 15000 + need.length * 8000);
+    const watch = setInterval(() => { if (tok !== BJ.stop || bjOff()) end(new Error('cancelled')); }, 300);
+    w.onmessage = (e) => {
+      const d = e.data; if (!d || d.id !== id) return;
+      if (d.done) { end(out.length === need.length ? null : new Error('incomplete')); return; }
+      // never send what the server would refuse: a search that came back short is dropped, not sent
+      if (fair) { if (!Array.isArray(d.l) || d.l.length !== Math.min(job.multipv || 3, d.legal)) { end(new Error('incomplete')); return; } out.push({ i: d.i, l: d.l, ...(d.p != null ? { p: d.p } : {}) }); }
+      else out.push({ i: d.i, s: d.s, b: d.b });
+    };
+    w.onerror = (e) => end(new Error((e && e.message) || 'engine error'));
+    w.postMessage(fair ? { type: 'analyze', mode: 'fair', id, states, hist, order: need, depth: job.depth, multipv: job.multipv, ms: 6000 } : { type: 'dmg', id, states, order: need, depth: job.depth, ms: 3000 });
+  });
+}
+async function bjTick() {
+  if (BJ.busy || bjOff() || !window.StockfishWorker || !(window.Stockfish && Stockfish.available) || Date.now() < (BJ.idleUntil || 0)) return;
+  if (MC.busy || HELP.busy) { BJ.want = true; return; }               // the move stats finish their current game, then this goes next
+  BJ.busy = true; BJ.want = false; const tok = BJ.stop;
+  try {
+    const r = await api('engine_job', { tab: MC.tab }); if (!r.ok || !r.job) { BJ.idleUntil = Date.now() + 90000; return; }   // nothing to do: ask less often
+    const job = r.job, step = job.phase === 'verify' ? job.need.length : 10;   // batches well inside the 90 s the job is held
+    for (let k = 0; k < job.need.length; k += step) {
+      const res = await bjSearch(job, job.need.slice(k, k + step), tok);
+      const s = await api('engine_submit', { kind: job.kind, id: job.id, tab: MC.tab, res });
+      if (!s.ok || s.done || s.verify || s.discarded) { if (s.ok) BJ.done++; break; }
+      await new Promise((x) => setTimeout(x, 100));
+    }
+  } catch (e) { if (e.message !== 'cancelled') console.warn('engine job:', e && e.message); }
+  finally { BJ.busy = false; }
+}
+setInterval(bjTick, 30000); setTimeout(bjTick, 12000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) BJ.stop++; });
 // ----- "What's new": shown once after an update (and from the sidebar), remembered per browser -----
 const WHATS_NEW = { id: '2026-12-wc', title: 'The World Championship', sub: 'One title. The whole server. Every two weeks, someone gets the chance to take it.', action: { label: 'Enter the Candidates', run: () => enterWc() }, items: [
   { t: 'Win the Candidates, earn your shot',

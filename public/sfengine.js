@@ -93,9 +93,28 @@
       const { id, states, hist, ms } = d;
       const order = d.order || Array.from({ length: hist.length + (d.skipFinal ? 0 : 1) }, (_, i) => i);
       const start = fen(states[0]), moves = hist.map(uciOf);
+      if (d.mode === 'fair') { await this.fair(d, order, start, moves); return; }
       for (const i of order) {
         if (this.dead) return;
         this.send({ id, i, n: hist.length, ...(await this.position(states[i], { fen: start, moves: moves.slice(0, i) }, hist[i], ms, !!d.scores, d.depth, !!d.fresh)) });
+      }
+      this.send({ id, done: true });
+    }
+    // The fair-play analysis for the server (engine_job): per position the engine's top lines (MultiPV, as many as the
+    // server's detector uses) and, when the played move is not among them, its own score from a search of that move alone.
+    // A fresh hash before each search and a fixed depth, so a second browser re-checking a position gets the same answer.
+    async fair(d, order, start, moves) {
+      const { id, states, hist, ms } = d;
+      for (const i of order) {
+        if (this.dead) return;
+        const legal = root.Chess.legalMoves(states[i]), n = Math.min(d.multipv || 3, legal.length), pos = { fen: start, moves: moves.slice(0, i) }, u = uciOf(hist[i]);
+        await this.eng.fresh();
+        const lines = (await this.eng.search(pos, ms, n, null, d.depth)).slice(0, n);
+        if (this.dead) return;
+        const l = lines.map((x) => [x.uci, x.s]);
+        let p = null;
+        if (!l.some((x) => x[0] === u)) { await this.eng.fresh(); const r = await this.eng.search(pos, ms, 1, [u], d.depth); p = r[0] ? r[0].s : l.length ? l[l.length - 1][1] : 0; }
+        this.send({ id, i, l, p, legal: legal.length });
       }
       this.send({ id, done: true });
     }
