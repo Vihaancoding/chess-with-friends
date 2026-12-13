@@ -33,6 +33,14 @@ const api = async (r, b, w) => (await raw(r, b, w)).json();
   await new Promise((r) => setTimeout(r, 30));
   const w2 = await raw('wc_get', {}, a, { 'x-have': wt });
   ok(typeof wj.now === 'number' && w2.status === 204 && +w2.headers.get('x-now') > wj.now, "an answer that only differs by the server's clock (now): 204 plus x-now", [w2.status, w2.headers.get('x-now'), wj.now]);
+  {   // the lobby answer carries what the page shows: no W/L/D on leaderboard rows, no duplicate blitz board
+    const { code } = await api('create', { tc: { base: 180, inc: 0 }, color: 'w' }, a); await api('join', { code }, b);
+    for (const [i, [f, t]] of [[52, 36], [12, 28], [62, 45], [1, 18]].entries()) await api('move', { code, from: f, to: t, ply: i }, i % 2 ? b : a);
+    await api('resign', { code }, b);
+    let m = null; for (let i = 0; i < 40 && !(m && m.leaderboards.blitz.length); i++) { m = await api('me', {}, a); await new Promise((r) => setTimeout(r, 50)); }
+    const row = m.leaderboards.blitz[0] || {};
+    ok(row.name && row.r && row.n === 1 && !('w' in row) && !('l' in row) && !('d' in row) && !('leaderboard' in m), 'leaderboard rows: name, rating, games only', row);
+  }
   ok(!!plain.headers.get('content-length') && !plain.headers.get('transfer-encoding'), 'answers carry Content-Length (not chunked)');
   // the page: the second identical question is answered from its copy
   const { chromium } = require('playwright'), br = await chromium.launch(), pg = await br.newPage(), st = [];
