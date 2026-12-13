@@ -61,9 +61,15 @@ const QUIET = new Set(['nudge_get', 'cam_signal', 'puzzle_move', 'puzzle_hint', 
 let busyCount = 0, busyTimer = null, lastBtn = null, lastBtnAt = 0;
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) { lastBtn = b; lastBtnAt = Date.now(); } }, true);
 const API_TIMEOUT = { sync: 5000, ping: 5000, move: 6000 };   // heartbeats are tiny and a move is quick: retry sooner (move retries are safe)
-async function api(route, body) {
+// Routes read again and again with the same question: the last answer is kept here, and the server answers an empty 204
+// when it would send exactly the same again (lib/app.js, x-have / x-v), so an unchanged list costs a few bytes, not kilobytes.
+const SAME_OK = new Set(['me', 'tour_list', 'tour_get', 'wc_get', 'wc_brief', 'live_feed', 'site_stats', 'streak_board', 'streak_hunt', 'cycle_get', 'presence', 'lounge_mine', 'lounge_get', 'lounge_msgs', 'records_get', 'poll_get', 'nudge_get', 'mentions', 'games', 'profile', 'game_chat', 'damage_feed', 'rivalry_community', 'stats_board', 'rivalries', 'fair_cases', 'mm_get', 'puzzle_stats', 'puzzle_meta', 'feat_list', 'admin_overview', 'admin_servers', 'admin_analysis', 'admin_cycles', 'admin_pause_reports', 'admin_fair', 'admin_access_list', 'admin_dmg_targets', 'admin_fair_phrases', 'admin_fair_exempt', 'admin_fair_inv', 'live_obs']);
+const SAME = new Map();   // route + body + who -> { tag, text }
+async function api(route, body, opts) {
   const headers = { 'Content-Type': 'application/json' };
   if (user) { headers['x-name'] = user.name; headers['x-token'] = user.token; }
+  const bodyText = JSON.stringify(body || {}), sameKey = SAME_OK.has(route) ? route + '|' + (user ? user.name : '') + '|' + bodyText : null, kept = sameKey && SAME.get(sameKey);
+  if (sameKey) headers['x-have'] = kept ? kept.tag : '';
   const loud = !QUIET.has(route);
   const btn = loud && lastBtn && Date.now() - lastBtnAt < 1000 ? lastBtn : null;
   let btnTimer = null;
@@ -73,10 +79,21 @@ async function api(route, body) {
   }
   // A request that never gets an answer (a dropped phone/Wi-Fi connection) would otherwise hang forever and stall
   // whatever awaits it, like the game heartbeat or a move. Give up and let the caller retry. The server stops at 10s anyway.
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), API_TIMEOUT[route] || 10000);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), (opts && opts.timeout) || API_TIMEOUT[route] || 10000);
+  if (opts && opts.signal) { if (opts.signal.aborted) ctl.abort(); else opts.signal.addEventListener('abort', () => ctl.abort()); }
   try {
-    const r = await fetch('/api?r=' + route, { method: 'POST', headers, body: JSON.stringify(body || {}), signal: ctl.signal });
-    const j = await r.json().catch(() => (ctl.signal.aborted ? null : { error: 'Bad response.' }));
+    const r = await fetch('/api?r=' + route, { method: 'POST', headers, body: bodyText, signal: ctl.signal });
+    let j;
+    if (r.status === 204 && kept && r.headers.get('x-v') === kept.tag) {   // unchanged: the copy we have (with the server's clock now, if it sends one)
+      SAME.delete(sameKey); SAME.set(sameKey, kept); j = JSON.parse(kept.text);
+      if (r.headers.get('x-now')) j.now = +r.headers.get('x-now');
+      return { ok: true, status: 200, ...j };
+    }
+    if (sameKey && r.ok && r.headers.get('x-v')) {
+      const text = await r.text().catch(() => null);
+      try { j = JSON.parse(text); } catch { j = text == null && ctl.signal.aborted ? null : { error: 'Bad response.' }; }
+      if (j && !j.error) { SAME.delete(sameKey); SAME.set(sameKey, { tag: r.headers.get('x-v'), text }); if (SAME.size > 60) SAME.delete(SAME.keys().next().value); }
+    } else j = await r.json().catch(() => (ctl.signal.aborted ? null : { error: 'Bad response.' }));
     if (!j) return { ok: false, error: 'Connection problem.' };            // timed out mid-download: same as no answer
     return { ok: r.ok, status: r.status, ...j };
   } catch { return { ok: false, error: 'Connection problem.' }; }
