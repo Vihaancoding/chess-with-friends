@@ -6444,7 +6444,8 @@ $('#strkcard').addEventListener('click', (e) => { const b = e.target.closest('[d
 // Stockfish runs here, in Web Workers (sfengine.js), never on the server. One job at a time, bounded per position, only
 // while the tab is visible and you aren't playing. In order: a public live game to observe (LIVE TUNE-IN), the existing
 // REELS check or an old game (backfill). Move stats have their own loop (MOVE STATS, below).
-const HELP = { busy: false, cancel: 0, last: null, on: (() => { try { return localStorage.getItem('chess:help') !== '0'; } catch { return true; } })() };
+const HELP_IDLE = 60e3;
+const HELP = { busy: false, cancel: 0, last: null, idleUntil: 0, hist: null, on: (() => { try { return localStorage.getItem('chess:help') !== '0'; } catch { return true; } })() };
 const helpPlaying = () => view === 'game' && snap && !snap.status.over && (snap.you === 'w' || snap.you === 'b');
 function sfEval(job, token) {                                                // [{ i, s }]: s from the side to move's point of view
   const hist = job.hist, states = [Chess.initial()];
@@ -6468,12 +6469,21 @@ function sfEval(job, token) {                                                // 
 }
 async function helpTick() {
   if (HELP.busy || !HELP.on || !user || !window.StockfishWorker || !(window.Stockfish && Stockfish.available) || document.hidden || helpPlaying() || statsBusy()) return;
+  if (Date.now() < HELP.idleUntil) return;                                   // nothing to do last time: ask again later
   HELP.busy = true; const token = HELP.cancel;
   try {
-    let r = await api('live_obs');
-    if (r.ok && r.task && r.task.need.length) { HELP.last = 'live'; const res = await sfEval(r.task, token); await api('live_eval', { code: r.task.code, role: r.task.role, res }); return; }
+    const kept = HELP.hist, lk = kept && kept.hist[kept.hist.length - 1];   // the moves I hold of the last game I analysed: only newer ones come
+    let r = await api('live_obs', lk ? { have: { g: kept.g, n: kept.hist.length, lm: `${lk.from},${lk.to},${lk.promo || ''}` } } : {});
+    if (r.ok && r.task && r.task.need.length) {
+      const t = r.task;
+      if (t.from) { if (!kept || kept.g !== t.g || kept.hist.length < t.from) { HELP.hist = null; return; } t.hist = kept.hist.slice(0, t.from).concat(t.hist); }   // can't rebuild: ask again in full next time
+      if (t.g) HELP.hist = { g: t.g, hist: t.hist };
+      HELP.last = 'live'; HELP.idleUntil = 0; const res = await sfEval(t, token); await api('live_eval', { code: t.code, role: t.role, res }); return;
+    }
+    const watching = r.ok && r.task;                                          // a live game whose latest moves are already done: check back soon
     r = await api('reel_job');
-    if (r.ok && r.job && r.job.need.length) { HELP.last = 'reel'; const res = await sfEval(r.job, token); await api('reel_submit', { kind: r.job.kind, id: r.job.id, res }); }
+    if (r.ok && r.job && r.job.need.length) { HELP.last = 'reel'; HELP.idleUntil = 0; const res = await sfEval(r.job, token); await api('reel_submit', { kind: r.job.kind, id: r.job.id, res }); }
+    else if (r.ok) HELP.idleUntil = Date.now() + (watching ? 0 : HELP_IDLE);   // no live game and no reel work: every minute instead of every 12 s
   } catch (e) { if (e.message !== 'cancelled') console.warn('analysis helper:', e && e.message); }
   finally { HELP.busy = false; }
 }
@@ -7153,10 +7163,12 @@ setInterval(() => { if (MC.boost && view === 'admin') paintAdBoost(true); }, 100
 setInterval(() => { if (MC.boost && view === 'admin') paintAdBoost(); }, 15000);          // games left from the server
 async function mcCount() {
   if (MC.boost || MC.busy || !user || !window.StockfishWorker || !(window.Stockfish && Stockfish.available) || document.hidden || helpPlaying() || HELP.busy || BJ.busy) return;
+  if (Date.now() < (MC.idleUntil || 0)) return;                                       // no game was waiting last time: ask every 2 minutes, not every 30 s
   MC.busy = true;
   try {
     while (user && !document.hidden && !helpPlaying() && !(BJ.want && !bjOff())) {                      // BJ.want: an engine job is waiting its turn
-      const tok = MC.stop, r = await api('stats_job', { tab: MC.tab }); if (!r.ok || !r.job) break;
+      const tok = MC.stop, r = await api('stats_job', { tab: MC.tab }); if (r.ok && !r.job) MC.idleUntil = Date.now() + 120e3; if (!r.ok || !r.job) break;
+      MC.idleUntil = 0;
       MC.run = { id: r.job.id, at: 0, of: r.job.need.length, w: r.job.w || '?', b: r.job.b || '?', verify: r.job.verify };
       let res; try { res = await mcSearch(r.job, tok); } catch (e) { if (e.message !== 'cancelled') console.warn('move stats:', e && e.message); break; }
       const s = await api('stats_submit', { id: r.job.id, res, tab: MC.tab }); if (!s.ok) break;
