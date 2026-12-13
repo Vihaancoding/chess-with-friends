@@ -879,6 +879,7 @@ async function pollLobby(full = true) {
       $('#announce').textContent = r.announce || '';
       $('#announce').classList.toggle('hidden', !r.announce);
       if (r.wc) setWcs(r.wc);
+      if (r.gold && JSON.stringify(r.gold) !== JSON.stringify(GOLD)) { GOLD = r.gold; paintKing(); }
       renderLive(r.live, r.user.name); renderMyGames(r.mine || []); loadCycles();
       curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
       renderChat(r.chat, r.user.admin, r.user.muted);
@@ -6854,6 +6855,7 @@ function onStreakBreak(e) {
 // still on, plays once in this browser, and never in the middle of your own game: it waits until the game is over.
 const KING = { king: null, slayers: [], frenzy: null, off: 0, pending: null, timer: null };
 const kSvg = (fill, d) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='${fill}'><path d='${d}'/></svg>`)}")`;
+let GOLD = [];                                                            // gold names: the thank-you for the move (from 'me', until mid-January)
 let WCS = null;                                                           // World Championship at a glance (from 'me'): champ, formers, cycle
 const K_TROPHY = 'M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v4H8v-4h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm-1 4v1a2 2 0 0 0 1.4 1.9L7 7zm12 0-.4 2.9A2 2 0 0 0 19 8V7z';
 const K_LAUREL = 'M12 21c-1-2-3-3-5-3 0-2 1-3 2-3.5C7 14 5.5 12.5 5.5 10.5c1.5 0 2.7.7 3.4 1.7C8 11 7.5 9.5 8 8c1.2.4 2 1.3 2.4 2.4.2-1.6 1-3 2.1-3.9l-.5 1.5c-.9 2.3-.6 5 .4 7.2L12 21zm0 0c1-2 3-3 5-3 0-2-1-3-2-3.5 2-.5 3.5-2 3.5-4-1.5 0-2.7.7-3.4 1.7.9-1.2 1.4-2.7.9-4.2-1.2.4-2 1.3-2.4 2.4';
@@ -6891,6 +6893,7 @@ function paintKing() {
     rules += `${sel}::after{content:'';display:inline-block;height:1em;width:${imgs.length * 1.15 - .15}em;margin-left:4px;vertical-align:-.12em;background:${imgs.join(',')};background-repeat:no-repeat;background-size:1em 1em;background-position:0 0,1.15em 0}`;
   }
   if (fr && KING.king) rules += `.plink[data-name="${CSS.escape(KING.king.name)}" i]{color:var(--gold);text-shadow:0 0 10px rgba(247,198,49,.6);font-weight:800}`;
+  for (const n of GOLD) rules += `.plink[data-name="${CSS.escape(n)}" i]{color:var(--gold);font-weight:700}`;
   if (WCS && WCS.champ) rules += `.plink[data-name="${CSS.escape(WCS.champ)}" i]{color:var(--gold);font-weight:800}`;
   let st = $('#kingCss'); if (!st) { st = document.createElement('style'); st.id = 'kingCss'; document.head.appendChild(st); }
   st.textContent = rules;
@@ -7232,10 +7235,13 @@ async function bjTick() {
 setInterval(bjTick, 30000); setTimeout(bjTick, 12000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) BJ.stop++; });
 // ----- "What's new": shown once after an update (and from the sidebar), remembered per browser -----
-const WHATS_NEW = { id: '2026-12-move', title: 'We moved!', sub: `Chess now lives at ${location.host}. Sorry for the time the site was down, and thank you for coming back.`, items: [
+const WHATS_NEW = { id: '2026-12-move-gold', title: 'We moved!', sub: `Chess now lives at ${location.host}. Sorry for the time the site was down, and thank you for coming back.`, items: [
   { t: 'Everything came with you',
     d: 'Your account, ratings, games, rivalries and tournaments are all here, exactly as you left them. Same password, same everything: only the address changed. Update your bookmark!',
     svg: '<rect x="12" y="20" width="48" height="34" rx="5" fill="#4b4845"/><path d="M12 28h48" stroke="#3a3836" stroke-width="4"/><path d="M28 40l6 6 12-12" stroke="#81b64c" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' },
+  { t: 'A thank-you: your name in gold',
+    d: 'Everyone who was here before the move gets a gold name on every board, chat and leaderboard until 15 January. Nothing to claim: it is already on.',
+    svg: '<rect x="10" y="24" width="52" height="24" rx="12" fill="#4b4845"/><path d="M22 36h28" stroke="#f7c631" stroke-width="7" stroke-linecap="round"/><path d="M54 12l2.4 4.8 5.3.8-3.8 3.7.9 5.3-4.8-2.5-4.8 2.5.9-5.3-3.8-3.7 5.3-.8z" fill="#f7c631"/>' },
   { t: 'Faster and lighter',
     d: 'Pages load several times smaller, and games send only the new moves, so the site keeps running on its free plan without going down again.',
     svg: '<circle cx="36" cy="38" r="22" fill="none" stroke="#4b4845" stroke-width="7"/><path d="M36 38l12-12" stroke="#f7c631" stroke-width="6" stroke-linecap="round"/><circle cx="36" cy="38" r="5" fill="#ebecd0"/>' },
