@@ -1806,12 +1806,12 @@ function presenceFlush() {
   clearTimeout(PRES.hideT); PRES.hideT = setTimeout(hidePresence, 4500);
 }
 function hidePresence() { clearTimeout(PRES.hideT); $('#presNote').classList.remove('show'); }
-// pages other than the lobby (and not a game): a light check every 20 seconds
+// pages other than the lobby (and not a game): a light check every 30 seconds
 function presenceTick() {
   if (!user || !user.token || document.hidden || view === 'lobby' || view === 'game' || view === 'welcome') return;
   api('presence').then((r) => { if (r.ok && Array.isArray(r.on)) presenceFeed(r.on); });
 }
-function startPresence() { if (!PRES.timer) PRES.timer = setInterval(presenceTick, 20000); }
+function startPresence() { if (!PRES.timer) PRES.timer = setInterval(presenceTick, 30000); }
 
 // ---------- @mentions: highlight, the picker, and the notification when you're mentioned somewhere else ----------
 const MENT_RE = /(^|[^A-Za-z0-9_-])@([A-Za-z0-9_-]{2,16})(?![A-Za-z0-9_-])/g;
@@ -1846,7 +1846,7 @@ function onMention(list) {
 // the push is best-effort: ask for mentions when the page opens, and every 12 seconds while live updates are down
 let mentTimer = null;
 async function checkMentions() { if (!user || !user.token) return; const r = await api('mentions'); if (r.ok && r.mentions.length) onMention(r.mentions); }
-function startMentions() { if (mentTimer) return; checkMentions(); mentTimer = setInterval(() => { if (!document.hidden && !rtLobbyLive) checkMentions(); }, 12000); }
+function startMentions() { if (mentTimer) return; checkMentions(); mentTimer = setInterval(() => { if (!document.hidden && !rtLobbyLive) checkMentions(); }, 30000); }   // only without live updates (they push mentions)
 // the picker: type @ in a chat box and pick a name (arrows + Enter/Tab, or click)
 function attachMentions(input) {
   const box = document.createElement('div');
@@ -1916,7 +1916,7 @@ function enterAdmin() {
   history.replaceState(null, '', '/');
   show('admin');
   loadAdmin();
-  clearInterval(adminTimer); adminTimer = setInterval(loadAdmin, 5000);
+  clearInterval(adminTimer); adminTimer = setInterval(() => { if (!document.hidden) loadAdmin(); }, 10000);   // about a dozen requests each time: every 10 s, and not while the tab is hidden
 }
 // Admin: emergency pauses an opponent reported as used for an advantage
 function paintAdPrep(list) {
