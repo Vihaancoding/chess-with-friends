@@ -225,6 +225,18 @@ if (typeof importScripts === 'function') {
       self.postMessage({ id, done: true });
       return;
     }
+    // the Damage Report's evaluations for the server (engine_job): the same search as lib/damageeng.js (depth-limited),
+    // on a cleared table for each position so a second browser re-checking it gets the same answer
+    if (e.data.type === 'dmg') {
+      const { id, states, order, ms, depth } = e.data;
+      for (const i of order) {
+        E.clear();
+        const r = E.analyze(states[i], ms, depth);
+        self.postMessage({ id, i, s: r.score, b: r.best ? uciOf(r.best) : '' });
+      }
+      self.postMessage({ id, done: true });
+      return;
+    }
     if (e.data.type === 'profile') {
       const { id, name, games, ms } = e.data;
       const P = buildProfile(name, games, ms, (done, total) => self.postMessage({ id, progress: [done, total] }));
