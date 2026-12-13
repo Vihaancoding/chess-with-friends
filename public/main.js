@@ -879,6 +879,7 @@ async function pollLobby(full = true) {
       $('#announce').textContent = r.announce || '';
       $('#announce').classList.toggle('hidden', !r.announce);
       if (r.wc) setWcs(r.wc);
+      if (r.pio && JSON.stringify(r.pio) !== JSON.stringify(PIO)) { PIO = r.pio; paintKing(); }
       renderLive(r.live, r.user.name); renderMyGames(r.mine || []); loadCycles();
       curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
       renderChat(r.chat, r.user.admin, r.user.muted);
@@ -6854,6 +6855,8 @@ function onStreakBreak(e) {
 // still on, plays once in this browser, and never in the middle of your own game: it waits until the game is over.
 const KING = { king: null, slayers: [], frenzy: null, off: 0, pending: null, timer: null };
 const kSvg = (fill, d) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='${fill}'><path d='${d}'/></svg>`)}")`;
+let PIO = [];                                                             // names with the Pioneer flag (from 'me')
+const K_FLAG = 'M5 2h2v20H5zM8 3h12l-3 4.5L20 12H8z';
 let WCS = null;                                                           // World Championship at a glance (from 'me'): champ, formers, cycle
 const K_TROPHY = 'M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v4H8v-4h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm-1 4v1a2 2 0 0 0 1.4 1.9L7 7zm12 0-.4 2.9A2 2 0 0 0 19 8V7z';
 const K_LAUREL = 'M12 21c-1-2-3-3-5-3 0-2 1-3 2-3.5C7 14 5.5 12.5 5.5 10.5c1.5 0 2.7.7 3.4 1.7C8 11 7.5 9.5 8 8c1.2.4 2 1.3 2.4 2.4.2-1.6 1-3 2.1-3.9l-.5 1.5c-.9 2.3-.6 5 .4 7.2L12 21zm0 0c1-2 3-3 5-3 0-2-1-3-2-3.5 2-.5 3.5-2 3.5-4-1.5 0-2.7.7-3.4 1.7.9-1.2 1.4-2.7.9-4.2-1.2.4-2 1.3-2.4 2.4';
@@ -6883,6 +6886,7 @@ function paintKing() {
   const add = (n, img) => { if (n) { const k = n.toLowerCase(); css.set(k, { n, imgs: [...((css.get(k) || {}).imgs || []), img] }); } };
   if (WCS && WCS.champ) add(WCS.champ, kSvg('#f7c631', K_TROPHY));                       // the World Champion, everywhere
   for (const n of (WCS && WCS.formers) || []) add(n, kSvg('#a9b4c2', K_LAUREL));       // former World Champions, for good
+  for (const n of PIO) add(n, kSvg('#81b64c', K_FLAG));                               // Pioneers: here before the move to the new address
   if (KING.king) add(KING.king.name, kSvg('#f7c631', K_CROWN));
   for (const n of KING.slayers) add(n, kSvg('#fa412d', K_SWORD));
   let rules = '';
@@ -7232,32 +7236,35 @@ async function bjTick() {
 setInterval(bjTick, 30000); setTimeout(bjTick, 12000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) BJ.stop++; });
 // ----- "What's new": shown once after an update (and from the sidebar), remembered per browser -----
-const WHATS_NEW = { id: '2026-12-wc', title: 'The World Championship', sub: 'One title. The whole server. Every two weeks, someone gets the chance to take it.', action: { label: 'Enter the Candidates', run: () => enterWc() }, items: [
-  { t: 'Win the Candidates, earn your shot',
-    d: 'Sign up, then fight through a knockout of best-of-3 matches at 10 + 5. Lose a match and you are out. Win them all and you play for the title, while the whole site watches.',
-    svg: '<path d="M14 18h12v12H14zM14 42h12v12H14zM46 30h12v12H46z" fill="#4b4845"/><path d="M26 24h8v24h-8M34 36h12" stroke="#81b64c" stroke-width="4" fill="none" stroke-linejoin="round"/><circle cx="52" cy="36" r="3" fill="#f7c631"/>' },
-  { t: 'A real title match',
-    d: 'Best of 8 at a classical clock: 30 minutes, 15 more after move 40, then 10 s a move. The challenger must win outright: a 4-4 tie and the Champion keeps the crown.',
-    svg: '<circle cx="36" cy="36" r="24" fill="none" stroke="#4b4845" stroke-width="8"/><path d="M36 12a24 24 0 0 1 24 24" fill="none" stroke="#f7c631" stroke-width="8" stroke-linecap="round"/><circle cx="36" cy="36" r="9" fill="#ebecd0"/><path d="M36 30v6l4 3" stroke="#403d39" stroke-width="3" stroke-linecap="round" fill="none"/>' },
-  { t: 'Your name, in gold, everywhere',
-    d: 'The Champion gets a gold trophy next to their name on every board, chat and leaderboard, and a place on the Champions wall for good. Lose the title and you still keep your laurel as a Former Champion.',
-    svg: '<path d="M22 14h28v12a14 14 0 0 1-28 0z" fill="#f7c631"/><path d="M22 18h-8v4a8 8 0 0 0 8 8M50 18h8v4a8 8 0 0 1-8 8" stroke="#f7c631" stroke-width="4" fill="none"/><path d="M36 40v10M26 58h20" stroke="#f7c631" stroke-width="5" stroke-linecap="round"/>' },
-  { t: 'The first title is up for grabs',
-    d: 'Nobody holds it yet. The two finalists of the first Candidates play for the vacant title. Whoever wins becomes the first World Champion this server has ever had. It could be you.',
-    svg: '<circle cx="36" cy="36" r="26" fill="#4b4845"/><path d="M36 20l4.7 9.6 10.6 1.5-7.7 7.5 1.8 10.5L36 44l-9.4 5.1 1.8-10.5-7.7-7.5 10.6-1.5z" fill="#f7c631"/>' },
+const WHATS_NEW = { id: '2026-12-move', title: 'We moved!', sub: `Chess now lives at ${location.host}. Sorry for the time the site was down, and thank you for coming back.`, action: { label: 'Claim my Pioneer flag', run: claimPioneer, main: true }, items: [
+  { t: 'Everything came with you',
+    d: 'Your account, ratings, games, rivalries and tournaments are all here, exactly as you left them. Same password, same everything: only the address changed. Update your bookmark!',
+    svg: '<rect x="12" y="20" width="48" height="34" rx="5" fill="#4b4845"/><path d="M12 28h48" stroke="#3a3836" stroke-width="4"/><path d="M28 40l6 6 12-12" stroke="#81b64c" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' },
+  { t: 'A thank-you: the Pioneer flag',
+    d: 'Everyone who was here before the move gets a green flag next to their name, on every board, chat and leaderboard, for good. Claim yours below.',
+    svg: '<path d="M22 12h5v50h-5z" fill="#ebecd0"/><path d="M27 14h28l-7 10 7 10H27z" fill="#81b64c"/>' },
+  { t: 'Faster and lighter',
+    d: 'Pages load several times smaller, and games send only the new moves, so the site keeps running on its free plan without going down again.',
+    svg: '<circle cx="36" cy="38" r="22" fill="none" stroke="#4b4845" stroke-width="7"/><path d="M36 38l12-12" stroke="#f7c631" stroke-width="6" stroke-linecap="round"/><circle cx="36" cy="38" r="5" fill="#ebecd0"/>' },
 ] };
+async function claimPioneer() {
+  const r = await api('pioneer_claim');
+  if (!r.ok) return showToast('🚩', esc(r.error || 'Could not claim it. Try again from What\'s new.'));
+  PIO = r.pio || PIO; paintKing();
+  showToast('🚩', '<b>Your Pioneer flag is on.</b> It shows next to your name everywhere.');
+}
 const FORCE_WN = /whatsnew/.test(location.search);
 function whatsNewSeen() { try { return localStorage.getItem('chess:whatsnew') === WHATS_NEW.id; } catch { return false; } }
 function showWhatsNew() {
   if ($('#splash')) return;
   const o = document.createElement('div'); o.id = 'splash'; o.className = 'splash'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', "What's new");
-  o.innerHTML = `<div class="box"><h2>${esc(WHATS_NEW.title || "What's new")}</h2><div class="sub">${esc(WHATS_NEW.sub || '')}</div>${WHATS_NEW.items.map((x) => `<div class="item"><svg viewBox="0 0 72 72" aria-hidden="true">${x.svg}</svg><div><b>${esc(x.t)}</b><span>${esc(x.d)}</span></div></div>`).join('')}<div class="acts">${WHATS_NEW.action ? `<button id="splashAct">${esc(WHATS_NEW.action.label)}</button>` : ''}<button class="primary" id="splashOk">Got it</button></div></div>`;
+  o.innerHTML = `<div class="box"><h2>${esc(WHATS_NEW.title || "What's new")}</h2><div class="sub">${esc(WHATS_NEW.sub || '')}</div>${WHATS_NEW.items.map((x) => `<div class="item"><svg viewBox="0 0 72 72" aria-hidden="true">${x.svg}</svg><div><b>${esc(x.t)}</b><span>${esc(x.d)}</span></div></div>`).join('')}<div class="acts">${WHATS_NEW.action ? `<button id="splashAct"${WHATS_NEW.action.main ? ' class="primary"' : ''}>${esc(WHATS_NEW.action.label)}</button>` : ''}<button${WHATS_NEW.action && WHATS_NEW.action.main ? '' : ' class="primary"'} id="splashOk">${WHATS_NEW.action && WHATS_NEW.action.main ? 'Later' : 'Got it'}</button></div></div>`;
   const done = () => { try { localStorage.setItem('chess:whatsnew', WHATS_NEW.id); } catch {} o.remove(); document.removeEventListener('keydown', esc2); };
   const esc2 = (e) => { if (e.key === 'Escape') done(); };
   o.addEventListener('click', (e) => { if (e.target === o) done(); });
   document.addEventListener('keydown', esc2);
   document.body.appendChild(o);
-  $('#splashOk').onclick = done; $('#splashOk').focus();
+  $('#splashOk').onclick = done; ($('#splashAct') && WHATS_NEW.action.main ? $('#splashAct') : $('#splashOk')).focus();
   if ($('#splashAct')) $('#splashAct').onclick = () => { done(); WHATS_NEW.action.run(); };
 }
 $('#whatsNew').onclick = showWhatsNew;
