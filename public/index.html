@@ -446,6 +446,23 @@
     <form id="annForm" class="row"><input id="annIn" maxlength="200" placeholder="Message shown to everyone in the lobby (leave empty to clear)" style="text-align:left"><button class="primary" type="submit">Post</button></form>
   </div>
   <div class="panel">
+    <h2 class="ph">Email everyone</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Send an email to every player's sign-up email, for example when the site moves to a new link. {name} becomes each player's name. Send yourself a test first.</div>
+    <form id="mailForm" style="display:grid;gap:8px">
+      <input id="mailSubj" maxlength="150" value="Chess With Friends has a new link" style="text-align:left">
+      <textarea id="mailText" maxlength="5000" rows="6" style="text-align:left">Hi {name},
+
+Chess With Friends has moved to a new link:
+
+NEW LINK HERE
+
+Your account, games and ratings are all there. Log in with the same email and password.</textarea>
+      <div class="row" style="gap:8px;align-items:center"><select id="mailScope"><option value="server">Players on this server</option><option value="all">Players on every server</option></select>
+        <button type="button" id="mailTest">Send me a test</button><button class="primary" type="submit">Send to everyone</button></div>
+      <div class="muted" id="mailOut" style="font-size:.85rem;font-weight:600"></div>
+    </form>
+  </div>
+  <div class="panel">
     <h2 class="ph">Access requests</h2>
     <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">People asking to join, or asking for a server. You choose which server they go to; approved people can then sign up with that email without a code.</div>
     <div id="areqList"></div>

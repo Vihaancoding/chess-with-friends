@@ -2253,6 +2253,17 @@ $('#feList').addEventListener('click', async (e) => { const b = e.target.closest
 async function loadDmgTargets() { const r = await api('admin_dmg_targets'); if (r.ok) setHTML($('#dtList'), r.targets.length ? r.targets.map((n) => `<span class="cmk" style="margin-right:6px">${esc(n)} <button class="small" data-dtoff="${esc(n)}" aria-label="Unmark ${esc(n)}">×</button></span>`).join('') : '<span class="muted">Nobody marked.</span>'); }
 $('#dtForm').addEventListener('submit', async (e) => { e.preventDefault(); const r = await api('admin_dmg_target', { name: $('#dtIn').value, on: true }); $('#dtErr').textContent = r.ok ? '' : r.error || 'Failed.'; if (r.ok) $('#dtIn').value = ''; loadDmgTargets(); });
 $('#dtList').addEventListener('click', async (e) => { const b = e.target.closest('[data-dtoff]'); if (!b) return; await api('admin_dmg_target', { name: b.dataset.dtoff, on: false }); loadDmgTargets(); });
+// Email everyone: a test to yourself, then the real send (asks first; the server allows one every 10 minutes)
+async function mailAll(test) {
+  const out = $('#mailOut'), text = $('#mailText').value, scope = $('#mailScope').value;
+  if (/NEW LINK HERE/.test(text)) { out.textContent = 'Put the new link in the message first.'; return; }
+  if (!test && !confirm(`Email ${scope === 'all' ? 'every player on every server' : 'every player on this server'}?`)) return;
+  out.textContent = test ? 'Sending the test…' : 'Sending… (this can take a minute)';
+  const r = await api('admin_email_all', { subject: $('#mailSubj').value, text, scope, test });
+  out.textContent = !r.ok ? r.error || 'Could not send.' : r.test ? `Test sent to ${r.to}.` : `Sent to ${r.sent} of ${r.total} players.${r.failed.length ? ` Failed: ${r.failed.join(', ')}.` : ''}${r.noEmail ? ` ${r.noEmail} without a usable email.` : ''}`;
+}
+$('#mailTest').onclick = () => mailAll(true);
+$('#mailForm').addEventListener('submit', (e) => { e.preventDefault(); mailAll(false); });
 $('#annForm').addEventListener('submit', async (e) => { e.preventDefault(); await api('admin_announce', { text: $('#annIn').value }); loadAdmin(); });
 
 // ---------- game ----------
