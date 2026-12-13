@@ -19,10 +19,10 @@ if (!BOARDS[SKIN.board]) SKIN.board = 'green';
 if (!PIECE_SETS[SKIN.pieces]) SKIN.pieces = 'cburnett';
 // The default set ships with the app, so pieces still show when the CDN is blocked or slow (school / office networks);
 // any other set falls back to it, then to a text glyph.
-const PIECE_LOCAL = '/piece/cburnett/';
-const pieceDir = (k) => k === 'cburnett' ? PIECE_LOCAL : PIECE_ROOT + k + '/';
+const PIECE_LOCAL = '/piece/cburnett/', PIECE_HOME = self.CDN ? self.CDN + 'piece/cburnett/' : PIECE_LOCAL;   // from our CDN when there is one
+const pieceDir = (k) => k === 'cburnett' ? PIECE_HOME : PIECE_ROOT + k + '/';
 let PIECE_CDN = pieceDir(SKIN.pieces);
-const pieceFallback = (p) => `onerror="if(this.src.indexOf('${PIECE_LOCAL}')<0)this.src='${PIECE_LOCAL}${p}.svg';else this.remove()"`;
+const pieceFallback = (p) => `onerror="if(this.src.indexOf(location.host+'${PIECE_LOCAL}')<0)this.src='${PIECE_LOCAL}${p}.svg';else this.remove()"`;
 function applyBoardColors() {
   const [, l, d] = BOARDS[SKIN.board];
   document.documentElement.style.setProperty('--light', l);
@@ -33,7 +33,7 @@ let WCK_SRC = null;                       // the World Champion's king design, w
 function pieceHTML(p) {
   if (p[1] === 'K' && WCK_SRC && view === 'game') return wcKingTag(WCK_SRC, p[0], 'piece wck');
   const g = GLYPH[p[1]] + '\uFE0E';
-  return `<img class="piece" src="${PIECE_CDN}${p}.svg" alt="" draggable="false" onerror="if(this.src.indexOf('${PIECE_LOCAL}')<0)this.src='${PIECE_LOCAL}${p}.svg';else{this.outerHTML='<span class=&quot;glyph ${p[0]}&quot;>${g}</span>'}">`;
+  return `<img class="piece" src="${PIECE_CDN}${p}.svg" alt="" draggable="false" onerror="if(this.src.indexOf(location.host+'${PIECE_LOCAL}')<0)this.src='${PIECE_LOCAL}${p}.svg';else{this.outerHTML='<span class=&quot;glyph ${p[0]}&quot;>${g}</span>'}">`;
 }
 // The Coach is archived: hidden from the menu, and ?coach links open the main page. Set to false to bring it back.
 const COACH_ARCHIVED = true;
@@ -94,7 +94,10 @@ const tcLabel = (tc) => (tc ? `${tc.base / 60} + ${tc.inc}${tc.stage ? `, then +
 
 // ---------- live updates: pushed events (Supabase Realtime in production, SSE locally), polling as a fallback ----------
 const RTC = { mode: 'none', sb: null, ready: null, conn: Math.random().toString(36).slice(2) + Date.now().toString(36) };
-const loadScript = (src) => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); });
+const loadOne = (src) => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => { el.remove(); no(new Error('could not load ' + src)); }; document.head.appendChild(el); });
+// our own scripts come from the CDN when index.html names one (self.CDN, see lib/cdn.js), from this server if that fails
+const cdnUrl = (src) => (self.CDN && !/^([a-z]+:)?\/\//i.test(src) ? self.CDN + src.replace(/^\//, '') : '');
+const loadScript = (src) => (cdnUrl(src) ? loadOne(cdnUrl(src)).catch(() => loadOne(src)) : loadOne(src));
 function rtInit() {
   if (RTC.ready) return RTC.ready;
   RTC.ready = (async () => {
@@ -772,7 +775,9 @@ function openSkins() { $('#skinModal').classList.remove('hidden'); $('#badgeTogg
 // ----- analysis engine: ours (bot.js) or Stockfish (sfengine.js); both answer the same "analyze" messages -----
 const ENGINES = { ours: 'Ours', stockfish: 'Stockfish' };
 const useStockfish = () => SKIN.engine === 'stockfish' && window.Stockfish && Stockfish.available;
-const anaWorker = () => (useStockfish() ? new StockfishWorker() : new Worker('bot.js'));
+// bot.js imports chess.js, style.js and engine.js from the CDN when there is one (the worker itself must be same-origin)
+const botJs = () => 'bot.js' + (self.CDN ? '#' + encodeURIComponent(self.CDN) : '');
+const anaWorker = () => (useStockfish() ? new StockfishWorker() : new Worker(botJs()));
 function engPickHTML() {
   return Object.entries(ENGINES).map(([k, name]) => `<button class="${(useStockfish() ? 'stockfish' : 'ours') === k ? 'on' : ''}" data-engine="${k}"${k === 'stockfish' && !(window.Stockfish && Stockfish.available) ? ' disabled title="Not supported in this browser"' : ''}>${name}</button>`).join('');
 }
@@ -4253,11 +4258,7 @@ let openingsReq = false;
 function ensureOpenings() {
   if (openingsReq || self.OPENINGS_TSV) return;
   openingsReq = true;
-  const s = document.createElement('script');
-  s.src = 'openings.js'; s.async = true;
-  s.onload = () => { if (view === 'game' && snap) render(); };
-  s.onerror = () => { openingsReq = false; };
-  document.head.append(s);
+  loadScript('openings.js').then(() => { if (view === 'game' && snap) render(); }, () => { openingsReq = false; });
 }
 
 // ---------- move history / review ----------
@@ -5008,7 +5009,7 @@ async function resendResults() {
 function botWorkerGet() {
   if (botWorker) return botWorker;
   try {
-    botWorker = new Worker('bot.js');
+    botWorker = new Worker(botJs());
     botWorker.onmessage = (e) => { if (e.data.id === botReq && botCb) { const cb = botCb; botCb = null; cb(e.data.move && { ...e.data.move, why: e.data.why, think: e.data.think }); } };
     botWorker.onerror = () => { botWorker = null; if (botCb) { const cb = botCb; botCb = null; cb(null); } };
   } catch { botWorker = null; }
@@ -5144,7 +5145,7 @@ function cloneStore(P) {
 function cloneWorker() {
   if (CL.worker) return CL.worker;
   try {
-    CL.worker = new Worker('bot.js');
+    CL.worker = new Worker(botJs());
     CL.worker.onerror = (ev) => { ev.preventDefault(); CL.worker = null; CL.busy = false; $('#clProg').classList.add('hidden'); setText($('#clStatus'), 'Something went wrong while studying the games. Try again.'); };
   } catch { CL.worker = null; }
   return CL.worker;
@@ -5377,7 +5378,7 @@ function cloneCompare(b) {
   const hist = b.hist.slice(), states = [Chess.initial()];
   for (const h of hist) { const st = states[states.length - 1]; states.push(Chess.apply(st, Chess.legalMoves(st).find((x) => x.from === h.from && x.to === h.to && (x.promo || undefined) === h.promo))); }
   const C = (b.clone.cmp = { n: hist.length, an: new Array(hist.length).fill(null), report: null, states, hist });
-  const w = new Worker('bot.js'), id = 1;
+  const w = new Worker(botJs()), id = 1;
   C.worker = w;
   w.onmessage = (e) => {
     const d = e.data;

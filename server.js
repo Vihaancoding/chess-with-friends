@@ -19,6 +19,11 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 // costs ~250 KB the first time and almost nothing after. Hosts bill by bandwidth; index.html alone is ~900 KB raw.
 const zlib = require('zlib');
 const staticCache = new Map();   // full path -> { mtimeMs, size, type, raw, gz, etag }
+// With a CDN (lib/cdn.js: jsDelivr pinned to the deployed commit), index.html points its scripts and styles there and
+// this server only sends the page itself (plus any file the CDN failed to deliver).
+const cdn = require('./lib/cdn');
+const CDN_BASE = cdn.cdnBase();
+const INDEX = path.join(PUBLIC, 'index.html');
 function serveStatic(req, res, full) {
   fs.stat(full, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404); return res.end('Not found'); }
@@ -34,6 +39,7 @@ function serveStatic(req, res, full) {
     if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return send();
     fs.readFile(full, (err2, raw) => {
       if (err2) { res.writeHead(404); return res.end('Not found'); }
+      if (full === INDEX && CDN_BASE) raw = Buffer.from(cdn.rewriteIndex(raw.toString('utf8'), CDN_BASE));
       const type = MIME[path.extname(full)] || 'application/octet-stream';
       const gz = raw.length > 1024 && !/^image\/(png|jpe?g|gif|webp)/.test(type) ? zlib.gzipSync(raw, { level: 9 }) : null;
       const etag = '"' + require('crypto').createHash('sha1').update(raw).digest('base64url').slice(0, 20) + '"';
@@ -59,6 +65,7 @@ http.createServer((req, res) => {
 }).listen(PORT, '0.0.0.0', () => {
   console.log(`\n  ♞ Chess is running! (${store.persistent ? 'Supabase storage' : 'in-memory storage — resets on restart'}, live updates: ${realtime.mode}${DEV_LATENCY ? `, +${DEV_LATENCY}ms simulated latency` : ''})\n`);
   console.log(`  You:      http://localhost:${PORT}`);
+  if (CDN_BASE) console.log(`  Static files from: ${CDN_BASE}`);
   for (const list of Object.values(os.networkInterfaces()))
     for (const i of list || []) if (i.family === 'IPv4' && !i.internal) console.log(`  Friends on your Wi-Fi: http://${i.address}:${PORT}`);
   console.log('');
