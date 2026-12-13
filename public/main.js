@@ -61,9 +61,15 @@ const QUIET = new Set(['nudge_get', 'cam_signal', 'puzzle_move', 'puzzle_hint', 
 let busyCount = 0, busyTimer = null, lastBtn = null, lastBtnAt = 0;
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) { lastBtn = b; lastBtnAt = Date.now(); } }, true);
 const API_TIMEOUT = { sync: 5000, ping: 5000, move: 6000 };   // heartbeats are tiny and a move is quick: retry sooner (move retries are safe)
-async function api(route, body) {
+// Routes read again and again with the same question: the last answer is kept here, and the server answers an empty 204
+// when it would send exactly the same again (lib/app.js, x-have / x-v), so an unchanged list costs a few bytes, not kilobytes.
+const SAME_OK = new Set(['me', 'tour_list', 'tour_get', 'wc_get', 'wc_brief', 'live_feed', 'site_stats', 'streak_board', 'streak_hunt', 'cycle_get', 'presence', 'lounge_mine', 'lounge_get', 'lounge_msgs', 'records_get', 'poll_get', 'nudge_get', 'mentions', 'games', 'profile', 'game_chat', 'damage_feed', 'rivalry_community', 'stats_board', 'rivalries', 'fair_cases', 'mm_get', 'puzzle_stats', 'puzzle_meta', 'feat_list', 'admin_overview', 'admin_servers', 'admin_analysis', 'admin_cycles', 'admin_pause_reports', 'admin_fair', 'admin_access_list', 'admin_dmg_targets', 'admin_fair_phrases', 'admin_fair_exempt', 'admin_fair_inv', 'live_obs']);
+const SAME = new Map();   // route + body + who -> { tag, text }
+async function api(route, body, opts) {
   const headers = { 'Content-Type': 'application/json' };
   if (user) { headers['x-name'] = user.name; headers['x-token'] = user.token; }
+  const bodyText = JSON.stringify(body || {}), sameKey = SAME_OK.has(route) ? route + '|' + (user ? user.name : '') + '|' + bodyText : null, kept = sameKey && SAME.get(sameKey);
+  if (sameKey) headers['x-have'] = kept ? kept.tag : '';
   const loud = !QUIET.has(route);
   const btn = loud && lastBtn && Date.now() - lastBtnAt < 1000 ? lastBtn : null;
   let btnTimer = null;
@@ -73,10 +79,21 @@ async function api(route, body) {
   }
   // A request that never gets an answer (a dropped phone/Wi-Fi connection) would otherwise hang forever and stall
   // whatever awaits it, like the game heartbeat or a move. Give up and let the caller retry. The server stops at 10s anyway.
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), API_TIMEOUT[route] || 10000);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), (opts && opts.timeout) || API_TIMEOUT[route] || 10000);
+  if (opts && opts.signal) { if (opts.signal.aborted) ctl.abort(); else opts.signal.addEventListener('abort', () => ctl.abort()); }
   try {
-    const r = await fetch('/api?r=' + route, { method: 'POST', headers, body: JSON.stringify(body || {}), signal: ctl.signal });
-    const j = await r.json().catch(() => (ctl.signal.aborted ? null : { error: 'Bad response.' }));
+    const r = await fetch('/api?r=' + route, { method: 'POST', headers, body: bodyText, signal: ctl.signal });
+    let j;
+    if (r.status === 204 && kept && r.headers.get('x-v') === kept.tag) {   // unchanged: the copy we have (with the server's clock now, if it sends one)
+      SAME.delete(sameKey); SAME.set(sameKey, kept); j = JSON.parse(kept.text);
+      if (r.headers.get('x-now')) j.now = +r.headers.get('x-now');
+      return { ok: true, status: 200, ...j };
+    }
+    if (sameKey && r.ok && r.headers.get('x-v')) {
+      const text = await r.text().catch(() => null);
+      try { j = JSON.parse(text); } catch { j = text == null && ctl.signal.aborted ? null : { error: 'Bad response.' }; }
+      if (j && !j.error) { SAME.delete(sameKey); SAME.set(sameKey, { tag: r.headers.get('x-v'), text }); if (SAME.size > 60) SAME.delete(SAME.keys().next().value); }
+    } else j = await r.json().catch(() => (ctl.signal.aborted ? null : { error: 'Bad response.' }));
     if (!j) return { ok: false, error: 'Connection problem.' };            // timed out mid-download: same as no answer
     return { ok: r.ok, status: r.status, ...j };
   } catch { return { ok: false, error: 'Connection problem.' }; }
@@ -294,6 +311,9 @@ function onRtState(e) {
   if (have()) return;
   const player = snap && (snap.you === 'w' || snap.you === 'b') && !snap.status.over;
   if (player && rtLobbyLive && !pending && e && e.v === (snap.v || 0) + 1 && snap.state.turn !== snap.you) { const g = pollGen; return setTimeout(() => { if (g === pollGen && !have()) kick(); }, 400); }
+  // my own move's version, announced before the move's answer reached me: that answer acknowledges it in a moment, so
+  // no need for the whole game state again (which a sync with a move in flight would fetch); check later in case it doesn't
+  if (player && pending && e && e.v === (snap.v || 0) + 1) { const g = pollGen; return setTimeout(() => { if (g === pollGen && !have()) kick(); }, 1500); }
   kick();
 }
 function onRtMove(ev) {
@@ -1403,7 +1423,10 @@ function rvRepaintActions() {
   document.querySelectorAll('#rivals [data-actfor]').forEach((el) => { const s = rvFind(el.dataset.actfor); if (s) setHTML(el, rvActions(s, el.dataset.big === '1' ? true : el.dataset.mode)); });
 }
 // live = during a game: also re-asked every 2 minutes, so a picture someone changes (or removes) shows up while you play
-const avSrc = (name, live) => `/api?r=avatar&n=${encodeURIComponent(name)}${user && name === user.name && user.avAt ? '&v=' + user.avAt : ''}${live ? '&t=' + Math.floor(Date.now() / 120000) : ''}`;
+// a picture's URL is stable (the browser keeps it and re-asks with its ETag: a 304), plus the version once it is known
+// (mine from avAt; others' once avRefresh has seen it), which the server caches for good
+const AVE = new Map();   // name -> ETag last seen by avRefresh
+const avSrc = (name) => `/api?r=avatar&n=${encodeURIComponent(name)}${user && name === user.name && user.avAt ? '&v=' + user.avAt : AVE.get(name) ? '&e=' + encodeURIComponent(AVE.get(name)) : ''}`;
 // a picture, or nothing when the player has none (the 404 removes it, leaving whatever was there before)
 const avImg = (name, px = 20, live) => `<img class="avi s${px}" src="${avSrc(name, live)}" alt="" width="${px}" height="${px}" loading="lazy" decoding="async" onerror="this.remove()">`;
 // a chat message body: a GIF link from a known GIF site shows as the picture, anything else is text with @mentions
@@ -1783,12 +1806,12 @@ function presenceFlush() {
   clearTimeout(PRES.hideT); PRES.hideT = setTimeout(hidePresence, 4500);
 }
 function hidePresence() { clearTimeout(PRES.hideT); $('#presNote').classList.remove('show'); }
-// pages other than the lobby (and not a game): a light check every 20 seconds
+// pages other than the lobby (and not a game): a light check every 30 seconds
 function presenceTick() {
   if (!user || !user.token || document.hidden || view === 'lobby' || view === 'game' || view === 'welcome') return;
   api('presence').then((r) => { if (r.ok && Array.isArray(r.on)) presenceFeed(r.on); });
 }
-function startPresence() { if (!PRES.timer) PRES.timer = setInterval(presenceTick, 20000); }
+function startPresence() { if (!PRES.timer) PRES.timer = setInterval(presenceTick, 30000); }
 
 // ---------- @mentions: highlight, the picker, and the notification when you're mentioned somewhere else ----------
 const MENT_RE = /(^|[^A-Za-z0-9_-])@([A-Za-z0-9_-]{2,16})(?![A-Za-z0-9_-])/g;
@@ -1823,7 +1846,7 @@ function onMention(list) {
 // the push is best-effort: ask for mentions when the page opens, and every 12 seconds while live updates are down
 let mentTimer = null;
 async function checkMentions() { if (!user || !user.token) return; const r = await api('mentions'); if (r.ok && r.mentions.length) onMention(r.mentions); }
-function startMentions() { if (mentTimer) return; checkMentions(); mentTimer = setInterval(() => { if (!document.hidden && !rtLobbyLive) checkMentions(); }, 12000); }
+function startMentions() { if (mentTimer) return; checkMentions(); mentTimer = setInterval(() => { if (!document.hidden && !rtLobbyLive) checkMentions(); }, 30000); }   // only without live updates (they push mentions)
 // the picker: type @ in a chat box and pick a name (arrows + Enter/Tab, or click)
 function attachMentions(input) {
   const box = document.createElement('div');
@@ -1893,7 +1916,7 @@ function enterAdmin() {
   history.replaceState(null, '', '/');
   show('admin');
   loadAdmin();
-  clearInterval(adminTimer); adminTimer = setInterval(loadAdmin, 5000);
+  clearInterval(adminTimer); adminTimer = setInterval(() => { if (!document.hidden) loadAdmin(); }, 10000);   // about a dozen requests each time: every 10 s, and not while the tab is hidden
 }
 // Admin: emergency pauses an opponent reported as used for an advantage
 function paintAdPrep(list) {
@@ -2353,6 +2376,7 @@ function netPaint() {
   el.textContent = msg; el.style.display = msg && Date.now() < NET.hideAt ? '' : 'none';
 }
 window.addEventListener('online', netPaint); window.addEventListener('offline', netPaint);
+const LP = { ok: null, ctl: null };                         // long-poll heartbeats (see pollGame)
 function kick() { if (isBot() || isArchive()) return; lastKick = Date.now(); pollGen++; clearTimeout(gameTimer); pollGame(pollGen); }
 async function pollGame(gen) {
   if (view !== 'game' || gen !== pollGen) return;
@@ -2360,16 +2384,24 @@ async function pollGame(gen) {
   const t0 = performance.now();
   const have = snap && !pending && snap.code === gameCode && !syncNoDelta && snap.hist && snap.hist.length === snap.moves.length && snap.hist.length ? snap : null;
   const lh = have && have.hist[have.hist.length - 1];
-  const r = await api('sync', { code: gameCode, v: snap && !pending ? snap.v || 0 : null, ...(have ? { n: have.hist.length, lm: `${lh.from},${lh.to},${lh.promo || ''}`, sa: have.startedAt || 0 } : {}) });
+  // no live updates: the server can hold an up-to-date heartbeat open until something changes (w, at most 5 s), which
+  // replaces asking every 0.5-1 s. It says so (lp); a server that can't wait answers at once and we poll as before.
+  const v = snap && !pending ? snap.v || 0 : null, wait = !rtRoomLive && v != null && LP.ok !== false && !document.hidden;
+  if (LP.ctl) LP.ctl.abort();                              // a newer heartbeat replaces one still waiting
+  const ctl = LP.ctl = wait ? new AbortController() : null;
+  const r = await api('sync', { code: gameCode, v, ...(have ? { n: have.hist.length, lm: `${lh.from},${lh.to},${lh.promo || ''}`, sa: have.startedAt || 0, ns: 1 } : {}), ...(wait ? { w: 1 } : {}) }, wait ? { timeout: 9000, signal: ctl.signal } : null);
+  if (LP.ctl === ctl) LP.ctl = null;
   if (view !== 'game' || gen !== pollGen) return;
+  if (wait && r.ok && !r.full) LP.ok = !!r.lp;                 // learnt once: this server waits (or doesn't)
   if (r.ok && r.full && r.full.from) {                // only the moves after the ones we have (see tailOf in lib/app.js)
     const f = r.full, base = snap && snap.code === f.code && snap.hist && snap.hist.length >= f.from ? snap : null;
-    if (!base) { syncNoDelta = true; gameTimer = setTimeout(() => pollGame(gen), 0); return; }   // can't rebuild it: ask for everything
-    r.full = { ...f, moves: base.moves.slice(0, f.from).concat(f.moves), hist: base.hist.slice(0, f.from).concat(f.hist) };
-    delete r.full.from;
+    const state = base && !f.state ? playOn(base.state, base.hist.length === f.from ? f.hist : null, f.sk) : f.state;   // no position sent: play the new moves on mine
+    if (!base || !state) { syncNoDelta = true; gameTimer = setTimeout(() => pollGame(gen), 0); return; }   // can't rebuild it: ask for everything
+    r.full = { ...f, state, moves: base.moves.slice(0, f.from).concat(f.moves), hist: base.hist.slice(0, f.from).concat(f.hist) };
+    delete r.full.from; delete r.full.sk;
   }
   syncNoDelta = false;
-  netNote(r.ok || (r.status && r.status < 500), Math.round(performance.now() - t0));
+  if (!r.lp) netNote(r.ok || (r.status && r.status < 500), Math.round(performance.now() - t0));   // a held heartbeat's time is not the network's
   let delay = 1500;
   if (r.ok) {
     if (r.full) {
@@ -2383,10 +2415,25 @@ async function pollGame(gen) {
     const s0 = r.full || snap, mine = s0 && (s0.you === 'w' || s0.you === 'b');
     delay = rtRoomLive ? (s0 && s0.status.over ? 8000 : 4000)                   // push is healthy: light heartbeat only
       : !s0 || s0.status.over ? 2500 : mine && s0.state.turn !== s0.you ? (premoves.length ? 250 : 500) : 1000;   // push is down: recover fast
+    if (r.lp && !rtRoomLive) delay = 30;                       // the server already waited: ask again right away
     if (document.hidden) delay = Math.max(delay, 2500);
     if (r.c && Date.now() - gchatLoad > 1500 && gchatMissing(r.c)) loadGameChat(gameCode);   // a chat message never arrived: fetch it
   } else if (r.status === 404 || r.status === 401) { return enterLobby(); }
   gameTimer = setTimeout(() => pollGame(gen), delay);
+}
+// the position after playing these moves on st, if it matches the server's fingerprint sk (stateKey in lib/app.js); else null
+function playOn(st, hist, sk) {
+  if (!st || !hist || !sk) return null;
+  try {
+    for (const h of hist) { const m = Chess.legalMoves(st).find((x) => x.from === h.from && x.to === h.to && (x.promo || null) === (h.promo || null)); if (!m) return null; st = Chess.apply(st, m); }
+  } catch { return null; }
+  return stateKey(st) === sk ? st : null;
+}
+function stateKey(st) {
+  const c = st.castle || {}, t = st.board.map((p) => p || '-').join(',') + '|' + st.turn + '|' + ['wK', 'wQ', 'bK', 'bQ'].map((k) => (c[k] ? 1 : 0)).join('') + '|' + (st.ep == null ? '' : st.ep) + '|' + (st.half || 0) + '|' + (st.full || 1);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
 }
 // small changes (presence, spectators) without touching clocks or the board
 function patchSnap(p) { snap = { ...snap, ...p }; const s = sigOf(snap); if (s !== sig) { sig = s; render(); } }
@@ -6397,7 +6444,8 @@ $('#strkcard').addEventListener('click', (e) => { const b = e.target.closest('[d
 // Stockfish runs here, in Web Workers (sfengine.js), never on the server. One job at a time, bounded per position, only
 // while the tab is visible and you aren't playing. In order: a public live game to observe (LIVE TUNE-IN), the existing
 // REELS check or an old game (backfill). Move stats have their own loop (MOVE STATS, below).
-const HELP = { busy: false, cancel: 0, last: null, on: (() => { try { return localStorage.getItem('chess:help') !== '0'; } catch { return true; } })() };
+const HELP_IDLE = 60e3;
+const HELP = { busy: false, cancel: 0, last: null, idleUntil: 0, hist: null, on: (() => { try { return localStorage.getItem('chess:help') !== '0'; } catch { return true; } })() };
 const helpPlaying = () => view === 'game' && snap && !snap.status.over && (snap.you === 'w' || snap.you === 'b');
 function sfEval(job, token) {                                                // [{ i, s }]: s from the side to move's point of view
   const hist = job.hist, states = [Chess.initial()];
@@ -6421,12 +6469,21 @@ function sfEval(job, token) {                                                // 
 }
 async function helpTick() {
   if (HELP.busy || !HELP.on || !user || !window.StockfishWorker || !(window.Stockfish && Stockfish.available) || document.hidden || helpPlaying() || statsBusy()) return;
+  if (Date.now() < HELP.idleUntil) return;                                   // nothing to do last time: ask again later
   HELP.busy = true; const token = HELP.cancel;
   try {
-    let r = await api('live_obs');
-    if (r.ok && r.task && r.task.need.length) { HELP.last = 'live'; const res = await sfEval(r.task, token); await api('live_eval', { code: r.task.code, role: r.task.role, res }); return; }
+    const kept = HELP.hist, lk = kept && kept.hist[kept.hist.length - 1];   // the moves I hold of the last game I analysed: only newer ones come
+    let r = await api('live_obs', lk ? { have: { g: kept.g, n: kept.hist.length, lm: `${lk.from},${lk.to},${lk.promo || ''}` } } : {});
+    if (r.ok && r.task && r.task.need.length) {
+      const t = r.task;
+      if (t.from) { if (!kept || kept.g !== t.g || kept.hist.length < t.from) { HELP.hist = null; return; } t.hist = kept.hist.slice(0, t.from).concat(t.hist); }   // can't rebuild: ask again in full next time
+      if (t.g) HELP.hist = { g: t.g, hist: t.hist };
+      HELP.last = 'live'; HELP.idleUntil = 0; const res = await sfEval(t, token); await api('live_eval', { code: t.code, role: t.role, res }); return;
+    }
+    const watching = r.ok && r.task;                                          // a live game whose latest moves are already done: check back soon
     r = await api('reel_job');
-    if (r.ok && r.job && r.job.need.length) { HELP.last = 'reel'; const res = await sfEval(r.job, token); await api('reel_submit', { kind: r.job.kind, id: r.job.id, res }); }
+    if (r.ok && r.job && r.job.need.length) { HELP.last = 'reel'; HELP.idleUntil = 0; const res = await sfEval(r.job, token); await api('reel_submit', { kind: r.job.kind, id: r.job.id, res }); }
+    else if (r.ok) HELP.idleUntil = Date.now() + (watching ? 0 : HELP_IDLE);   // no live game and no reel work: every minute instead of every 12 s
   } catch (e) { if (e.message !== 'cancelled') console.warn('analysis helper:', e && e.message); }
   finally { HELP.busy = false; }
 }
@@ -7106,10 +7163,12 @@ setInterval(() => { if (MC.boost && view === 'admin') paintAdBoost(true); }, 100
 setInterval(() => { if (MC.boost && view === 'admin') paintAdBoost(); }, 15000);          // games left from the server
 async function mcCount() {
   if (MC.boost || MC.busy || !user || !window.StockfishWorker || !(window.Stockfish && Stockfish.available) || document.hidden || helpPlaying() || HELP.busy || BJ.busy) return;
+  if (Date.now() < (MC.idleUntil || 0)) return;                                       // no game was waiting last time: ask every 2 minutes, not every 30 s
   MC.busy = true;
   try {
     while (user && !document.hidden && !helpPlaying() && !(BJ.want && !bjOff())) {                      // BJ.want: an engine job is waiting its turn
-      const tok = MC.stop, r = await api('stats_job', { tab: MC.tab }); if (!r.ok || !r.job) break;
+      const tok = MC.stop, r = await api('stats_job', { tab: MC.tab }); if (r.ok && !r.job) MC.idleUntil = Date.now() + 120e3; if (!r.ok || !r.job) break;
+      MC.idleUntil = 0;
       MC.run = { id: r.job.id, at: 0, of: r.job.need.length, w: r.job.w || '?', b: r.job.b || '?', verify: r.job.verify };
       let res; try { res = await mcSearch(r.job, tok); } catch (e) { if (e.message !== 'cancelled') console.warn('move stats:', e && e.message); break; }
       const s = await api('stats_submit', { id: r.job.id, res, tab: MC.tab }); if (!s.ok) break;
@@ -7232,8 +7291,22 @@ function openIdeas() {
   });
 }
 $('#navIdeas').onclick = openIdeas;
-// pictures on the game screen are re-asked every 30 seconds (a missing one stays the letter avatar)
-function avRefresh() { document.querySelectorAll('.avatar[data-avn]').forEach((el) => { const i = el.querySelector('img.avi'); if (i) i.remove(); el.insertAdjacentHTML('beforeend', avImg(el.dataset.avn, +el.dataset.avp || 40, true)); }); }
+// pictures on the game screen are re-checked every 2 minutes, so a new one shows: a conditional request (a 304 of a few
+// hundred bytes when it is unchanged); only a changed picture is downloaded again (a missing one stays the letter avatar)
+function avRefresh() {
+  const names = new Set([...document.querySelectorAll('.avatar[data-avn]')].map((el) => el.dataset.avn));
+  for (const n of names) {
+    if (user && n === user.name) continue;                              // mine: versioned by avAt already
+    fetch(`/api?r=avatar&n=${encodeURIComponent(n)}`, { cache: 'no-cache' }).then((r) => {
+      const tag = (r.ok && r.headers.get('etag')) || '', had = AVE.has(n) ? AVE.get(n) : null;
+      if (r.body) r.body.cancel().catch(() => {});
+      if (!r.ok && r.status !== 404) return;
+      AVE.set(n, tag);
+      if (had === tag || (had === null && tag)) return;                 // unchanged (or first look at a picture already shown)
+      document.querySelectorAll(`.avatar[data-avn="${CSS.escape(n)}"]`).forEach((el) => { const i = el.querySelector('img.avi'); if (i) i.remove(); if (tag) el.insertAdjacentHTML('beforeend', avImg(n, +el.dataset.avp || 40)); });
+    }).catch(() => {});
+  }
+}
 setInterval(() => { if (!document.hidden && view === 'game') avRefresh(); }, 120000);
 // after an update, once per browser, on the main page (not for automated browsers, unless asked with ?whatsnew)
 function maybeWhatsNew() { if (!user || whatsNewSeen() || (navigator.webdriver && !FORCE_WN)) return; setTimeout(() => { if (view === 'lobby' && !whatsNewSeen()) showWhatsNew(); }, 700); }

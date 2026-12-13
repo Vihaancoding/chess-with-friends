@@ -26,7 +26,7 @@ function toRes(resolve) {
       if (res.writableEnded) return; res.write(d); res.writableEnded = res.headersSent = true;
       const buf = Buffer.concat(chunks), type = String(headers['content-type'] || '');
       const text = !headers['content-encoding'] && /^(text\/|application\/(json|javascript)|image\/svg)/.test(type);
-      const out = {}; for (const [k, v] of Object.entries(headers)) out[k] = String(v);
+      const out = {}; for (const [k, v] of Object.entries(headers)) if (k !== 'content-length') out[k] = String(v);   // Netlify sets the length of what it actually sends
       resolve({ statusCode: res.statusCode, headers: out, body: text ? buf.toString('utf8') : buf.toString('base64'), isBase64Encoded: !text });
     },
     on() { return res; }, once() { return res; },
