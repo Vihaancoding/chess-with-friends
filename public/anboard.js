@@ -23,7 +23,7 @@
   // ---------- engine: Stockfish in a Web Worker, speaking UCI; one search at a time, the newest request wins ----------
   class Eng {
     constructor() {
-      this.w = new Worker(ENGINE_URL); this.cur = null; this.next = null; this.dead = false; this.boot = null;
+      this.w = self.Stockfish && Stockfish.worker ? Stockfish.worker() : new Worker(ENGINE_URL);   // Stockfish.worker: wasm from the CDN, with a fallback this.cur = null; this.next = null; this.dead = false; this.boot = null;
       this.w.onmessage = (e) => this.onLine(String(e.data));
       this.w.onerror = (e) => { e.preventDefault(); this.dead = true; const j = this.cur; this.cur = null; if (j) j.resolve(null); };
       this.ready = new Promise((ok) => { this.boot = ok; });

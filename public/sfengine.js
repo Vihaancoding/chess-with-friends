@@ -27,10 +27,35 @@
   }
   const scoreOf = (kind, v) => (kind === 'mate' ? (v > 0 ? MATE - (2 * v - 1) : -(MATE + 2 * v)) : v);
 
+  // ---------- a Worker running Stockfish ----------
+  // Its 1.8 MB WebAssembly comes from the CDN when the page has one (self.CDN, see lib/cdn.js), passed after '#' (the
+  // worker script itself must be same-origin). The CDN copy is checked once per page first (a HEAD request: it must be
+  // there and be served as wasm), since a worker whose wasm fails to load just goes quiet; otherwise this server's copy.
+  const SF_JS = '/stockfish/stockfish-19-lite-single.js', WASM = 'stockfish/stockfish-19-lite-single.wasm';
+  let wasmAt = null;
+  const wasmUrl = () => wasmAt || (wasmAt = fetch(root.CDN + WASM, { method: 'HEAD' })
+    .then((r) => (r.ok && /wasm/.test(r.headers.get('content-type') || '') ? root.CDN + WASM : ''), () => ''));
+  class SFWorker {
+    constructor() {
+      this.onmessage = null; this.onerror = null; this.w = null; this.q = []; this.dead = false;
+      if (!root.CDN) this.start('');                                  // no CDN: started right away, as before
+      else wasmUrl().then((u) => { if (!this.dead) this.start(u); });   // messages wait in this.q meanwhile
+    }
+    start(wasm) {
+      const w = this.w = new Worker(SF_JS + (wasm ? '#' + encodeURIComponent(wasm) : ''));
+      w.onmessage = (e) => { if (this.onmessage) this.onmessage(e); };
+      w.onerror = (e) => { if (this.onerror) this.onerror(e); };
+      for (const m of this.q) w.postMessage(m);
+      this.q = null;
+    }
+    postMessage(m) { if (this.w) this.w.postMessage(m); else this.q.push(m); }
+    terminate() { this.dead = true; if (this.w) this.w.terminate(); }
+  }
+
   // ---------- one engine: a Worker running Stockfish, one search at a time ----------
   class Engine {
     constructor() {
-      this.w = new Worker('stockfish/stockfish-19-lite-single.js');
+      this.w = new SFWorker();
       this.wait = null; this.lines = null; this.busy = false;
       this.w.onmessage = (e) => this.line(String(e.data));
       this.w.onerror = (e) => { e.preventDefault(); this.dead = true; if (this.wait) { const w = this.wait; this.wait = null; w.reject(new Error('Stockfish stopped')); } };
@@ -123,5 +148,5 @@
     }
   }
   root.StockfishWorker = StockfishWorker;
-  root.Stockfish = { fen, available: typeof WebAssembly === 'object' && typeof Worker === 'function' };
+  root.Stockfish = { fen, available: typeof WebAssembly === 'object' && typeof Worker === 'function', worker: () => new SFWorker() };
 })(typeof self !== 'undefined' ? self : this);
