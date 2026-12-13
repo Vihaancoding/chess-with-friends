@@ -36,6 +36,8 @@ process.on('exit', () => { if (srv) srv.kill(); });
   await sleep(3500);                                                   // a couple of lobby polls: the baseline
   ok('no notes for people already online when the page opens', !(await A.evaluate(() => document.querySelector('#presNote').classList.contains('show'))));
   await api('me', {}, bob);                                            // bob opens the site
+  // with live updates on the lobby's full refresh (which carries the online list) runs only once a minute: run one now
+  await A.evaluate(() => pollLobby(true));
   await A.waitForFunction(() => document.querySelector('#presNote').classList.contains('show'), null, { timeout: 15000 });
   ok('a small note: bob is online', /bob is online/.test(await A.textContent('#presNote')), await A.textContent('#presNote'));
   if (SHOTS) await A.screenshot({ path: path.join(SHOTS, 'p1-note.png') });
@@ -73,7 +75,7 @@ process.on('exit', () => { if (srv) srv.kill(); });
   console.log('not during your games, and a switch to turn them off');
   await A.evaluate(() => { hidePresence(); view = 'game'; PRES.queue = { on: ['bob'], off: [] }; presenceFlush(); view = 'lobby'; });
   ok('no note while you are in a game', !(await A.evaluate(() => document.querySelector('#presNote').classList.contains('show'))));
-  await A.click('#navSkin');
+  await A.click('#userMenuBtn'); await A.click('#navSkin');                 // it lives in the menu under your name
   await A.waitForSelector('#skinModal:not(.hidden)');
   ok('the switch is on by default', await A.isChecked('#presToggle'));
   await A.click('label:has(#presToggle)');
