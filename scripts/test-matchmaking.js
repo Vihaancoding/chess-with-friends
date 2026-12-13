@@ -80,7 +80,8 @@ const TC = { base: 300, inc: 0 };
 
   console.log('after the game: the reveal');
   await call('resign', { code }, Bk);
-  const done = await call('room', { code }, A);
+  let done = await call('room', { code }, A);
+  for (let i = 0; i < 40 && !done.ratings; i++) { await new Promise((r) => setTimeout(r, 25)); done = await call('room', { code }, A); }   // ratings are settled in the background
   ok('the result, the real names and the ratings, with the rating change', done.status.over && done.anon === 'revealed' && done.players.w.name === W.name && done.players.b.name === Bk.name && !!done.ratings && typeof done.delta.w === 'number', { p: done.players, d: done.delta });
   ok('the opponent learns it the same way', (await call('room', { code }, B)).players.w.name === W.name, null);
 

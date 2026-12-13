@@ -1720,3 +1720,8 @@
   #mmPill .mmpdot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); animation: mmpdot 1.4s ease-in-out infinite; }
   @keyframes mmpdot { 50% { opacity: .3; } }
   @media (prefers-reduced-motion: reduce) { #mmPill .mmpdot { animation: none; } }
+  /* placement card (a new player's first 3 rated games) */
+  .plsub { font-size: .85rem; margin: -2px 0 10px; line-height: 1.45; }
+  .plrows { display: grid; gap: 6px; margin-bottom: 12px; }
+  .plrow { display: flex; gap: 12px; align-items: baseline; padding: 8px 10px; border-radius: 8px; background: var(--row); font-size: .9rem; } .plrow b { min-width: 96px; } .plrow.done b { color: var(--green); }
+  .placts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .placts select { width: auto; }
