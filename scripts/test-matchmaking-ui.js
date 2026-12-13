@@ -71,8 +71,8 @@ const SHOT = process.env.SHOT;
   for (const [x, me, opp] of [[a, 'annika', 'bobbert'], [b, 'bobbert', 'annika']]) {
     const bars = (await x.p.textContent('#top')) + (await x.p.textContent('#bottom'));
     ok(`${me}: the bars say White and Black, one is "you"; no name or rating`, /White/.test(bars) && /Black/.test(bars) && /you/.test(bars) && !bars.includes(opp) && !/\(\d{3,4}\??\)/.test(bars), bars);
-    // the lobby's online list is public presence (everyone online), not game data: checked separately below
-    const html = await x.p.evaluate(() => { const c = document.documentElement.cloneNode(true); c.querySelector('#onlinelist').remove(); return c.outerHTML; }), state = await x.p.evaluate(() => JSON.stringify(snap));
+    // the lobby's online list and the gold-names style (every gold player) are site-wide, not game data
+    const html = await x.p.evaluate(() => { const c = document.documentElement.cloneNode(true); c.querySelector('#onlinelist').remove(); const k = c.querySelector('#kingCss'); if (k) k.remove(); return c.outerHTML; }), state = await x.p.evaluate(() => JSON.stringify(snap));
     ok(`${me}: the opponent's name is nowhere in the page, the game state or the game's network responses`, !html.includes(opp) && !state.includes(opp) && !x.bodies.join('').includes(opp), { inHtml: html.includes(opp), inState: state.includes(opp) });
     ok(`${me}: no opponent picture is loaded, and no chat or camera`, !(await x.p.$(`img[src*="${opp}"]`)) && (await x.p.$eval('#gchat', (e) => e.classList.contains('hidden'))), null);
   }
