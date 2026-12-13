@@ -49,7 +49,7 @@ let lobbyTimer = null, gameTimer = null, clockTimer = null, adminTimer = null;
 let gameCode = null, snap = null, snapAt = 0, sig = '';
 let selected = null, legal = [];
 let viewPly = null;                       // null = live position; otherwise ply index being reviewed
-const CAM = { tab: 'chat', on: false, starting: false, stream: null, pc: null, peerOn: false, peerSeq: 0, peerConn: null, nid: 0, lastN: 0, oid: 0, seq: 0, state: 'idle', failN: 0, retryT: null, remote: null, early: [] };   // the camera (see "camera" below)
+const CAM = { pollN: 0, tab: 'chat', on: false, starting: false, stream: null, pc: null, peerOn: false, peerSeq: 0, peerConn: null, nid: 0, lastN: 0, oid: 0, seq: 0, state: 'idle', failN: 0, retryT: null, remote: null, early: [] };   // the camera (see "camera" below)
 // a game that starts from a hand-made position (a sandbox room's Play) carries it as `start` ({ board, turn }); no castling there
 const startState = (s) => (s ? { board: s.board.slice(), turn: s.turn, castle: { wK: false, wQ: false, bK: false, bQ: false }, ep: null, half: 0, full: 1 } : Chess.initial());
 let stCache = { start: null, hist: [], states: [Chess.initial()], caps: [null] };
@@ -1402,8 +1402,8 @@ function rvFind(k) {
 function rvRepaintActions() {
   document.querySelectorAll('#rivals [data-actfor]').forEach((el) => { const s = rvFind(el.dataset.actfor); if (s) setHTML(el, rvActions(s, el.dataset.big === '1' ? true : el.dataset.mode)); });
 }
-// live = during a game: also re-asked every 30 seconds, so a picture someone changes (or removes) shows up while you play
-const avSrc = (name, live) => `/api?r=avatar&n=${encodeURIComponent(name)}${user && name === user.name && user.avAt ? '&v=' + user.avAt : ''}${live ? '&t=' + Math.floor(Date.now() / 30000) : ''}`;
+// live = during a game: also re-asked every 2 minutes, so a picture someone changes (or removes) shows up while you play
+const avSrc = (name, live) => `/api?r=avatar&n=${encodeURIComponent(name)}${user && name === user.name && user.avAt ? '&v=' + user.avAt : ''}${live ? '&t=' + Math.floor(Date.now() / 120000) : ''}`;
 // a picture, or nothing when the player has none (the 404 removes it, leaving whatever was there before)
 const avImg = (name, px = 20, live) => `<img class="avi s${px}" src="${avSrc(name, live)}" alt="" width="${px}" height="${px}" loading="lazy" decoding="async" onerror="this.remove()">`;
 // a chat message body: a GIF link from a known GIF site shows as the picture, anything else is text with @mentions
@@ -1959,7 +1959,7 @@ function flapSet(el, text) {
 }
 async function loadSiteStats() {
   clearTimeout(FLAP.timer);
-  FLAP.timer = setTimeout(() => { if (view === 'lobby') loadSiteStats(); }, document.hidden ? 30e3 : 10e3);
+  FLAP.timer = setTimeout(() => { if (view === 'lobby') loadSiteStats(); }, document.hidden ? 120e3 : 30e3);   // site-wide totals: no need to be by the second
   const r = await api('site_stats');
   if (!r.ok || !r.totals) { if (!r.ok && !FLAP.rows) $('#ssBody').innerHTML = '<div class="muted">Couldn\'t load the stats.</div>'; return; }
   const t = r.totals, now = r.now || { games: 0, moves: 0 }, e = r.elo || {}, n = (x) => Number(x || 0).toLocaleString(), cat = (c) => (e.cats && e.cats[c] != null ? String(e.cats[c]) : '–');
@@ -3514,6 +3514,8 @@ const CAMSEEN = new Set();
 function camPollTick() {
   if (view !== 'game' || !snap || !(camAvail() || camSpecAvail())) return;
   if (rtLobbyLive || document.hidden) return;
+  // no push (polling fallback): every 1.5 s while a camera is in use here, every 4.5 s otherwise (someone starting one)
+  if (++CAM.pollN % 3 && !(CAM.on || CAM.peerOn || CAM.starting || CAM.state !== 'idle' || CAM.tab === 'cam' || CAM.watchT || (CAM.watchers && CAM.watchers.size))) return;
   const from = [...new Set([camOpp(), ...CAM.watchers.keys(), ...(snap.players ? ['w', 'b'].map((c) => snap.players[c] && snap.players[c].name) : [])].filter((x) => x && x !== user.name)), ...(camAvail() ? ['_w'] : [])];
   api('cam_poll', { from }).then(async (r) => { if (r.ok) for (const x of r.sigs) await camOnSignal(x); });
 }
@@ -7180,7 +7182,7 @@ function openIdeas() {
 $('#navIdeas').onclick = openIdeas;
 // pictures on the game screen are re-asked every 30 seconds (a missing one stays the letter avatar)
 function avRefresh() { document.querySelectorAll('.avatar[data-avn]').forEach((el) => { const i = el.querySelector('img.avi'); if (i) i.remove(); el.insertAdjacentHTML('beforeend', avImg(el.dataset.avn, +el.dataset.avp || 40, true)); }); }
-setInterval(() => { if (!document.hidden && view === 'game') avRefresh(); }, 30000);
+setInterval(() => { if (!document.hidden && view === 'game') avRefresh(); }, 120000);
 // after an update, once per browser, on the main page (not for automated browsers, unless asked with ?whatsnew)
 function maybeWhatsNew() { if (!user || whatsNewSeen() || (navigator.webdriver && !FORCE_WN)) return; setTimeout(() => { if (view === 'lobby' && !whatsNewSeen()) showWhatsNew(); }, 700); }
 document.addEventListener('click', async (e) => {
