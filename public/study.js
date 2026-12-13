@@ -15,7 +15,7 @@
   // ---------- engine: one Stockfish worker, one search at a time; it is started only when needed and ended when you leave ----------
   class Eng {
     constructor() {
-      this.w = new Worker(ENGINE_URL); this.q = Promise.resolve(); this.cur = null;
+      this.w = self.Stockfish && Stockfish.worker ? Stockfish.worker() : new Worker(ENGINE_URL);   // Stockfish.worker: wasm from the CDN, with a fallback this.q = Promise.resolve(); this.cur = null;
       this.ready = new Promise((ok) => { this.boot = ok; });
       this.w.onmessage = (e) => this.line(String(e.data));
       this.w.postMessage('uci');

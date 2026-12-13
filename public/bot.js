@@ -2,7 +2,13 @@
 // (engine.js) for everything that grades or scores positions.
 // Runs as a Web Worker in the browser and as a plain module in Node (for tests).
 let C, Style, E;
-if (typeof importScripts === 'function') { importScripts('chess.js', 'style.js', 'engine.js'); C = self.Chess; Style = self.Style; E = self.Engine; }
+if (typeof importScripts === 'function') {
+  // the page passes its CDN base after '#' (lib/cdn.js); this server's copies are the fallback
+  const cdn = decodeURIComponent((self.location.hash || '').slice(1));
+  const need = ['chess.js', 'style.js', 'engine.js'];
+  for (const f of need) { try { if (!/^https?:\/\/\S+\/$/.test(cdn)) throw 0; importScripts(cdn + f); } catch { importScripts(f); } }
+  C = self.Chess; Style = self.Style; E = self.Engine;
+}
 else { C = require('./chess.js'); Style = require('./style.js'); E = require('./engine.js'); }
 
 const VAL = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 0 };
