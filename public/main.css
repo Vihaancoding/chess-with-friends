@@ -1709,3 +1709,8 @@
   .wc-recl li:last-child { border-bottom: 0; } .wc-rl { color: var(--muted); font-weight: 700; font-size: .88rem; } .wc-recl b { font-variant-numeric: tabular-nums; }
   .wctro { display: inline-flex; color: var(--gold); } .wctro svg { width: 16px; height: 16px; }
   .wc-in { display: flex; align-items: flex-start; gap: 10px; } .wc-ok { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--accent, #81b64c); color: #fff; margin-top: 1px; } .wc-ok svg { width: 14px; height: 14px; }
+
+/* hide the badge Netlify adds to the page */
+#nl-badge-frame {
+  display: none !important;
+}
