@@ -35,6 +35,18 @@
   let wasmAt = null;
   const wasmUrl = () => wasmAt || (wasmAt = fetch(root.CDN + WASM, { method: 'HEAD' })
     .then((r) => (r.ok && /wasm/.test(r.headers.get('content-type') || '') ? root.CDN + WASM : ''), () => ''));
+  // With the wasm on the CDN, the worker's script comes from there too: a tiny same-origin worker made in the page (a
+  // blob) loads it with importScripts, falling back to this server's copy. The wasm URL rides after '#' as before
+  // (the script reads it from its own location). So this server sends no Stockfish files at all.
+  let shim;
+  const shimUrl = () => {
+    if (shim !== undefined) return shim;
+    try {
+      const src = `try{importScripts(${JSON.stringify(root.CDN + SF_JS.slice(1))})}catch(e){importScripts(${JSON.stringify(location.origin + SF_JS)})}`;
+      shim = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })) + '#' + encodeURIComponent(root.CDN + WASM);
+    } catch { shim = ''; }
+    return shim;
+  };
   class SFWorker {
     constructor() {
       this.onmessage = null; this.onerror = null; this.w = null; this.q = []; this.dead = false;
@@ -42,7 +54,7 @@
       else wasmUrl().then((u) => { if (!this.dead) this.start(u); });   // messages wait in this.q meanwhile
     }
     start(wasm) {
-      const w = this.w = new Worker(SF_JS + (wasm ? '#' + encodeURIComponent(wasm) : ''));
+      const w = this.w = new Worker((wasm && shimUrl()) || SF_JS + (wasm ? '#' + encodeURIComponent(wasm) : ''));
       w.onmessage = (e) => { if (this.onmessage) this.onmessage(e); };
       w.onerror = (e) => { if (this.onerror) this.onerror(e); };
       for (const m of this.q) w.postMessage(m);

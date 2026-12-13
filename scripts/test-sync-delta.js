@@ -30,5 +30,18 @@ const api = async (r, b, w) => (await fetch(`http://localhost:${process.env.PORT
   ok(sp.you === 's' && sp.from === 12 && sp.moves.length === 0, 'spectators too (nothing new)');
   const same = await api('sync', { code, v: full.v, n: 12, lm: lm(12), sa: full.startedAt }, a);
   ok(!same.full && same.v === full.v, 'up to date: still the tiny heartbeat');
+  // ns: no position in the delta, a fingerprint instead; the client plays the moves on its own position and checks it
+  const dn = (await api('sync', { code, v: 0, n: 8, lm: lm(8), sa: full.startedAt, ns: 1 }, a)).full;
+  ok(dn.from === 8 && !dn.state && typeof dn.sk === 'string' && dn.hist.length === 4, 'ns: no position, a fingerprint', dn && Object.keys(dn));
+  ok(JSON.stringify(d.state) === JSON.stringify(full.state), 'without ns the position is still sent');
+  const { chromium } = require('playwright'), br = await chromium.launch(), pg = await br.newPage();
+  await pg.goto(`http://localhost:${process.env.PORT}/`);
+  await pg.waitForFunction(() => typeof playOn === 'function');
+  const s8 = (() => { let x = Chess.initial(); for (const h of full.hist.slice(0, 8)) x = Chess.apply(x, Chess.legalMoves(x).find((m) => m.from === h.from && m.to === h.to)); return x; })();
+  const got = await pg.evaluate(([st, hist, sk]) => playOn(st, hist, sk), [s8, dn.hist, dn.sk]);
+  ok(JSON.stringify(got) === JSON.stringify(full.state), 'the browser rebuilds exactly the server position');
+  ok(await pg.evaluate(([st, hist]) => playOn(st, hist, 'nope') === null, [s8, dn.hist]), 'a fingerprint that does not match: null (it asks for everything)');
+  ok(await pg.evaluate(([st, hist, sk]) => playOn(st, hist.slice(1), sk) === null, [s8, dn.hist, dn.sk]), 'a move it cannot play: null');
+  await br.close();
   console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -92,6 +92,7 @@ process.on('exit', () => { if (srv) srv.kill(); });
   await page.evaluate(() => loadScript('/records.js'));
   ok('lazy scripts come from the CDN', cdnHits.includes('/records.js') && !srvHits.includes('/records.js'));
   ok('Stockfish runs with the wasm from the CDN', (await engineRuns(page)) === 'uciok' && cdnHits.includes('/stockfish/stockfish-19-lite-single.wasm') && !srvHits.includes('/stockfish/stockfish-19-lite-single.wasm'), srvHits);
+  ok('...and its script too (a blob worker imports it): no Stockfish file from this server', cdnHits.includes('/stockfish/stockfish-19-lite-single.js') && !srvHits.some((u) => u.startsWith('/stockfish/')), srvHits);
   ok('the bot worker imports from the CDN', (await botRuns(page)) === 'ok' && cdnHits.includes('/engine.js') && !srvHits.includes('/engine.js'));
   ok('pieces from the CDN', await page.evaluate(() => PIECE_CDN) === `http://localhost:${CPORT}/cdn/piece/cburnett/`);
   await page.context().close();
