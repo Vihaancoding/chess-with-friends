@@ -1420,7 +1420,10 @@ function rvRepaintActions() {
   document.querySelectorAll('#rivals [data-actfor]').forEach((el) => { const s = rvFind(el.dataset.actfor); if (s) setHTML(el, rvActions(s, el.dataset.big === '1' ? true : el.dataset.mode)); });
 }
 // live = during a game: also re-asked every 2 minutes, so a picture someone changes (or removes) shows up while you play
-const avSrc = (name, live) => `/api?r=avatar&n=${encodeURIComponent(name)}${user && name === user.name && user.avAt ? '&v=' + user.avAt : ''}${live ? '&t=' + Math.floor(Date.now() / 120000) : ''}`;
+// a picture's URL is stable (the browser keeps it and re-asks with its ETag: a 304), plus the version once it is known
+// (mine from avAt; others' once avRefresh has seen it), which the server caches for good
+const AVE = new Map();   // name -> ETag last seen by avRefresh
+const avSrc = (name) => `/api?r=avatar&n=${encodeURIComponent(name)}${user && name === user.name && user.avAt ? '&v=' + user.avAt : AVE.get(name) ? '&e=' + encodeURIComponent(AVE.get(name)) : ''}`;
 // a picture, or nothing when the player has none (the 404 removes it, leaving whatever was there before)
 const avImg = (name, px = 20, live) => `<img class="avi s${px}" src="${avSrc(name, live)}" alt="" width="${px}" height="${px}" loading="lazy" decoding="async" onerror="this.remove()">`;
 // a chat message body: a GIF link from a known GIF site shows as the picture, anything else is text with @mentions
@@ -7249,8 +7252,22 @@ function openIdeas() {
   });
 }
 $('#navIdeas').onclick = openIdeas;
-// pictures on the game screen are re-asked every 30 seconds (a missing one stays the letter avatar)
-function avRefresh() { document.querySelectorAll('.avatar[data-avn]').forEach((el) => { const i = el.querySelector('img.avi'); if (i) i.remove(); el.insertAdjacentHTML('beforeend', avImg(el.dataset.avn, +el.dataset.avp || 40, true)); }); }
+// pictures on the game screen are re-checked every 2 minutes, so a new one shows: a conditional request (a 304 of a few
+// hundred bytes when it is unchanged); only a changed picture is downloaded again (a missing one stays the letter avatar)
+function avRefresh() {
+  const names = new Set([...document.querySelectorAll('.avatar[data-avn]')].map((el) => el.dataset.avn));
+  for (const n of names) {
+    if (user && n === user.name) continue;                              // mine: versioned by avAt already
+    fetch(`/api?r=avatar&n=${encodeURIComponent(n)}`, { cache: 'no-cache' }).then((r) => {
+      const tag = (r.ok && r.headers.get('etag')) || '', had = AVE.has(n) ? AVE.get(n) : null;
+      if (r.body) r.body.cancel().catch(() => {});
+      if (!r.ok && r.status !== 404) return;
+      AVE.set(n, tag);
+      if (had === tag || (had === null && tag)) return;                 // unchanged (or first look at a picture already shown)
+      document.querySelectorAll(`.avatar[data-avn="${CSS.escape(n)}"]`).forEach((el) => { const i = el.querySelector('img.avi'); if (i) i.remove(); if (tag) el.insertAdjacentHTML('beforeend', avImg(n, +el.dataset.avp || 40)); });
+    }).catch(() => {});
+  }
+}
 setInterval(() => { if (!document.hidden && view === 'game') avRefresh(); }, 120000);
 // after an update, once per browser, on the main page (not for automated browsers, unless asked with ?whatsnew)
 function maybeWhatsNew() { if (!user || whatsNewSeen() || (navigator.webdriver && !FORCE_WN)) return; setTimeout(() => { if (view === 'lobby' && !whatsNewSeen()) showWhatsNew(); }, 700); }
