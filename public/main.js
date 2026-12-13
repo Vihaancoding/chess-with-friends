@@ -266,6 +266,7 @@ function onUserPing(d) {
   if (d.why === 'result' && view === 'lobby') return pollLobby(true);
   if (d.why === 'mention' && d.m) return onMention([d.m]);
   if (d.why === 'showdown' && d.sd) return showdownMine(d);
+  if (d.why === 'note') { showToast('⚖', esc(d.text || ''), esc(d.more || '')); clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 15000); loadPlace(true); return; }
   if (d.why === 'cycle') { showToast('🗓️', esc(d.text || 'Competitive cycle'), esc(d.more || '')); if (view === 'lobby') loadCycles(true); return; }
   if (d.why === 'tourwait' && d.code) {                                 // a tournament opponent is in the room, waiting for me
     if (view === 'game' && gameCode === d.code) return;
@@ -625,9 +626,10 @@ function alertChallenge(c) {
       const t = $('#chatToast'); t.dataset.ch = c.id; t.dataset.lobby = '1'; t.classList.add('chmid');
       t.setAttribute('role', 'alertdialog'); t.setAttribute('aria-label', `${c.from} challenges you`);
       t.innerHTML = `<div class="chp-av" aria-hidden="true">${esc(c.from[0].toUpperCase())}${avImg(c.from, 64)}<span class="chp-sw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 14 2h3v3l-4.5 4.5M5 14l4 4M7 17l-3 3M3 19l2 2"/></svg></span></div>
-        <div class="chp-k">Challenge</div>
+        <div class="chp-k">${c.place ? 'Placement game' : 'Challenge'}</div>
         <div class="chp-n">${esc(c.from)}</div>
-        <div class="chp-m">${c.fromElo ? `<b>${esc(String(c.fromElo))}</b> · ` : ''}${esc(catName)} <b>${esc(tcLabel(c.tc))}</b></div>
+        <div class="chp-m">${c.place ? `New player · game ${c.place.k} of ${c.place.of} · ` : c.fromElo ? `<b>${esc(String(c.fromElo))}</b> · ` : ''}${esc(catName)} <b>${esc(tcLabel(c.tc))}</b></div>
+        ${c.place ? '<span class="chp-x">Your rating can\'t drop in this game · sent to a few players, first to accept plays</span>' : ''}
         ${c.match ? `<span class="chp-x">${esc(Match.label(c.match))} match</span>` : ''}
         <div class="chp-a"><button data-tca="decline" data-id="${esc(c.id)}">Decline</button><button class="primary" data-tca="accept" data-id="${esc(c.id)}">Accept</button></div>
         <div class="chp-f">Expires in 10 minutes · Esc to close</div>`;
@@ -663,7 +665,8 @@ function renderBanners() {
   let html = '';
   for (const c of curInbox) {
     const busy = busyIds.has(c.id);
-    html += `<div class="banner"><span><b>${esc(c.from)}</b> (${c.fromElo}) challenges you — ${tcLabel(c.tc)}${c.match ? ` · <b>${Match.label(c.match)}</b> match` : ''}</span>
+    html += `<div class="banner"><span>${c.place ? `<b>${esc(c.from)}</b> is new and needs placement game ${c.place.k} of ${c.place.of} — ${tcLabel(c.tc)}. Your rating can't drop in it; first to accept plays.`
+      : `<b>${esc(c.from)}</b> (${c.fromElo}) challenges you — ${tcLabel(c.tc)}${c.match ? ` · <b>${Match.label(c.match)}</b> match` : ''}`}</span>
       <span><button class="primary small" data-a="accept" data-id="${c.id}" ${busy ? 'disabled' : ''}>${busy ? 'Joining…' : 'Accept'}</button>
       <button class="small" data-a="decline" data-id="${c.id}" ${busy ? 'disabled' : ''}>Decline</button></span></div>`;
   }
@@ -672,6 +675,7 @@ function renderBanners() {
   if (o && o.status === 'declined')
     html += `<div class="banner warn"><span><b>${esc(o.to)}</b> declined your challenge.</span><button class="small" data-a="dismiss">OK</button></div>`;
   $('#banners').innerHTML = html;
+  paintPlace();                                                     // its button turns into "waiting" while a placement request is out
 }
 let resultSig = '';
 const resultBusy = new Set();
@@ -758,8 +762,9 @@ $('#banners').addEventListener('click', async (e) => {
   else if (a === 'decline') return declineChallenge(id);
   else {                                                             // cancel (my pending challenge) or dismiss (declined notice)
     if (curOut && curOut.id) hiddenOut.add(curOut.id);
+    const wasPlace = curOut && curOut.place;
     localOut = null; curOut = null; bannerSig = ''; renderBanners(); paintChallengeButtons();
-    api('cancel');
+    api(wasPlace ? 'place_cancel' : 'cancel').then(() => { if (wasPlace) loadPlace(true); });
   }
 });
 
@@ -880,7 +885,7 @@ async function pollLobby(full = true) {
       $('#announce').classList.toggle('hidden', !r.announce);
       if (r.wc) setWcs(r.wc);
       if (r.gold && JSON.stringify(r.gold) !== JSON.stringify(GOLD)) { GOLD = r.gold; paintKing(); }
-      renderLive(r.live, r.user.name); renderMyGames(r.mine || []); loadCycles();
+      renderLive(r.live, r.user.name); renderMyGames(r.mine || []); loadPlace(); loadCycles();
       curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
       renderChat(r.chat, r.user.admin, r.user.muted);
       renderOnline(r.online || []);
@@ -906,8 +911,12 @@ function renderBoardTable() {
   const ls = JSON.stringify([rows, lbCat, user.name]);
   if (ls === lbSig) return;
   lbSig = ls;
-  $('#lb').innerHTML = rows.length ? rows.map((p, i) => `<tr class="${p.name === user.name ? 'you' : ''}">
-      <td>${i + 1}</td><td><span class="who">${avImg(p.name, 28)}<span class="plink" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.banned ? ' <span class="badge red">Banned</span>' : ''}</span></td><td class="r">${ratingTxt(p.r, p.prov)}</td><td class="r muted">${p.n}</td>
+  // inactive players (no rated game here for 14 days), then provisional ones (rating not settled yet) come after everyone
+  // ranked, unnumbered, each under their own heading
+  const firstIdle = rows.findIndex((p) => p.idle && !p.prov && !p.banned), firstProv = rows.findIndex((p) => p.prov && !p.banned);
+  const head = (t) => `<tr class="lbprov"><td colspan="5" class="muted">${t}</td></tr>`;
+  $('#lb').innerHTML = rows.length ? rows.map((p, i) => `${i === firstIdle ? head('Inactive · no rated game in 14 days. One game puts you back in your place.') : ''}${i === firstProv ? head('Provisional · not ranked until their rating settles (about 10 games)') : ''}<tr class="${p.name === user.name ? 'you' : ''}">
+      <td>${p.prov || p.idle || p.banned ? '–' : i + 1}</td><td><span class="who">${avImg(p.name, 28)}<span class="plink" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.banned ? ' <span class="badge red">Banned</span>' : ''}</span></td><td class="r">${ratingTxt(p.r, p.prov)}</td><td class="r muted">${p.n}</td>
       <td class="r">${p.name === user.name ? '' : `<button class="small" data-ch="${esc(p.name)}">Challenge</button>`}</td></tr>`).join('')
     : `<tr><td colspan="5" class="muted" style="padding:16px 10px">No rated ${CAT_NAME[lbCat].toLowerCase()} games yet.</td></tr>`;
   paintChallengeButtons();
@@ -922,7 +931,7 @@ $('#lb').addEventListener('click', (e) => { const n = e.target.closest('.plink')
 function paintMyRating() {
   if (!myRatings) return;
   const cat = catOfTc(tcOf()), x = myRatings[cat];
-  $('#meElo').innerHTML = `${CAT_NAME[cat]} ${ratingTxt(x.r, x.prov)}`;
+  $('#meElo').innerHTML = PLACE && PLACE.placing ? `Placement ${PLACE.placing.n}/${PLACE.placing.of}` : `${CAT_NAME[cat]} ${ratingTxt(x.r, x.prov)}`;
 }
 function onRtChat(m) {
   if (!m || !m.id || curChat.some((x) => x.id === m.id)) return;
@@ -978,6 +987,44 @@ let myGames = [];
 const expIn = (t) => { const ms = Math.max(0, t - Date.now()), h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1e3) % 60;
   return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(sec).padStart(2, '0')}s`; };
 // rating-gap lock (lib/gaplock.js): shown only when you are locked or close to it
+// ---------- placement: a new player's first 3 rated games (lib/placement.js) ----------
+// The card on the home page while you are placing: the three slots (top, middle, lower rated), who can be asked for each,
+// a time control and one button that asks them all; the first to accept plays you.
+let PLACE = null, placeAt = 0;
+const PLACE_TCS = [{ base: 180, inc: 2 }, { base: 300, inc: 0 }, { base: 300, inc: 3 }, { base: 600, inc: 0 }];
+const placeTc = () => { try { const k = localStorage.getItem('chess:placetc'); return PLACE_TCS.find((t) => `${t.base}+${t.inc}` === k) || PLACE_TCS[1]; } catch { return PLACE_TCS[1]; } };
+async function loadPlace(force) {
+  if (!user || (!force && Date.now() - placeAt < 15000)) return;
+  placeAt = Date.now();
+  const r = await api('place_get');
+  if (r.ok) { PLACE = r; paintPlace(); paintMyRating(); }
+}
+function paintPlace() {
+  const el = $('#placecard'), p = PLACE && PLACE.placing;
+  if (!el) return;
+  el.classList.toggle('hidden', !p);
+  if (!p) return;
+  const SL = { top: 'Top rated', mid: 'Middle', low: 'Lower rated' }, played = new Map(p.games.map((g) => [g.slot, g])), c = PLACE.cands || {}, tc = placeTc();
+  const rows = ['top', 'mid', 'low'].map((s) => { const g = played.get(s); return `<div class="plrow${g ? ' done' : ''}"><b>${SL[s]}</b><span>${g ? `${g.s === 1 ? 'Won' : g.s === 0 ? 'Lost' : 'Drew'} vs ${esc(g.opp)}` : (c[s] || []).length ? `Asks ${c[s].map(esc).join(', ')}` : '<span class="muted">nobody available yet</span>'}</span></div>`; }).join('');
+  const waiting = curOut && curOut.place && curOut.status === 'pending';
+  setHTML(el, `<h2 class="ph"><span>Placement · ${p.n} of ${p.of}</span></h2>
+    <div class="muted plsub">${p.again ? `<b>${p.again.votes} players reported you for farming lower rated players,</b> so you play placement again. These ${p.of} games set your rating again:` : `Your first ${p.of} rated games set your rating:`} one against a top rated player, one against a middle one, one against a lower rated one. Until then your other games aren't rated.</div>
+    <div class="plrows">${rows}</div>
+    <div class="placts">${waiting ? `<span class="muted">Asked ${PLACE.open ? PLACE.open.to : 'several'} players · the first to accept plays you</span><button class="small" data-place="cancel">Cancel</button>`
+      : `<select id="placeTc" aria-label="Time control">${PLACE_TCS.map((t) => `<option value="${t.base}+${t.inc}" ${t === tc ? 'selected' : ''}>${esc(tcLabel(t))}</option>`).join('')}</select><button class="primary" data-place="ask">Find a placement game</button>`}</div>`);
+}
+$('#placecard').addEventListener('change', (e) => { if (e.target.id === 'placeTc') try { localStorage.setItem('chess:placetc', e.target.value); } catch {} });
+$('#placecard').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-place]'); if (!b) return;
+  b.disabled = true;
+  if (b.dataset.place === 'ask') {
+    const r = await api('place_ask', { tc: placeTc() });
+    if (!r.ok) { showToast('', esc(r.error || 'Could not ask for a game.'), ''); clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 5000); }
+  } else { await api('place_cancel'); curOut = null; localOut = null; bannerSig = ''; renderBanners(); }
+  const pg = await api('ping'); if (pg.ok) syncChallenges(pg.inbox, pg.outbox);   // the "waiting" state comes from the outbox
+  await loadPlace(true);
+});
+
 // ---------- competitive cycle card: 3 rated games every 48 hours against players close to your rating (lib/cycles.js) ----------
 const cycLeft = (ms) => { const h = Math.floor(ms / 3600e3), m = Math.floor((ms % 3600e3) / 60e3); return h >= 1 ? `${h}h ${m}m` : `${Math.max(1, m)}m`; };
 let CYC = null, cycAt = 0;
@@ -985,7 +1032,7 @@ async function loadCycles(force) {
   if (!force && Date.now() - cycAt < 20000) return;
   cycAt = Date.now();
   const r = await api('cycle_get');
-  if (r.ok) { CYC = r; paintCycles(); cycRemind(); }
+  if (r.ok && !r.off) { CYC = r; $('#cyclecard').classList.remove('hidden'); paintCycles(); cycRemind(); }   // off: cycles are switched off on the server
 }
 // ----- cycle reminders: a banner on the home page while you still have games to play, and a pop-up on any page when the
 // deadline gets close (under 24 h, 6 h, 1 h: once each per cycle, remembered in this browser) -----
@@ -2091,7 +2138,9 @@ async function loadAdmin() {
     if (a.ok) { MC.pend = a.stats.pending; MC.helpers = a.boost || []; paintAdBoost(); paintAdBoostAcc(); if (view === 'admin') paintAdAnalysis(a); }
     else api('stats_board').then((b) => { if (b.ok) { MC.pend = b.pending; paintAdBoost(); } }).catch(() => {});
   }).catch(() => {});
-  api('admin_cycles').then((c) => { if (c.ok && view === 'admin') paintAdCycles(c); });
+  api('admin_farm').then((f) => { if (!f.ok || view !== 'admin') return;
+    setHTML($('#adFarm'), f.log.length ? f.log.map((x) => `<div class="row" style="justify-content:space-between;padding:4px 0"><span><b>${esc(x.name)}</b> · reported by ${x.votes.map(esc).join(', ')} · ${new Date(x.at).toLocaleDateString()}${x.undone ? ` · <span class="muted">undone by ${esc(x.undone.by)}</span>` : ''}</span>${x.undone ? '' : `<button class="small" data-farmundo="${esc(x.name)}">Undo</button>`}</div>`).join('') : '<div class="muted">None yet.</div>'); });
+  api('admin_cycles').then((c) => { if (c.ok && view === 'admin' && !c.off) { $('#adCyc').classList.remove('hidden'); paintAdCycles(c); } });
   api('admin_pause_reports').then((x) => { if (x.ok && view === 'admin') paintAdPrep(x.reports); });
   api('poll_get').then((r) => {
     if (!r.ok || view !== 'admin') return; const p = r.poll;
@@ -2273,6 +2322,22 @@ $('#feList').addEventListener('click', async (e) => { const b = e.target.closest
 async function loadDmgTargets() { const r = await api('admin_dmg_targets'); if (r.ok) setHTML($('#dtList'), r.targets.length ? r.targets.map((n) => `<span class="cmk" style="margin-right:6px">${esc(n)} <button class="small" data-dtoff="${esc(n)}" aria-label="Unmark ${esc(n)}">×</button></span>`).join('') : '<span class="muted">Nobody marked.</span>'); }
 $('#dtForm').addEventListener('submit', async (e) => { e.preventDefault(); const r = await api('admin_dmg_target', { name: $('#dtIn').value, on: true }); $('#dtErr').textContent = r.ok ? '' : r.error || 'Failed.'; if (r.ok) $('#dtIn').value = ''; loadDmgTargets(); });
 $('#dtList').addEventListener('click', async (e) => { const b = e.target.closest('[data-dtoff]'); if (!b) return; await api('admin_dmg_target', { name: b.dataset.dtoff, on: false }); loadDmgTargets(); });
+// Email everyone: a test to yourself, then the real send (asks first; the server allows one every 10 minutes)
+async function mailAll(test) {
+  const out = $('#mailOut'), text = $('#mailText').value, scope = $('#mailScope').value;
+  if (/NEW LINK HERE/.test(text)) { out.textContent = 'Put the new link in the message first.'; return; }
+  if (!test && !confirm(`Email ${scope === 'all' ? 'every player on every server' : 'every player on this server'}?`)) return;
+  out.textContent = test ? 'Sending the test…' : 'Sending… (this can take a minute)';
+  const r = await api('admin_email_all', { subject: $('#mailSubj').value, text, scope, test });
+  out.textContent = !r.ok ? r.error || 'Could not send.' : r.test ? `Test sent to ${r.to}.` : `Sent to ${r.sent} of ${r.total} players.${r.failed.length ? ` Failed: ${r.failed.join(', ')}.` : ''}${r.noEmail ? ` ${r.noEmail} without a usable email.` : ''}`;
+}
+$('#mailTest').onclick = () => mailAll(true);
+$('#adFarm').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-farmundo]'); if (!b || !confirm(`Undo ${b.dataset.farmundo}'s re-placement? They keep their old rating.`)) return;
+  const r = await api('admin_farm_undo', { name: b.dataset.farmundo });
+  if (!r.ok) alert(r.error || 'Could not undo.'); loadAdmin();
+});
+$('#mailForm').addEventListener('submit', (e) => { e.preventDefault(); mailAll(false); });
 $('#annForm').addEventListener('submit', async (e) => { e.preventDefault(); await api('admin_announce', { text: $('#annIn').value }); loadAdmin(); });
 
 // ---------- game ----------
@@ -3219,7 +3284,7 @@ setInterval(() => {                                                    // over (
 function showToast(icon, html, more, awayCode) {
   if (crunch()) { CRUNCH.q = [...CRUNCH.q, [icon, html, more, awayCode]].slice(-5); return; }   // the latest few, shown after
   const t = $('#chatToast');
-  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.streaks = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.dataset.nudge = ''; t.classList.remove('shbig', 'chmid'); t.removeAttribute('role'); t.removeAttribute('aria-label');
+  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.streaks = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.dataset.nudge = ''; t.dataset.mmcall = ''; t.classList.remove('shbig', 'chmid'); t.removeAttribute('role'); t.removeAttribute('aria-label');
   t.innerHTML = `<span class="ct-i">${icon}</span><div>${html}<div class="ct-more">${more}</div></div>`;
   t.classList.add('show');
   clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 5000);
@@ -3238,8 +3303,8 @@ function turnAlert(opp, awayCode) {
 function hideChatToast() { clearTimeout(chatToastTimer); $('#chatToast').classList.remove('show'); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#chatToast').classList.contains('chmid') && $('#chatToast').classList.contains('show')) hideChatToast(); });
 $('#chatToast').onclick = (e) => {
-  const aj = e && e.target.closest('button[data-anonjoin]');
-  if (aj) { hideChatToast(); anonJs().then(() => Anon.joinTc(aj.dataset.anonjoin)); return; }
+  const mc = e && e.target.closest('button[data-mmcall]');
+  if (mc) return mmCallAct(mc.dataset.mmcall);
   const cyp = e && e.target.closest('button[data-cyplay]');
   if (cyp) return cycPlay(cyp.dataset.cyplay);
   const sdy = e && e.target.closest('button[data-sdyes], button[data-sdno]');
@@ -3951,15 +4016,43 @@ document.addEventListener('click', (e) => { if (e.target.closest('#chatToast [da
 let anonP = null;
 const anonJs = () => anonP || (anonP = loadScript('/matchmaking.js').catch((e) => { anonP = null; throw e; }));
 const enterAnon = () => lazyOpen(anonJs, () => Anon.enter());
-// someone is waiting for an anonymous game (the server never says who): a toast with Join, unless you're playing or searching
+// someone is waiting for an anonymous game (the server never says who): "up for the challenge?" to everyone online, unless
+// you're playing, searching or still placing. Not now (or letting it run out while you're looking) counts as a skip:
+// 3 a week and your next rated game has to be an anonymous one (server: mm_skip).
+let mmCall = null;
 function onMmWait(d) {
-  if (!user || !d || !d.tc) return;
-  if (window.Anon) { Anon.wait(d); if (Anon.st && Anon.st.state === 'searching') return; }
+  if (!user || !d || !d.call) return;
+  if (window.Anon) { Anon.wait(d); if (Anon.st && Anon.st.state !== 'idle') return; }
+  if (view === 'mm' || helpPlaying() || (PLACE && PLACE.placing)) return;
   if (view === 'game' && snap && !snap.status.over && (snap.you === 'w' || snap.you === 'b')) return;
-  const k = `${d.tc.base}+${d.tc.inc}`;
-  showToast('♞', `Someone is waiting for an <span class="ct-t">anonymous ${esc(tcLabel(d.tc))}</span> game`, `<button class="small primary" type="button" data-anonjoin="${esc(k)}">Join</button>`);
-  clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 12000);
+  if ($('#chatToast').classList.contains('chmid') && $('#chatToast').classList.contains('show')) return;   // another pop-up is up
+  mmCall = d.call;
+  api('mm_get').then((r) => {
+    if (mmCall !== d.call) return;
+    const du = (r.ok && r.duty) || { skips: 0, of: 3 }, left = Math.max(0, du.of - du.skips), boost = d.boost || 1.5;
+    sfx('turn');
+    showToast('', '', '');
+    const t = $('#chatToast'); t.classList.add('chmid'); t.dataset.mmcall = d.call;
+    t.setAttribute('role', 'alertdialog'); t.setAttribute('aria-label', 'Someone wants an anonymous game');
+    t.innerHTML = `<div class="chp-av" aria-hidden="true">?<span class="chp-sw">♞</span></div>
+      <div class="chp-k">Anonymous game</div><div class="chp-n">Up for the challenge?</div>
+      <div class="chp-m">Someone is waiting for an opponent. No names until the game ends.</div>
+      <span class="chp-x mmboostx">Boosted: rated ×${esc(String(boost))}, wins and losses count ${esc(String(boost))} times</span>
+      <div class="chp-m">You pick the time control together once you're paired.</div>
+      <div class="chp-a"><button data-mmcall="skip">Not now</button><button class="primary" data-mmcall="play">Play</button></div>
+      <div class="chp-f">${du.on ? 'Your next rated game has to be an anonymous one' : left === 1 ? 'Not now 1 more time this week and your next rated game has to be anonymous' : `${left} Not nows left this week`}</div>`;
+    clearTimeout(chatToastTimer);
+    chatToastTimer = setTimeout(() => { if (!document.hidden) mmCallAct('skip'); else hideChatToast(); }, 30000);
+    const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) t.querySelector('[data-mmcall="play"]').focus({ preventScroll: true });
+  });
 }
+function mmCallAct(what) {
+  const call = $('#chatToast').dataset.mmcall; hideChatToast(); $('#chatToast').dataset.mmcall = ''; mmCall = null;
+  if (!call) return;
+  if (what === 'play') return anonJs().then(() => Anon.joinCall());
+  api('mm_skip', { call });
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#chatToast').dataset.mmcall && $('#chatToast').classList.contains('show')) mmCallAct('skip'); });
 $('#anonBtn').onclick = () => enterAnon();
 // a record falls: a big moment everywhere, except over a game (yours or one you watch), where it is a toast
 async function onRecord(e) {
@@ -4722,13 +4815,15 @@ function paintOver(r) {
     const rs = $('#oResend'); if (rs) rs.onclick = () => sendLocalResult(botGame);
   } else if (isBot()) el.innerHTML = `<div class="onote">${botGame.coach ? 'Coach game · your coach\'s summary is next to the board' : botGame.local ? 'Pass & play · not rated' : botGame.clone ? (cloneTells(botGame) ? `Not rated · ${esc(botGame.clone.name)} gets a note that you played their clone` : 'Not rated · the comparison with the style is next to the board') : 'Practice game · not rated'}</div>`;
   else if (!mine) el.innerHTML = '';
+  else if (r.unrated && r.placeBlock) el.innerHTML = `<div class="onote">Not rated · ${r.placeBlock === user.name ? 'play your placement games first: they set your rating' : `${esc(r.placeBlock)} is still playing placement games`}</div>`;
   else if (r.unrated) el.innerHTML = '<div class="onote">Not rated · the game ended before both players moved</div>';
+  else if (r.ratings && r.ratings[me] && r.ratings[me].place) { const p = r.ratings[me].place; el.innerHTML = p.done ? `<div class="ornum"><span class="oa">${p.r}</span></div><div class="olbl">Placement done · your rating in every time control</div>` : `<div class="onote">Placement game ${p.k} of ${p.of} done · your rating comes after game ${p.of}</div>`; if (p.done) loadPlace(true); }
   else if (r.status.reason === 'ended by an admin') el.innerHTML = '<div class="onote">Ended by an admin · not rated</div>';
   else if (!r.ratings) el.innerHTML = '<div class="ornum"><span class="sk" style="width:190px;height:1.2em"></span></div><div class="olbl"><span class="sk" style="width:90px;height:.8em"></span></div>';
   else if (!overAnimated) {
     overAnimated = true;
     const x = r.ratings[me], d = x.delta;
-    el.innerHTML = `<div class="ornum"><span class="ob">${x.before}</span><span class="ob">→</span><span class="oa">${x.before}</span><span class="od ${d >= 0 ? 'pos' : 'neg'}">(${d >= 0 ? '+' : '−'}${Math.abs(d)})</span></div><div class="olbl">${CAT_NAME[r.cat] || ''} rating${x.prov ? ' · provisional' : ''}</div>`;
+    el.innerHTML = `<div class="ornum"><span class="ob">${x.before}</span><span class="ob">→</span><span class="oa">${x.before}</span><span class="od ${d >= 0 ? 'pos' : 'neg'}">(${d >= 0 ? '+' : '−'}${Math.abs(d)})</span></div><div class="olbl">${CAT_NAME[r.cat] || ''} rating${x.prov ? ' · provisional' : ''}${r.farm != null ? ` · same opponent again: ${Math.round(r.farm * 100)}% of the usual change` : ''}${r.place && r.place.who !== user.name ? ' · placement game: your rating can\'t drop' : ''}</div>${r.boost ? `<div class="oboost">Anonymous game · boosted ×${r.boost}: this change is ${r.boost} times the usual</div>` : r.boostOff ? `<div class="onote">Anonymous game · not boosted: ${r.boostOff === 'short' ? 'it ended before 10 moves each' : 'you already played each other anonymously twice this week'}</div>` : ''}`;
     const oa = el.querySelector('.oa'), t0 = performance.now(), dur = 700;
     const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); oa.textContent = Math.round(x.before + (x.after - x.before) * e) + (x.prov ? '?' : ''); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
@@ -6068,6 +6163,7 @@ function enterProfile(name, opts = {}) {
   $('#pfName').textContent = name;
   $('#pfSub').innerHTML = '<span class="sk" style="width:160px;height:.85em"></span>';
   $('#pfChallenge').classList.toggle('hidden', name === user.name);
+  paintPfFarm(null);                                                // hidden until the profile has loaded
   $('#pfChallenge').disabled = false; $('#pfChallenge').textContent = 'Challenge';
   $('#pfAccount').classList.add('hidden'); $('#pfPhotoBox').classList.add('hidden'); $('#pfRecCode').classList.add('hidden');
   $('#pfCards').innerHTML = ['Bullet', 'Blitz', 'Rapid', 'Classical'].map((c) => `<div class="rcard"><div class="rc-l">${c}</div><div class="rc-r"><span class="sk" style="width:70px;height:.9em"></span></div><div class="rc-s"><span class="sk" style="width:90px;height:.8em"></span></div></div>`).join('');
@@ -6079,7 +6175,7 @@ function enterProfile(name, opts = {}) {
   api('profile', { name }).then((r) => {
     if (id !== pfReq || view !== 'profile') return;
     if (!r.ok) { $('#pfSub').textContent = r.error || 'Could not load this profile.'; $('#pfCards').innerHTML = ''; $('#pfGraph').innerHTML = ''; return; }
-    pfData = r;
+    pfData = r; paintPfFarm(r);
     if (r.recovery !== undefined) {                          // my own profile: recovery code status
       $('#pfAccount').classList.remove('hidden'); $('#pfPhotoBox').classList.remove('hidden'); setHTML($('#pfPhotoPrev'), avImg(user.name, 64));
       $('#pfRecTxt').textContent = r.recovery
@@ -6096,7 +6192,7 @@ function paintProfile() {
   paintPfStreak(r);
   $('#pfName').textContent = r.name;
   const total = r.w + r.l + r.d;
-  $('#pfSub').textContent = `${total} game${total === 1 ? '' : 's'} · ${r.w}W ${r.l}L ${r.d}D` + (r.joined ? ` · joined ${new Date(r.joined).toLocaleDateString()}` : '') + (r.cycle ? ` · cycles: ${r.cycle.played} of ${r.cycle.owed} played` : '');
+  $('#pfSub').textContent = `${total} game${total === 1 ? '' : 's'} · ${r.w}W ${r.l}L ${r.d}D` + (r.joined ? ` · joined ${new Date(r.joined).toLocaleDateString()}` : '') + (r.placing ? ` · placement ${r.placing.n} of ${r.placing.of}` : '') + (r.placeGiven ? ` · ${r.placeGiven} placement game${r.placeGiven === 1 ? '' : 's'} given` : '');
   paintPfWc(r.name);
   $('#pfCards').innerHTML = ['bullet', 'blitz', 'rapid', 'classical'].map((c) => {
     const x = r.ratings[c];
@@ -6241,6 +6337,22 @@ $('#pfGames').addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]');
   enterArchive(row.dataset.id, { analyze: !!act && act.dataset.act === 'analyze', back: GA.name });
 });
+// report a player for farming lower rated players: FARM_VOTES different reporters send them through placement again
+function paintPfFarm(r) {
+  const b = $('#pfFarm'), f = r && r.farmRep;
+  b.classList.toggle('hidden', !f || !!(r.placing && r.placing.again));
+  if (!f) return;
+  b.disabled = f.mine; b.textContent = f.mine ? `Reported (${f.n} of ${f.need})` : 'Report farming';
+}
+$('#pfFarm').onclick = async () => {
+  const name = pfData ? pfData.name : $('#pfName').textContent;
+  if (!confirm(`Report ${name} for farming (beating much lower rated players over and over to pump their rating)?\n\nIf 3 different players report them within 30 days, they play their 3 placement games again and their rating is set again from those games.`)) return;
+  const r = await api('farm_report', { name });
+  if (!r.ok) { alert(r.error || 'Could not report.'); return; }
+  paintPfFarm({ farmRep: { mine: true, n: r.votes, need: r.need }, placing: r.replaced ? { again: true } : null });
+  showToast('⚖', r.replaced ? `${esc(name)} plays their placement games again` : `Reported · ${r.votes} of ${r.need}`, r.replaced ? 'Enough players reported them.' : 'Nobody is told who reported.');
+  clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 6000);
+};
 $('#pfChallenge').onclick = () => { const name = pfData ? pfData.name : $('#pfName').textContent; enterLobby(); challenge(name); };
 $('#navProfile').onclick = () => enterProfile(user.name);
 $('#pfRecNew').onclick = async () => {

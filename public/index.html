@@ -142,7 +142,8 @@
       <div class="panel hidden" id="fpcard" role="region" aria-label="Fair play tribunal"><h2 class="ph"><span>Fair play tribunal</span></h2><div id="fpbody"></div></div>
       <div class="panel hidden" id="dmgcard" role="region" aria-label="The Damage Report"><h2 class="ph"><span class="dmgttl">The <i>Damage</i> Report</span><span class="dmgtools"><button class="small" id="dmgHide" title="Hide the Damage Report (Shift+D). Saved to your account." aria-keyshortcuts="Shift+D">Hide</button></span></h2><div id="dmgbody"><div class="dmgskel"></div></div></div>
       <div class="panel hidden" id="rvwatch"><h2 class="ph"><span>Rivalries to watch</span><button class="small" id="rvwAll">See all</button></h2><div id="rvwlist"></div></div>
-      <div class="panel" id="cyclecard"><div id="cycBody"><div class="cyhead"><div class="cywho">Competitive cycle<span>Loading…</span></div></div></div></div>
+      <div class="panel hidden" id="placecard" role="region" aria-label="Placement games"></div>
+      <div class="panel hidden" id="cyclecard"><div id="cycBody"><div class="cyhead"><div class="cywho">Competitive cycle<span>Loading…</span></div></div></div></div>
       <div class="panel" id="tourcard"><h2 class="ph"><span>Tournaments</span><button class="small" id="tcAll">See all</button></h2><div id="tourmini"><div class="muted">Loading…</div></div></div>
       <div class="panel" id="livecard"><h2 class="ph"><span>Live games<span class="rtdot" id="rtDot" title="Live updates"></span><span class="rtnote" id="rtNote"></span></span></h2><div id="livelist"><div class="liverow"><span class="lv"><span class="sk" style="width:220px"></span></span></div></div></div>
       <div class="panel" id="onlinecard">
@@ -396,7 +397,7 @@
 
 <!-- profile -->
 <div id="profile" class="hidden">
-  <div class="phead"><div class="avatar w" id="pfAvatar"></div><div><h1 class="ptitle" id="pfName"></h1><div class="muted" id="pfSub" style="font-weight:600"></div><div id="pfWc" class="pfwc hidden"></div></div><span class="pfacts"><button id="pfGamesBtn">Game archive</button><button id="pfClone" title="Play a bot that plays like this player">Play their style</button><button class="primary" id="pfChallenge">Challenge</button></span></div>
+  <div class="phead"><div class="avatar w" id="pfAvatar"></div><div><h1 class="ptitle" id="pfName"></h1><div class="muted" id="pfSub" style="font-weight:600"></div><div id="pfWc" class="pfwc hidden"></div></div><span class="pfacts"><button id="pfGamesBtn">Game archive</button><button id="pfClone" title="Play a bot that plays like this player">Play their style</button><button id="pfFarm" class="hidden" title="Report this player for farming lower rated players">Report farming</button><button class="primary" id="pfChallenge">Challenge</button></span></div>
   <div class="rcards" id="pfCards"></div>
   <div class="rcards" id="pfStreakCards"></div>
   <div class="panel" style="margin-bottom:16px"><h2 class="ph"><span>Rating history · <span id="pfCatName"></span></span></h2><div id="pfGraph"></div></div>
@@ -431,7 +432,7 @@
 <div id="admin" class="hidden">
   <h1 class="ptitle">Admin panel</h1>
   <div class="statrow" id="adstats"></div>
-  <div class="panel" id="adCyc"><h2 class="ph">Competitive cycles</h2><div class="muted">Loading…</div></div>
+  <div class="panel hidden" id="adCyc"><h2 class="ph">Competitive cycles</h2><div class="muted">Loading…</div></div>
   <div class="panel" id="adPoll"><h2 class="ph">Site poll</h2><div class="muted">Loading…</div></div>
   <div class="panel"><div id="adBoost"></div><div id="adBoostAcc"></div></div>
   <div class="panel" id="adPrep"><h2 class="ph">Emergency pause reports</h2><div class="muted">Loading…</div></div>
@@ -444,6 +445,28 @@
   <div class="panel">
     <h2 class="ph">Announcement</h2>
     <form id="annForm" class="row"><input id="annIn" maxlength="200" placeholder="Message shown to everyone in the lobby (leave empty to clear)" style="text-align:left"><button class="primary" type="submit">Post</button></form>
+  </div>
+  <div class="panel">
+    <h2 class="ph">Farming re-placements</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Players reported for farming by enough other players play their 3 placement games again. Undo one if the reports were unfair (only before they finish).</div>
+    <div id="adFarm"><div class="muted">Loading…</div></div>
+  </div>
+  <div class="panel">
+    <h2 class="ph">Email everyone</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Send an email to every player's sign-up email, for example when the site moves to a new link. {name} becomes each player's name. Send yourself a test first.</div>
+    <form id="mailForm" style="display:grid;gap:8px">
+      <input id="mailSubj" maxlength="150" value="Chess With Friends has a new link" style="text-align:left">
+      <textarea id="mailText" maxlength="5000" rows="6" style="text-align:left">Hi {name},
+
+Chess With Friends has moved to a new link:
+
+NEW LINK HERE
+
+Your account, games and ratings are all there. Log in with the same email and password.</textarea>
+      <div class="row" style="gap:8px;align-items:center"><select id="mailScope"><option value="server">Players on this server</option><option value="all">Players on every server</option></select>
+        <button type="button" id="mailTest">Send me a test</button><button class="primary" type="submit">Send to everyone</button></div>
+      <div class="muted" id="mailOut" style="font-size:.85rem;font-weight:600"></div>
+    </form>
   </div>
   <div class="panel">
     <h2 class="ph">Access requests</h2>

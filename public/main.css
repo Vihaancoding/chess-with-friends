@@ -851,6 +851,9 @@
   .mmtcs button.on { border-color: var(--green); background: #3b4a2b; } #mmGo { width: min(480px, 100%); }
   .mmrules { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; max-width: 480px; text-align: left; font-size: .88rem; color: var(--muted); } .mmrules b { color: var(--text); }
   .mmerr { color: var(--bad); font-weight: 600; }
+  .mmboost { display: inline-block; padding: 6px 12px; border: 1px solid var(--green); color: var(--green); font-weight: 800; font-size: .85rem; border-radius: 999px; } .mmboost.big { font-size: 1rem; padding: 8px 16px; } .mmboostin { color: var(--green); font-weight: 800; }
+  .mmduty { width: min(480px, 100%); padding: 10px 14px; border: 1px solid var(--gold, #d9a43a); border-radius: 10px; font-size: .9rem; } .mmfound { font-size: 3rem; line-height: 1; }
+  .oboost { color: var(--green); font-weight: 800; font-size: .9rem; padding-top: 6px; } #chatToast .mmboostx { color: var(--green); font-weight: 800; }
   .mmradar { position: relative; width: 132px; height: 132px; display: grid; place-items: center; margin: 8px 0 4px; } .mmradar img { width: 58px; height: 58px; position: relative; z-index: 1; }
   .mmradar i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--green); opacity: 0; animation: mmping 2.4s cubic-bezier(.16,1,.3,1) infinite; } .mmradar i:nth-child(2) { animation-delay: .8s; } .mmradar i:nth-child(3) { animation-delay: 1.6s; }
   @keyframes mmping { 0% { transform: scale(.45); opacity: .7; } 100% { transform: scale(1.15); opacity: 0; } }
@@ -1128,6 +1131,7 @@
   @media (max-width: 1000px) { .sbgrid { grid-template-columns: 1fr; } #sandbox { padding: 8px; } .sbboard { width: 100%; } }
   .avi[hidden] { display: none; } .avi.s20 { margin-right: 7px; } .avi.s28 { margin-right: 10px; }
   #lb td, #statsBody td, #onlinelist .orow { vertical-align: middle; } #lb td, #statsBody td { height: 46px; }   /* same row height with or without a picture, text centred on the circle */
+  #lb tr.lbprov td { height: auto; padding: 12px 10px 6px; font-size: .8rem; font-weight: 600; }
   td > .who { display: flex; }   /* a block flex box in a cell has no text-baseline gap, so the row centres properly */
   .who { display: inline-flex; align-items: center; min-width: 0; } .onm { display: flex; align-items: center; min-width: 0; }
   .avatar .avi { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border-radius: inherit; outline-offset: -1px; }
@@ -1709,6 +1713,21 @@
   .wc-recl li:last-child { border-bottom: 0; } .wc-rl { color: var(--muted); font-weight: 700; font-size: .88rem; } .wc-recl b { font-variant-numeric: tabular-nums; }
   .wctro { display: inline-flex; color: var(--gold); } .wctro svg { width: 16px; height: 16px; }
   .wc-in { display: flex; align-items: flex-start; gap: 10px; } .wc-ok { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--accent, #81b64c); color: #fff; margin-top: 1px; } .wc-ok svg { width: 14px; height: 14px; }
+  /* anonymous matchmaking: several time controls, any rating, the search pill on other pages */
+  .mmpick { font-size: .85rem; margin-top: 4px; }
+  .mmquick { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: min(480px, 100%); font-size: .88rem; }
+  .mmanyl { display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; } .mmanyl .muted { font-weight: 500; font-size: .8rem; }
+  .mmacts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  #mmPill { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--green); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  #mmPill .mmpopen { background: none; border: 0; padding: 0; font-weight: 600; color: var(--text); cursor: pointer; } #mmPill .mmpopen b { font-variant-numeric: tabular-nums; margin-left: 4px; }
+  #mmPill .mmpdot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); animation: mmpdot 1.4s ease-in-out infinite; }
+  @keyframes mmpdot { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { #mmPill .mmpdot { animation: none; } }
+  /* placement card (a new player's first 3 rated games) */
+  .plsub { font-size: .85rem; margin: -2px 0 10px; line-height: 1.45; }
+  .plrows { display: grid; gap: 6px; margin-bottom: 12px; }
+  .plrow { display: flex; gap: 12px; align-items: baseline; padding: 8px 10px; border-radius: 8px; background: var(--row); font-size: .9rem; } .plrow b { min-width: 96px; } .plrow.done b { color: var(--green); }
+  .placts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .placts select { width: auto; }
 
 /* hide the badge Netlify adds to the page */
 #nl-badge-frame {
