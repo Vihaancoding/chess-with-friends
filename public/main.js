@@ -311,6 +311,9 @@ function onRtState(e) {
   if (have()) return;
   const player = snap && (snap.you === 'w' || snap.you === 'b') && !snap.status.over;
   if (player && rtLobbyLive && !pending && e && e.v === (snap.v || 0) + 1 && snap.state.turn !== snap.you) { const g = pollGen; return setTimeout(() => { if (g === pollGen && !have()) kick(); }, 400); }
+  // my own move's version, announced before the move's answer reached me: that answer acknowledges it in a moment, so
+  // no need for the whole game state again (which a sync with a move in flight would fetch); check later in case it doesn't
+  if (player && pending && e && e.v === (snap.v || 0) + 1) { const g = pollGen; return setTimeout(() => { if (g === pollGen && !have()) kick(); }, 1500); }
   kick();
 }
 function onRtMove(ev) {
@@ -2373,6 +2376,7 @@ function netPaint() {
   el.textContent = msg; el.style.display = msg && Date.now() < NET.hideAt ? '' : 'none';
 }
 window.addEventListener('online', netPaint); window.addEventListener('offline', netPaint);
+const LP = { ok: null, ctl: null };                         // long-poll heartbeats (see pollGame)
 function kick() { if (isBot() || isArchive()) return; lastKick = Date.now(); pollGen++; clearTimeout(gameTimer); pollGame(pollGen); }
 async function pollGame(gen) {
   if (view !== 'game' || gen !== pollGen) return;
@@ -2380,16 +2384,24 @@ async function pollGame(gen) {
   const t0 = performance.now();
   const have = snap && !pending && snap.code === gameCode && !syncNoDelta && snap.hist && snap.hist.length === snap.moves.length && snap.hist.length ? snap : null;
   const lh = have && have.hist[have.hist.length - 1];
-  const r = await api('sync', { code: gameCode, v: snap && !pending ? snap.v || 0 : null, ...(have ? { n: have.hist.length, lm: `${lh.from},${lh.to},${lh.promo || ''}`, sa: have.startedAt || 0 } : {}) });
+  // no live updates: the server can hold an up-to-date heartbeat open until something changes (w, at most 5 s), which
+  // replaces asking every 0.5-1 s. It says so (lp); a server that can't wait answers at once and we poll as before.
+  const v = snap && !pending ? snap.v || 0 : null, wait = !rtRoomLive && v != null && LP.ok !== false && !document.hidden;
+  if (LP.ctl) LP.ctl.abort();                              // a newer heartbeat replaces one still waiting
+  const ctl = LP.ctl = wait ? new AbortController() : null;
+  const r = await api('sync', { code: gameCode, v, ...(have ? { n: have.hist.length, lm: `${lh.from},${lh.to},${lh.promo || ''}`, sa: have.startedAt || 0, ns: 1 } : {}), ...(wait ? { w: 1 } : {}) }, wait ? { timeout: 9000, signal: ctl.signal } : null);
+  if (LP.ctl === ctl) LP.ctl = null;
   if (view !== 'game' || gen !== pollGen) return;
+  if (wait && r.ok && !r.full) LP.ok = !!r.lp;                 // learnt once: this server waits (or doesn't)
   if (r.ok && r.full && r.full.from) {                // only the moves after the ones we have (see tailOf in lib/app.js)
     const f = r.full, base = snap && snap.code === f.code && snap.hist && snap.hist.length >= f.from ? snap : null;
-    if (!base) { syncNoDelta = true; gameTimer = setTimeout(() => pollGame(gen), 0); return; }   // can't rebuild it: ask for everything
-    r.full = { ...f, moves: base.moves.slice(0, f.from).concat(f.moves), hist: base.hist.slice(0, f.from).concat(f.hist) };
-    delete r.full.from;
+    const state = base && !f.state ? playOn(base.state, base.hist.length === f.from ? f.hist : null, f.sk) : f.state;   // no position sent: play the new moves on mine
+    if (!base || !state) { syncNoDelta = true; gameTimer = setTimeout(() => pollGame(gen), 0); return; }   // can't rebuild it: ask for everything
+    r.full = { ...f, state, moves: base.moves.slice(0, f.from).concat(f.moves), hist: base.hist.slice(0, f.from).concat(f.hist) };
+    delete r.full.from; delete r.full.sk;
   }
   syncNoDelta = false;
-  netNote(r.ok || (r.status && r.status < 500), Math.round(performance.now() - t0));
+  if (!r.lp) netNote(r.ok || (r.status && r.status < 500), Math.round(performance.now() - t0));   // a held heartbeat's time is not the network's
   let delay = 1500;
   if (r.ok) {
     if (r.full) {
@@ -2403,10 +2415,25 @@ async function pollGame(gen) {
     const s0 = r.full || snap, mine = s0 && (s0.you === 'w' || s0.you === 'b');
     delay = rtRoomLive ? (s0 && s0.status.over ? 8000 : 4000)                   // push is healthy: light heartbeat only
       : !s0 || s0.status.over ? 2500 : mine && s0.state.turn !== s0.you ? (premoves.length ? 250 : 500) : 1000;   // push is down: recover fast
+    if (r.lp && !rtRoomLive) delay = 30;                       // the server already waited: ask again right away
     if (document.hidden) delay = Math.max(delay, 2500);
     if (r.c && Date.now() - gchatLoad > 1500 && gchatMissing(r.c)) loadGameChat(gameCode);   // a chat message never arrived: fetch it
   } else if (r.status === 404 || r.status === 401) { return enterLobby(); }
   gameTimer = setTimeout(() => pollGame(gen), delay);
+}
+// the position after playing these moves on st, if it matches the server's fingerprint sk (stateKey in lib/app.js); else null
+function playOn(st, hist, sk) {
+  if (!st || !hist || !sk) return null;
+  try {
+    for (const h of hist) { const m = Chess.legalMoves(st).find((x) => x.from === h.from && x.to === h.to && (x.promo || null) === (h.promo || null)); if (!m) return null; st = Chess.apply(st, m); }
+  } catch { return null; }
+  return stateKey(st) === sk ? st : null;
+}
+function stateKey(st) {
+  const c = st.castle || {}, t = st.board.map((p) => p || '-').join(',') + '|' + st.turn + '|' + ['wK', 'wQ', 'bK', 'bQ'].map((k) => (c[k] ? 1 : 0)).join('') + '|' + (st.ep == null ? '' : st.ep) + '|' + (st.half || 0) + '|' + (st.full || 1);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
 }
 // small changes (presence, spectators) without touching clocks or the board
 function patchSnap(p) { snap = { ...snap, ...p }; const s = sigOf(snap); if (s !== sig) { sig = s; render(); } }
