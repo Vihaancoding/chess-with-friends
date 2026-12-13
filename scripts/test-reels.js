@@ -198,6 +198,13 @@ const flipEv = (ev) => ev.map((x) => -x);
   ok('a player is never given their own game to observe', !t.task || t.task.code !== live.code, t.task);
   t = await call('live_obs', {}, P.ann);
   ok('an observer gets a lease and the newest positions first', t.task && t.task.code === live.code && t.task.role === 'obs' && t.task.need[0] === 30, t.task);
+  {   // only the moves after the ones the browser already holds of that game
+    const h27 = t.task.hist[27], lm = `${h27.from},${h27.to},${h27.promo || ''}`;
+    const d = await call('live_obs', { have: { g: t.task.g, n: 28, lm } }, P.ann);
+    ok('an observer holding the first 28 moves gets only the last 2', d.task && d.task.from === 28 && d.task.hist.length === 2 && JSON.stringify(d.task.hist) === JSON.stringify(t.task.hist.slice(28)), d.task);
+    const x = await call('live_obs', { have: { g: t.task.g, n: 28, lm: '1,2,' } }, P.ann), y = await call('live_obs', { have: { g: 'other', n: 28, lm } }, P.ann);
+    ok('a different last move or another game: every move again', !x.task.from && x.task.hist.length === 30 && !y.task.from && y.task.hist.length === 30, [x.task.from, y.task.from]);
+  }
   const t2 = await call('live_obs', {}, P.bob);
   ok('a second browser does not get the same game while the lease is fresh', !t2.task || t2.task.code !== live.code || t2.task.role === 'verify', t2.task);
   let lf = await call('live_feed', {}, P.cat);
