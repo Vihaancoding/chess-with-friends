@@ -286,6 +286,16 @@ function seedSnap(code, g) {
 
 // A move pushed by the server, e.g. {m:"e2e4", v:42, k:[wMs,bMs]}: validate with the local engine and draw it.
 const sqIdx = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
+// "the game changed" (to version e.v). A player whose opponent just moved also gets that move privately (onRtMove),
+// on my own channel (rtLobbyLive), which already brings it up to date: the full state is only fetched if the move
+// didn't arrive (it can come a moment after this). After my own move, and for spectators, fetch it as before.
+function onRtState(e) {
+  const have = () => !pending && snap && e && e.v > 0 && e.v <= (snap.v || 0);
+  if (have()) return;
+  const player = snap && (snap.you === 'w' || snap.you === 'b') && !snap.status.over;
+  if (player && rtLobbyLive && !pending && e && e.v === (snap.v || 0) + 1 && snap.state.turn !== snap.you) { const g = pollGen; return setTimeout(() => { if (g === pollGen && !have()) kick(); }, 400); }
+  kick();
+}
 function onRtMove(ev) {
   if (window.__perf) window.__perf.recv = performance.now();         // measurement hook (off unless a test enables it)
   if (view !== 'game' || isBot() || !snap || !ev.m) return;
@@ -2255,7 +2265,7 @@ function enterGame(code, seed) {
   awayGame = null; hideChatToast();
   rtRoomLive = false;
   const st = (ok) => { const was = rtRoomLive; rtRoomLive = ok; if (ok && !was) { vcSend('who'); camHello(); if (Date.now() - lastKick > 400) kick(); if (Date.now() - gchatLoad > 1500) loadGameChat(code); } };
-  roomH = { m: onRtMove, s: () => kick(), c: onGameChat, cd: onGameChatDel, r: onSignal, st };
+  roomH = { m: onRtMove, s: onRtState, c: onGameChat, cd: onGameChatDel, r: onSignal, st };
   if (!roomSubscribe(code) && roomConn) st(true);           // came back to a game we kept listening to while away
   kick();
   clearInterval(clockTimer); clockTimer = setInterval(drawClocks, 200);   // straight from another game (a rematch, a pop-up): its timer goes
@@ -2318,7 +2328,7 @@ $('#rematch').onclick = async () => {
 const sigOf = (r) => [r.moves.length, r.you, r.status.over, r.present.w, r.present.b, r.rematch.join(), r.players.w && r.players.w.name, r.players.b && r.players.b.name, r.delta && r.delta.w, r.watching, JSON.stringify(r.shut), (r.spec || []).join(), r.drawOffer, !!r.paused, r.pauseReq, (r.resumeReady || []).join(), r.pauseKind, r.pauseBy, JSON.stringify(r.emerg || {}), r.emergAsk ? r.emergAsk.at : 0, r.match ? [r.match.no, r.match.games.length, r.match.done].join(':') : ''].join('|');
 
 // kick() starts a fresh poll right now and retires any older loop, so loops never pile up.
-let lastKick = 0;
+let lastKick = 0, syncNoDelta = false;
 // Connection health, shown only when something is wrong: the heartbeat is slow or failing, or live push is down
 const NET = { rtt: [], fails: 0, since: 0 };
 function netNote(ok, ms) {
@@ -2348,8 +2358,17 @@ async function pollGame(gen) {
   if (view !== 'game' || gen !== pollGen) return;
   // heartbeat: send the version we have; the server answers with ~30 bytes unless something changed
   const t0 = performance.now();
-  const r = await api('sync', { code: gameCode, v: snap && !pending ? snap.v || 0 : null });
+  const have = snap && !pending && snap.code === gameCode && !syncNoDelta && snap.hist && snap.hist.length === snap.moves.length && snap.hist.length ? snap : null;
+  const lh = have && have.hist[have.hist.length - 1];
+  const r = await api('sync', { code: gameCode, v: snap && !pending ? snap.v || 0 : null, ...(have ? { n: have.hist.length, lm: `${lh.from},${lh.to},${lh.promo || ''}`, sa: have.startedAt || 0 } : {}) });
   if (view !== 'game' || gen !== pollGen) return;
+  if (r.ok && r.full && r.full.from) {                // only the moves after the ones we have (see tailOf in lib/app.js)
+    const f = r.full, base = snap && snap.code === f.code && snap.hist && snap.hist.length >= f.from ? snap : null;
+    if (!base) { syncNoDelta = true; gameTimer = setTimeout(() => pollGame(gen), 0); return; }   // can't rebuild it: ask for everything
+    r.full = { ...f, moves: base.moves.slice(0, f.from).concat(f.moves), hist: base.hist.slice(0, f.from).concat(f.hist) };
+    delete r.full.from;
+  }
+  syncNoDelta = false;
   netNote(r.ok || (r.status && r.status < 500), Math.round(performance.now() - t0));
   let delay = 1500;
   if (r.ok) {
