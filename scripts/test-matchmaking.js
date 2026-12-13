@@ -31,6 +31,14 @@ const TC = { base: 300, inc: 0 };
   q = MM.empty(); MM.join(q, { name: 'z', tc: TC, r: 1500 }, t0);
   ok('a player who stops checking in (closed the tab) is dropped after 20 s', MM.prune(q, t0 + 19000).length === 0 && MM.prune(q, t0 + 21000)[0] === 'z' && !q.list.length, null);
   ok('the state never carries a rating', !/1500|r":/.test(JSON.stringify(MM.state((() => { const x = MM.empty(); MM.join(x, { name: 'z', tc: TC, r: 1500 }, t0); return x; })(), 'z', t0 + 1))), null);
+  q = MM.empty(); MM.join(q, { name: 'm1', tcs: [{ tc: { base: 60, inc: 0 }, r: 1500 }, { tc: { base: 600, inc: 0 }, r: 1400 }] }, t0); MM.join(q, { name: 'm2', tc: { base: 600, inc: 0 }, r: 1420 }, t0);
+  let mp = MM.match(q, t0 + 100);
+  ok('several time controls at once: paired at the one both searched, with that time control\'s rating', mp.length === 1 && mp[0].tc.base === 600, mp);
+  ok('a multi search counts in the waiting room at each of its time controls', (() => { const x = MM.empty(); MM.join(x, { name: 'm', tcs: [{ tc: TC, r: 1 }, { tc: { base: 60, inc: 0 }, r: 1 }] }, t0); const w = MM.waiting(x); return w['60+0'] === 1 && w[MM.tcKey(TC)] === 1; })(), null);
+  q = MM.empty(); MM.join(q, { name: 'y1', tcs: [{ tc: TC, r: 1000 }], any: true }, t0); MM.join(q, { name: 'y2', tc: TC, r: 1900 }, t0);
+  ok('"any rating" on one side only: no match 900 apart (the other did not agree)', MM.match(q, t0 + 1000).length === 0, null);
+  q.list[1].any = true;
+  ok('both open to any rating: paired 900 apart straight away', MM.match(q, t0 + 1000).length === 1, null);
 
   console.log('joining, cancelling, pairing');
   const su = async (n) => { const r = await call('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };

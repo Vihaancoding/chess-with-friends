@@ -31,11 +31,26 @@ const SHOT = process.env.SHOT;
   await c.p.click('#anonBtn'); await c.p.waitForSelector('#mmGo');
   ok('the Anonymous page: time controls, a search button and the rules', (await c.p.$$('#mm [data-mmtc]')).length === 6 && /no names, ratings or profiles/i.test(await c.p.textContent('#mm')), await c.p.textContent('#mm'));
   if (SHOT) await c.p.screenshot({ path: SHOT + '-home.png' });
-  await c.p.click('[data-mmtc="60+0"]'); await c.p.click('#mmGo'); await c.p.waitForSelector('#mmSearch'); await sleep(2300);
+  await c.p.click('[data-mmtc="60+0"]'); await c.p.click('[data-mmtc="300+0"]'); await c.p.click('#mmGo'); await c.p.waitForSelector('#mmSearch'); await sleep(2300);
   ok('searching: the time control and a running timer', /Bullet/.test(await c.p.textContent('#mmTc')) && /0:0[1-3]/.test(await c.p.textContent('#mmTime')), await c.p.textContent('#mmSearch'));
   if (SHOT) await c.p.screenshot({ path: SHOT + '-search.png' });
   await c.p.click('#mmCancel'); await c.p.waitForSelector('#mmGo');
   ok('Cancel stops the search', (await api('mm_poll', {}, C)).state === 'idle', null);
+
+  console.log('several time controls, browsing while you wait');
+  const D = await su('dora'), E = await su('ed'), d = await open(D);
+  await d.p.click('#anonBtn'); await d.p.waitForSelector('#mmGo');
+  await d.p.click('[data-mmtc="60+0"]'); await d.p.click('[data-mmtc="180+0"]'); await d.p.click('[data-mmtc="300+0"]');
+  ok('time controls are picked together: 1 + 0 and 3 + 0', (await d.p.$$eval('#mm [data-mmtc].on', (xs) => xs.map((x) => x.dataset.mmtc))).join() === '60+0,180+0', null);
+  await d.p.click('#mmGo'); await d.p.waitForSelector('#mmSearch');
+  ok('the search lists both', /1 \+ 0.*3 \+ 0/.test(await d.p.textContent('#mmTc')), await d.p.textContent('#mmTc'));
+  await d.p.click('#mmBrowse'); await d.p.waitForSelector('#lobby:not(.hidden)'); await d.p.waitForSelector('#mmPill', { timeout: 3000 }).catch(() => {});
+  ok('Browse while you wait: the home page, with a search pill and its timer', /Searching for an anonymous game\s*0:0\d/.test((await d.p.textContent('#mmPill').catch(() => '')) || ''), await d.p.textContent('#mmPill').catch(() => null));
+  if (SHOT) await d.p.screenshot({ path: SHOT + '-pill.png' });
+  await api('mm_join', { tc: { base: 180, inc: 0 } }, E);
+  await d.p.waitForSelector('#board .sq', { timeout: 15000 }).catch(() => {});
+  const dg = await d.p.evaluate(() => gameCode), dr = dg && await api('room', { code: dg }, D);
+  ok('an opponent at 3 + 0 turns up: taken from the home page into the game, at 3 + 0, and the pill is gone', dr && dr.tc && dr.tc.base === 180 && !(await d.p.$('#mmPill')), dr && dr.tc);
 
   console.log('two players matched');
   const a = await open(A), b = await open(B);

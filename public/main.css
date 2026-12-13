@@ -1710,3 +1710,13 @@
   .wc-recl li:last-child { border-bottom: 0; } .wc-rl { color: var(--muted); font-weight: 700; font-size: .88rem; } .wc-recl b { font-variant-numeric: tabular-nums; }
   .wctro { display: inline-flex; color: var(--gold); } .wctro svg { width: 16px; height: 16px; }
   .wc-in { display: flex; align-items: flex-start; gap: 10px; } .wc-ok { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--accent, #81b64c); color: #fff; margin-top: 1px; } .wc-ok svg { width: 14px; height: 14px; }
+  /* anonymous matchmaking: several time controls, any rating, the search pill on other pages */
+  .mmpick { font-size: .85rem; margin-top: 4px; }
+  .mmquick { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: min(480px, 100%); font-size: .88rem; }
+  .mmanyl { display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; } .mmanyl .muted { font-weight: 500; font-size: .8rem; }
+  .mmacts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  #mmPill { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--green); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  #mmPill .mmpopen { background: none; border: 0; padding: 0; font-weight: 600; color: var(--text); cursor: pointer; } #mmPill .mmpopen b { font-variant-numeric: tabular-nums; margin-left: 4px; }
+  #mmPill .mmpdot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); animation: mmpdot 1.4s ease-in-out infinite; }
+  @keyframes mmpdot { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { #mmPill .mmpdot { animation: none; } }
