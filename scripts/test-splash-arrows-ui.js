@@ -33,19 +33,15 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   console.log('splash');
   await p.goto(`http://localhost:${PORT}/?whatsnew`); await p.waitForSelector('#splash', { timeout: 6000 });
   const t = await p.textContent('#splash');
-  // the current announcement is the move to the new address, with the Pioneer flag (the splash changes with each update)
-  ok('the splash announces the move and the Pioneer flag', /We moved!/.test(t) && /Everything came with you/.test(t) && /Pioneer flag/.test(t), t);
+  // the current announcement is the move to the new address (the splash changes with each update)
+  ok('the splash announces the move', /We moved!/.test(t) && /Everything came with you/.test(t) && !/Pioneer/.test(t), t);
   ok('it has a picture for each item', (await p.$$('#splash .item svg')).length === await p.evaluate(() => WHATS_NEW.items.length), null);
   if (process.env.SHOT) { await sleep(400); await p.screenshot({ path: process.env.SHOT + '-splash.png' }); }
-  await p.click('#splashOk'); ok('Later closes it', !(await p.$('#splash')), null);
+  await p.click('#splashOk'); ok('Got it closes it', !(await p.$('#splash')), null);
   await p.goto(`http://localhost:${PORT}/?whatsnew`); await sleep(1800);
   ok('and it does not come back after a reload', !(await p.$('#splash')), null);
   await p.click('#userMenuBtn'); await p.click('#whatsNew'); ok('the sidebar link opens it again', !!(await p.$('#splash')), null);
   await p.keyboard.press('Escape'); ok('Escape closes it', !(await p.$('#splash')), null);
-  await p.click('#userMenuBtn'); await p.click('#whatsNew'); await p.click('#splashAct'); await sleep(800);
-  ok('"Claim my Pioneer flag" closes it and says so', !(await p.$('#splash')) && /Pioneer flag is on/.test(await p.textContent('#chatToast')), await p.textContent('#chatToast'));
-  const flag = await p.evaluate(() => PIO.includes('ann') && /data-name="ann"[^{]*::after/.test($('#kingCss').textContent));
-  ok('and the flag shows next to the name', flag, await p.evaluate(() => [PIO, $('#kingCss').textContent.slice(0, 200)]));
   const ctx2 = await br.newContext({ viewport: { width: 1280, height: 900 } }); const q = await ctx2.newPage();
   await ctx2.addInitScript((x) => localStorage.setItem('chess:user', JSON.stringify(x)), U); await q.route(/cdn\.jsdelivr\.net|fonts\.g/, (r) => r.abort());
   await q.goto(`http://localhost:${PORT}/`); await sleep(1800);

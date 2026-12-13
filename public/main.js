@@ -879,7 +879,6 @@ async function pollLobby(full = true) {
       $('#announce').textContent = r.announce || '';
       $('#announce').classList.toggle('hidden', !r.announce);
       if (r.wc) setWcs(r.wc);
-      if (r.pio && JSON.stringify(r.pio) !== JSON.stringify(PIO)) { PIO = r.pio; paintKing(); }
       renderLive(r.live, r.user.name); renderMyGames(r.mine || []); loadCycles();
       curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
       renderChat(r.chat, r.user.admin, r.user.muted);
@@ -6855,8 +6854,6 @@ function onStreakBreak(e) {
 // still on, plays once in this browser, and never in the middle of your own game: it waits until the game is over.
 const KING = { king: null, slayers: [], frenzy: null, off: 0, pending: null, timer: null };
 const kSvg = (fill, d) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='${fill}'><path d='${d}'/></svg>`)}")`;
-let PIO = [];                                                             // names with the Pioneer flag (from 'me')
-const K_FLAG = 'M5 2h2v20H5zM8 3h12l-3 4.5L20 12H8z';
 let WCS = null;                                                           // World Championship at a glance (from 'me'): champ, formers, cycle
 const K_TROPHY = 'M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v4H8v-4h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm-1 4v1a2 2 0 0 0 1.4 1.9L7 7zm12 0-.4 2.9A2 2 0 0 0 19 8V7z';
 const K_LAUREL = 'M12 21c-1-2-3-3-5-3 0-2 1-3 2-3.5C7 14 5.5 12.5 5.5 10.5c1.5 0 2.7.7 3.4 1.7C8 11 7.5 9.5 8 8c1.2.4 2 1.3 2.4 2.4.2-1.6 1-3 2.1-3.9l-.5 1.5c-.9 2.3-.6 5 .4 7.2L12 21zm0 0c1-2 3-3 5-3 0-2-1-3-2-3.5 2-.5 3.5-2 3.5-4-1.5 0-2.7.7-3.4 1.7.9-1.2 1.4-2.7.9-4.2-1.2.4-2 1.3-2.4 2.4';
@@ -6886,7 +6883,6 @@ function paintKing() {
   const add = (n, img) => { if (n) { const k = n.toLowerCase(); css.set(k, { n, imgs: [...((css.get(k) || {}).imgs || []), img] }); } };
   if (WCS && WCS.champ) add(WCS.champ, kSvg('#f7c631', K_TROPHY));                       // the World Champion, everywhere
   for (const n of (WCS && WCS.formers) || []) add(n, kSvg('#a9b4c2', K_LAUREL));       // former World Champions, for good
-  for (const n of PIO) add(n, kSvg('#81b64c', K_FLAG));                               // Pioneers: here before the move to the new address
   if (KING.king) add(KING.king.name, kSvg('#f7c631', K_CROWN));
   for (const n of KING.slayers) add(n, kSvg('#fa412d', K_SWORD));
   let rules = '';
@@ -7236,23 +7232,14 @@ async function bjTick() {
 setInterval(bjTick, 30000); setTimeout(bjTick, 12000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) BJ.stop++; });
 // ----- "What's new": shown once after an update (and from the sidebar), remembered per browser -----
-const WHATS_NEW = { id: '2026-12-move', title: 'We moved!', sub: `Chess now lives at ${location.host}. Sorry for the time the site was down, and thank you for coming back.`, action: { label: 'Claim my Pioneer flag', run: claimPioneer, main: true }, items: [
+const WHATS_NEW = { id: '2026-12-move', title: 'We moved!', sub: `Chess now lives at ${location.host}. Sorry for the time the site was down, and thank you for coming back.`, items: [
   { t: 'Everything came with you',
     d: 'Your account, ratings, games, rivalries and tournaments are all here, exactly as you left them. Same password, same everything: only the address changed. Update your bookmark!',
     svg: '<rect x="12" y="20" width="48" height="34" rx="5" fill="#4b4845"/><path d="M12 28h48" stroke="#3a3836" stroke-width="4"/><path d="M28 40l6 6 12-12" stroke="#81b64c" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' },
-  { t: 'A thank-you: the Pioneer flag',
-    d: 'Everyone who was here before the move gets a green flag next to their name, on every board, chat and leaderboard, for good. Claim yours below.',
-    svg: '<path d="M22 12h5v50h-5z" fill="#ebecd0"/><path d="M27 14h28l-7 10 7 10H27z" fill="#81b64c"/>' },
   { t: 'Faster and lighter',
     d: 'Pages load several times smaller, and games send only the new moves, so the site keeps running on its free plan without going down again.',
     svg: '<circle cx="36" cy="38" r="22" fill="none" stroke="#4b4845" stroke-width="7"/><path d="M36 38l12-12" stroke="#f7c631" stroke-width="6" stroke-linecap="round"/><circle cx="36" cy="38" r="5" fill="#ebecd0"/>' },
 ] };
-async function claimPioneer() {
-  const r = await api('pioneer_claim');
-  if (!r.ok) return showToast('🚩', esc(r.error || 'Could not claim it. Try again from What\'s new.'));
-  PIO = r.pio || PIO; paintKing();
-  showToast('🚩', '<b>Your Pioneer flag is on.</b> It shows next to your name everywhere.');
-}
 const FORCE_WN = /whatsnew/.test(location.search);
 function whatsNewSeen() { try { return localStorage.getItem('chess:whatsnew') === WHATS_NEW.id; } catch { return false; } }
 function showWhatsNew() {
