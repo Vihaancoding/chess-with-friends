@@ -885,8 +885,10 @@ function renderBoardTable() {
   const ls = JSON.stringify([rows, lbCat, user.name]);
   if (ls === lbSig) return;
   lbSig = ls;
-  $('#lb').innerHTML = rows.length ? rows.map((p, i) => `<tr class="${p.name === user.name ? 'you' : ''}">
-      <td>${i + 1}</td><td><span class="who">${avImg(p.name, 28)}<span class="plink" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.banned ? ' <span class="badge red">Banned</span>' : ''}</span></td><td class="r">${ratingTxt(p.r, p.prov)}</td><td class="r muted">${p.n}</td>
+  // provisional players (rating not settled yet) come after everyone ranked, unnumbered, under their own heading
+  const firstProv = rows.findIndex((p) => p.prov && !p.banned);
+  $('#lb').innerHTML = rows.length ? rows.map((p, i) => `${i === firstProv ? `<tr class="lbprov"><td colspan="5" class="muted">Provisional · not ranked until their rating settles (about 10 games)</td></tr>` : ''}<tr class="${p.name === user.name ? 'you' : ''}">
+      <td>${p.prov || p.banned ? '–' : i + 1}</td><td><span class="who">${avImg(p.name, 28)}<span class="plink" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.banned ? ' <span class="badge red">Banned</span>' : ''}</span></td><td class="r">${ratingTxt(p.r, p.prov)}</td><td class="r muted">${p.n}</td>
       <td class="r">${p.name === user.name ? '' : `<button class="small" data-ch="${esc(p.name)}">Challenge</button>`}</td></tr>`).join('')
     : `<tr><td colspan="5" class="muted" style="padding:16px 10px">No rated ${CAT_NAME[lbCat].toLowerCase()} games yet.</td></tr>`;
   paintChallengeButtons();

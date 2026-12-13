@@ -1128,6 +1128,7 @@
   @media (max-width: 1000px) { .sbgrid { grid-template-columns: 1fr; } #sandbox { padding: 8px; } .sbboard { width: 100%; } }
   .avi[hidden] { display: none; } .avi.s20 { margin-right: 7px; } .avi.s28 { margin-right: 10px; }
   #lb td, #statsBody td, #onlinelist .orow { vertical-align: middle; } #lb td, #statsBody td { height: 46px; }   /* same row height with or without a picture, text centred on the circle */
+  #lb tr.lbprov td { height: auto; padding: 12px 10px 6px; font-size: .8rem; font-weight: 600; }
   td > .who { display: flex; }   /* a block flex box in a cell has no text-baseline gap, so the row centres properly */
   .who { display: inline-flex; align-items: center; min-width: 0; } .onm { display: flex; align-items: center; min-width: 0; }
   .avatar .avi { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border-radius: inherit; outline-offset: -1px; }
