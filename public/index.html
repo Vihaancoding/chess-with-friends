@@ -397,7 +397,7 @@
 
 <!-- profile -->
 <div id="profile" class="hidden">
-  <div class="phead"><div class="avatar w" id="pfAvatar"></div><div><h1 class="ptitle" id="pfName"></h1><div class="muted" id="pfSub" style="font-weight:600"></div><div id="pfWc" class="pfwc hidden"></div></div><span class="pfacts"><button id="pfGamesBtn">Game archive</button><button id="pfClone" title="Play a bot that plays like this player">Play their style</button><button class="primary" id="pfChallenge">Challenge</button></span></div>
+  <div class="phead"><div class="avatar w" id="pfAvatar"></div><div><h1 class="ptitle" id="pfName"></h1><div class="muted" id="pfSub" style="font-weight:600"></div><div id="pfWc" class="pfwc hidden"></div></div><span class="pfacts"><button id="pfGamesBtn">Game archive</button><button id="pfClone" title="Play a bot that plays like this player">Play their style</button><button id="pfFarm" class="hidden" title="Report this player for farming lower rated players">Report farming</button><button class="primary" id="pfChallenge">Challenge</button></span></div>
   <div class="rcards" id="pfCards"></div>
   <div class="rcards" id="pfStreakCards"></div>
   <div class="panel" style="margin-bottom:16px"><h2 class="ph"><span>Rating history · <span id="pfCatName"></span></span></h2><div id="pfGraph"></div></div>
@@ -445,6 +445,11 @@
   <div class="panel">
     <h2 class="ph">Announcement</h2>
     <form id="annForm" class="row"><input id="annIn" maxlength="200" placeholder="Message shown to everyone in the lobby (leave empty to clear)" style="text-align:left"><button class="primary" type="submit">Post</button></form>
+  </div>
+  <div class="panel">
+    <h2 class="ph">Farming re-placements</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Players reported for farming by enough other players play their 3 placement games again. Undo one if the reports were unfair (only before they finish).</div>
+    <div id="adFarm"><div class="muted">Loading…</div></div>
   </div>
   <div class="panel">
     <h2 class="ph">Email everyone</h2>

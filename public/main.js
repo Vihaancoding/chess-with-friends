@@ -249,6 +249,7 @@ function onUserPing(d) {
   if (d.why === 'result' && view === 'lobby') return pollLobby(true);
   if (d.why === 'mention' && d.m) return onMention([d.m]);
   if (d.why === 'showdown' && d.sd) return showdownMine(d);
+  if (d.why === 'note') { showToast('⚖', esc(d.text || ''), esc(d.more || '')); clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 15000); loadPlace(true); return; }
   if (d.why === 'cycle') { showToast('🗓️', esc(d.text || 'Competitive cycle'), esc(d.more || '')); if (view === 'lobby') loadCycles(true); return; }
   if (d.why === 'tourwait' && d.code) {                                 // a tournament opponent is in the room, waiting for me
     if (view === 'game' && gameCode === d.code) return;
@@ -986,7 +987,7 @@ function paintPlace() {
   const rows = ['top', 'mid', 'low'].map((s) => { const g = played.get(s); return `<div class="plrow${g ? ' done' : ''}"><b>${SL[s]}</b><span>${g ? `${g.s === 1 ? 'Won' : g.s === 0 ? 'Lost' : 'Drew'} vs ${esc(g.opp)}` : (c[s] || []).length ? `Asks ${c[s].map(esc).join(', ')}` : '<span class="muted">nobody available yet</span>'}</span></div>`; }).join('');
   const waiting = curOut && curOut.place && curOut.status === 'pending';
   setHTML(el, `<h2 class="ph"><span>Placement · ${p.n} of ${p.of}</span></h2>
-    <div class="muted plsub">Your first ${p.of} rated games set your rating: one against a top rated player, one against a middle one, one against a lower rated one. Until then your other games aren't rated.</div>
+    <div class="muted plsub">${p.again ? `<b>${p.again.votes} players reported you for farming lower rated players,</b> so you play placement again. These ${p.of} games set your rating again:` : `Your first ${p.of} rated games set your rating:`} one against a top rated player, one against a middle one, one against a lower rated one. Until then your other games aren't rated.</div>
     <div class="plrows">${rows}</div>
     <div class="placts">${waiting ? `<span class="muted">Asked ${PLACE.open ? PLACE.open.to : 'several'} players · the first to accept plays you</span><button class="small" data-place="cancel">Cancel</button>`
       : `<select id="placeTc" aria-label="Time control">${PLACE_TCS.map((t) => `<option value="${t.base}+${t.inc}" ${t === tc ? 'selected' : ''}>${esc(tcLabel(t))}</option>`).join('')}</select><button class="primary" data-place="ask">Find a placement game</button>`}</div>`);
@@ -2113,6 +2114,8 @@ async function loadAdmin() {
     if (a.ok) { MC.pend = a.stats.pending; MC.helpers = a.boost || []; paintAdBoost(); paintAdBoostAcc(); if (view === 'admin') paintAdAnalysis(a); }
     else api('stats_board').then((b) => { if (b.ok) { MC.pend = b.pending; paintAdBoost(); } }).catch(() => {});
   }).catch(() => {});
+  api('admin_farm').then((f) => { if (!f.ok || view !== 'admin') return;
+    setHTML($('#adFarm'), f.log.length ? f.log.map((x) => `<div class="row" style="justify-content:space-between;padding:4px 0"><span><b>${esc(x.name)}</b> · reported by ${x.votes.map(esc).join(', ')} · ${new Date(x.at).toLocaleDateString()}${x.undone ? ` · <span class="muted">undone by ${esc(x.undone.by)}</span>` : ''}</span>${x.undone ? '' : `<button class="small" data-farmundo="${esc(x.name)}">Undo</button>`}</div>`).join('') : '<div class="muted">None yet.</div>'); });
   api('admin_cycles').then((c) => { if (c.ok && view === 'admin' && !c.off) { $('#adCyc').classList.remove('hidden'); paintAdCycles(c); } });
   api('admin_pause_reports').then((x) => { if (x.ok && view === 'admin') paintAdPrep(x.reports); });
   api('poll_get').then((r) => {
@@ -2305,6 +2308,11 @@ async function mailAll(test) {
   out.textContent = !r.ok ? r.error || 'Could not send.' : r.test ? `Test sent to ${r.to}.` : `Sent to ${r.sent} of ${r.total} players.${r.failed.length ? ` Failed: ${r.failed.join(', ')}.` : ''}${r.noEmail ? ` ${r.noEmail} without a usable email.` : ''}`;
 }
 $('#mailTest').onclick = () => mailAll(true);
+$('#adFarm').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-farmundo]'); if (!b || !confirm(`Undo ${b.dataset.farmundo}'s re-placement? They keep their old rating.`)) return;
+  const r = await api('admin_farm_undo', { name: b.dataset.farmundo });
+  if (!r.ok) alert(r.error || 'Could not undo.'); loadAdmin();
+});
 $('#mailForm').addEventListener('submit', (e) => { e.preventDefault(); mailAll(false); });
 $('#annForm').addEventListener('submit', async (e) => { e.preventDefault(); await api('admin_announce', { text: $('#annIn').value }); loadAdmin(); });
 
@@ -6079,6 +6087,7 @@ function enterProfile(name, opts = {}) {
   $('#pfName').textContent = name;
   $('#pfSub').innerHTML = '<span class="sk" style="width:160px;height:.85em"></span>';
   $('#pfChallenge').classList.toggle('hidden', name === user.name);
+  paintPfFarm(null);                                                // hidden until the profile has loaded
   $('#pfChallenge').disabled = false; $('#pfChallenge').textContent = 'Challenge';
   $('#pfAccount').classList.add('hidden'); $('#pfPhotoBox').classList.add('hidden'); $('#pfRecCode').classList.add('hidden');
   $('#pfCards').innerHTML = ['Bullet', 'Blitz', 'Rapid', 'Classical'].map((c) => `<div class="rcard"><div class="rc-l">${c}</div><div class="rc-r"><span class="sk" style="width:70px;height:.9em"></span></div><div class="rc-s"><span class="sk" style="width:90px;height:.8em"></span></div></div>`).join('');
@@ -6090,7 +6099,7 @@ function enterProfile(name, opts = {}) {
   api('profile', { name }).then((r) => {
     if (id !== pfReq || view !== 'profile') return;
     if (!r.ok) { $('#pfSub').textContent = r.error || 'Could not load this profile.'; $('#pfCards').innerHTML = ''; $('#pfGraph').innerHTML = ''; return; }
-    pfData = r;
+    pfData = r; paintPfFarm(r);
     if (r.recovery !== undefined) {                          // my own profile: recovery code status
       $('#pfAccount').classList.remove('hidden'); $('#pfPhotoBox').classList.remove('hidden'); setHTML($('#pfPhotoPrev'), avImg(user.name, 64));
       $('#pfRecTxt').textContent = r.recovery
@@ -6252,6 +6261,22 @@ $('#pfGames').addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]');
   enterArchive(row.dataset.id, { analyze: !!act && act.dataset.act === 'analyze', back: GA.name });
 });
+// report a player for farming lower rated players: FARM_VOTES different reporters send them through placement again
+function paintPfFarm(r) {
+  const b = $('#pfFarm'), f = r && r.farmRep;
+  b.classList.toggle('hidden', !f || !!(r.placing && r.placing.again));
+  if (!f) return;
+  b.disabled = f.mine; b.textContent = f.mine ? `Reported (${f.n} of ${f.need})` : 'Report farming';
+}
+$('#pfFarm').onclick = async () => {
+  const name = pfData ? pfData.name : $('#pfName').textContent;
+  if (!confirm(`Report ${name} for farming (beating much lower rated players over and over to pump their rating)?\n\nIf 3 different players report them within 30 days, they play their 3 placement games again and their rating is set again from those games.`)) return;
+  const r = await api('farm_report', { name });
+  if (!r.ok) { alert(r.error || 'Could not report.'); return; }
+  paintPfFarm({ farmRep: { mine: true, n: r.votes, need: r.need }, placing: r.replaced ? { again: true } : null });
+  showToast('⚖', r.replaced ? `${esc(name)} plays their placement games again` : `Reported · ${r.votes} of ${r.need}`, r.replaced ? 'Enough players reported them.' : 'Nobody is told who reported.');
+  clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 6000);
+};
 $('#pfChallenge').onclick = () => { const name = pfData ? pfData.name : $('#pfName').textContent; enterLobby(); challenge(name); };
 $('#navProfile').onclick = () => enterProfile(user.name);
 $('#pfRecNew').onclick = async () => {

@@ -178,7 +178,7 @@ flowchart LR
 | `api/fairplay.js` | 29 | The fair-play check, in its own function so that Stockfish never runs where moves and chat are served. |
 | `api/index.js` | 2 |  |
 | `server.js` | 77 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
-| `lib/app.js` | 6347 | API handler shared by local server.js and the Vercel function (api/index.js). |
+| `lib/app.js` | 6389 | API handler shared by local server.js and the Vercel function (api/index.js). |
 | `lib/browserjobs.js` | 126 | Engine work done in players' browsers instead of on the server (LITE hosts run no engine): the fair-play analysis of a finished |
 | `lib/cdn.js` | 34 | Static files from jsDelivr instead of this server, to keep the host's outbound bandwidth down (the free plan has a |
 | `lib/cycles.js` | 469 | Competitive match cycles. Pure functions: lib/app.js keeps the state document ("cycles", one per server), loads ratings, |
@@ -194,7 +194,7 @@ flowchart LR
 | `lib/king.js` | 35 | KING OF THE SERVER. Pure: the server keeps the candidates (every player whose active win streak is at least MIN, with the time of  |
 | `lib/matchmaking.js` | 82 | Anonymous matchmaking (pure rules; lib/app.js keeps the queue document, creates the rooms and hides identities). |
 | `lib/movestats.js` | 76 | Move stats (brilliant moves, blunders, accuracy...) for EVERY finished game, judged by Stockfish. |
-| `lib/placement.js` | 57 | Placement: a new account plays GAMES (3) placement games before it gets a rating: one against a top rated player, one |
+| `lib/placement.js` | 68 | Placement: a new account plays GAMES (3) placement games before it gets a rating: one against a top rated player, one |
 | `lib/puzzleai.js` | 116 | The AI side of the puzzle trainer. It only ever does two things, and application code checks both: |
 | `lib/puzzles.js` | 422 | Lichess puzzles: the local index, filters, verification, move checking, request parsing and the training maths. |
 | `lib/rating.js` | 91 | Ratings: Glicko-2 (Glickman, "Example of the Glicko-2 system"), one game per rating period like lichess. |
@@ -221,7 +221,7 @@ flowchart LR
 | `public/excite.js` | 128 | LIVE TUNE-IN and REELS share this: how exciting is a game right now, and what just happened in it? |
 | `public/lessons.js` | 303 | Interactive lessons. Every move here is checked by scripts/check-lessons.js (legality + engine). |
 | `public/lounge.js` | 327 | Rooms (lounges): private rooms for a group of friends. Loaded the first time someone opens "Rooms". |
-| `public/main.js` | 7810 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
+| `public/main.js` | 7835 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
 | `public/match.js` | 92 | Head-to-head matches: two players play game after game in the same room until the format decides who is better. |
 | `public/matchmaking.js` | 141 | ANONYMOUS MATCHMAKING: the page where you pick a time control and search (loaded on demand by index.html). |
 | `public/msrules.js` | 71 | The move-stats rules, shared by the server (lib/damage.js, lib/movestats.js) and the game review in the browser, so the |
@@ -236,11 +236,11 @@ flowchart LR
 | `public/style.js` | 507 | Play against a style: reads how someone plays from their archived games, and plays like them. |
 | `public/tournament.js` | 278 | Server-wide tournaments: sign-ups, then group stages and/or a knockout bracket. |
 | `public/wc.js` | 177 | WORLD CHAMPIONSHIP: the page (current cycle, title match, Champions wall). Loaded on demand by index.html. |
-| `public/index.html` | 688 |  |
+| `public/index.html` | 693 |  |
 
-## API routes (210, all in lib/app.js, called as POST /api?r=<name>)
+## API routes (213, all in lib/app.js, called as POST /api?r=<name>)
 
-- **admin** (46): `admin_access_list`, `admin_access_decide`, `admin_pause_reports`, `admin_pause_report_close`, `admin_wc_start`, `admin_records_season`, `admin_avatar_clear`, `admin_feat_set`, `admin_claim`, `admin_analysis`, `admin_cycles`, `admin_boost`, `admin_cycle_inactive`, `admin_cycle_settings`, `admin_cycle_void`, `admin_cycle_unpen`, `admin_cycle_pause`, `admin_cycle_resume`, `admin_overview`, `admin_fair`, `admin_unban`, `admin_mute`, `admin_reset`, `admin_reset_link`, `admin_delete`, `admin_servers`, `admin_dmg_server`, `admin_server_new`, `admin_server_edit`, `admin_server_access`, `admin_move`, `admin_abort`, `admin_clear_chat`, `admin_delete_msg`, `admin_fair_case`, `admin_fair_apply`, `admin_fair_decide`, `admin_fair_inv`, `admin_fair_inv_act`, `admin_fair_flag`, `admin_fair_phrases`, `admin_fair_exempt`, `admin_dmg_targets`, `admin_dmg_target`, `admin_email_all`, `admin_announce`
+- **admin** (48): `admin_access_list`, `admin_access_decide`, `admin_pause_reports`, `admin_pause_report_close`, `admin_wc_start`, `admin_records_season`, `admin_avatar_clear`, `admin_feat_set`, `admin_claim`, `admin_analysis`, `admin_cycles`, `admin_boost`, `admin_cycle_inactive`, `admin_cycle_settings`, `admin_cycle_void`, `admin_cycle_unpen`, `admin_cycle_pause`, `admin_cycle_resume`, `admin_overview`, `admin_fair`, `admin_unban`, `admin_mute`, `admin_reset`, `admin_reset_link`, `admin_delete`, `admin_servers`, `admin_dmg_server`, `admin_server_new`, `admin_server_edit`, `admin_server_access`, `admin_move`, `admin_abort`, `admin_clear_chat`, `admin_delete_msg`, `admin_fair_case`, `admin_fair_apply`, `admin_fair_decide`, `admin_fair_inv`, `admin_fair_inv_act`, `admin_fair_flag`, `admin_fair_phrases`, `admin_fair_exempt`, `admin_dmg_targets`, `admin_dmg_target`, `admin_email_all`, `admin_announce`, `admin_farm`, `admin_farm_undo`
 - **lounge** (18): `lounge_mine`, `lounge_create`, `lounge_get`, `lounge_invite`, `lounge_reply`, `lounge_leave`, `lounge_kick`, `lounge_rename`, `lounge_delete`, `lounge_chat`, `lounge_msgs`, `lounge_table`, `lounge_sit`, `lounge_board`, `lounge_study_pick`, `lounge_study_note`, `lounge_study_del`, `lounge_chat_delete`
 - **tour** (16): `tour_list`, `tour_get`, `tour_create`, `tour_join`, `tour_vote`, `tour_leave`, `tour_add`, `tour_start`, `tour_play`, `tour_remind`, `tour_length`, `tour_award`, `tour_reverse`, `tour_chat_send`, `tour_delete`, `tour_chat_delete`
 - **puzzle** (11): `puzzle_meta`, `puzzle_count`, `puzzle_ai`, `puzzle_next`, `puzzle_load`, `puzzle_move`, `puzzle_hint`, `puzzle_solution`, `puzzle_review`, `puzzle_explain`, `puzzle_stats`
@@ -302,6 +302,7 @@ flowchart LR
 - **nudge** (1): `nudge_get`
 - **server** (1): `server_switch`
 - **challenge** (1): `challenge`
+- **farm** (1): `farm_report`
 - **accept** (1): `accept`
 - **decline** (1): `decline`
 - **cancel** (1): `cancel`
