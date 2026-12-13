@@ -3236,7 +3236,7 @@ setInterval(() => {                                                    // over (
 function showToast(icon, html, more, awayCode) {
   if (crunch()) { CRUNCH.q = [...CRUNCH.q, [icon, html, more, awayCode]].slice(-5); return; }   // the latest few, shown after
   const t = $('#chatToast');
-  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.streaks = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.dataset.nudge = ''; t.classList.remove('shbig', 'chmid'); t.removeAttribute('role'); t.removeAttribute('aria-label');
+  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.streaks = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.dataset.nudge = ''; t.dataset.mmcall = ''; t.classList.remove('shbig', 'chmid'); t.removeAttribute('role'); t.removeAttribute('aria-label');
   t.innerHTML = `<span class="ct-i">${icon}</span><div>${html}<div class="ct-more">${more}</div></div>`;
   t.classList.add('show');
   clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 5000);
@@ -3255,8 +3255,8 @@ function turnAlert(opp, awayCode) {
 function hideChatToast() { clearTimeout(chatToastTimer); $('#chatToast').classList.remove('show'); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#chatToast').classList.contains('chmid') && $('#chatToast').classList.contains('show')) hideChatToast(); });
 $('#chatToast').onclick = (e) => {
-  const aj = e && e.target.closest('button[data-anonjoin]');
-  if (aj) { hideChatToast(); anonJs().then(() => Anon.joinTc(aj.dataset.anonjoin)); return; }
+  const mc = e && e.target.closest('button[data-mmcall]');
+  if (mc) return mmCallAct(mc.dataset.mmcall);
   const cyp = e && e.target.closest('button[data-cyplay]');
   if (cyp) return cycPlay(cyp.dataset.cyplay);
   const sdy = e && e.target.closest('button[data-sdyes], button[data-sdno]');
@@ -3968,15 +3968,43 @@ document.addEventListener('click', (e) => { if (e.target.closest('#chatToast [da
 let anonP = null;
 const anonJs = () => anonP || (anonP = loadScript('/matchmaking.js').catch((e) => { anonP = null; throw e; }));
 const enterAnon = () => lazyOpen(anonJs, () => Anon.enter());
-// someone is waiting for an anonymous game (the server never says who): a toast with Join, unless you're playing or searching
+// someone is waiting for an anonymous game (the server never says who): "up for the challenge?" to everyone online, unless
+// you're playing, searching or still placing. Not now (or letting it run out while you're looking) counts as a skip:
+// 3 a week and your next rated game has to be an anonymous one (server: mm_skip).
+let mmCall = null;
 function onMmWait(d) {
-  if (!user || !d || !d.tc) return;
-  if (window.Anon) { Anon.wait(d); if (Anon.st && Anon.st.state === 'searching') return; }
+  if (!user || !d || !d.call) return;
+  if (window.Anon) { Anon.wait(d); if (Anon.st && Anon.st.state !== 'idle') return; }
+  if (view === 'mm' || helpPlaying() || (PLACE && PLACE.placing)) return;
   if (view === 'game' && snap && !snap.status.over && (snap.you === 'w' || snap.you === 'b')) return;
-  const k = `${d.tc.base}+${d.tc.inc}`;
-  showToast('♞', `Someone is waiting for an <span class="ct-t">anonymous ${esc(tcLabel(d.tc))}</span> game`, `<button class="small primary" type="button" data-anonjoin="${esc(k)}">Join</button>`);
-  clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 12000);
+  if ($('#chatToast').classList.contains('chmid') && $('#chatToast').classList.contains('show')) return;   // another pop-up is up
+  mmCall = d.call;
+  api('mm_get').then((r) => {
+    if (mmCall !== d.call) return;
+    const du = (r.ok && r.duty) || { skips: 0, of: 3 }, left = Math.max(0, du.of - du.skips), boost = d.boost || 1.5;
+    sfx('turn');
+    showToast('', '', '');
+    const t = $('#chatToast'); t.classList.add('chmid'); t.dataset.mmcall = d.call;
+    t.setAttribute('role', 'alertdialog'); t.setAttribute('aria-label', 'Someone wants an anonymous game');
+    t.innerHTML = `<div class="chp-av" aria-hidden="true">?<span class="chp-sw">♞</span></div>
+      <div class="chp-k">Anonymous game</div><div class="chp-n">Up for the challenge?</div>
+      <div class="chp-m">Someone is waiting for an opponent. No names until the game ends.</div>
+      <span class="chp-x mmboostx">Boosted: rated ×${esc(String(boost))}, wins and losses count ${esc(String(boost))} times</span>
+      <div class="chp-m">You pick the time control together once you're paired.</div>
+      <div class="chp-a"><button data-mmcall="skip">Not now</button><button class="primary" data-mmcall="play">Play</button></div>
+      <div class="chp-f">${du.on ? 'Your next rated game has to be an anonymous one' : left === 1 ? 'Not now 1 more time this week and your next rated game has to be anonymous' : `${left} Not nows left this week`}</div>`;
+    clearTimeout(chatToastTimer);
+    chatToastTimer = setTimeout(() => { if (!document.hidden) mmCallAct('skip'); else hideChatToast(); }, 30000);
+    const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) t.querySelector('[data-mmcall="play"]').focus({ preventScroll: true });
+  });
 }
+function mmCallAct(what) {
+  const call = $('#chatToast').dataset.mmcall; hideChatToast(); $('#chatToast').dataset.mmcall = ''; mmCall = null;
+  if (!call) return;
+  if (what === 'play') return anonJs().then(() => Anon.joinCall());
+  api('mm_skip', { call });
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#chatToast').dataset.mmcall && $('#chatToast').classList.contains('show')) mmCallAct('skip'); });
 $('#anonBtn').onclick = () => enterAnon();
 // a record falls: a big moment everywhere, except over a game (yours or one you watch), where it is a toast
 async function onRecord(e) {
@@ -4747,7 +4775,7 @@ function paintOver(r) {
   else if (!overAnimated) {
     overAnimated = true;
     const x = r.ratings[me], d = x.delta;
-    el.innerHTML = `<div class="ornum"><span class="ob">${x.before}</span><span class="ob">→</span><span class="oa">${x.before}</span><span class="od ${d >= 0 ? 'pos' : 'neg'}">(${d >= 0 ? '+' : '−'}${Math.abs(d)})</span></div><div class="olbl">${CAT_NAME[r.cat] || ''} rating${x.prov ? ' · provisional' : ''}${r.farm != null ? ` · same opponent again: ${Math.round(r.farm * 100)}% of the usual change` : ''}${r.place && r.place.who !== user.name ? ' · placement game: your rating can\'t drop' : ''}</div>`;
+    el.innerHTML = `<div class="ornum"><span class="ob">${x.before}</span><span class="ob">→</span><span class="oa">${x.before}</span><span class="od ${d >= 0 ? 'pos' : 'neg'}">(${d >= 0 ? '+' : '−'}${Math.abs(d)})</span></div><div class="olbl">${CAT_NAME[r.cat] || ''} rating${x.prov ? ' · provisional' : ''}${r.farm != null ? ` · same opponent again: ${Math.round(r.farm * 100)}% of the usual change` : ''}${r.place && r.place.who !== user.name ? ' · placement game: your rating can\'t drop' : ''}</div>${r.boost ? `<div class="oboost">Anonymous game · boosted ×${r.boost}: this change is ${r.boost} times the usual</div>` : r.boostOff ? `<div class="onote">Anonymous game · not boosted: ${r.boostOff === 'short' ? 'it ended before 10 moves each' : 'you already played each other anonymously twice this week'}</div>` : ''}`;
     const oa = el.querySelector('.oa'), t0 = performance.now(), dur = 700;
     const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); oa.textContent = Math.round(x.before + (x.after - x.before) * e) + (x.prov ? '?' : ''); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
