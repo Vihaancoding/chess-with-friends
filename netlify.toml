@@ -1,0 +1,29 @@
+# Netlify: the page files are served from public/, the server (lib/app.js) runs as one Function.
+# Set these in Netlify (Project configuration -> Environment variables):
+#   SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_ANON_KEY, ADMIN_KEY, and LITE=1 (no chess engine on the server).
+[build]
+  publish = "public"
+  command = "npm install"
+
+[functions]
+  directory = "netlify/functions"
+  included_files = ["data/**", "lib/fonts/**"]
+  external_node_modules = ["@resvg/resvg-js"]
+
+[[redirects]]
+  from = "/api"
+  to = "/.netlify/functions/api"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/d/:id"
+  to = "/.netlify/functions/api?r=damage_page&p=:id"
+  status = 200
+  force = true
