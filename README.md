@@ -62,7 +62,7 @@ All data lives in Supabase, so the site can move between hosts without losing an
    | `SUPABASE_SERVICE_KEY` | yes | The `service_role` / secret key. Server only, never commit it |
    | `SUPABASE_ANON_KEY` | yes | The anon / publishable key. Turns on instant live updates; without it the app polls |
    | `ADMIN_KEY` | yes | A long passphrase of your choice. Unlocks the admin panel |
-   | `LITE` | on small hosts | `1`: no Stockfish on the server, so no automatic fair-play checks or new Damage Reports |
+   | `LITE` | on small hosts | `1`: no engine on the server. Finished games' fair-play analysis and Damage Reports are done in players' browsers instead (no live in-game check) |
    | `BREVO_API_KEY`, `MAIL_FROM` | for email | A free [Brevo](https://www.brevo.com) API key and a sender verified in Brevo, e.g. `Chess <you@gmail.com>`. Works on hosts that block SMTP, like Render's free plan |
    | `SMTP_USER`, `SMTP_PASS` | email, alternative | Send from a mailbox (Gmail: your address and an [app password](https://myaccount.google.com/apppasswords)); `SMTP_HOST` / `SMTP_PORT` for other providers |
    | `RESEND_API_KEY`, `MAIL_FROM` | email, alternative | [Resend](https://resend.com); needs a domain you own |
@@ -100,7 +100,7 @@ Three ways back in after a forgotten password. Each sets a new password and sign
 
 The detector is a rating- and difficulty-adjusted statistical model with five levels: Normal, Unusual, Suspicious, High-confidence and Confirmed. Only High-confidence can forfeit a game automatically, through a tribunal with a community poll and appeals; Suspicious opens an admin-only investigation. During online games the browser also reports anything drawn on the board that the app didn't make, as engine extensions do.
 
-On Vercel the engine runs in `api/fairplay.js`, never in the function that serves moves, and needs `FAIR_SECRET`. Locally it runs in the same process. With `LITE=1` it is off. Details and the benchmark: [docs/fairplay-detection.md](docs/fairplay-detection.md).
+On Vercel the engine runs in `api/fairplay.js`, never in the function that serves moves, and needs `FAIR_SECRET`. Locally it runs in the same process. With `LITE=1` the server runs no engine: players' browsers analyse finished games and a second browser re-checks a sample; those results can only open an admin investigation. Details and the benchmark: [docs/fairplay-detection.md](docs/fairplay-detection.md).
 
 ## How it works
 
