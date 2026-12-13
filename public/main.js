@@ -885,10 +885,12 @@ function renderBoardTable() {
   const ls = JSON.stringify([rows, lbCat, user.name]);
   if (ls === lbSig) return;
   lbSig = ls;
-  // provisional players (rating not settled yet) come after everyone ranked, unnumbered, under their own heading
-  const firstProv = rows.findIndex((p) => p.prov && !p.banned);
-  $('#lb').innerHTML = rows.length ? rows.map((p, i) => `${i === firstProv ? `<tr class="lbprov"><td colspan="5" class="muted">Provisional · not ranked until their rating settles (about 10 games)</td></tr>` : ''}<tr class="${p.name === user.name ? 'you' : ''}">
-      <td>${p.prov || p.banned ? '–' : i + 1}</td><td><span class="who">${avImg(p.name, 28)}<span class="plink" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.banned ? ' <span class="badge red">Banned</span>' : ''}</span></td><td class="r">${ratingTxt(p.r, p.prov)}</td><td class="r muted">${p.n}</td>
+  // inactive players (no rated game here for 14 days), then provisional ones (rating not settled yet) come after everyone
+  // ranked, unnumbered, each under their own heading
+  const firstIdle = rows.findIndex((p) => p.idle && !p.prov && !p.banned), firstProv = rows.findIndex((p) => p.prov && !p.banned);
+  const head = (t) => `<tr class="lbprov"><td colspan="5" class="muted">${t}</td></tr>`;
+  $('#lb').innerHTML = rows.length ? rows.map((p, i) => `${i === firstIdle ? head('Inactive · no rated game in 14 days. One game puts you back in your place.') : ''}${i === firstProv ? head('Provisional · not ranked until their rating settles (about 10 games)') : ''}<tr class="${p.name === user.name ? 'you' : ''}">
+      <td>${p.prov || p.idle || p.banned ? '–' : i + 1}</td><td><span class="who">${avImg(p.name, 28)}<span class="plink" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.banned ? ' <span class="badge red">Banned</span>' : ''}</span></td><td class="r">${ratingTxt(p.r, p.prov)}</td><td class="r muted">${p.n}</td>
       <td class="r">${p.name === user.name ? '' : `<button class="small" data-ch="${esc(p.name)}">Challenge</button>`}</td></tr>`).join('')
     : `<tr><td colspan="5" class="muted" style="padding:16px 10px">No rated ${CAT_NAME[lbCat].toLowerCase()} games yet.</td></tr>`;
   paintChallengeButtons();
