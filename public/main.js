@@ -2077,7 +2077,7 @@ function flapSet(el, text) {
 }
 async function loadSiteStats() {
   clearTimeout(FLAP.timer);
-  FLAP.timer = setTimeout(() => { if (view === 'lobby') loadSiteStats(); }, (document.hidden ? 120e3 : 30e3) * SLOW);   // site-wide totals: no need to be by the second
+  FLAP.timer = setTimeout(() => { if (view === 'lobby') loadSiteStats(); }, (document.hidden ? 120e3 : 60e3) * SLOW);   // site-wide totals: once a minute is plenty
   const r = await api('site_stats');
   if (!r.ok || !r.totals) { if (!r.ok && !FLAP.rows) $('#ssBody').innerHTML = '<div class="muted">Couldn\'t load the stats.</div>'; return; }
   const t = r.totals, now = r.now || { games: 0, moves: 0 }, e = r.elo || {}, n = (x) => Number(x || 0).toLocaleString(), cat = (c) => (e.cats && e.cats[c] != null ? String(e.cats[c]) : '–');
@@ -2541,10 +2541,10 @@ async function pollGame(gen) {
       paintPendingMove();
     } else if (snap) patchSnap({ present: { w: !!r.p[0], b: !!r.p[1] }, watching: r.n, ...(r.spec ? { spec: r.spec } : {}) });
     const s0 = r.full || snap, mine = s0 && (s0.you === 'w' || s0.you === 'b');
-    delay = rtRoomLive ? (s0 && s0.status.over ? 8000 : 4000)                   // push is healthy: light heartbeat only
+    delay = rtRoomLive ? (s0 && s0.status.over ? 30000 : 12000)                 // push is healthy: light heartbeat only (it keeps you "here": PRES_MS in lib/app.js)
       : !s0 || s0.status.over ? 2500 : mine && s0.state.turn !== s0.you ? (premoves.length ? 250 : 500) : 1000;   // push is down: recover fast
     if (r.lp && !rtRoomLive) delay = 30;                       // the server already waited: ask again right away
-    if (document.hidden) delay = Math.max(delay, 2500);
+    if (document.hidden) delay = Math.max(delay, rtRoomLive ? 15000 : 2500);
     if (r.c && Date.now() - gchatLoad > 1500 && gchatMissing(r.c)) loadGameChat(gameCode);   // a chat message never arrived: fetch it
   } else if (r.status === 404 || r.status === 401) { return enterLobby(); }
   gameTimer = setTimeout(() => pollGame(gen), delay);
