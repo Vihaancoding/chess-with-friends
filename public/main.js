@@ -787,7 +787,7 @@ function enterLobby() {
   lobbyTimer = setInterval(() => {
     if (document.hidden) return;
     lobbyTick++;
-    const fullEvery = rtLobbyLive ? 60 : 10, pingEvery = rtLobbyLive ? 30 : 5;   // with live updates on, polling is only a safety net
+    const fullEvery = (rtLobbyLive ? 60 : 10) * SLOW, pingEvery = (rtLobbyLive ? 30 : 5) * SLOW;   // live updates on: polling is only a safety net; SLOW: the host's monthly data cap is near (lib/bw.js)
     if (lobbyTick % fullEvery === 0) pollLobby(true); else if (lobbyTick % pingEvery === 0) pollLobby(false);
   }, 1000);
 }
@@ -871,13 +871,14 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // the home page from a `me` answer. The last one is kept (ME_KEY) so a reload paints it at once, before the server answers;
 // a kept one paints only what it shows (no challenge pop-ups or other calls), and the fresh answer replaces it.
 const ME_KEY = 'chess:me', ME_MAX = 864e5;
+let SLOW = 1;                                                    // 2 or 4 when the host's monthly data cap is near (server: lib/bw.js)
 let lobbyPainted = false;
 function meSave(r) { try { localStorage.setItem(ME_KEY, JSON.stringify({ n: user.name.toLowerCase(), at: Date.now(), r })); } catch {} }
 function meKept() { try { const k = JSON.parse(localStorage.getItem(ME_KEY)); return k && user && k.n === user.name.toLowerCase() && Date.now() - k.at < ME_MAX ? k.r : null; } catch { return null; } }
 function paintLobby(r, cached) {
   lobbyPainted = true;
   paintServerSwitch(r.user.srvOpts);
-  $('#meName').textContent = r.user.name; user.avAt = r.user.avAt || 0; { $('#meAv').src = avSrc(user.name); }
+  $('#meName').textContent = r.user.name; user.avAt = r.user.avAt || 0; { const src = avSrc(user.name); if ($('#meAv').getAttribute('src') !== src) $('#meAv').src = src; }   // the same picture again would be fetched again
   myElo = r.user.elo; myRatings = r.user.ratings || myRatings; paintMyRating();
   $('#meRec').textContent = `${r.user.w}W ${r.user.l}L ${r.user.d}D`;
   $('#navAdmin').classList.toggle('hidden', !r.user.admin);
@@ -885,8 +886,10 @@ function paintLobby(r, cached) {
   dmgPrefs(r.user);
   if (r.user.banUntil) $('#announce').textContent = `You are banned from playing ${r.user.banUntil > 8e15 ? 'for good' : 'until ' + new Date(r.user.banUntil).toLocaleString()}. You can still appeal in the Fair play tribunal.`, $('#announce').classList.remove('hidden');
   $('#claimForm').classList.toggle('hidden', !(wantAdmin && !r.user.admin));
-  $('#announce').textContent = r.announce || '';
-  $('#announce').classList.toggle('hidden', !r.announce);
+  if (!cached) SLOW = r.slow || 1;
+  const bwNote = r.bw ? `Admins: this month the site has sent ${(r.bw.used / 1e9).toFixed(1)} GB of its ${(r.bw.limit / 1e9).toFixed(0)} GB free data${r.bw.level > 1 ? `, so pages now check in ${r.bw.level}x less often` : ''}. At the limit the host stops the site until next month.` : '';
+  $('#announce').textContent = [r.announce, bwNote].filter(Boolean).join(' · ');
+  $('#announce').classList.toggle('hidden', !r.announce && !bwNote);
   if (r.wc) setWcs(r.wc);
   if (r.gold && JSON.stringify(r.gold) !== JSON.stringify(GOLD)) { GOLD = r.gold; paintKing(); }
   renderLive(r.live, r.user.name); renderMyGames(r.mine || []); if (!cached) { loadPlace(); loadCycles(); }
@@ -1046,10 +1049,13 @@ $('#placecard').addEventListener('click', async (e) => {
 // ---------- competitive cycle card: 3 rated games every 48 hours against players close to your rating (lib/cycles.js) ----------
 const cycLeft = (ms) => { const h = Math.floor(ms / 3600e3), m = Math.floor((ms % 3600e3) / 60e3); return h >= 1 ? `${h}h ${m}m` : `${Math.max(1, m)}m`; };
 let CYC = null, cycAt = 0;
+let CYC_OFF = 0;
 async function loadCycles(force) {
   if (!force && Date.now() - cycAt < 20000) return;
+  if (!force && CYC_OFF && Date.now() - CYC_OFF < 600e3) return;   // switched off: ask again every 10 minutes, not every poll
   cycAt = Date.now();
   const r = await api('cycle_get');
+  CYC_OFF = r.ok && r.off ? Date.now() : 0;
   if (r.ok && !r.off) { CYC = r; $('#cyclecard').classList.remove('hidden'); paintCycles(); cycRemind(); }   // off: cycles are switched off on the server
 }
 // ----- cycle reminders: a banner on the home page while you still have games to play, and a pop-up on any page when the
@@ -1494,7 +1500,12 @@ function rvRepaintActions() {
 const AVE = new Map();   // name -> ETag last seen by avRefresh
 const avSrc = (name) => `/api?r=avatar&n=${encodeURIComponent(name)}${user && name === user.name && user.avAt ? '&v=' + user.avAt : AVE.get(name) ? '&e=' + encodeURIComponent(AVE.get(name)) : ''}`;
 // a picture, or nothing when the player has none (the 404 removes it, leaving whatever was there before)
-const avImg = (name, px = 20, live) => `<img class="avi s${px}" src="${avSrc(name, live)}" alt="" width="${px}" height="${px}" loading="lazy" decoding="async" onerror="this.remove()">`;
+// players with no picture: remembered for 10 minutes, because browsers don't keep a "no picture" answer and every redraw
+// (the online list after each poll) would ask again
+const AVNONE = new Map(), AVNONE_MS = 600e3;
+const avNone = (name) => { if (user && name === user.name && user.avAt) return false; const t = AVNONE.get(name); return !!t && Date.now() - t < AVNONE_MS; };
+function avGone(el) { if (el.dataset.avn) AVNONE.set(el.dataset.avn, Date.now()); el.remove(); }
+const avImg = (name, px = 20, live) => (avNone(name) ? '' : `<img class="avi s${px}" src="${avSrc(name, live)}" alt="" width="${px}" height="${px}" loading="lazy" decoding="async" data-avn="${esc(name)}" onerror="avGone(this)">`);
 // a chat message body: a GIF link from a known GIF site shows as the picture, anything else is text with @mentions
 const GIF_RE = /^https:\/\/(?:media\d*\.giphy\.com|i\.giphy\.com|media\.tenor\.com|c\.tenor\.com|media\d\.tenor\.com|i\.imgur\.com)\/[\w\-.\/%@~]+\.(?:gif|webp)$/i;
 const chatBody = (text) => (GIF_RE.test(String(text).trim()) ? `<img class="chatgif" src="${esc(String(text).trim())}" alt="GIF" loading="lazy" referrerpolicy="no-referrer">` : mentionify(esc(text)));
@@ -2048,7 +2059,7 @@ function flapSet(el, text) {
 }
 async function loadSiteStats() {
   clearTimeout(FLAP.timer);
-  FLAP.timer = setTimeout(() => { if (view === 'lobby') loadSiteStats(); }, document.hidden ? 120e3 : 30e3);   // site-wide totals: no need to be by the second
+  FLAP.timer = setTimeout(() => { if (view === 'lobby') loadSiteStats(); }, (document.hidden ? 120e3 : 30e3) * SLOW);   // site-wide totals: no need to be by the second
   const r = await api('site_stats');
   if (!r.ok || !r.totals) { if (!r.ok && !FLAP.rows) $('#ssBody').innerHTML = '<div class="muted">Couldn\'t load the stats.</div>'; return; }
   const t = r.totals, now = r.now || { games: 0, moves: 0 }, e = r.elo || {}, n = (x) => Number(x || 0).toLocaleString(), cat = (c) => (e.cats && e.cats[c] != null ? String(e.cats[c]) : '–');
@@ -2181,7 +2192,8 @@ async function loadAdmin() {
       ${x.code ? `<button class="small" data-act="srvlink" data-code="${esc(x.code)}">Copy invite link</button>` : ''}
       ${x.id === '1' ? '' : `<button class="small" data-act="srvcode" data-id="${x.id}">${x.code ? 'New code' : 'Turn on code'}</button>${x.code ? `<button class="small" data-act="srvoff" data-id="${x.id}">Turn off code</button>` : ''}`}</div></td></tr>`).join('');
   }
-  $('#adstats').innerHTML = [['Players', r.stats.users], ['Live games', r.stats.live], ['Chat messages', r.stats.chat]]
+  const bwGb = (n) => (n / 1e9).toFixed(n < 1e9 ? 2 : 1) + ' GB';
+  $('#adstats').innerHTML = [['Players', r.stats.users], ['Live games', r.stats.live], ['Chat messages', r.stats.chat], ...(r.bw && r.bw.on ? [[`${bwGb(r.bw.used)} of ${bwGb(r.bw.limit)}`, `Data sent this month${r.bw.level > 1 ? ` · pages check in ${r.bw.level}x less often` : ''}`]] : [])]
     .map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
   if (document.activeElement !== $('#annIn')) $('#annIn').value = r.announce;
   $('#adlive').innerHTML = r.live.length ? r.live.map((g) => `<tr><td>${esc(g.w.name)} <span class="muted">(${g.w.elo})</span></td><td>${esc(g.b.name)} <span class="muted">(${g.b.elo})</span></td>
@@ -7431,7 +7443,7 @@ function avRefresh() {
       const tag = (r.ok && r.headers.get('etag')) || '', had = AVE.has(n) ? AVE.get(n) : null;
       if (r.body) r.body.cancel().catch(() => {});
       if (!r.ok && r.status !== 404) return;
-      AVE.set(n, tag);
+      AVE.set(n, tag); if (tag) AVNONE.delete(n);
       if (had === tag || (had === null && tag)) return;                 // unchanged (or first look at a picture already shown)
       document.querySelectorAll(`.avatar[data-avn="${CSS.escape(n)}"]`).forEach((el) => { const i = el.querySelector('img.avi'); if (i) i.remove(); if (tag) el.insertAdjacentHTML('beforeend', avImg(n, +el.dataset.avp || 40)); });
     }).catch(() => {});
