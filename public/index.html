@@ -470,6 +470,13 @@ Your account, games and ratings are all there. Bookmark the new site. After this
     </form>
   </div>
   <div class="panel">
+    <h2 class="ph">Sign-in links (no email needed)</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Each player's own link that opens this site already signed in, to send them yourself on WhatsApp, Discord or anywhere. Each works once, for 14 days. Keep them private: a link signs in as that player.</div>
+    <div class="row" style="gap:8px;align-items:center"><select id="slScope"><option value="server">Players on this server</option><option value="all">Players on every server</option></select><button type="button" id="slMake">Make links</button><button type="button" id="slCopyAll" class="hidden">Copy all</button></div>
+    <div class="muted" id="slOut" style="font-size:.85rem;font-weight:600;margin-top:6px"></div>
+    <div id="slList" style="display:grid;gap:6px;margin-top:8px"></div>
+  </div>
+  <div class="panel">
     <h2 class="ph">Access requests</h2>
     <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">People asking to join, or asking for a server. You choose which server they go to; approved people can then sign up with that email without a code.</div>
     <div id="areqList"></div>

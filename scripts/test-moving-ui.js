@@ -65,5 +65,18 @@ const main = fs.readFileSync(path.join(__dirname, '../public/main.js'), 'utf8').
   p = await open(null);
   await p.goto(link[0].replace(/^https?:\/\/[^/]+/, NEW)); await p.waitForSelector('#welcome:not(.hidden)', { timeout: 10000 });
   ok('a second time: the sign-in page, saying why', /expired or was already used/.test(await p.textContent('#werr')), await p.textContent('#werr'));
+  console.log('sign-in links in the admin panel (no email)');
+  p = await open({ name: A.name, token: A.token, topic: A.topic, srv: A.srv }, { name: A.name, token: A.token, topic: A.topic, srv: A.srv });
+  await p.goto(`${NEW}/`); await p.waitForSelector('#lobby:not(.hidden)'); await p.evaluate(() => enterAdmin()); await p.waitForSelector('#slMake');
+  await p.click('#slMake'); await p.waitForSelector('#slList [data-slcopy]', { timeout: 8000 });
+  const rows = await p.$$eval('#slList .row', (xs) => xs.map((x) => [x.querySelector('b').textContent, x.querySelector('input').value]));
+  ok('a link for each player, ready to copy as a message', rows.length === 2 && rows.map((r) => r[0]).join() === 'mover,stayer' && rows.every((r) => /\?signin=/.test(r[1])), rows);
+  await p.context().grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+  await p.click('#slList [data-slcopy="1"]'); await sleep(300);
+  const clip = await p.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+  ok('Copy message: a friendly message with that player\'s link', /^Hi stayer!/.test(clip) && clip.includes(rows[1][1]), clip);
+  const q = await open(null);
+  await q.goto(rows[1][1].replace(/^https?:\/\/[^/]+/, NEW)); await q.waitForSelector('#lobby:not(.hidden)', { timeout: 10000 });
+  ok('the link opens the site signed in as that player', (await q.evaluate(() => user && user.name)) === 'stayer', null);
   await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

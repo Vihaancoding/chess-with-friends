@@ -32,5 +32,13 @@ const call = (route, body, who) => new Promise((resolve) => handler({ method: 'P
   ok("Bob's link signs in Bob", s1.status === 200 && s1.name === 'bob' && s1.token === P.bob.token, s1);
   ok('it works once', (await call('signin_link', { code: lb })).status === 400, null);
   ok('a made-up link does nothing', (await call('signin_link', { code: 'nope' })).status === 400 && (await call('signin_link', {})).status === 400, null);
+
+  console.log('sign-in links without email');
+  ok('players cannot make them', (await call('admin_signin_links', {}, P.bob)).status === 403, null);
+  let L = await call('admin_signin_links', {}, P.ann);
+  ok('one link per player, by name', L.status === 200 && L.links.map((x) => x.name).join() === 'ann,bob,cat' && L.links.every((x) => /\?signin=[\w-]{20,}$/.test(x.link)), L);
+  const code = /signin=([\w-]+)/.exec(L.links.find((x) => x.name === 'cat').link)[1];
+  ok("Cat's link signs in Cat, once", (await call('signin_link', { code }, null)).name === 'cat' && (await call('signin_link', { code })).status === 400, null);
+  ok('not again within a minute', (await call('admin_signin_links', {}, P.ann)).status === 429, null);
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })();
