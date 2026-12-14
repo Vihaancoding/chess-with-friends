@@ -457,12 +457,19 @@ $('#reqBox').addEventListener('submit', async (e) => {
   document.addEventListener('click', (e) => { if (!m.contains(e.target) && e.target !== b) set(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
 })();
-$('#signout').onclick = () => { localStorage.removeItem('chess:user'); location.href = '/'; };
+$('#signout').onclick = () => { localStorage.removeItem('chess:user'); localStorage.removeItem('chess:me'); location.href = '/'; };
 
 async function boot() {
   const rt = new URLSearchParams(location.search).get('reset');
   if (rt) { resetToken = rt; setMode('reset'); return show('welcome'); }
   const saved = (() => { try { return JSON.parse(localStorage.getItem('chess:user')); } catch { return null; } })();
+  // signed in before: start straight away with the saved sign-in (and the last home page, see paintLobby) instead of
+  // waiting for a round trip first. The check runs alongside; every call refuses a bad token anyway (401: sign in again).
+  if (saved && saved.token && saved.topic) {
+    user = saved; $('#meName').textContent = saved.name; paintMyRating();
+    login(saved.name, saved.token).then((r) => { if (r.status === 401) { localStorage.removeItem('chess:user'); localStorage.removeItem(ME_KEY); location.reload(); } });
+    return start();
+  }
   if (saved) {
     let r = await login(saved.name, saved.token);
     for (let wait = 1000; !r.ok && !(r.status && r.status < 500) && wait <= 4000; wait *= 2) {   // no answer: the connection, not the account
@@ -774,6 +781,7 @@ function enterLobby() {
   stopGame(); stopAdmin(); stopLobby(); gameCode = null; view = 'lobby';
   history.replaceState(null, '', '/');
   show('lobby'); $('#err').textContent = ''; drawPreview(); paintBotResume(); paintLocalResume(); paintNotify(); resendResults();
+  if (!lobbyPainted) { const k = meKept(); if (k) try { paintLobby(k, true); } catch {} }
   lobbyTick = 0; pollLobby(true); ensureSessionSubs(); paintRtDot(); loungeBadge(); loadStreaks(); loadHunt(); loadSitePoll(); loadSiteStats(); maybeWhatsNew();
   // with live updates on, polling is only a safety net
   lobbyTimer = setInterval(() => {
@@ -860,6 +868,33 @@ function stopLobby() {
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// the home page from a `me` answer. The last one is kept (ME_KEY) so a reload paints it at once, before the server answers;
+// a kept one paints only what it shows (no challenge pop-ups or other calls), and the fresh answer replaces it.
+const ME_KEY = 'chess:me', ME_MAX = 864e5;
+let lobbyPainted = false;
+function meSave(r) { try { localStorage.setItem(ME_KEY, JSON.stringify({ n: user.name.toLowerCase(), at: Date.now(), r })); } catch {} }
+function meKept() { try { const k = JSON.parse(localStorage.getItem(ME_KEY)); return k && user && k.n === user.name.toLowerCase() && Date.now() - k.at < ME_MAX ? k.r : null; } catch { return null; } }
+function paintLobby(r, cached) {
+  lobbyPainted = true;
+  paintServerSwitch(r.user.srvOpts);
+  $('#meName').textContent = r.user.name; user.avAt = r.user.avAt || 0; { $('#meAv').src = avSrc(user.name); }
+  myElo = r.user.elo; myRatings = r.user.ratings || myRatings; paintMyRating();
+  $('#meRec').textContent = `${r.user.w}W ${r.user.l}L ${r.user.d}D`;
+  $('#navAdmin').classList.toggle('hidden', !r.user.admin);
+  mcHelper(!!r.user.boost);
+  dmgPrefs(r.user);
+  if (r.user.banUntil) $('#announce').textContent = `You are banned from playing ${r.user.banUntil > 8e15 ? 'for good' : 'until ' + new Date(r.user.banUntil).toLocaleString()}. You can still appeal in the Fair play tribunal.`, $('#announce').classList.remove('hidden');
+  $('#claimForm').classList.toggle('hidden', !(wantAdmin && !r.user.admin));
+  $('#announce').textContent = r.announce || '';
+  $('#announce').classList.toggle('hidden', !r.announce);
+  if (r.wc) setWcs(r.wc);
+  if (r.gold && JSON.stringify(r.gold) !== JSON.stringify(GOLD)) { GOLD = r.gold; paintKing(); }
+  renderLive(r.live, r.user.name); renderMyGames(r.mine || []); if (!cached) { loadPlace(); loadCycles(); }
+  curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
+  renderChat(r.chat, r.user.admin, r.user.muted);
+  renderOnline(r.online || []);
+  renderBoardTable();
+}
 let lbSig = '', liveSig = '';
 async function pollLobby(full = true) {
   if (view !== 'lobby') return;
@@ -868,28 +903,11 @@ async function pollLobby(full = true) {
   try {
     const r = await api(full ? 'me' : 'ping');
     if (view !== 'lobby') return;
-    if (r.status === 401) { localStorage.removeItem('chess:user'); return location.reload(); }
+    if (r.status === 401) { localStorage.removeItem('chess:user'); localStorage.removeItem(ME_KEY); return location.reload(); }
     if (!r.ok) return;
     if (full) {
       if (r.user.srv !== user.srv) { finishAuth({ ...user, ...r.user, token: user.token }); return location.reload(); }   // moved to another server
-      paintServerSwitch(r.user.srvOpts);
-      $('#meName').textContent = r.user.name; user.avAt = r.user.avAt || 0; { $('#meAv').src = avSrc(user.name); }
-      myElo = r.user.elo; myRatings = r.user.ratings || myRatings; paintMyRating();
-      $('#meRec').textContent = `${r.user.w}W ${r.user.l}L ${r.user.d}D`;
-      $('#navAdmin').classList.toggle('hidden', !r.user.admin);
-      mcHelper(!!r.user.boost);
-      dmgPrefs(r.user);
-      if (r.user.banUntil) $('#announce').textContent = `You are banned from playing ${r.user.banUntil > 8e15 ? 'for good' : 'until ' + new Date(r.user.banUntil).toLocaleString()}. You can still appeal in the Fair play tribunal.`, $('#announce').classList.remove('hidden');
-      $('#claimForm').classList.toggle('hidden', !(wantAdmin && !r.user.admin));
-      $('#announce').textContent = r.announce || '';
-      $('#announce').classList.toggle('hidden', !r.announce);
-      if (r.wc) setWcs(r.wc);
-      if (r.gold && JSON.stringify(r.gold) !== JSON.stringify(GOLD)) { GOLD = r.gold; paintKing(); }
-      renderLive(r.live, r.user.name); renderMyGames(r.mine || []); loadPlace(); loadCycles();
-      curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
-      renderChat(r.chat, r.user.admin, r.user.muted);
-      renderOnline(r.online || []);
-      renderBoardTable();
+      paintLobby(r); meSave(r);
     }
     syncChallenges(r.inbox, r.outbox);
     if (full) { renderResults(r.results || [], r.resultsOut || []); renderClones(r.clones || []); renderTourNext(r.tourNext || [], r.tourOpen || []); renderTourMini(r.tours || [], true); loadRvWatch(); loadDamage(); loadFair(); }
