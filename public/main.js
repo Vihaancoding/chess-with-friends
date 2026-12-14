@@ -459,9 +459,20 @@ $('#reqBox').addEventListener('submit', async (e) => {
 })();
 $('#signout').onclick = () => { localStorage.removeItem('chess:user'); localStorage.removeItem('chess:me'); location.href = '/'; };
 
+const HANDOFF_FROM = ['https://chess-30.netlify.app'];   // old addresses whose sign-in is taken along (public/moving.html)
 async function boot() {
   const rt = new URLSearchParams(location.search).get('reset');
   if (rt) { resetToken = rt; setMode('reset'); return show('welcome'); }
+  // arriving from the old address (public/moving.html): it brings the sign-in from there after #, so nobody has to log
+  // in again after a move. Taken only from the old address, only when nobody is signed in here, and checked by the server.
+  const hand = /^#handoff=(.+)$/.exec(location.hash);
+  if (hand) {
+    history.replaceState(null, '', location.pathname + location.search);   // out of the address bar and history
+    const from = (() => { try { return new URL(document.referrer).origin; } catch { return ''; } })();
+    if (HANDOFF_FROM.includes(from) && !localStorage.getItem('chess:user')) {
+      try { const h = JSON.parse(decodeURIComponent(hand[1])); if (h && h.name && h.token) await login(String(h.name), String(h.token)); } catch {}
+    }
+  }
   const saved = (() => { try { return JSON.parse(localStorage.getItem('chess:user')); } catch { return null; } })();
   // signed in before: start straight away with the saved sign-in (and the last home page, see paintLobby) instead of
   // waiting for a round trip first. The check runs alongside; every call refuses a bad token anyway (401: sign in again).

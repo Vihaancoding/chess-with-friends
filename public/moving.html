@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Chess · moving to the new address</title>
+<!-- The old address (Netlify) serves only this page (netlify.toml): it sends you to the same page on the new address,
+     and takes your sign-in along in the part of the link after # (never sent to any server), so you arrive signed in.
+     The new site accepts it only from the old address and only if you're not signed in there already (main.js boot). -->
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #302e2b; color: #fff; font: 600 18px/1.5 system-ui, sans-serif; text-align: center; }
+  .k { font-size: 56px; line-height: 1; } .m { color: #bababa; font-weight: 500; font-size: 15px; margin: 6px 0 18px; }
+  a { display: inline-block; background: #81b64c; color: #fff; text-decoration: none; padding: 12px 22px; border-radius: 8px; font-weight: 800; }
+</style>
+</head>
+<body>
+<div>
+  <div class="k" aria-hidden="true">♞</div>
+  <p>Chess has a new home.</p>
+  <p class="m">Same account, same rating, nothing lost. Taking you there now…</p>
+  <a id="go" href="https://chess-with-friends-dj9o.onrender.com/">Go to the new site</a>
+</div>
+<script>
+(function () {
+  var NEW = 'https://chess-with-friends-dj9o.onrender.com';   // the new address (no slash at the end)
+  var to = NEW + location.pathname.replace(/^\/moving\.html$/, '/') + location.search, hand = '';
+  try {
+    var u = JSON.parse(localStorage.getItem('chess:user') || 'null');
+    if (u && u.name && u.token) hand = '#handoff=' + encodeURIComponent(JSON.stringify({ name: u.name, token: u.token }));
+  } catch (e) {}
+  document.getElementById('go').href = to;
+  location.replace(to + hand);
+})();
+</script>
+</body>
+</html>
