@@ -1,6 +1,5 @@
 // The Candidates start as soon as they are full (16 players), and sign-ups close in the cycle too (banner, page).
 // Also: Candidates started early by hand close sign-ups on the next check. Run: node scripts/test-wc-full.js
-process.env.TOUR_KEEP_AWAY = '1';   // players here are never "on the site" (startTour in lib/app.js)
 process.env.PORT = String(4900 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k'; delete process.env.STATS_SERVER;
 const realNow = Date.now; let off = 0; Date.now = () => realNow() + off;
 const PORT = process.env.PORT, origLog = console.log; console.log = () => {};

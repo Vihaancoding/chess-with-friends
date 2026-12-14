@@ -1,5 +1,4 @@
 // Reversing / undoing a tournament result. Run: node scripts/test-tour-reverse.js
-process.env.TOUR_KEEP_AWAY = '1';   // players here are never "on the site" (startTour in lib/app.js)
 delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_KEY; process.env.ADMIN_KEY = 'k';
 const handler = require('../lib/app'), Tour = require('../public/tournament.js');
 let failed = 0, passed = 0;
