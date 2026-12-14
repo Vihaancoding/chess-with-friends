@@ -1,4 +1,5 @@
 // Anyone can host a tournament, no admin needed. Run: node scripts/test-tour-host.js
+process.env.TOUR_KEEP_AWAY = '1';   // players here are never "on the site" (startTour in lib/app.js)
 delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_KEY; process.env.ADMIN_KEY = 'k';
 const handler = require('../lib/app');
 let failed = 0, passed = 0;

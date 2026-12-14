@@ -7684,7 +7684,7 @@ function paintTour(t) {
       </div><div class="muted" style="font-size:.85rem;font-weight:600;margin-top:8px">${!open ? `${tcLabel(t.tc)} won the vote.` : mine ? 'Tap to vote; you can change it until the tournament starts. Most votes wins (a tie goes to the first listed).' : 'Join the tournament to vote.'}</div></div>`;
   }
   if (t.phase === 'signup') body += `<div class="panel"><h2 class="ph">Players</h2>${t.players.length ? `<div class="tplayers">${t.players.map((p) => `<div><span>${esc(p.name)}</span><span class="muted">${p.elo}</span></div>`).join('')}</div>` : '<div class="muted">Nobody has joined yet.</div>'}
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-top:10px">${run ? `Start it when everyone is in (at least ${Tour.MIN[cfg.kind]} players). Seeding goes by rating.` : 'The organizer starts it when everyone is in.'}</div></div>`;
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-top:10px">${run ? `Start it when everyone is in (at least ${Tour.MIN[cfg.kind]} players). Seeding goes by rating.` : 'The organizer starts it when everyone is in.'} Be on the site when it starts: anyone who isn't is left out, so nobody waits on a no-show.</div></div>`;
   if (t.ko) body += bracketHTML(t, run);
   const quali = t.groups && t.cfg.kind !== 'rr' ? (() => {
     const { P, per, extra } = Tour.qualifySpots(t), place = ['winner', 'runner-up', 'third-placed player', 'fourth-placed player'];
@@ -7736,8 +7736,9 @@ $('#tours').addEventListener('click', async (e) => {
   if (a === 'delete') { if (!confirm('Delete this tournament for everyone?')) return; const r = await api('tour_delete', { id }); return r.ok ? enterTours() : err(r); }
   if (a === 'start' && !confirm('Start the tournament now? Sign-ups close and the draw is made.')) return;
   b.disabled = true;
-  const r = await api('tour_' + a, { id });
-  err(r); if (r.ok) { paintTour(r.tour); loadTours(); } else b.disabled = false;
+  let r = await api('tour_' + a, { id });
+  if (a === 'start' && r.status === 400 && /on the site right now/.test(r.error || '') && confirm(r.error + '\n\nStart with everyone anyway?')) r = await api('tour_start', { id, all: true });
+  err(r); if (r.ok) { paintTour(r.tour); loadTours(); if (r.left && r.left.length) alert(`Left out because they weren't on the site: ${r.left.join(', ')}.`); } else b.disabled = false;
 });
 // lobby: tournament matches waiting for me
 let tourBanSig = '';

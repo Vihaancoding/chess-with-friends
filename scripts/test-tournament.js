@@ -1,6 +1,7 @@
 // Tournaments: the engine (groups, standings, seeding, brackets, byes) and the API (sign-ups, playing fixtures in
 // real rooms, results flowing back, the knockout filling in, permissions).
 // Runs in-process with in-memory storage. Run: node scripts/test-tournament.js
+process.env.TOUR_KEEP_AWAY = '1';   // players here are never "on the site" (startTour in lib/app.js)
 delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_KEY;
 process.env.ADMIN_KEY = 'test-admin-key';
 const handler = require('../lib/app');

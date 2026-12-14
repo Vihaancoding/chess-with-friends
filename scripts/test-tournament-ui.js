@@ -1,6 +1,7 @@
 // Tournaments in the browser: create one, others join, the organizer starts it, a player plays their group match from
 // the lobby banner, results fill the tables, the organizer settles the rest and the bracket plays out to a champion.
 // Run: node scripts/test-tournament-ui.js          (needs Playwright: npm i -g playwright, or NODE_PATH pointing at it)
+process.env.TOUR_KEEP_AWAY = '1';   // players here are never "on the site" (startTour in lib/app.js)
 const { spawn } = require('child_process');
 const path = require('path');
 const { chromium } = require('playwright');
