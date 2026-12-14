@@ -1,0 +1,56 @@
+// Moving to a new address: the old site (netlify.toml sends every path to public/moving.html) passes you to the same
+// page on the new one and takes your sign-in along, so you arrive signed in. The new site takes it only from the old
+// address, only when nobody is signed in there, and only if the server accepts it.
+// Run: node scripts/test-moving-ui.js (needs Playwright). "Old" is 127.0.0.1, "new" is localhost: two origins, one server.
+const { chromium } = require('playwright');
+process.env.PORT = String(4720 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k'; process.env.NO_CYCLE_SWEEP = '1'; process.env.NO_BW_METER = '1';
+const PORT = process.env.PORT, origLog = console.log; console.log = () => {};
+require('../server.js'); console.log = origLog;
+const fs = require('fs'), path = require('path');
+let failed = 0, passed = 0;
+const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { failed++; console.log('  ✗', n, '\n      got:', JSON.stringify(g)); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const OLD = `http://127.0.0.1:${PORT}`, NEW = `http://localhost:${PORT}`;
+const api = async (route, body) => { const r = await fetch(`${NEW}/api?r=${route}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }); return { status: r.status, ...(await r.json()) }; };
+const moving = fs.readFileSync(path.join(__dirname, '../public/moving.html'), 'utf8').replace(/var NEW = '[^']*'/, `var NEW = '${NEW}'`);
+const main = fs.readFileSync(path.join(__dirname, '../public/main.js'), 'utf8').replace(/const HANDOFF_FROM = \[[^\]]*\]/, `const HANDOFF_FROM = ['${OLD}']`);
+(async () => {
+  await sleep(300);
+  const A = await api('signup', { email: 'mo@x.io', password: 'password1', username: 'mover' }), B = await api('signup', { email: 'st@x.io', password: 'password1', username: 'stayer' });
+  ok('the page points at the new address by default', /var NEW = 'https:\/\/[\w.-]+'/.test(fs.readFileSync(path.join(__dirname, '../public/moving.html'), 'utf8')), null);
+  const br = await chromium.launch();
+  const open = async (oldUser, newUser) => {
+    const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }), p = await ctx.newPage();
+    p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); });
+    await ctx.route(/fonts\.g|jsdelivr/, (x) => x.abort());
+    await ctx.route(/\/moving\.html/, (x) => x.fulfill({ contentType: 'text/html', body: moving }));
+    await ctx.route(/\/main\.js$/, (x) => x.fulfill({ contentType: 'text/javascript', body: main }));
+    await ctx.addInitScript(([o, n, oldH]) => {
+      localStorage.setItem('chess:whatsnew', 'x'); localStorage.setItem('chess:help', '0');
+      const u = location.host === oldH ? o : n;
+      if (u && !sessionStorage.getItem('seeded')) { localStorage.setItem('chess:user', JSON.stringify(u)); sessionStorage.setItem('seeded', '1'); }
+    }, [oldUser, newUser, `127.0.0.1:${PORT}`]);
+    return p;
+  };
+  console.log('signed in on the old address');
+  let p = await open({ name: A.name, token: A.token, topic: A.topic, srv: A.srv });
+  await p.goto(`${OLD}/moving.html?tours`); await p.waitForURL(`${NEW}/**`, { timeout: 10000 }); await p.waitForSelector('#tours:not(.hidden), #lobby:not(.hidden)', { timeout: 10000 });
+  ok('you land on the same page at the new address', p.url().startsWith(`${NEW}/`) && /tours/.test(p.url()), p.url());
+  ok('signed in, as you', (await p.evaluate(() => user && user.name)) === 'mover', await p.evaluate(() => user && user.name));
+  ok('the sign-in is gone from the address bar', !p.url().includes('handoff') && !p.url().includes(A.token), p.url());
+  ok('and it is saved for next time', JSON.parse(await p.evaluate(() => localStorage.getItem('chess:user'))).token === A.token, null);
+  console.log('safety');
+  p = await open({ name: A.name, token: 'wrong-token' });
+  await p.goto(`${OLD}/moving.html`); await p.waitForURL(`${NEW}/**`); await p.waitForSelector('#welcome:not(.hidden)', { timeout: 10000 });
+  ok('a sign-in the server refuses is not used: the sign-in page', !(await p.evaluate(() => localStorage.getItem('chess:user'))), null);
+  p = await open({ name: A.name, token: A.token }, { name: B.name, token: B.token, topic: B.topic, srv: B.srv });
+  await p.goto(`${OLD}/moving.html`); await p.waitForURL(`${NEW}/**`); await p.waitForSelector('#lobby:not(.hidden)', { timeout: 10000 });
+  ok('already signed in on the new address: you stay who you are', (await p.evaluate(() => user.name)) === 'stayer', await p.evaluate(() => user.name));
+  p = await open(null);
+  await p.goto(`${NEW}/#handoff=${encodeURIComponent(JSON.stringify({ name: A.name, token: A.token }))}`); await p.waitForSelector('#welcome:not(.hidden)', { timeout: 10000 });
+  ok('a sign-in link from anywhere else is ignored', !(await p.evaluate(() => localStorage.getItem('chess:user'))) && !p.url().includes('handoff'), p.url());
+  p = await open(null);
+  await p.goto(`${OLD}/moving.html?game=ABC`); await p.waitForURL(`${NEW}/**`);
+  ok('not signed in on the old address: just the same page at the new one', p.url().startsWith(`${NEW}/?game=ABC`) && !p.url().includes('handoff'), p.url());
+  await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

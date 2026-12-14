@@ -10,6 +10,14 @@
   included_files = ["data/**", "lib/fonts/**"]
   external_node_modules = ["@resvg/resvg-js"]
 
+# MOVED: every address on the old site shows public/moving.html, which sends you to the same page on the new address
+# (Render) and takes your sign-in along. First rule, forced, so nothing else on the old site is served any more.
+[[redirects]]
+  from = "/*"
+  to = "/moving.html"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/api"
   to = "/.netlify/functions/api"
