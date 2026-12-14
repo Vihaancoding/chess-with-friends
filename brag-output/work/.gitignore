@@ -1,4 +1,11 @@
 frames/
+frames2/
 still-*.png
-sheet.png
-audio.wav
+s2-*.png
+v-*.png
+sheet*.png
+final-sheet.png
+navsheet.png
+poster.png
+audio*.wav
+dbg.js

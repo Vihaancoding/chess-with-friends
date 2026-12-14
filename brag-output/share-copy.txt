@@ -1,1 +1,1 @@
-Built a private chess club for me and my friends: live rated games, a King of the Server crown, and a Damage Report that tells you exactly how badly you lost. No framework, no build step. Just chess.
+Chess for you and your friends, with a leaderboard that crowns whoever's on a streak and a Damage Report that tells you exactly how badly you lost. No framework, no build step. Just chess.
