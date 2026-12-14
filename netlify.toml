@@ -27,3 +27,11 @@
   to = "/.netlify/functions/api?r=damage_page&p=:id"
   status = 200
   force = true
+
+# No deploy previews or branch deploys: they use build credits on every PR push. Only main (production) is built.
+# ("exit 0" tells Netlify the build isn't needed, so it is skipped.)
+[context.deploy-preview]
+  ignore = "exit 0"
+
+[context.branch-deploy]
+  ignore = "exit 0"
