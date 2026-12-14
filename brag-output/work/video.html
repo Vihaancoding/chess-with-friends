@@ -1,0 +1,111 @@
+<!doctype html><meta charset=utf-8><style>
+:root{--bg:#302e2b;--side:#262522;--line:rgba(255,255,255,.07);--green:#81b64c;--gold:#f7c631;--bad:#fa412d;--light:#ebecd0;--dark:#739552;--muted:#a09f9d;--font:"Noto Sans","Liberation Sans","DejaVu Sans",sans-serif}
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);font-family:var(--font);color:#fff;position:relative}
+.scene{position:absolute;inset:0;display:none}
+.t{position:absolute;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.big{font-size:150px;line-height:1}
+.mid{font-size:84px}.sm{font-size:40px;font-weight:600;color:var(--muted);letter-spacing:0}
+.gold{color:var(--gold)}.green{color:var(--green)}
+#board{position:absolute;left:150px;top:140px;width:800px;height:800px;display:grid;grid-template-columns:repeat(8,1fr);border-radius:10px;overflow:hidden;box-shadow:0 30px 80px #0008}
+.sq{position:relative}.sq.l{background:var(--light)}.sq.d{background:var(--dark)}
+.sq.check{background:radial-gradient(circle,#f00 0,#e70000 25%,#a90000 89%,#9e0000 100%),var(--light)}
+.pc{position:absolute;width:100px;height:100px;left:0;top:0}
+.card{position:absolute;background:var(--side);border:1px solid var(--line);border-radius:18px;padding:28px 34px}
+.card .k{font-size:30px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.card .v{font-size:96px;font-weight:800;line-height:1.1}
+</style>
+<div id=s1 class=scene>
+ <div class="t big" id=h1 style="left:140px;top:250px">Your friends.</div>
+ <div class="t big" id=h2 style="left:140px;top:430px">Your leaderboard.</div>
+ <div class="t big gold" id=h3 style="left:140px;top:610px">No mercy.</div>
+</div>
+<div id=s2 class=scene>
+ <div id=board></div>
+ <div class="t big" id=b1 style="left:1020px;top:300px;font-size:116px;line-height:1.05;white-space:normal;width:800px">Chess With Friends</div>
+ <div class="t sm" id=b2 style="left:1020px;top:640px;white-space:normal;width:700px">A private chess club in the browser.</div>
+</div>
+<div id=s3 class=scene>
+ <div class="t mid" id=c1 style="left:140px;top:110px">Live rated games.</div>
+ <div class="t sm" id=c2 style="left:140px;top:225px">Glicko-2 ratings for every time control</div>
+ <div class=card id=r0 style="left:140px;top:360px;width:390px"><div class=k>Bullet</div><div class=v data-to=1612>0</div></div>
+ <div class=card id=r1 style="left:560px;top:360px;width:390px"><div class=k>Blitz</div><div class=v data-to=1788>0</div></div>
+ <div class=card id=r2 style="left:980px;top:360px;width:390px"><div class=k>Rapid</div><div class=v data-to=1745>0</div></div>
+ <div class=card id=r3 style="left:1400px;top:360px;width:390px"><div class=k>Classical</div><div class=v data-to=1690>0</div></div>
+ <div class=card id=c3 style="left:140px;top:640px;width:1650px;display:flex;justify-content:space-between;align-items:center"><div style="font-size:52px;font-weight:800">Maya <span style="color:var(--muted)">vs</span> Theo</div><div style="font-size:52px;font-weight:700;font-variant-numeric:tabular-nums"><span class=green>5:12</span> &nbsp;·&nbsp; 4:47</div><div style="font-size:34px;font-weight:800;background:var(--green);color:#10200a;padding:10px 24px;border-radius:12px">LIVE</div></div>
+</div>
+<div id=s4 class=scene>
+ <svg id=crown viewBox="0 0 100 80" style="position:absolute;left:140px;top:120px;width:260px"><path d="M8 66 L2 18 L28 40 L50 6 L72 40 L98 18 L92 66Z" fill="#f7c631"/><rect x=8 y=68 width=84 height=10 rx=4 fill="#f7c631"/></svg>
+ <div class="t big gold" id=k1 style="left:440px;top:120px">King of the Server</div>
+ <div class="t mid" id=k2 style="left:440px;top:290px;font-weight:700;font-size:58px">The longest win streak wears the crown.</div>
+ <div class=card id=k3 style="left:140px;top:480px;width:700px"><div class=k>Current streak</div><div class=v id=streak style="font-size:200px">5</div></div>
+ <div class=card id=k4 style="left:900px;top:480px;width:880px;border-color:var(--gold);background:linear-gradient(160deg,#3a3017,#262522)"><div class=k style="color:var(--gold)">Beat the King and you're a</div><div class="v gold" style="font-size:130px">Kingslayer</div></div>
+</div>
+<div id=s5 class=scene>
+ <div class="t big" id=d1 style="left:140px;top:110px">The Damage Report.</div>
+ <div class="card" id=d2 style="left:140px;top:340px;width:760px;box-shadow:inset 8px 0 0 #ee6a3c"><div class=k>Domination score</div><div class=v id=dom style="font-size:260px;color:#ee6a3c">0</div><div class="k" id=dlab style="color:#ee6a3c">Brutal</div></div>
+ <div class="t sm" id=d3 style="left:980px;top:420px;white-space:normal;width:800px;font-size:56px;color:#fff;font-weight:700;line-height:1.2">"Theo never saw it coming."</div>
+ <div class="t sm" id=d4 style="left:980px;top:620px;white-space:normal;width:800px">A 0–100 score and commentary for every finished game.</div>
+</div>
+<div id=s6 class=scene>
+ <div class="t big" id=o1 style="left:0;width:1920px;text-align:center;top:300px;font-size:150px">Chess With Friends</div>
+ <div class="t mid green" id=o2 style="left:0;width:1920px;text-align:center;top:520px">No framework. No build step. Just chess.</div>
+ <div class="t sm" id=o3 style="left:0;width:1920px;text-align:center;top:680px">Start your club.</div>
+</div>
+<script>
+const E={out:x=>1-Math.pow(1-x,3),io:x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const cl=x=>Math.max(0,Math.min(1,x));
+function show(id,t,s,d=.35,dy=40){const e=document.getElementById(id);const p=E.out(cl((t-s)/d));e.style.opacity=p;e.style.transform=`translateY(${(1-p)*dy}px)`}
+function scene(id,on){document.getElementById(id).style.display=on?'block':'none'}
+// board
+const board=document.getElementById('board');
+for(let r=0;r<8;r++)for(let c=0;c<8;c++){const s=document.createElement('div');s.className='sq '+((r+c)%2?'d':'l');s.id='q'+r+c;board.appendChild(s)}
+const P={};const place=(n,pc,sq)=>{P[n]={pc,sq}};
+const back=['R','N','B','Q','K','B','N','R'];
+back.forEach((p,i)=>{place('w'+i,'w'+p,'abcdefgh'[i]+'1');place('b'+i,'b'+p,'abcdefgh'[i]+'8')});
+for(let i=0;i<8;i++){place('wp'+i,'wP','abcdefgh'[i]+'2');place('bp'+i,'bP','abcdefgh'[i]+'7')}
+const imgs={};
+for(const n in P){const im=new Image();im.src='../../public/piece/cburnett/'+P[n].pc+'.svg';im.className='pc';board.appendChild(im);imgs[n]=im}
+const xy=sq=>[('abcdefgh'.indexOf(sq[0]))*100,(8-+sq[1])*100];
+// scholar's mate: [name,to,time]
+const mv=[['wp4','e4',3.6],['bp4','e5',4.1],['w5','c4',4.6],['b1','c6',5.1],['w3','h5',5.6],['b6','f6',6.1],['w3','f7',6.7]];
+const cap={f7:'bp5'};
+function board_at(t){
+ const pos={};for(const n in P)pos[n]=P[n].sq;
+ const gone=new Set();const cur={};
+ for(const n in P)cur[n]=xy(P[n].sq);
+ for(const [n,to,ts] of mv){
+  const p=cl((t-ts)/.4);
+  if(t>=ts){pos[n]=to;if(cap[to]&&p>0.9)gone.add(cap[to])}
+ }
+ // compute with animation: track from-square by replaying
+ const sq={};for(const n in P)sq[n]=P[n].sq;
+ for(const [n,to,ts] of mv){const p=E.io(cl((t-ts)/.4));const a=xy(sq[n]),b=xy(to);cur[n]=[a[0]+(b[0]-a[0])*p,a[1]+(b[1]-a[1])*p];if(t>=ts+.4){sq[n]=to;if(cap[to])gone.add(cap[to])}}
+ for(const n in imgs){imgs[n].style.transform=`translate(${cur[n][0]}px,${cur[n][1]}px)`;imgs[n].style.opacity=gone.has(n)?0:1}
+ document.getElementById('q'+0+4).classList.toggle('check',t>=7.1);
+}
+function setT(t){
+ scene('s1',t<3);scene('s2',t>=3&&t<9);scene('s3',t>=9&&t<13);scene('s4',t>=13&&t<17);scene('s5',t>=17&&t<20);scene('s6',t>=20);
+ document.body.style.background=t>=17&&t<20?'#232220':'#302e2b';
+ if(t<3){show('h1',t,.2);show('h2',t,1);show('h3',t,1.8)}
+ else if(t<9){const l=t-3;
+  document.getElementById('board').style.opacity=E.out(cl(l/.4));board_at(t);
+  show('b1',t,3.2);show('b2',t,4.2);
+  document.getElementById('s2').style.opacity=1-cl((t-8.7)/.3)}
+ else if(t<13){const l=t-9;
+  show('c1',t,9.1);show('c2',t,9.5);
+  for(let i=0;i<4;i++){show('r'+i,t,9.9+i*.25,.3,50);const v=document.querySelectorAll('#s3 .v')[i];v.textContent=Math.round(v.dataset.to*E.out(cl((t-9.9-i*.25)/1.2)))}
+  show('c3',t,11.4)}
+ else if(t<17){
+  show('crown',t,13.1,.4,-60);document.getElementById('crown').style.opacity=E.out(cl((t-13.1)/.4));
+  show('k1',t,13.3);show('k2',t,13.8);show('k3',t,14.3);
+  document.getElementById('streak').textContent=Math.min(9,5+Math.floor(Math.max(0,t-14.6)/.5));
+  show('k4',t,15.4)}
+ else if(t<20){
+  show('d1',t,17.1);show('d2',t,17.5);document.getElementById('dom').textContent=Math.round(94*E.out(cl((t-17.7)/1.2)));
+  show('d3',t,18.3);show('d4',t,18.9);document.getElementById('d3').style.opacity=E.out(cl((t-18.3)/.35))}
+ else{show('o1',t,20.1);show('o2',t,20.6);show('o3',t,21.1)}
+}
+window.setT=setT;
+Promise.all([...Object.values(imgs).map(i=>i.decode()),document.fonts.ready]).then(()=>window.ready=true);
+</script>
