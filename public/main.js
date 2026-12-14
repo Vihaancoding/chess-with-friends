@@ -2380,6 +2380,20 @@ async function mailAll(test) {
   out.textContent = !r.ok ? r.error || 'Could not send.' : r.test ? `Test sent to ${r.to}.` : `Sent to ${r.sent} of ${r.total} players.${r.failed.length ? ` Failed: ${r.failed.join(', ')}.` : ''}${r.noEmail ? ` ${r.noEmail} without a usable email.` : ''}`;
 }
 $('#mailTest').onclick = () => mailAll(true);
+// Sign-in links without email: one per player, each with a ready message to paste into a chat
+let SL = [];
+const slMsg = (x) => `Hi ${x.name}! Chess With Friends has a new home so it stops going down. Tap this to open it already signed in (it's just for you and works once): ${x.link}`;
+async function slCopy(text, btn) { try { await navigator.clipboard.writeText(text); if (btn) { const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = t; }, 1500); } } catch { prompt('Copy this:', text); } }
+$('#slMake').onclick = async () => {
+  if (SL.length && !confirm('Make new links? The ones made before still work until used.')) return;
+  $('#slOut').textContent = 'Making links…';
+  const r = await api('admin_signin_links', { scope: $('#slScope').value });
+  if (!r.ok) { $('#slOut').textContent = r.error || 'Could not make the links.'; return; }
+  SL = r.links; $('#slOut').textContent = `${SL.length} links. Copy each one into a message to that player.`; $('#slCopyAll').classList.toggle('hidden', !SL.length);
+  setHTML($('#slList'), SL.map((x, i) => `<div class="row" style="gap:8px;align-items:center"><b style="min-width:110px">${esc(x.name)}</b><input readonly value="${esc(x.link)}" style="flex:1;min-width:0;text-align:left;font-size:.8rem"><button type="button" class="small" data-slcopy="${i}">Copy message</button></div>`).join(''));
+};
+$('#slList').addEventListener('click', (e) => { const b = e.target.closest('[data-slcopy]'); if (b) slCopy(slMsg(SL[+b.dataset.slcopy]), b); });
+$('#slCopyAll').onclick = (e) => slCopy(SL.map((x) => `${x.name}: ${x.link}`).join('\n'), e.target);
 $('#adFarm').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-farmundo]'); if (!b || !confirm(`Undo ${b.dataset.farmundo}'s re-placement? They keep their old rating.`)) return;
   const r = await api('admin_farm_undo', { name: b.dataset.farmundo });
