@@ -453,16 +453,17 @@
   </div>
   <div class="panel">
     <h2 class="ph">Email everyone</h2>
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Send an email to every player's sign-up email, for example when the site moves to a new link. {name} becomes each player's name. Send yourself a test first.</div>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Send an email to every player's sign-up email, for example when the site moves to a new link. {name} becomes each player's name, and {link} a personal link that opens this site already signed in (works once, for 14 days). Send yourself a test first.</div>
     <form id="mailForm" style="display:grid;gap:8px">
       <input id="mailSubj" maxlength="150" value="Chess With Friends has a new link" style="text-align:left">
       <textarea id="mailText" maxlength="5000" rows="6" style="text-align:left">Hi {name},
 
-Chess With Friends has moved to a new link:
+Chess With Friends has a new home, so it stops going down.
 
-NEW LINK HERE
+Click here and you're in, already signed in (this link is just for you, and works once):
+{link}
 
-Your account, games and ratings are all there. Log in with the same email and password.</textarea>
+Your account, games and ratings are all there. Bookmark the new site. After this link, log in with the same email and password as before.</textarea>
       <div class="row" style="gap:8px;align-items:center"><select id="mailScope"><option value="server">Players on this server</option><option value="all">Players on every server</option></select>
         <button type="button" id="mailTest">Send me a test</button><button class="primary" type="submit">Send to everyone</button></div>
       <div class="muted" id="mailOut" style="font-size:.85rem;font-weight:600"></div>

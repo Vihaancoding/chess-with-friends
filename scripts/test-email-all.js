@@ -1,5 +1,5 @@
 // Admin "Email everyone": a test to the admin, the real send to every player's sign-up email ({name} filled in), one send
-// per 10 minutes, admins only. The email service is stubbed. Run: node scripts/test-email-all.js
+// per 10 minutes, admins only, and personal one-time sign-in links ({link}). The email service is stubbed. Run: node scripts/test-email-all.js
 delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_KEY; delete process.env.VERCEL; delete process.env.BREVO_API_KEY; delete process.env.SMTP_USER;
 process.env.ADMIN_KEY = 'k'; process.env.RESEND_API_KEY = 'x'; process.env.MAIL_FROM = 'Chess <c@x.io>';
 const sent = [], realFetch = global.fetch;
@@ -20,5 +20,17 @@ const call = (route, body, who) => new Promise((resolve) => handler({ method: 'P
   r = await call('admin_email_all', msg, P.ann);
   ok('the real send reaches every player once, each with their own name', r.sent === 3 && r.total === 3 && sent.map((x) => x.to).sort().join() === 'ann@x.io,bob@x.io,cat@x.io' && sent.some((x) => x.text.startsWith('Hi bob,')), [r, sent]);
   ok('a second send within 10 minutes is refused', (await call('admin_email_all', msg, P.ann)).status === 429, null);
+
+  console.log('personal sign-in links ({link})');
+  await store.del('mailall:lock'); sent.length = 0;
+  r = await call('admin_email_all', { subject: 'Moved', text: 'Hi {name}, sign in here: {link}' }, P.ann);
+  const linkOf = (to) => { const m = /\?signin=([\w-]+)/.exec((sent.find((x) => x.to === to) || {}).text || ''); return m && m[1]; };
+  const lb = linkOf('bob@x.io'), lc = linkOf('cat@x.io');
+  ok('each email has its own link', r.sent === 3 && lb && lc && lb !== lc, sent.map((x) => x.text));
+  ok('the store never holds a working link (only its hash)', !JSON.stringify([...(await Promise.all(['signin:' + lb].map((k) => store.get(k))))]).includes('bob'), null);
+  let s1 = await call('signin_link', { code: lb });
+  ok("Bob's link signs in Bob", s1.status === 200 && s1.name === 'bob' && s1.token === P.bob.token, s1);
+  ok('it works once', (await call('signin_link', { code: lb })).status === 400, null);
+  ok('a made-up link does nothing', (await call('signin_link', { code: 'nope' })).status === 400 && (await call('signin_link', {})).status === 400, null);
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })();
