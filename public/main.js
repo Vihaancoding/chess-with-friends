@@ -63,7 +63,19 @@ document.addEventListener('click', (e) => { const b = e.target.closest && e.targ
 const API_TIMEOUT = { sync: 5000, ping: 5000, move: 6000 };   // heartbeats are tiny and a move is quick: retry sooner (move retries are safe)
 // Routes read again and again with the same question: the last answer is kept here, and the server answers an empty 204
 // when it would send exactly the same again (lib/app.js, x-have / x-v), so an unchanged list costs a few bytes, not kilobytes.
-const SAME_OK = new Set(['me', 'tour_list', 'tour_get', 'wc_get', 'wc_brief', 'live_feed', 'site_stats', 'streak_board', 'streak_hunt', 'cycle_get', 'presence', 'lounge_mine', 'lounge_get', 'lounge_msgs', 'records_get', 'poll_get', 'nudge_get', 'mentions', 'games', 'profile', 'game_chat', 'damage_feed', 'rivalry_community', 'stats_board', 'rivalries', 'fair_cases', 'mm_get', 'puzzle_stats', 'puzzle_meta', 'feat_list', 'admin_overview', 'admin_servers', 'admin_analysis', 'admin_cycles', 'admin_pause_reports', 'admin_fair', 'admin_access_list', 'admin_dmg_targets', 'admin_fair_phrases', 'admin_fair_exempt', 'admin_fair_inv', 'live_obs']);
+// features an admin switched off site-wide (admin page > Features; FEATS in lib/app.js): their panels hide and their calls stop
+let OFF = new Set(); try { OFF = new Set(JSON.parse(localStorage.getItem('chess:off') || '[]')); } catch {}
+const offFeat = (id) => OFF.has(id);
+function applyOff(list) {
+  if (list) {
+    const next = new Set(list), back = [...OFF].filter((x) => !next.has(x));
+    if ([...next].join() !== [...OFF].join()) { OFF = next; try { localStorage.setItem('chess:off', JSON.stringify(list)); } catch {} }
+    if (back.length && view === 'lobby') setTimeout(() => back.forEach((x) => ({ dmg: () => loadDamage(true), fair: () => loadFair(true), stats: loadSiteStats, streaks: () => { loadStreaks(true); loadHunt(true); }, poll: loadSitePoll }[x] || (() => {}))()), 0);   // switched back on: load it now
+  }
+  ['dmg', 'fair', 'stats', 'streaks', 'poll', 'pics'].forEach((id) => document.documentElement.classList.toggle('off-' + id, OFF.has(id)));   // CSS in index.html hides them
+}
+applyOff();
+const SAME_OK = new Set(['me', 'sync', 'tour_list', 'tour_get', 'wc_get', 'wc_brief', 'live_feed', 'site_stats', 'streak_board', 'streak_hunt', 'cycle_get', 'presence', 'lounge_mine', 'lounge_get', 'lounge_msgs', 'records_get', 'poll_get', 'nudge_get', 'mentions', 'games', 'profile', 'game_chat', 'damage_feed', 'rivalry_community', 'stats_board', 'rivalries', 'fair_cases', 'mm_get', 'puzzle_stats', 'puzzle_meta', 'feat_list', 'admin_overview', 'admin_servers', 'admin_analysis', 'admin_cycles', 'admin_pause_reports', 'admin_fair', 'admin_access_list', 'admin_dmg_targets', 'admin_fair_phrases', 'admin_fair_exempt', 'admin_fair_inv', 'live_obs']);
 const SAME = new Map();   // route + body + who -> { tag, text }
 async function api(route, body, opts) {
   const headers = { 'Content-Type': 'application/json' };
@@ -905,6 +917,7 @@ function paintLobby(r, cached) {
   if (r.user.banUntil) $('#announce').textContent = `You are banned from playing ${r.user.banUntil > 8e15 ? 'for good' : 'until ' + new Date(r.user.banUntil).toLocaleString()}. You can still appeal in the Fair play tribunal.`, $('#announce').classList.remove('hidden');
   $('#claimForm').classList.toggle('hidden', !(wantAdmin && !r.user.admin));
   if (!cached) SLOW = r.slow || 1;
+  applyOff(r.off || []);
   const bwNote = r.bw ? `Admins: this month the site has sent ${(r.bw.used / 1e9).toFixed(1)} GB of its ${(r.bw.limit / 1e9).toFixed(0)} GB free data${r.bw.level > 1 ? `, so pages now check in ${r.bw.level}x less often` : ''}. At the limit the host stops the site until next month.` : '';
   $('#announce').textContent = [r.announce, bwNote].filter(Boolean).join(' · ');
   $('#announce').classList.toggle('hidden', !r.announce && !bwNote);
@@ -1523,7 +1536,7 @@ const avSrc = (name) => `/api?r=avatar&n=${encodeURIComponent(name)}${user && na
 const AVNONE = new Map(), AVNONE_MS = 600e3;
 const avNone = (name) => { if (user && name === user.name && user.avAt) return false; const t = AVNONE.get(name); return !!t && Date.now() - t < AVNONE_MS; };
 function avGone(el) { if (el.dataset.avn) AVNONE.set(el.dataset.avn, Date.now()); el.remove(); }
-const avImg = (name, px = 20, live) => (avNone(name) ? '' : `<img class="avi s${px}" src="${avSrc(name, live)}" alt="" width="${px}" height="${px}" loading="lazy" decoding="async" data-avn="${esc(name)}" onerror="avGone(this)">`);
+const avImg = (name, px = 20, live) => (avNone(name) || OFF.has('pics') ? '' : `<img class="avi s${px}" src="${avSrc(name, live)}" alt="" width="${px}" height="${px}" loading="lazy" decoding="async" data-avn="${esc(name)}" onerror="avGone(this)">`);
 // a chat message body: a GIF link from a known GIF site shows as the picture, anything else is text with @mentions
 const GIF_RE = /^https:\/\/(?:media\d*\.giphy\.com|i\.giphy\.com|media\.tenor\.com|c\.tenor\.com|media\d\.tenor\.com|i\.imgur\.com)\/[\w\-.\/%@~]+\.(?:gif|webp)$/i;
 const chatBody = (text) => (GIF_RE.test(String(text).trim()) ? `<img class="chatgif" src="${esc(String(text).trim())}" alt="GIF" loading="lazy" referrerpolicy="no-referrer">` : mentionify(esc(text)));
@@ -2076,8 +2089,9 @@ function flapSet(el, text) {
   });
 }
 async function loadSiteStats() {
+  if (offFeat('stats')) return applyOff();
   clearTimeout(FLAP.timer);
-  FLAP.timer = setTimeout(() => { if (view === 'lobby') loadSiteStats(); }, (document.hidden ? 120e3 : 30e3) * SLOW);   // site-wide totals: no need to be by the second
+  FLAP.timer = setTimeout(() => { if (view === 'lobby') loadSiteStats(); }, (document.hidden ? 120e3 : 60e3) * SLOW);   // site-wide totals: once a minute is plenty
   const r = await api('site_stats');
   if (!r.ok || !r.totals) { if (!r.ok && !FLAP.rows) $('#ssBody').innerHTML = '<div class="muted">Couldn\'t load the stats.</div>'; return; }
   const t = r.totals, now = r.now || { games: 0, moves: 0 }, e = r.elo || {}, n = (x) => Number(x || 0).toLocaleString(), cat = (c) => (e.cats && e.cats[c] != null ? String(e.cats[c]) : '–');
@@ -2098,7 +2112,7 @@ async function loadSiteStats() {
   $('#ssLvl').textContent = e.level ? `${e.level} · ${n(e.rated)} rated player${e.rated === 1 ? '' : 's'}` : 'No rated games yet';
   $('#ssAt').innerHTML = '<span class="ssdot"></span>live';
 }
-async function loadSitePoll() { const r = await api('poll_get'); if (r.ok) { sitePoll = r.poll; paintSitePoll(); } }
+async function loadSitePoll() { if (offFeat('poll')) return applyOff(); const r = await api('poll_get'); if (r.ok) { sitePoll = r.poll; paintSitePoll(); } }
 function paintSitePoll() {
   const el = $('#sitePoll'), p = sitePoll; if (!el) return;
   if (!p) { el.classList.add('hidden'); return; }
@@ -2180,6 +2194,7 @@ async function loadAdmin() {
   loadDmgTargets(); loadFpPhrases(); loadFpExempt(); loadFairInv(); loadAccess();
   if (view !== 'admin') return;
   const [r, sv] = await Promise.all([api('admin_overview'), api('admin_servers')]);
+  api('admin_features').then(paintFeats);
   paintAdBoost();                                                     // the Count faster button has its own panel: it never waits on the analysis panel
   api('admin_analysis').then((a) => {
     if (a.ok) { MC.pend = a.stats.pending; MC.helpers = a.boost || []; paintAdBoost(); paintAdBoostAcc(); if (view === 'admin') paintAdAnalysis(a); }
@@ -2384,6 +2399,15 @@ $('#mailTest').onclick = () => mailAll(true);
 let SL = [];
 const slMsg = (x) => `Hi ${x.name}! Chess With Friends has a new home so it stops going down. Tap this to open it already signed in (it's just for you and works once): ${x.link}`;
 async function slCopy(text, btn) { try { await navigator.clipboard.writeText(text); if (btn) { const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = t; }, 1500); } } catch { prompt('Copy this:', text); } }
+function paintFeats(r) {
+  if (!r || !r.ok) return;
+  setHTML($('#featList'), r.feats.map((f) => `<label class="row" style="gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-feat="${f.id}" ${f.off ? '' : 'checked'}> ${esc(f.label)} <span class="muted" style="font-size:.8rem">${f.off ? 'off' : 'on'}</span></label>`).join(''));
+  applyOff(r.feats.filter((f) => f.off).map((f) => f.id));
+}
+$('#featList').addEventListener('change', async (e) => {
+  const c = e.target.closest('[data-feat]'); if (!c) return;
+  c.disabled = true; paintFeats(await api('admin_features', { id: c.dataset.feat, off: !c.checked }));
+});
 $('#slMake').onclick = async () => {
   if (SL.length && !confirm('Make new links? The ones made before still work until used.')) return;
   $('#slOut').textContent = 'Making links…';
@@ -2504,6 +2528,8 @@ function netPaint() {
   el.textContent = msg; el.style.display = msg && Date.now() < NET.hideAt ? '' : 'none';
 }
 window.addEventListener('online', netPaint); window.addEventListener('offline', netPaint);
+// a move update leaves out fields at their usual empty value and the ones fixed for the game (tailOf in lib/app.js); same list there
+const LEAN = '{"delayed":0,"fw":null,"fp":null,"delta":null,"rematch":[],"rematchSeries":null,"drawOffer":null,"watching":0,"shut":null,"spec":[],"ratings":null,"unrated":false,"endedAt":null,"paused":false,"pauseReq":null,"resumeReady":[],"resumeAge":{},"pauseKind":null,"pauseBy":null,"pausedFor":0,"emerg":{},"emergAsk":null,"match":null,"arma":false,"tour":null,"ck":null}';
 const LP = { ok: null, ctl: null };                         // long-poll heartbeats (see pollGame)
 function kick() { if (isBot() || isArchive()) return; lastKick = Date.now(); pollGen++; clearTimeout(gameTimer); pollGame(pollGen); }
 async function pollGame(gen) {
@@ -2517,7 +2543,7 @@ async function pollGame(gen) {
   const v = snap && !pending ? snap.v || 0 : null, wait = !rtRoomLive && v != null && LP.ok !== false && !document.hidden;
   if (LP.ctl) LP.ctl.abort();                              // a newer heartbeat replaces one still waiting
   const ctl = LP.ctl = wait ? new AbortController() : null;
-  const r = await api('sync', { code: gameCode, v, ...(have ? { n: have.hist.length, lm: `${lh.from},${lh.to},${lh.promo || ''}`, sa: have.startedAt || 0, ns: 1 } : {}), ...(wait ? { w: 1 } : {}) }, wait ? { timeout: 9000, signal: ctl.signal } : null);
+  const r = await api('sync', { code: gameCode, v, ...(have ? { n: have.hist.length, lm: `${lh.from},${lh.to},${lh.promo || ''}`, sa: have.startedAt || 0, ns: 1, ld: 1 } : {}), ...(wait ? { w: 1 } : {}) }, wait ? { timeout: 9000, signal: ctl.signal } : null);
   if (LP.ctl === ctl) LP.ctl = null;
   if (view !== 'game' || gen !== pollGen) return;
   if (wait && r.ok && !r.full) LP.ok = !!r.lp;                 // learnt once: this server waits (or doesn't)
@@ -2525,8 +2551,8 @@ async function pollGame(gen) {
     const f = r.full, base = snap && snap.code === f.code && snap.hist && snap.hist.length >= f.from ? snap : null;
     const state = base && !f.state ? playOn(base.state, base.hist.length === f.from ? f.hist : null, f.sk) : f.state;   // no position sent: play the new moves on mine
     if (!base || !state) { syncNoDelta = true; gameTimer = setTimeout(() => pollGame(gen), 0); return; }   // can't rebuild it: ask for everything
-    r.full = { ...f, state, moves: base.moves.slice(0, f.from).concat(f.moves), hist: base.hist.slice(0, f.from).concat(f.hist) };
-    delete r.full.from; delete r.full.sk;
+    r.full = { ...(f.ld ? { ...JSON.parse(LEAN), you: base.you, tc: base.tc, cat: base.cat, startedAt: base.startedAt } : {}), ...f, state, moves: base.moves.slice(0, f.from).concat(f.moves), hist: base.hist.slice(0, f.from).concat(f.hist) };
+    delete r.full.from; delete r.full.sk; delete r.full.ld;
   }
   syncNoDelta = false;
   if (!r.lp) netNote(r.ok || (r.status && r.status < 500), Math.round(performance.now() - t0));   // a held heartbeat's time is not the network's
@@ -6610,6 +6636,7 @@ function paintStreaks() {
   setHTML($('#strkNote'), `<div class="muted strknote">${strkLine(rows)}</div>`);
 }
 async function loadStreaks(force) {
+  if (offFeat('streaks')) return applyOff();
   if (!$('#strkcard') || (!force && Date.now() - strkAt < 120000)) return paintStreaks();
   strkAt = Date.now();
   const r = await api('streak_board'); if (r.ok) { strkRows = r.rows; strkMin = r.min || 10; paintStreaks(); }
@@ -6950,6 +6977,7 @@ function paintHunt() {
   setHTML($('#shFeed'), kingPinHTML() + (hunt.feed.length ? hunt.feed.map(huntEvHTML).join('') : '<div class="muted" style="padding:6px 0">No streak has been broken yet. The first one is history.</div>'));
 }
 async function loadHunt(force) {
+  if (offFeat('streaks')) return applyOff();
   if (!$('#shcard') || (!force && hunt && Date.now() - huntAt < 120000)) return paintHunt();
   huntAt = Date.now();
   const r = await api('streak_hunt'); if (r.ok) { hunt = r; paintHunt(); }
@@ -7763,6 +7791,7 @@ function fpCaseHTML(c) {
     ${c.canAppeal ? `<form class="fpf" data-fpappeal><input maxlength="400" placeholder="Why should this be overturned?" aria-label="Appeal"><button class="small primary" type="submit">Appeal</button></form>` : ''}</div>`;
 }
 async function loadFair(force) {
+  if (offFeat('fair')) return applyOff();
   if (!force && Date.now() - fpAt < 20e3) return;
   fpAt = Date.now();
   const r = await api('fair_cases');
@@ -7835,6 +7864,7 @@ function dmgPrefs(u) {
   $('#dmgcard').classList.toggle('hidden', DMG.hide || DMG.off || (!DMG.rows.length && !DMG.loaded));
 }
 async function loadDamage(force) {
+  if (offFeat('dmg')) { stopDmgTimer(); return applyOff(); }
   if (DMG.hide || (DMG.off && Date.now() - DMG.at < 45e3)) { $('#dmgcard').classList.add('hidden'); stopDmgTimer(); return; }
   if (!force && Date.now() - DMG.at < 45e3) return;
   if (DMG.busy) return; DMG.busy = true; DMG.at = Date.now();

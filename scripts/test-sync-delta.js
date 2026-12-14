@@ -22,6 +22,14 @@ const api = async (r, b, w) => (await fetch(`http://localhost:${process.env.PORT
   ok(d.from === 8 && d.moves.length === 4 && d.hist.length === 4, 'only the 4 newer moves', d && [d.from, d.moves.length]);
   ok(JSON.stringify(d.moves) === JSON.stringify(full.moves.slice(8)) && JSON.stringify(d.hist) === JSON.stringify(full.hist.slice(8)), 'the same moves as the full state');
   ok(JSON.stringify({ ...d, from: undefined, moves: full.moves, hist: full.hist, clock: 0 }) === JSON.stringify({ ...full, from: undefined, clock: 0 }), 'everything else is the full state');
+  const ld = (await api('sync', { code, v: 0, n: 8, lm: lm(8), sa: full.startedAt, ld: 1 }, a)).full;
+  const mainSrc = require('fs').readFileSync(require('path').join(__dirname, '../public/main.js'), 'utf8');
+  const LEAN = JSON.parse(/const LEAN = '([^']+)'/.exec(mainSrc)[1]);
+  const back = { ...LEAN, you: full.you, tc: full.tc, cat: full.cat, startedAt: full.startedAt, ...ld, moves: full.moves, hist: full.hist, clock: 0 }; delete back.from; delete back.ld;
+  const want = { ...full, clock: 0 };
+  const sortK = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+  ok(sortK(back) === sortK(want), 'ld: the lean update, filled in the way the page does, is the full state', [Object.keys(back).filter((k) => JSON.stringify(back[k]) !== JSON.stringify(want[k])), Object.keys(want).filter((k) => !(k in back))]);
+  ok(JSON.stringify(ld).length < JSON.stringify(d).length * 0.7, 'ld: and much smaller', [JSON.stringify(ld).length, JSON.stringify(d).length]);
   ok(!(await api('sync', { code, v: 0, n: 8, lm: lm(7), sa: full.startedAt }, a)).full.from, 'a different last move: full state');
   ok(!(await api('sync', { code, v: 0, n: 13, lm: lm(12), sa: full.startedAt }, a)).full.from, 'more moves than the game has: full state');
   ok(!(await api('sync', { code, v: 0, n: 8, lm: lm(8), sa: 123 }, a)).full.from, 'another game in the room (start time): full state');
