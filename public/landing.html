@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess With Friends · a private chess club in your browser</title>
+<meta name="description" content="Live rated games, your own leaderboard, rivalries and a Damage Report for every game. A private chess club for you and your friends.">
+<meta property="og:title" content="Chess With Friends">
+<meta property="og:description" content="A private chess club in your browser: live rated games, a King of the Server, and a Damage Report that tells you exactly how badly you lost.">
+<meta property="og:image" content="/landing/hero.jpg">
+<style>
+  :root { --bg: #302e2b; --side: #262522; --deep: #1c1b19; --line: rgba(255,255,255,.08); --text: #fff; --muted: #a09f9d; --green: #81b64c; --green-dark: #45753c; --gold: #f7c631; --org: #ee6a3c;
+    --font: "Noto Sans", "Inter", -apple-system, "Segoe UI", system-ui, sans-serif; }
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font: 500 18px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
+  header { position: sticky; top: 0; z-index: 10; background: rgba(38,37,34,.88); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .logo { font-weight: 800; font-size: 24px; letter-spacing: -.02em; } .logo i { color: var(--green); font-style: normal; }
+  nav { display: flex; align-items: center; gap: 28px; font-size: 15px; font-weight: 700; color: var(--muted); }
+  nav a:hover { color: #fff; }
+  .btn { display: inline-block; background: var(--green); color: #10200a; font-weight: 800; border-radius: 12px; padding: 14px 28px; box-shadow: 0 4px 0 var(--green-dark); transition: transform .08s, box-shadow .08s; }
+  .btn:hover { transform: translateY(2px); box-shadow: 0 2px 0 var(--green-dark); }
+  .btn.ghost { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); } .btn.ghost:hover { box-shadow: inset 0 0 0 2px rgba(255,255,255,.4); transform: none; }
+  header .btn { padding: 9px 20px; font-size: 15px; box-shadow: 0 3px 0 var(--green-dark); }
+  .hero { padding: 84px 0 96px; background: radial-gradient(ellipse at 75% 30%, #3b3a2c, transparent 60%); }
+  .hero .wrap { display: grid; grid-template-columns: 5fr 6fr; gap: 56px; align-items: center; }
+  h1 { font-size: 68px; line-height: 1.02; letter-spacing: -.035em; font-weight: 900; }
+  h1 em { font-style: normal; color: var(--gold); }
+  .lede { margin: 24px 0 36px; font-size: 21px; color: #d6d5d2; max-width: 30em; }
+  .cta { display: flex; gap: 14px; flex-wrap: wrap; }
+  .shot { border-radius: 14px; overflow: hidden; box-shadow: 0 40px 100px #000a, 0 0 0 1px rgba(255,255,255,.08); background: var(--deep); }
+  .shot img, .shot video { display: block; width: 100%; height: auto; }
+  .proof { display: flex; gap: 36px; white-space: nowrap; margin-top: 40px; color: var(--muted); font-size: 14px; font-weight: 700; flex-wrap: wrap; }
+  .proof b { color: #fff; display: block; font-size: 24px; letter-spacing: -.02em; }
+  section.row { padding: 88px 0; border-top: 1px solid var(--line); }
+  section.row .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
+  section.row.flip .wrap > :first-child { order: 2; }
+  .tag { font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--green); margin-bottom: 14px; }
+  .tag.gold { color: var(--gold); } .tag.org { color: var(--org); }
+  h2 { font-size: 44px; line-height: 1.08; letter-spacing: -.03em; font-weight: 900; margin-bottom: 18px; }
+  .row p { color: #cfcecb; margin-bottom: 14px; }
+  ul.ticks { list-style: none; padding: 0; margin-top: 18px; display: grid; gap: 10px; }
+  ul.ticks li { padding-left: 30px; position: relative; color: #e6e5e2; font-size: 17px; }
+  ul.ticks li::before { content: ""; position: absolute; left: 0; top: 8px; width: 16px; height: 9px; border-left: 3px solid var(--green); border-bottom: 3px solid var(--green); transform: rotate(-45deg); }
+  .quote { margin-top: 22px; padding: 16px 20px; border-left: 4px solid var(--org); background: var(--side); border-radius: 0 10px 10px 0; font-weight: 700; font-size: 17px; }
+  .quote small { display: block; color: var(--muted); font-weight: 600; font-size: 13px; margin-top: 4px; }
+  .more { background: var(--side); border-top: 1px solid var(--line); padding: 88px 0; }
+  .more h2 { text-align: center; margin-bottom: 44px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 26px; }
+  .card h3 { font-size: 20px; font-weight: 800; margin-bottom: 8px; letter-spacing: -.01em; }
+  .card p { color: var(--muted); font-size: 16px; line-height: 1.5; }
+  .final { text-align: center; padding: 112px 0; background: radial-gradient(ellipse at 50% 100%, #3a4a28, transparent 65%); }
+  .final h2 { font-size: 60px; } .final p { color: #cfcecb; margin: 0 auto 34px; max-width: 28em; font-size: 20px; }
+  footer { border-top: 1px solid var(--line); padding: 30px 0; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="/landing.html">Chess<i>.</i></a>
+  <nav><a href="#play">Play</a><a href="#compete">Compete</a><a href="#damage">Damage Report</a><a href="#more">Everything else</a><a class="btn" href="/">Play now</a></nav>
+</div></header>
+
+<section class="hero"><div class="wrap">
+  <div>
+    <h1>Your friends think they can <em>play.</em></h1>
+    <p class="lede">A private chess club in your browser. Live rated games, your own leaderboard, rivalries that keep score, and a Damage Report that tells you exactly how badly you lost.</p>
+    <div class="cta"><a class="btn" href="/">Play now</a><a class="btn ghost" href="#play">See how it works</a></div>
+    <div class="proof"><div><b>4</b>rated time controls</div><div><b>3,000+</b>openings to train</div><div><b>0</b>build steps</div></div>
+  </div>
+  <div class="shot"><video src="/landing/hero.mp4" poster="/landing/hero.jpg" autoplay muted loop playsinline preload="metadata"></video></div>
+</div></section>
+
+<section class="row" id="play"><div class="wrap">
+  <div>
+    <div class="tag">Play</div>
+    <h2>Start a game in ten seconds.</h2>
+    <p>Share a 5-letter code or challenge someone by username, from bullet to classical. Premoves, planning arrows, draw offers and a mutual pause are all built in.</p>
+    <ul class="ticks">
+      <li>Glicko-2 ratings per time control, with a rating history graph</li>
+      <li>Best-of-3/5/7 matches, tournaments and round robins</li>
+      <li>Play the computer, pass and play, or play a bot built from a friend's own games</li>
+    </ul>
+  </div>
+  <div class="shot"><img src="/landing/play.jpg" alt="A finished game: checkmate and a +129 rating change" loading="lazy"></div>
+</div></section>
+
+<section class="row flip" id="compete"><div class="wrap">
+  <div>
+    <div class="tag gold">Compete</div>
+    <h2>Win five in a row and wear the crown.</h2>
+    <p>The longest active win streak (5+) is King of the Server. When the King falls, everyone online sees it, and beating the King with no streak of your own makes you a permanent Kingslayer.</p>
+    <ul class="ticks">
+      <li>Streak Hunt: players on a streak are targets</li>
+      <li>Rivalries: a head-to-head record with everyone you play</li>
+      <li>Leaderboards for ratings, streaks and move stats</li>
+    </ul>
+  </div>
+  <div class="shot"><img src="/landing/ranks.jpg" alt="The leaderboard: a crowned player on a seven-game streak" loading="lazy"></div>
+</div></section>
+
+<section class="row" id="damage"><div class="wrap">
+  <div>
+    <div class="tag org">The Damage Report</div>
+    <h2>Every game gets a verdict.</h2>
+    <p>A 0 to 100 Domination Score and a line of commentary for every finished game, with a card you can share. Because a loss should come with receipts.</p>
+    <div class="quote">"No queen from move 6. leo still made 7 more moves like theo's dog."<small>A real Damage Report line, from the app, with made-up players.</small></div>
+  </div>
+  <div class="shot"><img src="/landing/damage.jpg" alt="A Damage Report card with a Brutal score of 76" loading="lazy"></div>
+</div></section>
+
+<section class="row flip"><div class="wrap">
+  <div>
+    <div class="tag">Watch and learn</div>
+    <h2>The best moments, on repeat.</h2>
+    <p>Reels is a feed of great games: upsets, brilliancies, comebacks, streak breakers. Tune in to the exciting games happening right now, or review your own with Stockfish.</p>
+    <ul class="ticks">
+      <li>Live tune-in finds the games worth watching</li>
+      <li>Every finished game is kept, searchable and replayable</li>
+      <li>A coach that grades every move, and a puzzle trainer</li>
+    </ul>
+  </div>
+  <div class="shot"><img src="/landing/reels.jpg" alt="Reels: an upset where a 785 beat a 1279 by checkmate" loading="lazy"></div>
+</div></section>
+
+<section class="more" id="more"><div class="wrap">
+  <h2>And the rest of the club.</h2>
+  <div class="grid">
+    <div class="card"><h3>Servers and rooms</h3><p>Separate groups of players on one site, joined with a code. Private rooms with chat, open tables and a shared sandbox board.</p></div>
+    <div class="card"><h3>Fair play</h3><p>A statistical engine-use detector, a community tribunal and appeals, so the leaderboard means something.</p></div>
+    <div class="card"><h3>Ask the coach</h3><p>Any of 3,000+ openings becomes a trainer, with a puzzle trainer built on Lichess puzzles.</p></div>
+    <div class="card"><h3>Spectate</h3><p>Chat, video-only cameras, and a SHUT UP button for disruptive spectators.</p></div>
+    <div class="card"><h3>Ideas board</h3><p>Ask for a feature, vote on the rest, and watch it ship.</p></div>
+    <div class="card"><h3>Yours to make</h3><p>Sound packs, board and piece skins, profile pictures, GIFs in chat and @mentions.</p></div>
+  </div>
+</div></section>
+
+<section class="final"><div class="wrap">
+  <h2>Gather your friends. Settle it on the board.</h2>
+  <p>No download. Open it in your browser and play.</p>
+  <a class="btn" href="/">Play now</a>
+</div></section>
+
+<footer><div class="wrap"><span>Chess With Friends</span><span>A vanilla JS client, a small Node server and a Supabase database. No framework, no build step.</span></div></footer>
+</body>
+</html>
