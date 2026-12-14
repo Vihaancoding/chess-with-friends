@@ -13,6 +13,9 @@ services:
         value: "1"
       - key: NODE_VERSION
         value: "22"
+      # the free plan's monthly data cap, in GB: the site warns admins at 60 % and slows its background checks at 75 % (lib/bw.js)
+      - key: BW_LIMIT_GB
+        value: "5"
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_KEY

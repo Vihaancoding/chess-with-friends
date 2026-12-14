@@ -66,6 +66,7 @@ All data lives in Supabase, so the site can move between hosts without losing an
    | `BREVO_API_KEY`, `MAIL_FROM` | for email | A free [Brevo](https://www.brevo.com) API key and a sender verified in Brevo, e.g. `Chess <you@gmail.com>`. Works on hosts that block SMTP, like Render's free plan |
    | `SMTP_USER`, `SMTP_PASS` | email, alternative | Send from a mailbox (Gmail: your address and an [app password](https://myaccount.google.com/apppasswords)); `SMTP_HOST` / `SMTP_PORT` for other providers |
    | `RESEND_API_KEY`, `MAIL_FROM` | email, alternative | [Resend](https://resend.com); needs a domain you own |
+   | `BW_LIMIT_GB` | optional | The host's free monthly data cap in GB (default 5, Render free). Admins get a warning at 60 %; pages check in less often from 75 % (`lib/bw.js`) |
    | `APP_URL` | optional | The site's address for emailed links (found automatically on Render and Vercel) |
    | `GIPHY_API_KEY` | optional | GIF search in chat |
    | `ANTHROPIC_API_KEY` or `LLAMA_API_KEY` | optional | AI commentary for the Damage Report (Claude, or Llama through Groq); without one it uses built-in templates |

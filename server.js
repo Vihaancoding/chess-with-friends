@@ -50,7 +50,8 @@ function serveStatic(req, res, full) {
   });
 }
 
-http.createServer((req, res) => {
+const bw = require('./lib/bw');
+const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/api/events') return realtime.sseHandler(req, res);
   if (url.pathname.startsWith('/d/')) return handler(req, res);                  // The Damage Report share page
@@ -62,7 +63,14 @@ http.createServer((req, res) => {
   const full = path.join(PUBLIC, path.normalize(file));
   if (!full.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   serveStatic(req, res, full);
-}).listen(PORT, '0.0.0.0', () => {
+});
+// the monthly data meter (lib/bw.js): every byte sent on every connection, counted as it goes
+const conns = new Set();
+const meter = (sock) => { const n = sock.bytesWritten || 0; bw.add(n - (sock.bwSeen || 0)); sock.bwSeen = n; };
+server.on('connection', (sock) => { conns.add(sock); sock.on('close', () => { meter(sock); conns.delete(sock); }); });
+setInterval(() => { for (const s of conns) meter(s); }, 15e3).unref();
+if (!process.env.NO_BW_METER) bw.start(store);
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`\n  ♞ Chess is running! (${store.persistent ? 'Supabase storage' : 'in-memory storage — resets on restart'}, live updates: ${realtime.mode}${DEV_LATENCY ? `, +${DEV_LATENCY}ms simulated latency` : ''})\n`);
   console.log(`  You:      http://localhost:${PORT}`);
   if (CDN_BASE) console.log(`  Static files from: ${CDN_BASE}`);
