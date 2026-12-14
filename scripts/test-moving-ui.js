@@ -4,6 +4,9 @@
 // Run: node scripts/test-moving-ui.js (needs Playwright). "Old" is 127.0.0.1, "new" is localhost: two origins, one server.
 const { chromium } = require('playwright');
 process.env.PORT = String(4720 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k'; process.env.NO_CYCLE_SWEEP = '1'; process.env.NO_BW_METER = '1';
+process.env.RESEND_API_KEY = 'x'; process.env.MAIL_FROM = 'Chess <c@x.io>';
+const mails = [], realFetch = global.fetch;
+global.fetch = async (url, o) => { if (/resend\.com/.test(String(url))) { const b = JSON.parse(o.body); mails.push({ to: b.to[0], text: b.text }); return { ok: true, text: async () => '' }; } return realFetch(url, o); };
 const PORT = process.env.PORT, origLog = console.log; console.log = () => {};
 require('../server.js'); console.log = origLog;
 const fs = require('fs'), path = require('path');
@@ -52,5 +55,15 @@ const main = fs.readFileSync(path.join(__dirname, '../public/main.js'), 'utf8').
   p = await open(null);
   await p.goto(`${OLD}/moving.html?game=ABC`); await p.waitForURL(`${NEW}/**`);
   ok('not signed in on the old address: just the same page at the new one', p.url().startsWith(`${NEW}/?game=ABC`) && !p.url().includes('handoff'), p.url());
+  console.log('the sign-in link in an email to everyone');
+  const store = require('../lib/store'); const au = await store.get('user:mover'); await store.set('user:mover', { ...au, admin: true });
+  await fetch(`${NEW}/api?r=admin_email_all`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-name': A.name, 'x-token': A.token }, body: JSON.stringify({ subject: 'Moved', text: 'Hi {name}: {link}' }) });
+  const link = ((mails.find((m) => m.to === 'st@x.io') || {}).text || '').match(/https?:\/\/\S+/);
+  p = await open(null);
+  await p.goto(link[0].replace(/^https?:\/\/[^/]+/, NEW)); await p.waitForSelector('#lobby:not(.hidden)', { timeout: 10000 });
+  ok('opening it: the site, already signed in as that player', (await p.evaluate(() => user && user.name)) === 'stayer' && !p.url().includes('signin'), p.url());
+  p = await open(null);
+  await p.goto(link[0].replace(/^https?:\/\/[^/]+/, NEW)); await p.waitForSelector('#welcome:not(.hidden)', { timeout: 10000 });
+  ok('a second time: the sign-in page, saying why', /expired or was already used/.test(await p.textContent('#werr')), await p.textContent('#werr'));
   await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

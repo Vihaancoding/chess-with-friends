@@ -473,6 +473,13 @@ async function boot() {
       try { const h = JSON.parse(decodeURIComponent(hand[1])); if (h && h.name && h.token) await login(String(h.name), String(h.token)); } catch {}
     }
   }
+  // a personal sign-in link from an email to everyone (?signin=…, works once): signs you in, unless you already are
+  const sl = new URLSearchParams(location.search).get('signin');
+  if (sl) {
+    const q = new URLSearchParams(location.search); q.delete('signin');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));   // out of the address bar and history
+    if (!localStorage.getItem('chess:user')) { const r = await api('signin_link', { code: sl }); if (r.ok) finishAuth(r); else $('#werr').textContent = r.error || ''; }
+  }
   const saved = (() => { try { return JSON.parse(localStorage.getItem('chess:user')); } catch { return null; } })();
   // signed in before: start straight away with the saved sign-in (and the last home page, see paintLobby) instead of
   // waiting for a round trip first. The check runs alongside; every call refuses a bad token anyway (401: sign in again).
