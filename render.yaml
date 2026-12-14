@@ -24,3 +24,6 @@ services:
         sync: false
       - key: ADMIN_KEY
         sync: false
+      # email through your own Gmail (docs/gmail-script.js); leave out if you use Brevo
+      - key: GMAIL_SCRIPT_URL
+        sync: false
