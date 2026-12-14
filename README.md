@@ -63,6 +63,7 @@ All data lives in Supabase, so the site can move between hosts without losing an
    | `SUPABASE_ANON_KEY` | yes | The anon / publishable key. Turns on instant live updates; without it the app polls |
    | `ADMIN_KEY` | yes | A long passphrase of your choice. Unlocks the admin panel |
    | `LITE` | on small hosts | `1`: no engine on the server. Finished games' fair-play analysis and Damage Reports are done in players' browsers instead (no live in-game check) |
+   | `GMAIL_SCRIPT_URL` | for email (easiest) | Sends through your own Gmail with a free Google Apps Script: no email service, card or domain, and it works on Render's free plan. Paste [`docs/gmail-script.js`](docs/gmail-script.js) into script.google.com and follow the steps at its top (about 5 minutes). Up to ~100 emails a day |
    | `BREVO_API_KEY`, `MAIL_FROM` | for email | A free [Brevo](https://www.brevo.com) API key and a sender verified in Brevo, e.g. `Chess <you@gmail.com>`. Works on hosts that block SMTP, like Render's free plan |
    | `SMTP_USER`, `SMTP_PASS` | email, alternative | Send from a mailbox (Gmail: your address and an [app password](https://myaccount.google.com/apppasswords)); `SMTP_HOST` / `SMTP_PORT` for other providers |
    | `RESEND_API_KEY`, `MAIL_FROM` | email, alternative | [Resend](https://resend.com); needs a domain you own |
