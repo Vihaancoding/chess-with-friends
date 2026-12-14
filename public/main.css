@@ -1733,3 +1733,4 @@
 #nl-badge-frame {
   display: none !important;
 }
+.off-dmg #dmgcard,.off-fair #fpcard,.off-stats #srvstats,.off-streaks #strkcard,.off-streaks #shcard,.off-poll #sitePoll,.off-pics img.avi{display:none!important}   /* features an admin switched off (applyOff in main.js) */
