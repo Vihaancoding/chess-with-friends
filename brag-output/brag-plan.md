@@ -6,6 +6,6 @@ Feedback on v1: "looks AI, too bland". Fix: stop rebuilding fake cards; show the
 3. 8-12 Real leaderboard: crown, RAMPAGE streak, the app's own line "Someone stop them."
 4. 12-15 Real Damage Report card (Brutal 76, "No queen from move 6...")
 5. 15-18 Montage on 1s cuts: Rivalries (kasper 1-4 nova), Reels, Puzzles
-6. 18-20 Outro: "Chess. With friends" / No framework. No build step. Just chess.
+6. 18-20 Outro: "Chess. With friends" / Free. No ads. Send a link, start playing.
 Privacy: all players (maya, theo, ada, kasper, nova, leo) are fictional, created by work/capture2.js on a fresh in-memory server. The second Damage card (profanity) is cropped out.
 Rebuild: node work/capture2.js (screens), node work/render2.js (frames), python3 work/audio2.py, then ffmpeg.
