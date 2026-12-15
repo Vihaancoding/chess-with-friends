@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Chess With Friends">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34322f"/><stop offset="1" stop-color="#232220"/></linearGradient>
+  <g id="p"><circle cx="50" cy="27" r="14"/><rect x="34" y="43" width="32" height="7" rx="3.5"/><path d="M41 50C41 62 35 69 30 79H70C65 69 59 62 59 50Z"/><rect x="24" y="78" width="52" height="10" rx="5"/></g></defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="3" y="3" width="506" height="506" rx="109" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="6"/>
+  <use href="#p" fill="#f7c631" transform="translate(0 115) scale(3.4)"/>
+  <use href="#p" fill="#81b64c" stroke="#232220" stroke-width="2.6" paint-order="stroke" transform="translate(108 44) scale(4.2)"/>
+</svg>
