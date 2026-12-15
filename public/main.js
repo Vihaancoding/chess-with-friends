@@ -402,6 +402,28 @@ function setMode(m) {
   $('#werr').textContent = ''; $('#wok').textContent = '';
 }
 setMode('up');                                                    // the first paint matches the Sign up tab
+// the landing hero: a board that replays the Immortal Game, and buttons that take you to the form
+(() => {
+  const mv = 'e2e4 e7e5 f2f4 e5f4 f1c4 d8h4 e1f1 b7b5 c4b5 g8f6 g1f3 h4h6 d2d3 f6h5 f3h4 h6g5 h4f5 c7c6 g2g4 h5f6 h1g1 c6b5 h2h4 g5g6 h4h5 g6g5 d1f3 f6g8 c1f4 g5f6 b1c3 f8c5 c3d5 f6b2 f4d6 c5g1 e4e5 b2a1 f1e2 b8a6 f5g7 e8d8 f3f6 g8f6 d6e7'.split(' ');
+  const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', el = $('#demoBoard'); if (!el) return;
+  const fresh = () => { const b = {}; start.split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) f += +ch; else { b['abcdefgh'[f] + (8 - r)] = (ch === ch.toUpperCase() ? 'w' : 'b') + ch.toUpperCase(); f++; } } }); return b; };
+  const sqs = [];
+  for (let r = 8; r >= 1; r--) for (let f = 0; f < 8; f++) { const i = document.createElement('i'); if ((f + r) % 2 === 1) i.className = 'd'; i.dataset.s = 'abcdefgh'[f] + r; el.appendChild(i); sqs.push(i); }
+  let b = fresh(), n = 0, hl = [];
+  const paint = () => sqs.forEach((i) => { const p = b[i.dataset.s]; i.classList.toggle('hl', hl.includes(i.dataset.s)); const cur = i.firstChild; if (!p) { if (cur) i.removeChild(cur); } else if (!cur || cur.dataset.p !== p) { const im = document.createElement('img'); im.dataset.p = p; im.alt = ''; im.src = '/piece/cburnett/' + p + '.svg'; if (cur) i.replaceChild(im, cur); else i.appendChild(im); } });
+  const label = () => { $('#demoMove').textContent = n ? 'Move ' + Math.ceil(n / 2) + (n === mv.length ? ': checkmate!' : '') : 'Anderssen vs Kieseritzky, 1851'; };
+  paint();
+  const step = () => {
+    if ($('#welcome').classList.contains('hidden') || document.hidden) return;
+    if (n === mv.length) { n = 0; b = fresh(); hl = []; label(); paint(); return; }
+    const m = mv[n++], f = m.slice(0, 2), t = m.slice(2, 4); b[t] = b[f]; delete b[f]; hl = [f, t]; label(); paint();
+  };
+  let hold = 0;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { if (n === mv.length && ++hold < 3) return; hold = 0; step(); }, 1100);
+  else { n = mv.length; mv.forEach((m) => { b[m.slice(2, 4)] = b[m.slice(0, 2)]; delete b[m.slice(0, 2)]; }); paint(); label(); }
+  const go = (m) => { setMode(m); $('#authAnchor').scrollIntoView({ behavior: 'smooth' }); setTimeout(() => $(m === 'up' ? '#nameIn' : '#emailIn').focus({ preventScroll: true }), 400); };
+  $('#ctaUp').onclick = () => go('up'); $('#ctaIn').onclick = () => go('in');
+})();
 $('#tabUp').onclick = () => setMode('up');
 $('#tabIn').onclick = () => setMode('in');
 $('#backLink').onclick = () => { resetToken = null; history.replaceState(null, '', '/'); setMode('in'); };

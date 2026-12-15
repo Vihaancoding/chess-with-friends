@@ -67,9 +67,27 @@
 
 <!-- sign in -->
 <div id="welcome" class="hidden">
-  <div class="brand"><img src="/piece/cburnett/wN.svg" alt="" onerror="this.remove()"><span>Chess<b>.</b></span></div>
-  <div class="muted" style="font-weight:600">Play your friends. Climb the leaderboard.</div>
-  <p class="pitch">A private chess club for you and your friends. Play live rated games, climb a leaderboard that is only yours, and settle scores in rivalries and tournaments. Review games with Stockfish, learn from lessons and a coach, and see your opponent on camera if you like. Each group gets its own server, kept honest by built-in fair-play checks.</p>
+  <section class="hero">
+    <div class="heroText">
+      <div class="brand"><img src="/piece/cburnett/wN.svg" alt="" onerror="this.remove()"><span>Chess<b>.</b></span></div>
+      <h1 class="heroH">Your friends. Your board.<br>Your leaderboard.</h1>
+      <p class="pitch">A private chess club for you and your friends. Play live rated games, climb a leaderboard that is only yours, and settle scores in rivalries and tournaments. Review games with Stockfish, learn from lessons and a coach, and see your opponent on camera if you like. Each group gets its own server, kept honest by built-in fair-play checks.</p>
+      <div class="heroCta"><button class="primary big" id="ctaUp" type="button">Join your friends</button><button class="big" id="ctaIn" type="button">Log in</button></div>
+    </div>
+    <div class="heroBoard">
+      <div id="demoBoard" class="demoBoard" aria-hidden="true"></div>
+      <div class="demoCap"><b id="demoTitle">The Immortal Game</b><span id="demoMove">Anderssen vs Kieseritzky, 1851</span></div>
+    </div>
+  </section>
+  <section class="feats" aria-label="What you get">
+    <div><b>Live rated games</b><span>Glicko-2 ratings on a leaderboard that is only your group's.</span></div>
+    <div><b>Rivalries &amp; tournaments</b><span>Head-to-head records, streaks, seasons and brackets.</span></div>
+    <div><b>Stockfish review</b><span>Every game analysed: brilliant moves, blunders, accuracy.</span></div>
+    <div><b>Lessons &amp; puzzles</b><span>A coach, interactive lessons and real Lichess puzzles.</span></div>
+    <div><b>Fair play</b><span>Built-in engine checks and a community tribunal.</span></div>
+    <div><b>Rooms &amp; camera</b><span>Private rooms, a shared sandbox board, optional video.</span></div>
+  </section>
+  <div id="authAnchor"></div>
   <div class="panel">
     <div class="authtabs" id="authTabs"><button id="tabUp" class="on">Sign up</button><button id="tabIn">Log in</button></div>
     <form id="authForm" novalidate>
