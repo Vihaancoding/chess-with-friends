@@ -92,12 +92,10 @@ Each server has its own players, leaderboard, lobby chat, live games, challenges
 
 ### Friend links (guests)
 
-A player waiting in an ordinary game can hand a friend **Copy link**, which now carries a one-time guest pass (`/?game=CODE&guest=PASS`). Someone without an account opens it, picks a name and plays that game straight away: no email, password or server code.
-
-- The guest plays on the inviter's server. Guest games are unrated for both players, and the guest stays off the leaderboard, streaks, records and reels. The game is still saved, so it shows in both players' history and Rivalries, and it gets a Damage Report when it earns one.
-- After the game the guest sees their Damage Report and a sign-up form. Signing up keeps the same name, the game and its history, and unlocks Rematch. A guest account that never signs up expires after 7 days; its name stays taken while it has saved games.
-- Limits: a link only for a game still waiting for its second player, used once, valid for a day; 10 new links per player a day; 5 guest games per network an hour. Guests can only use their own game (moves, chat, draw and resign). Turn the feature off in **Admin → Features** (Friend links for guests).
-- Friend links work on every server, Server 1 included, because the invite comes from a member.
+- **No account for anyone:** on the welcome page, "Play a friend now" asks only for a name, starts a game and gives a friend link. The friend opens it, picks a name and plays. Both are guests in a hidden guest area (server 0), unrated, and their guest accounts expire after 7 days.
+- **After the game:** the result card pitches a server of their own (rematch any time, watch friends live, unlimited analysis, puzzles, a leaderboard, rivalries and tournaments). The first to sign up names the server, gets its invite code and a waiting rematch; the other player gets a button to join that server and that game. Their guest game moves with them. One network can make 3 servers a day.
+- **From a member's game:** a member waiting in a game can copy a friend link; the friend plays as a guest on the member's server and signs up there to play again.
+- Limits: 5 guest games per network an hour, 10 friend links per member a day. Admins can switch it all off ("Friend links for guests").
 
 ### Account recovery
 

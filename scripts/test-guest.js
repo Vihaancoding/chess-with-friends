@@ -55,8 +55,9 @@ const OPEN = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'c2c3', 'g8f6', 'd
 
   console.log('what a guest can do');
   { const r = await call('room', { code: g1.code }, G); ok('a guest can load their game', !r.error && r.code === g1.code && r.players, { error: r.error, code: r.code }); }
-  for (const r of ['create', 'me', 'chat_send', 'rivalries', 'guest_invite']) ok(`a guest cannot use ${r}`, (await call(r, { code: g1.code, text: 'hi' }, G)).status === 403, null);
-  ok('the game shows as a guest game', (await call('room', { code: g1.code }, host)).guest === 'pal', null);
+  for (const r of ['create', 'me', 'chat_send', 'rivalries']) ok(`a guest cannot use ${r}`, (await call(r, { code: g1.code, text: 'hi' }, G)).status === 403, null);
+  ok('a guest cannot make a link for another game', (await call('guest_invite', { code: 'ZZZZZ' }, G)).status === 403, null);
+  ok('the game shows as a guest game', ((await call('room', { code: g1.code }, host)).guests || []).includes('pal'), null);
 
   console.log('the game');
   ok('both play their moves', (await play(g1.code, OPEN, host, G)).ok, null);
@@ -86,7 +87,49 @@ const OPEN = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'c2c3', 'g8f6', 'd
   const r1 = await call('rematch', { code: g1.code }, G), r2 = await call('rematch', { code: g1.code }, host);
   ok('now they can play again', r1.ok && r2.ok, { r1, r2 });
   const again = await call('room', { code: g1.code }, host);
-  ok('the next game is a normal one', !again.guest && !again.guestGame && !again.over, { guest: again.guest, over: again.over });
+  ok('the next game is a normal one', !(again.guests && again.guests.length) && !again.guestGame && !again.over, { guest: again.guest, over: again.over });
+
+  console.log('no account for either player');
+  const hh = await call('guest_host', { name: 'ana' }, null, '6.6.6.1');
+  ok('someone with no account starts a game from the welcome page', hh.guest === true && hh.token && hh.code && hh.pass && hh.snap && hh.srv === '0', hh);
+  const H = as(hh);
+  ok('a member\'s name is refused', (await call('guest_host', { name: 'host' })).status === 409, null);
+  ok('their invite gives the same friend link', (await call('guest_invite', { code: hh.code }, H)).pass === hh.pass, null);
+  ok('the game is not on any member\'s server', (await call('room', { code: hh.code }, host)).status === 404 || !!(await call('room', { code: hh.code }, host)).error, null);
+  const fr = await call('guest_start', { pass: hh.pass, name: 'ben' }, null, '6.6.6.2');
+  ok('a friend with no account joins with the link', fr.guest === true && fr.code === hh.code, fr);
+  const F = as(fr);
+  const gr = await call('room', { code: hh.code }, H);
+  ok('both are guests in the game', (gr.guests || []).length === 2 && gr.players.w && gr.players.b, gr.guests);
+  const W = gr.players.w.name === 'ana' ? H : F, B = W === H ? F : H;
+  ok('they play', (await play(hh.code, OPEN, W, B)).ok, null);
+  await call('resign', { code: hh.code }, W);
+  for (let i = 0; i < 20; i++) { const r = await call('guest_report', { code: hh.code }, H); if (r.saved) break; await new Promise((r) => setTimeout(r, 100)); }
+  ok('neither can rematch before signing up', /Sign up/.test((await call('rematch', { code: hh.code }, H)).error || ''), null);
+  ok('signing up from here needs a server name', /server a name/.test((await call('guest_claim', { email: 'ana@x.io', password: 'password1' }, H, '6.6.6.1')).error || ''), null);
+  ok('a server name that is taken is refused', (await call('guest_claim', { email: 'ana@x.io', password: 'password1', server: 'Server 1' }, H, '6.6.6.1')).status === 409, null);
+  const ca = await call('guest_claim', { email: 'ana@x.io', password: 'password1', server: 'Ana chess' }, H, '6.6.6.1');
+  ok('signing up makes them a server of their own', !ca.error && ca.server && ca.server.name === 'Ana chess' && ca.server.code && ca.srv === ca.server.id && ca.recovery, ca);
+  ok('with a game there waiting for the rematch', ca.next && ca.next.code, ca.next);
+  const ag = await call('room', { code: hh.code }, F);
+  ok('the friend sees the server to join', ag.gnext && ag.gnext.name === 'Ana chess' && ag.gnext.by === 'ana', ag.gnext);
+  const anaMe = await call('me', {}, H);
+  ok('ana is now a full member of the new server', anaMe.user && !anaMe.user.guest && anaMe.user.srv === ca.server.id, anaMe.user && { srv: anaMe.user.srv });
+  ok('the guest game moved with her', JSON.stringify(await call('games', { name: 'ana' }, H)).includes(hh.code), null);
+  const cb = await call('guest_claim', { email: 'ben@x.io', password: 'password1' }, F, '6.6.6.2');
+  ok('the friend signs up into that server, no server name needed', !cb.error && cb.server && cb.server.id === ca.server.id && !cb.server.code && cb.next && cb.next.code === ca.next.code, cb);
+  const ng = await call('room', { code: ca.next.code }, H);
+  ok('and both are seated in the rematch', ng.players && ng.players.w && ng.players.b && [ng.players.w.name, ng.players.b.name].sort().join() === 'ana,ben', ng.players);
+  ok('the old game says to play again on the new server', /Ana chess/.test((await call('rematch', { code: hh.code }, H)).error || '') || (await call('rematch', { code: hh.code }, H)).status >= 400, null);
+  ok('the rematch is rated on their server', !(ng.guests && ng.guests.length) && !ng.guestGame, null);
+  ok('they can play it', (await play(ca.next.code, ['e2e4', 'e7e5'], ng.players.w.name === 'ana' ? H : F, ng.players.w.name === 'ana' ? F : H)).ok, null);
+  let srvBlocked = null;
+  for (let i = 0; i < 4; i++) {
+    const x = await call('guest_host', { name: 'mk' + i }, null, '5.5.5.' + i);
+    const c = await call('guest_claim', { email: `mk${i}@x.io`, password: 'password1', server: 'Club ' + i }, as(x), '5.5.5.99');
+    if (c.status === 429) { srvBlocked = i; break; }
+  }
+  ok('one network makes at most 3 servers a day', srvBlocked === 3, srvBlocked);
 
   console.log('limits');
   const g2 = await call('create', { tc: { base: 300, inc: 0 }, color: 'w' }, other);
@@ -120,6 +163,7 @@ const OPEN = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'c2c3', 'g8f6', 'd
   const sw = await call('admin_features', { id: 'guest', off: true }, A);
   const g5 = await call('create', { tc: { base: 300, inc: 0 } }, A);
   ok('an admin can switch friend links off', (await call('guest_invite', { code: g5.code }, A)).status === 403, sw);
+  ok('and games with no account', (await call('guest_host', { name: 'late' })).status === 403, null);
 
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -559,39 +559,69 @@ async function guestLanding(pass) {
     enterGame(r.code || code, r.snap);
   };
 }
-// after the game, for the guest: their Damage Report (made in the background, so asked for a few times) and signing up
+// Play a friend now, from the welcome page: no account for either of you (guest_host, then the friend link)
+$('#qForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#qErr').textContent = ''; $('#qGo').disabled = true;
+  const r = await api('guest_host', { name: $('#qName').value.trim() });
+  $('#qGo').disabled = false;
+  if (!r.ok) return ($('#qErr').textContent = r.error || 'Something went wrong. Try again.');
+  finishAuth(r); guestSession();
+  enterGame(r.code, r.snap);
+};
+// after the game, for the guest: their Damage Report (made in the background, so asked for a few times) and signing up.
+// A guest from the welcome page (server 0, no club yet) gets the pitch for a server of their own; their friend, once the
+// first of them has made one, gets the button to join it (r.gnext). A guest from a member's link joins that member's server.
 let ogKey = '';
+const OG_PERKS = ['Rematch your friends any time', 'Watch your friends\' games live', 'Unlimited game analysis with Stockfish', 'Puzzles, lessons and a coach', 'Your own leaderboard, rivalries and tournaments'];
 function paintOGuest(r) {
-  const box = $('#oguest'), on = isGuest() && r.guest === user.name && r.status.over;
+  const box = $('#oguest'), on = isGuest() && (r.guests || []).includes(user.name) && r.status.over;
   box.classList.toggle('hidden', !on);
-  if (!on || ogKey === r.code + r.startedAt) return;
-  ogKey = r.code + r.startedAt;
+  const key = on ? r.code + r.startedAt + (r.gnext ? 'n' : '') : '';
+  if (!on || ogKey === key) return;
+  ogKey = key;
   const opp = (r.players[r.you === 'w' ? 'b' : 'w'] || {}).name || 'your friend';
-  setHTML(box, `<div class="ogk">Want a rematch?</div>
-    <div class="muted">Sign up to play ${esc(opp)} again. You keep the name ${esc(user.name)}, and this game stays in your history.</div>
+  const open = String(user.srv) === '0', join = open && r.gnext && r.gnext.by !== user.name ? r.gnext : null;
+  const keep = { e: $('#ogEmail') ? $('#ogEmail').value : '', p: $('#ogPass') ? $('#ogPass').value : '', s: $('#ogSrv') ? $('#ogSrv').value : '' };
+  const head = join
+    ? `<div class="ogk">${esc(join.by)} made a server: ${esc(join.name)}</div>
+      <div class="muted">Join it to play ${esc(opp)} again. Your game is waiting there.</div>`
+    : open
+    ? `<div class="ogk">Want a rematch? Get your own server</div>
+      <div class="muted">A free chess club for you and your friends. Sign up to make one and play ${esc(opp)} again:</div>
+      <ul class="ogperks">${OG_PERKS.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`
+    : `<div class="ogk">Want a rematch?</div>
+      <div class="muted">Sign up to play ${esc(opp)} again. You keep the name ${esc(user.name)}, and this game stays in your history.</div>`;
+  setHTML(box, `${head}
     <div id="ogRep"></div>
     <form id="ogForm" novalidate>
+      ${open && !join ? '<input id="ogSrv" maxlength="30" placeholder="Name your server, like Class 9B chess" autocomplete="off">' : ''}
       <input id="ogEmail" type="email" placeholder="Email" autocomplete="email" inputmode="email">
       <input id="ogPass" type="password" placeholder="Password (at least 8 characters)" autocomplete="new-password">
       <div id="ogErr" role="alert"></div>
-      <button class="primary big" id="ogGo" type="submit">Sign up and play again</button>
+      <button class="primary big" id="ogGo" type="submit">${join ? `Join ${esc(join.name)} and play again` : open ? 'Make my server and play again' : 'Sign up and play again'}</button>
     </form>`);
+  if ($('#ogSrv')) $('#ogSrv').value = keep.s;
+  $('#ogEmail').value = keep.e; $('#ogPass').value = keep.p;
   $('#ogForm').onsubmit = async (e) => {
     e.preventDefault();
     $('#ogErr').textContent = ''; $('#ogGo').disabled = true;
-    const c = await api('guest_claim', { email: $('#ogEmail').value.trim(), password: $('#ogPass').value });
+    const c = await api('guest_claim', { email: $('#ogEmail').value.trim(), password: $('#ogPass').value, ...($('#ogSrv') ? { server: $('#ogSrv').value.trim() } : {}) });
     $('#ogGo').disabled = false;
     if (!c.ok) return ($('#ogErr').textContent = c.error || 'Something went wrong. Try again.');
     finishAuth(c);                                                     // a full account now: same name, same session
     if (guestRtOff) { guestRtOff(); guestRtOff = null; }
-    ensureSessionSubs();
     const rep = $('#ogRep') ? $('#ogRep').innerHTML : '';
-    setHTML(box, `<div class="ogk">You're signed up</div>
+    const made = c.server && c.server.code;
+    setHTML(box, `<div class="ogk">${c.server ? `Welcome to ${esc(c.server.name)}` : 'You\'re signed up'}</div>
+      ${made ? `<div class="muted">${esc(opp)} gets a button to join it on this page. To bring more friends, share the server code:</div><code>${esc(c.server.code)}</code>` : ''}
       <div class="muted">Your recovery code lets you set a new password if you forget yours. It's shown only now, so keep it somewhere safe.</div>
       <code>${esc(c.recovery || '')}</code>
       <div id="ogRep">${rep}</div>
       <button class="primary big" id="ogAgain" type="button">Play ${esc(opp)} again</button>`);
     $('#ogAgain').onclick = async () => {
+      if (c.next) { location.href = '/?game=' + encodeURIComponent(c.next.code); return; }   // a new server: open the waiting game there, fresh
+      ensureSessionSubs();
       $('#ogAgain').disabled = true;
       const rr = await api('rematch', { code: gameCode });
       if (!rr.ok) { $('#ogAgain').disabled = false; return showToast('♟', esc(rr.error || 'Could not ask for a rematch.'), ''); }
@@ -1940,7 +1970,7 @@ async function rvChallenge(s, series) {
 const RVB = { name: null, data: null, gid: null, tries: 0 };
 const rvEligible = (r) => !!(r && (r.you === 'w' || r.you === 'b') && !isBot() && !isArchive() && !r.local && !r.tour && r.players.w && r.players.b);
 function rvBriefFor(r) {
-  if (!rvEligible(r) || isGuest() || r.guest) { RVB.name = null; return; }
+  if (!rvEligible(r) || isGuest() || (r.guests && r.guests.length)) { RVB.name = null; return; }
   const opp = r.players[r.you === 'w' ? 'b' : 'w'].name, gid = r.startedAt ? `${r.code}-${r.startedAt.toString(36)}` : null;
   if (RVB.name === opp && RVB.gid === gid) return;
   Object.assign(RVB, { name: opp, data: null, gid, tries: 0 });
@@ -2595,7 +2625,7 @@ $('#leave').onclick = () => (isArchive() && archive.back === 'records' ? enterRe
 $('#copyCode').onclick = () => copy(gameCode, '#copyCode');
 // the link lets a friend without an account play this game as a guest (guest_invite); a plain game link if it can't
 $('#copyLink').onclick = async () => {
-  const code = gameCode, g = isGuest() ? null : await api('guest_invite', { code });
+  const code = gameCode, g = await api('guest_invite', { code });
   copy(location.origin + '/?game=' + code + (g && g.ok && g.pass ? '&guest=' + encodeURIComponent(g.pass) : ''), '#copyLink');
 };
 function copy(t, sel) { navigator.clipboard.writeText(t).then(() => { const b = $(sel), o = b.textContent; b.textContent = 'Copied!'; setTimeout(() => b.textContent = o, 1200); }); }
@@ -4787,7 +4817,7 @@ function fpFindings() {
   return out;
 }
 function fpCheck() {
-  if (isGuest() || (snap && snap.guest)) return;                      // guest games are unrated: no fair-play reports
+  if (isGuest() || (snap && snap.guests && snap.guests.length)) return;                      // guest games are unrated: no fair-play reports
   if (view !== 'game' || !snap || gameCode === 'BOT' || gameCode === 'ARCHIVE' || !gameCode) return;
   if ((snap.you !== 'w' && snap.you !== 'b') || snap.status.over) return;
   for (const what of fpFindings()) {
@@ -4948,7 +4978,7 @@ function afterSnapshot(r) {
       sfx(/[+#]$/.test(m) ? 'check' : m.includes('x') ? 'capture' : 'move');
     }
   }
-  else if (r.status.over && isGuest() && r.guest === user.name) showOver(r);   // a guest back on their finished game: the sign-up is on that card
+  else if (r.status.over && isGuest() && (r.guests || []).includes(user.name)) showOver(r);   // a guest back on their finished game: the sign-up is on that card
   if (!r.status.over) $('#over').classList.add('hidden');
   prevMoves = n; prevOver = r.status.over;
   const myTurn = (r.you === 'w' || r.you === 'b') && !r.status.over && r.players.w && r.players.b && r.state.turn === r.you;
@@ -5012,7 +5042,7 @@ function paintOver(r) {
   } else if (isBot()) el.innerHTML = `<div class="onote">${botGame.coach ? 'Coach game · your coach\'s summary is next to the board' : botGame.local ? 'Pass & play · not rated' : botGame.clone ? (cloneTells(botGame) ? `Not rated · ${esc(botGame.clone.name)} gets a note that you played their clone` : 'Not rated · the comparison with the style is next to the board') : 'Practice game · not rated'}</div>`;
   else if (!mine) el.innerHTML = '';
   else if (r.unrated && r.placeBlock) el.innerHTML = `<div class="onote">Not rated · ${r.placeBlock === user.name ? 'play your placement games first: they set your rating' : `${esc(r.placeBlock)} is still playing placement games`}</div>`;
-  else if (r.guestGame || (r.unrated && r.guest)) el.innerHTML = isGuest() ? '<div class="onote">Not rated · your first game as a guest</div>' : `<div class="onote">Not rated · ${esc(r.guest)} played as a guest. You can rematch once they sign up.</div>`;
+  else if (r.guestGame || (r.unrated && r.guests && r.guests.length)) el.innerHTML = isGuest() ? '<div class="onote">Not rated · a guest game</div>' : `<div class="onote">Not rated · ${esc(r.guests.join(', '))} played as a guest. You can rematch once they sign up.</div>`;
   else if (r.unrated) el.innerHTML = '<div class="onote">Not rated · the game ended before both players moved</div>';
   else if (r.ratings && r.ratings[me] && r.ratings[me].place) { const p = r.ratings[me].place; el.innerHTML = p.done ? `<div class="ornum"><span class="oa">${p.r}</span></div><div class="olbl">Placement done · your rating in every time control</div>` : `<div class="onote">Placement game ${p.k} of ${p.of} done · your rating comes after game ${p.of}</div>`; if (p.done) loadPlace(true); }
   else if (r.status.reason === 'ended by an admin') el.innerHTML = '<div class="onote">Ended by an admin · not rated</div>';
@@ -7286,7 +7316,7 @@ function paintPfStreak(r) {
 }
 // the moment after a game: a milestone, a new record or the end of a streak, in the site's own toast (once per game, remembered in this browser)
 async function streakToast(r) {
-  if (!r || r.local || r.guest || isBot() || isArchive() || !(r.you === 'w' || r.you === 'b') || !r.startedAt || !r.code) return;
+  if (!r || r.local || (r.guests && r.guests.length) || isBot() || isArchive() || !(r.you === 'w' || r.you === 'b') || !r.startedAt || !r.code) return;
   const id = `${r.code}-${r.startedAt.toString(36)}`;
   let res = null;
   for (let i = 0; i < 6; i++) { res = await api('streak_report', { id }); if (res.ok || res.status !== 404) break; await new Promise((x) => setTimeout(x, 1500)); }    // the game is archived a moment after it ends

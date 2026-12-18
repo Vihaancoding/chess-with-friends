@@ -81,6 +81,16 @@
     </form>
     <button class="linkish" id="gHave" type="button">I already have an account</button>
   </div>
+  <div class="panel" id="quickBox">
+    <div class="gtitle">Play a friend now</div>
+    <div class="muted">No account needed for you or your friend. Pick a name, then send them the link.</div>
+    <form id="qForm" novalidate>
+      <label class="label" for="qName">Your name</label>
+      <input id="qName" maxlength="16" placeholder="Shown to your friend" autocomplete="nickname" spellcheck="false">
+      <div id="qErr" role="alert"></div>
+      <button class="primary big" id="qGo" type="submit">Start a game</button>
+    </form>
+  </div>
   <div class="panel" id="authPanel">
     <div class="authtabs" id="authTabs"><button id="tabUp" class="on">Sign up</button><button id="tabIn">Log in</button></div>
     <form id="authForm" novalidate>
@@ -585,6 +595,7 @@ Your account, games and ratings are all there. Bookmark the new site. After this
       <div class="muted" style="font-size:.85rem;font-weight:600">Game code — send this to your friend</div>
       <div class="gcode" id="gcode"></div>
       <div class="actions"><button id="copyCode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy code</button><button id="copyLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy link</button></div>
+      <div class="muted gonly" style="font-size:.8rem;font-weight:600;margin-top:8px">Send the link to a friend. They don't need an account either.</div>
       <div class="muted" id="inviteNote" style="font-size:.8rem;font-weight:600;margin-top:8px">No account? With the link your friend can play this game as a guest.</div>
     </div>
     <div class="panel" style="padding:0;overflow:hidden">

@@ -1750,3 +1750,13 @@ body.guest .app { display: block; }
 #oguest #ogRep:not(:empty) { margin: 12px 0; }
 #oguest form { display: grid; gap: 8px; margin-top: 12px; }
 #oguest code { display: inline-block; margin: 8px 0; padding: 6px 10px; border-radius: 8px; background: rgba(127, 127, 127, .15); font-size: 1rem; letter-spacing: .04em; user-select: all; }
+
+/* Play a friend now (welcome page, no account) and the pitch for a server after a guest game */
+#welcome.gmode #quickBox { display: none; }
+#quickBox { margin-bottom: 14px; }
+#qErr { color: var(--bad, #c0392b); font-size: .85rem; min-height: 1em; margin: 6px 0; }
+.gonly { display: none; }
+body.guest .gonly { display: block; }
+body.guest #copyCode { display: none !important; }
+#oguest .ogperks { margin: 8px 0 10px; padding-left: 20px; font-size: .9rem; font-weight: 600; }
+#oguest .ogperks li { margin: 2px 0; }
