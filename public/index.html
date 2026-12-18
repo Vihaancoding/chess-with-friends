@@ -82,15 +82,20 @@
     <button class="linkish" id="gHave" type="button">I already have an account</button>
   </div>
   <div class="panel" id="quickBox">
-    <div class="gtitle">Play a friend now</div>
-    <div class="muted">No account needed for you or your friend. Pick a name, then send them the link.</div>
+    <div class="qhead">
+      <div class="qicon"><img src="/piece/cburnett/wN.svg" alt="" onerror="this.remove()"><img src="/piece/cburnett/bN.svg" alt="" onerror="this.remove()"></div>
+      <div><div class="gtitle">Play a friend now</div><div class="muted qsub">No sign-up for you or your friend</div></div>
+    </div>
+    <ol class="qsteps"><li><b>1</b>Pick a name</li><li><b>2</b>Send the link</li><li><b>3</b>Play</li></ol>
     <form id="qForm" novalidate>
-      <label class="label" for="qName">Your name</label>
-      <input id="qName" maxlength="16" placeholder="Shown to your friend" autocomplete="nickname" spellcheck="false">
+      <div class="qrow">
+        <input id="qName" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="nickname" spellcheck="false">
+        <button class="primary" id="qGo" type="submit">Start a game</button>
+      </div>
       <div id="qErr" role="alert"></div>
-      <button class="primary big" id="qGo" type="submit">Start a game</button>
     </form>
   </div>
+  <div class="qor"><span>or sign up for your own server</span></div>
   <div class="panel" id="authPanel">
     <div class="authtabs" id="authTabs"><button id="tabUp" class="on">Sign up</button><button id="tabIn">Log in</button></div>
     <form id="authForm" novalidate>

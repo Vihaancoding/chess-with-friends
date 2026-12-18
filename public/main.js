@@ -573,7 +573,7 @@ $('#qForm').onsubmit = async (e) => {
 // A guest from the welcome page (server 0, no club yet) gets the pitch for a server of their own; their friend, once the
 // first of them has made one, gets the button to join it (r.gnext). A guest from a member's link joins that member's server.
 let ogKey = '';
-const OG_PERKS = ['Rematch your friends any time', 'Watch your friends\' games live', 'Unlimited game analysis with Stockfish', 'Puzzles, lessons and a coach', 'Your own leaderboard, rivalries and tournaments'];
+const OG_PERKS = ['Rematches any time', 'Watch friends play live', 'Unlimited Stockfish analysis', 'Puzzles and lessons', 'Your own leaderboard', 'Rivalries and tournaments'];
 function paintOGuest(r) {
   const box = $('#oguest'), on = isGuest() && (r.guests || []).includes(user.name) && r.status.over;
   box.classList.toggle('hidden', !on);
@@ -583,13 +583,16 @@ function paintOGuest(r) {
   const opp = (r.players[r.you === 'w' ? 'b' : 'w'] || {}).name || 'your friend';
   const open = String(user.srv) === '0', join = open && r.gnext && r.gnext.by !== user.name ? r.gnext : null;
   const keep = { e: $('#ogEmail') ? $('#ogEmail').value : '', p: $('#ogPass') ? $('#ogPass').value : '', s: $('#ogSrv') ? $('#ogSrv').value : '' };
+  const ico = (p) => `<div class="ogico"><img src="/piece/cburnett/${p}.svg" alt="" onerror="this.remove()"></div>`;
   const head = join
-    ? `<div class="ogk">${esc(join.by)} made a server: ${esc(join.name)}</div>
-      <div class="muted">Join it to play ${esc(opp)} again. Your game is waiting there.</div>`
+    ? `<div class="oghead">${ico('wK')}<div class="ogk">${esc(opp)} wants a rematch</div></div>
+      <div class="muted">${esc(join.by)} made a chess server for you two. Join it and your next game starts there.</div>
+      <div class="ogjoin">♞ ${esc(join.name)}</div>`
     : open
-    ? `<div class="ogk">Want a rematch? Get your own server</div>
-      <div class="muted">A free chess club for you and your friends. Sign up to make one and play ${esc(opp)} again:</div>
-      <ul class="ogperks">${OG_PERKS.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`
+    ? `<div class="oghead">${ico('wR')}<div class="ogk">Make it your club</div></div>
+      <div class="muted">Get your own server to play ${esc(opp)} again, plus:</div>
+      <ul class="ogperks">${OG_PERKS.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="ogfree">Free, and this game comes with you.</div>`
     : `<div class="ogk">Want a rematch?</div>
       <div class="muted">Sign up to play ${esc(opp)} again. You keep the name ${esc(user.name)}, and this game stays in your history.</div>`;
   setHTML(box, `${head}
@@ -599,7 +602,7 @@ function paintOGuest(r) {
       <input id="ogEmail" type="email" placeholder="Email" autocomplete="email" inputmode="email">
       <input id="ogPass" type="password" placeholder="Password (at least 8 characters)" autocomplete="new-password">
       <div id="ogErr" role="alert"></div>
-      <button class="primary big" id="ogGo" type="submit">${join ? `Join ${esc(join.name)} and play again` : open ? 'Make my server and play again' : 'Sign up and play again'}</button>
+      <button class="primary big" id="ogGo" type="submit">${join ? `Join and play ${esc(opp)}` : open ? 'Create my server' : 'Sign up and play again'}</button>
     </form>`);
   if ($('#ogSrv')) $('#ogSrv').value = keep.s;
   $('#ogEmail').value = keep.e; $('#ogPass').value = keep.p;
