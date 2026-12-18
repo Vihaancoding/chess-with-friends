@@ -90,6 +90,15 @@ Each server has its own players, leaderboard, lobby chat, live games, challenges
 - Admins create servers in **Admin → Servers**. Each gets a sign-up code; **Copy invite link** gives `https://your-site/?join=CODE`, which fills the code in. Admins can replace a code or turn it off to close the server.
 - Admins move a player with the **Server** menu next to their name, and use **Switch here** to look at another server themselves.
 
+### Friend links (guests)
+
+A player waiting in an ordinary game can hand a friend **Copy link**, which now carries a one-time guest pass (`/?game=CODE&guest=PASS`). Someone without an account opens it, picks a name and plays that game straight away: no email, password or server code.
+
+- The guest plays on the inviter's server. Guest games are unrated for both players, and the guest stays off the leaderboard, streaks, records and reels. The game is still saved, so it shows in both players' history and Rivalries, and it gets a Damage Report when it earns one.
+- After the game the guest sees their Damage Report and a sign-up form. Signing up keeps the same name, the game and its history, and unlocks Rematch. A guest account that never signs up expires after 7 days; its name stays taken while it has saved games.
+- Limits: a link only for a game still waiting for its second player, used once, valid for a day; 10 new links per player a day; 5 guest games per network an hour. Guests can only use their own game (moves, chat, draw and resign). Turn the feature off in **Admin → Features** (Friend links for guests).
+- Friend links work on every server, Server 1 included, because the invite comes from a member.
+
 ### Account recovery
 
 Three ways back in after a forgotten password. Each sets a new password and signs out every other device.

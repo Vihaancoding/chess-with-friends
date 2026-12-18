@@ -1734,3 +1734,19 @@
   display: none !important;
 }
 .off-dmg #dmgcard,.off-fair #fpcard,.off-stats #srvstats,.off-streaks #strkcard,.off-streaks #shcard,.off-poll #sitePoll,.off-pics img.avi{display:none!important}   /* features an admin switched off (applyOff in main.js) */
+
+/* ---------- guests: a friend's first game from a friend link (see "guests" in public/main.js) ---------- */
+#welcome:not(.gmode) #guestBox, #welcome.gmode #authPanel { display: none; }
+#guestBox .gtitle { font-size: 1.15rem; font-weight: 800; margin-bottom: 4px; }
+#guestBox form { margin-top: 12px; }
+#guestBox #gGo { width: 100%; margin-top: 10px; }
+#gErr, #ogErr { color: var(--bad, #e05252); font-weight: 600; font-size: .85rem; min-height: 1.1em; margin-top: 6px; }
+.linkish { background: none; border: 0; padding: 0; margin-top: 12px; color: inherit; opacity: .75; text-decoration: underline; cursor: pointer; font: inherit; font-size: .85rem; }
+body.guest .side, body.guest #leave, body.guest #oRematch, body.guest #oBo3, body.guest #oAnalyze, body.guest #oLobby, body.guest #inviteNote { display: none !important; }
+body.guest .app { display: block; }
+#oguest { margin: 14px 0 4px; text-align: left; }
+#oguest .ogk { font-weight: 800; font-size: 1.05rem; }
+#oguest .muted { font-size: .9rem; margin-top: 2px; }
+#oguest #ogRep:not(:empty) { margin: 12px 0; }
+#oguest form { display: grid; gap: 8px; margin-top: 12px; }
+#oguest code { display: inline-block; margin: 8px 0; padding: 6px 10px; border-radius: 8px; background: rgba(127, 127, 127, .15); font-size: 1rem; letter-spacing: .04em; user-select: all; }
