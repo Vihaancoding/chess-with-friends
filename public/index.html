@@ -67,10 +67,32 @@
 
 <!-- sign in -->
 <div id="welcome" class="hidden">
-  <div class="brand"><img src="/piece/cburnett/wN.svg" alt="" onerror="this.remove()"><span>Chess<b>.</b></span></div>
-  <div class="muted" style="font-weight:600">Play your friends. Climb the leaderboard.</div>
+  <div class="brand"><svg class="rmark" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="23" height="23" rx="4" fill="#70A63A"/><rect x="14" y="14" width="23" height="23" rx="4" fill="#fff"/><rect x="14" y="14" width="12" height="12" rx="2" fill="#302e2b"/></svg><span>Chess<b>.</b></span></div>
+  <div class="muted wtag" style="font-weight:600">Play your friends. Climb the leaderboard.</div>
   <p class="pitch">A private chess club for you and your friends. Play live rated games, climb a leaderboard that is only yours, and settle scores in rivalries and tournaments. Review games with Stockfish, learn from lessons and a coach, and see your opponent on camera if you like. Each group gets its own server, kept honest by built-in fair-play checks.</p>
-  <div class="panel">
+  <div class="panel" id="guestBox">
+    <div class="gtitle" id="gInv">A friend invited you to a game</div>
+    <div class="muted" id="gSub">Play it now. No account needed: just pick a name.</div>
+    <form id="gForm" novalidate>
+      <label class="label" for="gName">Your name</label>
+      <input id="gName" maxlength="16" placeholder="Shown to your friend" autocomplete="nickname" spellcheck="false">
+      <div id="gErr" role="alert"></div>
+      <button class="primary big" id="gGo" type="submit">Play now</button>
+    </form>
+    <button class="linkish" id="gHave" type="button">I already have an account</button>
+  </div>
+  <div class="panel" id="quickBox">
+    <form id="qForm" novalidate>
+      <label class="label" for="qName">Your name</label>
+      <input id="qName" maxlength="16" placeholder="Shown to your friend" autocomplete="nickname" spellcheck="false">
+      <div id="qErr" role="alert"></div>
+      <button class="primary big" id="qGo" type="submit">Play a friend now</button>
+    </form>
+    <div class="qnote">You get a link to send. Your friend doesn't need an account either.</div>
+  </div>
+  <div class="qalt">Already in a club? <button class="link" id="qLogin" type="button">Log in</button><span> · </span>Have a server code? <button class="link" id="qSignup" type="button">Sign up</button></div>
+  <div class="qor"><span>or sign up for your own server</span></div>
+  <div class="panel" id="authPanel">
     <div class="authtabs" id="authTabs"><button id="tabUp" class="on">Sign up</button><button id="tabIn">Log in</button></div>
     <form id="authForm" novalidate>
       <div id="authIntro" class="muted hidden" style="font-size:.9rem;font-weight:600;margin-top:10px"></div>
@@ -571,9 +593,12 @@ Your account, games and ratings are all there. Bookmark the new site. After this
     <div class="panel hidden" id="emergDone" role="status"></div>
     <div class="panel hidden" id="pausebox"><span>Your opponent wants to pause the game</span><span class="row"><button class="primary small" id="pauseYes">Accept</button><button class="small" id="pauseNo">Decline</button></span></div>
     <div class="panel" id="invite">
-      <div class="muted" style="font-size:.85rem;font-weight:600">Game code — send this to your friend</div>
-      <div class="gcode" id="gcode"></div>
+      <div class="muted gnot" style="font-size:.85rem;font-weight:600">Game code — send this to your friend</div>
+      <div class="gcode gnot" id="gcode"></div>
+      <div class="gonly ginv"><div class="ginvh">Send this link to your friend</div><input id="ginvUrl" readonly aria-label="Friend link" value="Making your link…"></div>
       <div class="actions"><button id="copyCode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy code</button><button id="copyLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy link</button></div>
+      <div class="muted gonly" style="font-size:.8rem;font-weight:600;margin-top:8px">They pick a name and play. No account needed.</div>
+      <div class="muted" id="inviteNote" style="font-size:.8rem;font-weight:600;margin-top:8px">No account? With the link your friend can play this game as a guest.</div>
     </div>
     <div class="panel" style="padding:0;overflow:hidden">
       <div class="movenav">
@@ -635,6 +660,7 @@ Your account, games and ratings are all there. Bookmark the new site. After this
   <div class="ovs"><div class="oside" id="oMe"></div><div class="ovsmid">VS</div><div class="oside" id="oOpp"></div></div>
   <div id="oanon" class="hidden"></div>
   <div id="orating"></div>
+  <div id="oguest" class="hidden"></div>
   <div id="omatch" class="hidden"></div>
   <div class="ostats"><div><b id="oMoves"></b><span>Moves</span></div><div><b id="oDur"></b><span>Duration</span></div><div><b id="oCat"></b><span>Time control</span></div></div>
   <div id="orival" class="hidden"></div>
