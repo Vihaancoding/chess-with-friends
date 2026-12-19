@@ -621,7 +621,7 @@ function paintOGuest(r) {
   if (!on || box.querySelector('.ogmerge')) return;                    // (the welcome animation stays put)
   const repKey = r.code + r.startedAt, fresh = ogRepKey !== repKey;
   if (fresh) ogStage = 'result';                                        // a new game over: back to the score
-  const key = [repKey, r.gnext ? 'n' : '', (r.gkeep || []).join(), oppRematch, meRematch, ogStage].join('|');
+  const key = [repKey, (r.gtally || []).length, r.gnext ? 'n' : '', (r.gkeep || []).join(), oppRematch, meRematch, ogStage].join('|');   // the score lands a moment after the game ends
   if (ogKey === key) return;
   ogKey = key; ogRepKey = repKey;
   if (!open) return paintOGuestMember(r, box, opp, repKey, fresh);
