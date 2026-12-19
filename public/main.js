@@ -514,8 +514,14 @@ async function boot() {
   }
   const join = new URLSearchParams(location.search).get('join');      // an invite link: ?join=<server code>
   if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); }
+  // a plain first visit: the page leads with Play a friend now; signing up or in is behind one tap
+  if (!join && !new URLSearchParams(location.search).get('game') && !$('#werr').textContent) {
+    $('#welcome').classList.add('qfirst'); $('#welcome .wtag').textContent = 'Play your friends. No sign-up needed.';
+  }
   show('welcome');
 }
+$('#qLogin').onclick = () => { $('#welcome').classList.remove('qfirst'); setMode('in'); };
+$('#qSignup').onclick = () => { $('#welcome').classList.remove('qfirst'); setMode('up'); };
 // ---------- guests: a friend's first game from a friend link, no account (see "guests" in lib/app.js) ----------
 // A guest can only play their one game: no lobby, sidebar, presence or mentions (body.guest hides them, and the
 // server refuses every other route). Only the live channels the game needs are opened, to keep it light.

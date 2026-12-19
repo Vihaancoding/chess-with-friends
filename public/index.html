@@ -67,8 +67,8 @@
 
 <!-- sign in -->
 <div id="welcome" class="hidden">
-  <div class="brand"><img src="/piece/cburnett/wN.svg" alt="" onerror="this.remove()"><span>Chess<b>.</b></span></div>
-  <div class="muted" style="font-weight:600">Play your friends. Climb the leaderboard.</div>
+  <div class="brand"><svg class="rmark" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="23" height="23" rx="4" fill="#70A63A"/><rect x="14" y="14" width="23" height="23" rx="4" fill="#fff"/><rect x="14" y="14" width="12" height="12" rx="2" fill="#302e2b"/></svg><span>Chess<b>.</b></span></div>
+  <div class="muted wtag" style="font-weight:600">Play your friends. Climb the leaderboard.</div>
   <p class="pitch">A private chess club for you and your friends. Play live rated games, climb a leaderboard that is only yours, and settle scores in rivalries and tournaments. Review games with Stockfish, learn from lessons and a coach, and see your opponent on camera if you like. Each group gets its own server, kept honest by built-in fair-play checks.</p>
   <div class="panel" id="guestBox">
     <div class="gtitle" id="gInv">A friend invited you to a game</div>
@@ -82,19 +82,15 @@
     <button class="linkish" id="gHave" type="button">I already have an account</button>
   </div>
   <div class="panel" id="quickBox">
-    <div class="qhead">
-      <div class="qicon"><img src="/piece/cburnett/wN.svg" alt="" onerror="this.remove()"><img src="/piece/cburnett/bN.svg" alt="" onerror="this.remove()"></div>
-      <div><div class="gtitle">Play a friend now</div><div class="muted qsub">No sign-up for you or your friend</div></div>
-    </div>
-    <ol class="qsteps"><li><b>1</b>Pick a name</li><li><b>2</b>Send the link</li><li><b>3</b>Play</li></ol>
     <form id="qForm" novalidate>
-      <div class="qrow">
-        <input id="qName" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="nickname" spellcheck="false">
-        <button class="primary" id="qGo" type="submit">Start a game</button>
-      </div>
+      <label class="label" for="qName">Your name</label>
+      <input id="qName" maxlength="16" placeholder="Shown to your friend" autocomplete="nickname" spellcheck="false">
       <div id="qErr" role="alert"></div>
+      <button class="primary big" id="qGo" type="submit">Play a friend now</button>
     </form>
+    <div class="qnote">You get a link to send. Your friend doesn't need an account either.</div>
   </div>
+  <div class="qalt">Already in a club? <button class="link" id="qLogin" type="button">Log in</button><span> · </span>Have a server code? <button class="link" id="qSignup" type="button">Sign up</button></div>
   <div class="qor"><span>or sign up for your own server</span></div>
   <div class="panel" id="authPanel">
     <div class="authtabs" id="authTabs"><button id="tabUp" class="on">Sign up</button><button id="tabIn">Log in</button></div>
