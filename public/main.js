@@ -2747,6 +2747,7 @@ $('#leave').onclick = () => (isArchive() && archive.back === 'records' ? enterRe
 ['#top', '#bottom'].forEach((id) => $(id).addEventListener('click', (e) => { const n = e.target.closest('.plink'); if (n && n.dataset.name) enterProfile(n.dataset.name); }));
 $('#copyCode').onclick = () => copy(gameCode, '#copyCode');
 // the link lets a friend without an account play this game as a guest (guest_invite); a plain game link if it can't
+$('#ginvUrl').onclick = () => $('#ginvUrl').select();
 $('#copyLink').onclick = async () => {
   const code = gameCode, g = await api('guest_invite', { code });
   copy(location.origin + '/?game=' + code + (g && g.ok && g.pass ? '&guest=' + encodeURIComponent(g.pass) : ''), '#copyLink');
@@ -3053,6 +3054,10 @@ function render() {
   setText($('#status'), t); setText($('#sub'), s);
 
   $('#invite').classList.toggle('hidden', !!(players.w && players.b));
+  if (isGuest() && !(players.w && players.b) && mine && $('#ginvUrl').dataset.code !== snap.code) {   // a guest's link, on show (the code alone needs an account)
+    $('#ginvUrl').dataset.code = snap.code;
+    api('guest_invite', { code: snap.code }).then((g) => { if (g.ok && g.pass) $('#ginvUrl').value = location.origin + '/?game=' + snap.code + '&guest=' + encodeURIComponent(g.pass); });
+  }
   $('#resign').classList.toggle('hidden', !mine || status.over || !players.w || !players.b);
   const rm = $('#rematch');
   rm.classList.toggle('hidden', !mine || !status.over || isArchive());
