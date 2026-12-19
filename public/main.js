@@ -494,8 +494,10 @@ async function boot() {
     if (!localStorage.getItem('chess:user')) { const r = await api('signin_link', { code: sl }); if (r.ok) finishAuth(r); else $('#werr').textContent = r.error || ''; }
   }
   const saved = (() => { try { return JSON.parse(localStorage.getItem('chess:user')); } catch { return null; } })();
-  if (saved && saved.guest && saved.token) return guestResume(saved);     // a guest: straight back to their one game
   const gp = new URLSearchParams(location.search).get('guest');           // a friend link: /?game=CODE&guest=PASS
+  const gg = (new URLSearchParams(location.search).get('game') || '').toUpperCase();
+  if (gp && saved && saved.guest && saved.gcode !== gg) return guestLanding(gp);   // a guest on this device opens someone else's friend link
+  if (saved && saved.guest && saved.token) return guestResume(saved);     // a guest: straight back to their one game
   if (gp && !saved) return guestLanding(gp);
   // signed in before: start straight away with the saved sign-in (and the last home page, see paintLobby) instead of
   // waiting for a round trip first. The check runs alongside; every call refuses a bad token anyway (401: sign in again).
@@ -3019,7 +3021,7 @@ function render() {
     if (mine && winner !== 'draw') t = winner === you ? `You win! (${status.reason})` : `You lose (${status.reason})`;
     if (snap.delta && mine) s = `Rating ${snap.delta[you] >= 0 ? '+' : ''}${snap.delta[you]}`;
   } else if (!players.w || !players.b) {
-    t = 'Waiting for your friend…'; s = `Share the code ${gameCode} · ${tcLabel(snap.tc)}`;
+    t = 'Waiting for your friend…'; s = isGuest() ? `Send them the link · ${tcLabel(snap.tc)}` : `Share the code ${gameCode} · ${tcLabel(snap.tc)}`;
   } else if (!mine) {
     t = `${state.turn === 'w' ? 'White' : 'Black'} to move`; s = 'You are spectating';
   } else {
