@@ -360,7 +360,7 @@ function onRtMove(ev) {
 
 // ---------- sign in ----------
 function finishAuth(r) {
-  user = { name: r.name, token: r.token, topic: r.topic, srv: r.srv, ns: r.ns || '', ...(r.guest ? { guest: true, gcode: r.gcode || r.code } : {}) };
+  user = { name: r.name, token: r.token, topic: r.topic, srv: r.srv, ns: r.ns || '', ...(r.guest ? { guest: true, gcode: r.gcode || r.code, gexp: r.gexp || (user && user.gexp) || 0 } : {}) };
   document.body.classList.toggle('guest', !!r.guest);
   if (r.ratings) myRatings = r.ratings;
   localStorage.setItem('chess:user', JSON.stringify(user));
@@ -569,44 +569,122 @@ $('#qForm').onsubmit = async (e) => {
   finishAuth(r); guestSession();
   enterGame(r.code, r.snap);
 };
-// after the game, for the guest: their Damage Report (made in the background, so asked for a few times) and signing up.
-// A guest from the welcome page (server 0, no club yet) gets the pitch for a server of their own; their friend, once the
-// first of them has made one, gets the button to join it (r.gnext). A guest from a member's link joins that member's server.
-let ogKey = '';
-const OG_PERKS = ['Rematches any time', 'Watch friends play live', 'Unlimited Stockfish analysis', 'Puzzles and lessons', 'Your own leaderboard', 'Rivalries and tournaments'];
+// after the game, for the guest. A guest from the welcome page (server 0, no club yet) sees, in stages:
+//  1. result: the running score of their guest rivalry, its games, a rematch (up to gmax games) and "Keep this rivalry"
+//  2. preview: the club as it would look, built from their own games, and why it beats more links
+//  3. create: one form (club name filled in), then the two names come together into the club
+// Their friend, once the first has made the club (r.gnext), gets the same preview with a Join button.
+// A guest from a member's friend link signs up into that member's server.
+let ogKey = '', ogStage = 'result', ogRepKey = '';
+const ogEsc = (x) => esc(String(x == null ? '' : x));
+function ogScore(r) {
+  const sc = {};
+  for (const g of r.gtally || []) {
+    for (const n of [g.w, g.b]) sc[n] = sc[n] || { w: 0, l: 0, d: 0 };
+    if (g.res === 'draw') { sc[g.w].d++; sc[g.b].d++; }
+    else { const win = g.res === 'w' ? g.w : g.b, lose = g.res === 'w' ? g.b : g.w; sc[win].w++; sc[lose].l++; }
+  }
+  return sc;
+}
+const ogPts = (x) => (x ? x.w + x.d / 2 : 0);
+const ogNum = (n) => (Number.isInteger(n) ? String(n) : (Math.floor(n) ? Math.floor(n) : '') + '½');
+function ogGameLine(g, i) {
+  const who = g.res === 'draw' ? 'Draw' : `${ogEsc(g.res === 'w' ? g.w : g.b)} won`;
+  return `<li><span class="ogn">#${i + 1}</span>${who}<span class="muted"> · ${ogEsc(g.why || 'game over')} in ${g.n} moves</span></li>`;
+}
+function ogClubHTML(r, me, opp, cname) {
+  const sc = ogScore(r), rows = [me, opp].map((n) => ({ n, s: sc[n] || { w: 0, l: 0, d: 0 } })).sort((a, b) => ogPts(b.s) - ogPts(a.s));
+  return `<div class="ogclub">
+    <div class="ogcname"><span class="ogmark"></span>${ogEsc(cname)}</div>
+    <div class="oglab">Leaderboard</div>
+    ${rows.map((x, i) => `<div class="oglb${x.n === me ? ' me' : ''}"><span>#${i + 1}</span><b>${ogEsc(x.n)}</b><span class="muted">${x.s.w}W ${x.s.l}L${x.s.d ? ` ${x.s.d}D` : ''}</span></div>`).join('')}
+    <div class="oglab">Match history</div>
+    <ol class="oggames">${(r.gtally || []).map(ogGameLine).join('')}</ol>
+    <div class="oglab">Your last game, analysed</div>
+    <div id="ogRep"><div class="muted" style="font-size:.85rem">Stockfish is looking at it…</div></div>
+  </div>`;
+}
 function paintOGuest(r) {
   const box = $('#oguest'), on = isGuest() && (r.guests || []).includes(user.name) && r.status.over;
   box.classList.toggle('hidden', !on);
-  const key = on ? r.code + r.startedAt + (r.gnext ? 'n' : '') : '';
-  if (!on || ogKey === key) return;
-  ogKey = key;
   const opp = (r.players[r.you === 'w' ? 'b' : 'w'] || {}).name || 'your friend';
   const open = String(user.srv) === '0', join = open && r.gnext && r.gnext.by !== user.name ? r.gnext : null;
+  const oppSeat = r.you === 'w' ? 'b' : 'w', oppRematch = (r.rematch || []).includes(oppSeat), meRematch = (r.rematch || []).includes(r.you);
+  if (!on || box.querySelector('.ogmerge')) return;                    // (the welcome animation stays put)
+  const repKey = r.code + r.startedAt, fresh = ogRepKey !== repKey;
+  if (fresh) ogStage = 'result';                                        // a new game over: back to the score
+  const key = [repKey, r.gnext ? 'n' : '', (r.gkeep || []).join(), oppRematch, meRematch, ogStage].join('|');
+  if (ogKey === key) return;
+  ogKey = key; ogRepKey = repKey;
+  if (!open) return paintOGuestMember(r, box, opp, repKey, fresh);
   const keep = { e: $('#ogEmail') ? $('#ogEmail').value : '', p: $('#ogPass') ? $('#ogPass').value : '', s: $('#ogSrv') ? $('#ogSrv').value : '' };
-  const ico = (p) => `<div class="ogico"><img src="/piece/cburnett/${p}.svg" alt="" onerror="this.remove()"></div>`;
-  const head = join
-    ? `<div class="oghead">${ico('wK')}<div class="ogk">${esc(opp)} wants a rematch</div></div>
-      <div class="muted">${esc(join.by)} made a chess server for you two. Join it and your next game starts there.</div>
-      <div class="ogjoin">♞ ${esc(join.name)}</div>`
-    : open
-    ? `<div class="oghead">${ico('wR')}<div class="ogk">Make it your club</div></div>
-      <div class="muted">Get your own server to play ${esc(opp)} again, plus:</div>
-      <ul class="ogperks">${OG_PERKS.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-      <div class="ogfree">Free, and this game comes with you.</div>`
-    : `<div class="ogk">Want a rematch?</div>
-      <div class="muted">Sign up to play ${esc(opp)} again. You keep the name ${esc(user.name)}, and this game stays in your history.</div>`;
-  setHTML(box, `${head}
-    <div id="ogRep"></div>
-    <form id="ogForm" novalidate>
-      ${open && !join ? '<input id="ogSrv" maxlength="30" placeholder="Name your server, like Class 9B chess" autocomplete="off">' : ''}
-      <input id="ogEmail" type="email" placeholder="Email" autocomplete="email" inputmode="email">
-      <input id="ogPass" type="password" placeholder="Password (at least 8 characters)" autocomplete="new-password">
-      <div id="ogErr" role="alert"></div>
-      <button class="primary big" id="ogGo" type="submit">${join ? `Join and play ${esc(opp)}` : open ? 'Create my server' : 'Sign up and play again'}</button>
-    </form>`);
-  if ($('#ogSrv')) $('#ogSrv').value = keep.s;
-  $('#ogEmail').value = keep.e; $('#ogPass').value = keep.p;
-  $('#ogForm').onsubmit = async (e) => {
+  const rep0 = $('#ogRep') && !fresh ? $('#ogRep').innerHTML : '';
+  const sc = ogScore(r), played = (r.gtally || []).length, max = r.gmax || 3;
+  const days = user.gexp ? Math.max(1, Math.ceil((user.gexp - Date.now()) / 864e5)) : 7;
+  const cname = join ? join.name : `${user.name} & ${opp}'s Club`;
+  const oppKeeps = (r.gkeep || []).includes(opp), iKeep = (r.gkeep || []).includes(user.name);
+  const scoreHTML = `<div class="ogscore">
+      <div class="ogside me"><b>${ogEsc(user.name)}</b><span>${ogNum(ogPts(sc[user.name]))}</span></div><div class="ogdash">–</div>
+      <div class="ogside"><span>${ogNum(ogPts(sc[opp]))}</span><b>${ogEsc(opp)}</b></div></div>`;
+  let html;
+  if (join) {
+    html = `<div class="ogk center">${ogEsc(join.by)} made your club</div>
+      <div class="muted center">Your ${ogNum(ogPts(sc[user.name]))}–${ogNum(ogPts(sc[opp]))} against ${ogEsc(opp)} is saved there, and your next game is waiting.</div>
+      ${ogClubHTML(r, user.name, opp, cname)}
+      <form id="ogForm" novalidate>
+        <div class="oglab">Join as ${ogEsc(user.name)}</div>
+        <input id="ogEmail" type="email" placeholder="Email" autocomplete="email" inputmode="email">
+        <input id="ogPass" type="password" placeholder="Password (at least 8 characters)" autocomplete="new-password">
+        <div id="ogErr" role="alert"></div>
+        <button class="primary big" id="ogGo" type="submit">Join ${ogEsc(cname)}</button>
+      </form>`;
+  } else if (ogStage === 'result') {
+    const more = played < max;
+    html = `${scoreHTML}
+      <div class="muted center ogsub">${more ? `Game ${played} of ${max} as guests` : `${max} guest games played`} · this rivalry is deleted in ${days} day${days === 1 ? '' : 's'}</div>
+      ${oppKeeps ? `<div class="ogvote">${ogEsc(opp)} wants to keep this rivalry</div>` : ''}
+      <ol class="oggames">${(r.gtally || []).map(ogGameLine).join('')}</ol>
+      <div class="ogbtns">
+        ${more ? `<button class="${oppKeeps ? '' : 'primary '}big" id="ogRematch" type="button"${meRematch ? ' disabled' : ''}>${meRematch ? `Waiting for ${ogEsc(opp)}…` : oppRematch ? `${ogEsc(opp)} wants a rematch: play` : 'Rematch'}</button>` : ''}
+        <button class="${more && !oppKeeps ? '' : 'primary '}big" id="ogKeep" type="button">Keep this rivalry</button>
+      </div>`;
+  } else {
+    html = `<div class="ogk center">Here's your club</div>
+      <div class="muted center">It's ready to go, built from your games. Right now it disappears in ${days} day${days === 1 ? '' : 's'}.</div>
+      ${ogClubHTML(r, user.name, opp, cname)}
+      <ul class="ogwhy">
+        <li><b>Keep the record.</b> Your score and every game stay, with Stockfish analysis.</li>
+        <li><b>Rematch in one tap.</b> No more sending links.</li>
+        <li><b>Bring your friends.</b> One code puts them on your leaderboard.</li>
+      </ul>
+      <div class="ogvote${oppKeeps ? '' : ' off'}">${oppKeeps ? `${ogEsc(opp)} wants this too` : `${ogEsc(opp)} gets a button to join once you create it`}</div>
+      <form id="ogForm" novalidate>
+        <div class="oglab">Club name</div>
+        <input id="ogSrv" maxlength="30" autocomplete="off">
+        <div class="oglab">Your account (${ogEsc(user.name)})</div>
+        <input id="ogEmail" type="email" placeholder="Email" autocomplete="email" inputmode="email">
+        <input id="ogPass" type="password" placeholder="Password (at least 8 characters)" autocomplete="new-password">
+        <div id="ogErr" role="alert"></div>
+        <button class="primary big" id="ogGo" type="submit">Create the club</button>
+      </form>
+      <button class="linkish" id="ogBack" type="button">Back to the score</button>`;
+  }
+  setHTML(box, html);
+  if ($('#ogSrv')) $('#ogSrv').value = keep.s || cname.slice(0, 30);
+  if ($('#ogEmail')) { $('#ogEmail').value = keep.e; $('#ogPass').value = keep.p; }
+  if ($('#ogRep') && rep0) $('#ogRep').innerHTML = rep0;
+  if ($('#ogRematch')) $('#ogRematch').onclick = async () => {
+    $('#ogRematch').disabled = true;
+    const rr = await api('rematch', { code: gameCode });
+    if (!rr.ok) { $('#ogRematch').disabled = false; return showToast('♟', esc(rr.error || 'Could not ask for a rematch.'), ''); }
+    kick();
+  };
+  if ($('#ogKeep')) $('#ogKeep').onclick = async () => {
+    if (!iKeep) api('guest_keep', { code: gameCode }).then(() => kick());
+    ogStage = 'preview'; ogKey = ''; paintOGuest(r);
+  };
+  if ($('#ogBack')) $('#ogBack').onclick = () => { ogStage = 'result'; ogKey = ''; paintOGuest(r); };
+  if ($('#ogForm')) $('#ogForm').onsubmit = async (e) => {
     e.preventDefault();
     $('#ogErr').textContent = ''; $('#ogGo').disabled = true;
     const c = await api('guest_claim', { email: $('#ogEmail').value.trim(), password: $('#ogPass').value, ...($('#ogSrv') ? { server: $('#ogSrv').value.trim() } : {}) });
@@ -614,31 +692,67 @@ function paintOGuest(r) {
     if (!c.ok) return ($('#ogErr').textContent = c.error || 'Something went wrong. Try again.');
     finishAuth(c);                                                     // a full account now: same name, same session
     if (guestRtOff) { guestRtOff(); guestRtOff = null; }
-    const rep = $('#ogRep') ? $('#ogRep').innerHTML : '';
-    const made = c.server && c.server.code;
-    setHTML(box, `<div class="ogk">${c.server ? `Welcome to ${esc(c.server.name)}` : 'You\'re signed up'}</div>
-      ${made ? `<div class="muted">${esc(opp)} gets a button to join it on this page. To bring more friends, share the server code:</div><code>${esc(c.server.code)}</code>` : ''}
-      <div class="muted">Your recovery code lets you set a new password if you forget yours. It's shown only now, so keep it somewhere safe.</div>
-      <code>${esc(c.recovery || '')}</code>
-      <div id="ogRep">${rep}</div>
-      <button class="primary big" id="ogAgain" type="button">Play ${esc(opp)} again</button>`);
+    ogWelcome(box, c, opp, !!join);
+  };
+  if ($('#ogRep') && (fresh || !rep0)) guestReport(r.code, repKey, 0);
+}
+// the two names come together, a board forms between them, and it becomes the club
+function ogWelcome(box, c, opp, joined) {
+  const name = c.server ? c.server.name : 'your club', me = user.name;
+  setHTML(box, `<div class="ogmerge" aria-hidden="true">
+      <div class="ogchip l">${ogEsc(joined ? opp : me)}</div>
+      <div class="ogboard">${Array.from({ length: 16 }, (_, i) => `<i style="animation-delay:${600 + i * 35}ms"></i>`).join('')}</div>
+      <div class="ogchip r">${ogEsc(joined ? me : opp)}</div>
+    </div>
+    <div class="ogk center ogrise">${ogEsc(name)}</div>
+    <div class="ogrest">
+      ${c.server && c.server.code ? `<div class="muted">${ogEsc(opp)} gets a button to join on their result card. To bring more friends, share the club code:</div><code>${ogEsc(c.server.code)}</code>` : `<div class="muted">You're in. Your score and games came with you.</div>`}
+      <div class="muted">Your recovery code resets your password if you forget it. It's shown only now, so keep it somewhere safe.</div>
+      <code>${ogEsc(c.recovery || '')}</code>
+      <button class="primary big" id="ogAgain" type="button">${c.server && c.server.code ? `Go to the club` : `Play ${ogEsc(opp)}`}</button>
+    </div>`);
+  $('#ogAgain').onclick = () => { location.href = c.next ? '/?game=' + encodeURIComponent(c.next.code) : '/'; };
+}
+// a guest from a member's friend link: sign up into that member's server and rematch
+function paintOGuestMember(r, box, opp, repKey, fresh) {
+  if (!fresh && $('#ogForm')) return;
+  setHTML(box, `<div class="ogk">Want a rematch?</div>
+    <div class="muted">Sign up to play ${ogEsc(opp)} again. You keep the name ${ogEsc(user.name)}, and this game stays in your history.</div>
+    <div id="ogRep"></div>
+    <form id="ogForm" novalidate>
+      <input id="ogEmail" type="email" placeholder="Email" autocomplete="email" inputmode="email">
+      <input id="ogPass" type="password" placeholder="Password (at least 8 characters)" autocomplete="new-password">
+      <div id="ogErr" role="alert"></div>
+      <button class="primary big" id="ogGo" type="submit">Sign up and play again</button>
+    </form>`);
+  $('#ogForm').onsubmit = async (e) => {
+    e.preventDefault();
+    $('#ogErr').textContent = ''; $('#ogGo').disabled = true;
+    const c = await api('guest_claim', { email: $('#ogEmail').value.trim(), password: $('#ogPass').value });
+    $('#ogGo').disabled = false;
+    if (!c.ok) return ($('#ogErr').textContent = c.error || 'Something went wrong. Try again.');
+    finishAuth(c);
+    if (guestRtOff) { guestRtOff(); guestRtOff = null; }
+    ensureSessionSubs();
+    setHTML(box, `<div class="ogk">You're signed up</div>
+      <div class="muted">Your recovery code resets your password if you forget it. It's shown only now, so keep it somewhere safe.</div>
+      <code>${ogEsc(c.recovery || '')}</code>
+      <button class="primary big" id="ogAgain" type="button">Play ${ogEsc(opp)} again</button>`);
     $('#ogAgain').onclick = async () => {
-      if (c.next) { location.href = '/?game=' + encodeURIComponent(c.next.code); return; }   // a new server: open the waiting game there, fresh
-      ensureSessionSubs();
       $('#ogAgain').disabled = true;
       const rr = await api('rematch', { code: gameCode });
       if (!rr.ok) { $('#ogAgain').disabled = false; return showToast('♟', esc(rr.error || 'Could not ask for a rematch.'), ''); }
       $('#ogAgain').textContent = `Waiting for ${opp}…`; kick();
     };
   };
-  guestReport(r.code, ogKey, 0);
+  guestReport(r.code, repKey, 0);
 }
 const OG_WAIT = [1500, 3000, 5000, 8000, 12000, 20000];                 // about 50 s in all, then stop: the game may not earn one
 async function guestReport(code, key, n) {
   const g = await api('guest_report', { code });
-  if (ogKey !== key || !$('#ogRep')) return;
+  if (ogRepKey !== key || !$('#ogRep')) return;
   if (g.ok && g.report) {
-    setHTML($('#ogRep'), `<div class="muted" style="font-weight:700;margin-bottom:6px">Your Damage Report</div>${dmgCardHTML(g.report, false).replace(/<div class="dmgact">[\s\S]*?<\/div>\s*<\/article>/, '</article>')}`);
+    setHTML($('#ogRep'), `${dmgCardHTML(g.report, false).replace(/<div class="dmgact">[\s\S]*?<\/div>\s*<\/article>/, '</article>')}`);
     if (!g.report.prov) return;                                         // a live estimate: ask once more for the finished one
   }
   if (n < OG_WAIT.length && (!g.ok || !g.over || !g.saved || !g.report || g.report.prov)) setTimeout(() => guestReport(code, key, n + 1), OG_WAIT[n]);

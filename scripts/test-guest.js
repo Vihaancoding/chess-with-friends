@@ -105,22 +105,33 @@ const OPEN = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'c2c3', 'g8f6', 'd
   ok('they play', (await play(hh.code, OPEN, W, B)).ok, null);
   await call('resign', { code: hh.code }, W);
   for (let i = 0; i < 20; i++) { const r = await call('guest_report', { code: hh.code }, H); if (r.saved) break; await new Promise((r) => setTimeout(r, 100)); }
-  ok('neither can rematch before signing up', /Sign up/.test((await call('rematch', { code: hh.code }, H)).error || ''), null);
-  ok('signing up from here needs a server name', /server a name/.test((await call('guest_claim', { email: 'ana@x.io', password: 'password1' }, H, '6.6.6.1')).error || ''), null);
+  { const t = await call('room', { code: hh.code }, H); ok('the score is kept after each guest game', (t.gtally || []).length === 1 && t.gmax === 3 && t.gtally[0].res, t.gtally); }
+  // two more guest games: rematch as guests, up to 3
+  for (let gi = 2; gi <= 3; gi++) {
+    const a1 = await call('rematch', { code: hh.code }, H), a2 = await call('rematch', { code: hh.code }, F);
+    ok(`guests rematch for game ${gi}`, a1.ok && a2.ok, { a1, a2 });
+    const rr = await call('room', { code: hh.code }, H), w = rr.players.w.name === 'ana' ? H : F, b = w === H ? F : H;
+    await play(hh.code, ['e2e4', 'e7e5'], w, b); await call('resign', { code: hh.code }, gi === 2 ? b : w);
+    for (let i = 0; i < 20; i++) { const x = await call('room', { code: hh.code }, H); if ((x.gtally || []).length === gi) break; await new Promise((r) => setTimeout(r, 50)); }
+  }
+  { const t = await call('room', { code: hh.code }, H); ok('three guest games on the score', (t.gtally || []).length === 3 && (t.guests || []).length === 2 && t.guestGame, t.gtally); }
+  ok('no fourth guest game', /Keep the rivalry/.test((await call('rematch', { code: hh.code }, H)).error || ''), null);
+  const kp = await call('guest_keep', { code: hh.code }, F);
+  ok('either can say they want to keep the rivalry, and the other sees it', kp.ok && ((await call('room', { code: hh.code }, H)).gkeep || []).includes('ben'), kp);
   ok('a server name that is taken is refused', (await call('guest_claim', { email: 'ana@x.io', password: 'password1', server: 'Server 1' }, H, '6.6.6.1')).status === 409, null);
-  const ca = await call('guest_claim', { email: 'ana@x.io', password: 'password1', server: 'Ana chess' }, H, '6.6.6.1');
-  ok('signing up makes them a server of their own', !ca.error && ca.server && ca.server.name === 'Ana chess' && ca.server.code && ca.srv === ca.server.id && ca.recovery, ca);
+  const ca = await call('guest_claim', { email: 'ana@x.io', password: 'password1' }, H, '6.6.6.1');
+  ok('signing up makes them a club named for both of them', !ca.error && ca.server && ca.server.name === "ana & ben's Club" && ca.server.code && ca.srv === ca.server.id && ca.recovery, ca);
   ok('with a game there waiting for the rematch', ca.next && ca.next.code, ca.next);
   const ag = await call('room', { code: hh.code }, F);
-  ok('the friend sees the server to join', ag.gnext && ag.gnext.name === 'Ana chess' && ag.gnext.by === 'ana', ag.gnext);
+  ok('the friend sees the server to join', ag.gnext && ag.gnext.name === "ana & ben's Club" && ag.gnext.by === 'ana', ag.gnext);
   const anaMe = await call('me', {}, H);
   ok('ana is now a full member of the new server', anaMe.user && !anaMe.user.guest && anaMe.user.srv === ca.server.id, anaMe.user && { srv: anaMe.user.srv });
-  ok('the guest game moved with her', JSON.stringify(await call('games', { name: 'ana' }, H)).includes(hh.code), null);
+  { const gg = JSON.stringify(await call('games', { name: 'ana' }, H)); ok('all three guest games moved with her', (gg.match(new RegExp(hh.code + '-', 'g')) || []).length >= 3, gg.slice(0, 300)); }
   const cb = await call('guest_claim', { email: 'ben@x.io', password: 'password1' }, F, '6.6.6.2');
   ok('the friend signs up into that server, no server name needed', !cb.error && cb.server && cb.server.id === ca.server.id && !cb.server.code && cb.next && cb.next.code === ca.next.code, cb);
   const ng = await call('room', { code: ca.next.code }, H);
   ok('and both are seated in the rematch', ng.players && ng.players.w && ng.players.b && [ng.players.w.name, ng.players.b.name].sort().join() === 'ana,ben', ng.players);
-  ok('the old game says to play again on the new server', /Ana chess/.test((await call('rematch', { code: hh.code }, H)).error || '') || (await call('rematch', { code: hh.code }, H)).status >= 400, null);
+  ok('the old game says to play again on the new server', /Club/.test((await call('rematch', { code: hh.code }, H)).error || '') || (await call('rematch', { code: hh.code }, H)).status >= 400, null);
   ok('the rematch is rated on their server', !(ng.guests && ng.guests.length) && !ng.guestGame, null);
   ok('they can play it', (await play(ca.next.code, ['e2e4', 'e7e5'], ng.players.w.name === 'ana' ? H : F, ng.players.w.name === 'ana' ? F : H)).ok, null);
   let srvBlocked = null;

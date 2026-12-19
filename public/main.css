@@ -1773,15 +1773,46 @@ body.guest .app { display: block; }
 body.guest .gonly { display: block; }
 body.guest #copyCode { display: none !important; }
 #oguest { background: var(--panel2); border: 1px solid #81b64c44; border-radius: 12px; padding: 16px; }
-#oguest .oghead { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
-#oguest .oghead .ogico { flex: none; width: 38px; height: 38px; border-radius: 10px; background: #3b4a2b; display: grid; place-items: center; }
-#oguest .oghead .ogico img { width: 26px; height: 26px; }
-#oguest .ogk { font-size: 1.1rem; line-height: 1.25; }
-#oguest .ogperks { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 12px 0 4px; padding: 0; }
-#oguest .ogperks li { display: flex; align-items: flex-start; gap: 6px; font-size: .84rem; font-weight: 600; color: #d6d5d4; line-height: 1.3; }
-#oguest .ogperks li::before { content: "\2713"; flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-top: 1px; border-radius: 50%; background: var(--green); color: #fff; font-size: .65rem; font-weight: 900; }
-@media (max-width: 420px) { #oguest .ogperks { grid-template-columns: 1fr; } }
-#oguest .ogfree { margin-top: 8px; font-size: .78rem; font-weight: 700; color: var(--muted); }
-#oguest form input { margin: 0; }
-#oguest #ogGo, #oguest #ogAgain { width: 100%; margin-top: 4px; }
-#oguest .ogjoin { display: flex; align-items: center; gap: 8px; background: #3b4a2b; border-radius: 10px; padding: 10px 12px; margin: 10px 0 2px; font-weight: 700; font-size: .9rem; }
+#oguest .center { text-align: center; }
+#oguest .oglab { color: var(--muted); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin: 14px 0 6px; }
+#oguest .ogscore { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 2px 0 6px; }
+#oguest .ogside { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: flex-end; min-width: 0; }
+#oguest .ogside:last-child { justify-content: flex-start; }
+#oguest .ogside b { font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#oguest .ogside span { font-size: 2.2rem; font-weight: 800; line-height: 1; }
+#oguest .ogside.me span { color: var(--green); }
+#oguest .ogdash { font-size: 1.6rem; font-weight: 800; color: var(--muted); }
+#oguest .ogsub { font-size: .82rem; font-weight: 600; }
+#oguest .oggames { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 4px; }
+#oguest .oggames li { background: var(--panel); border-radius: 8px; padding: 7px 10px; font-size: .86rem; font-weight: 700; }
+#oguest .oggames .ogn { display: inline-block; min-width: 26px; color: var(--muted); }
+#oguest .ogbtns { display: grid; gap: 8px; margin-top: 12px; }
+#oguest .ogbtns button { width: 100%; margin: 0; }
+#oguest .ogvote { margin: 10px 0 0; background: #3b4a2b; border-radius: 8px; padding: 8px 12px; font-size: .86rem; font-weight: 700; text-align: center; }
+#oguest .ogvote.off { background: none; color: var(--muted); padding: 0; font-weight: 600; }
+#oguest .ogclub { background: var(--panel); border-radius: 10px; padding: 14px; margin-top: 12px; }
+#oguest .ogcname { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; font-weight: 800; }
+#oguest .ogmark { flex: none; width: 18px; height: 18px; position: relative; }
+#oguest .ogmark::before, #oguest .ogmark::after { content: ""; position: absolute; width: 11px; height: 11px; border-radius: 2px; }
+#oguest .ogmark::before { left: 0; top: 0; background: var(--green); }
+#oguest .ogmark::after { right: 0; bottom: 0; background: #fff; }
+#oguest .oglb { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; padding: 6px 2px; border-bottom: 1px solid var(--line); font-size: .9rem; }
+#oguest .oglb:last-of-type { border-bottom: 0; }
+#oguest .oglb.me b { color: var(--green); }
+#oguest .oglb > span:first-child { color: var(--muted); font-weight: 800; }
+#oguest .ogclub .oggames li { background: var(--panel2); }
+#oguest .ogwhy { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; font-size: .88rem; color: #d6d5d4; }
+#oguest .ogwhy b { color: #fff; }
+#oguest #ogBack { display: block; margin: 10px auto 0; }
+#oguest .ogmerge { display: flex; align-items: center; justify-content: center; gap: 10px; height: 90px; margin-top: 6px; }
+#oguest .ogchip { background: #3b4a2b; border-radius: 999px; padding: 6px 12px; font-weight: 800; font-size: .9rem; animation: ogin .6s ease-out both; }
+#oguest .ogchip.l { --from: -60px; } #oguest .ogchip.r { --from: 60px; }
+#oguest .ogboard { display: grid; grid-template-columns: repeat(4, 14px); grid-template-rows: repeat(4, 14px); border-radius: 3px; overflow: hidden; }
+#oguest .ogboard i { background: var(--light); opacity: 0; transform: scale(.4); animation: ogsq .3s ease-out both; }
+#oguest .ogboard i:nth-child(8n+2), #oguest .ogboard i:nth-child(8n+4), #oguest .ogboard i:nth-child(8n+5), #oguest .ogboard i:nth-child(8n+7) { background: var(--dark); }
+#oguest .ogrise { animation: ogup .5s 1.3s ease-out both; margin-top: 4px; }
+#oguest .ogrest { animation: ogup .5s 1.6s ease-out both; display: grid; gap: 6px; margin-top: 8px; }
+@keyframes ogin { from { opacity: 0; transform: translateX(var(--from)); } to { opacity: 1; transform: none; } }
+@keyframes ogsq { to { opacity: 1; transform: none; } }
+@keyframes ogup { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #oguest .ogchip, #oguest .ogboard i, #oguest .ogrise, #oguest .ogrest { animation: none; opacity: 1; transform: none; } }

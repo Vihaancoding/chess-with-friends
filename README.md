@@ -93,7 +93,8 @@ Each server has its own players, leaderboard, lobby chat, live games, challenges
 ### Friend links (guests)
 
 - **No account for anyone:** on the welcome page, "Play a friend now" asks only for a name, starts a game and gives a friend link. The friend opens it, picks a name and plays. Both are guests in a hidden guest area (server 0), unrated, and their guest accounts expire after 7 days.
-- **After the game:** the result card pitches a server of their own (rematch any time, watch friends live, unlimited analysis, puzzles, a leaderboard, rivalries and tournaments). The first to sign up names the server, gets its invite code and a waiting rematch; the other player gets a button to join that server and that game. Their guest game moves with them. One network can make 3 servers a day.
+- **After each game:** both see their guest rivalry: the score (like ana 2–1 ben), the games so far and a 7-day deadline before it is deleted. They can rematch as guests up to 3 games.
+- **Keep this rivalry:** either player taps it (the other sees that they did) and gets a preview of their club built from their own games: a two-line leaderboard, the match history and Stockfish's report on the last game, plus three reasons (keep the record, one-tap rematches, bring friends). The club name is filled in ("ana & ben's Club"); an email and password create it, and a short animation brings the two names into the club. The other player gets a Join button with the same preview, and their next game waits there. Their guest games move with them. One network can make 3 clubs a day.
 - **From a member's game:** a member waiting in a game can copy a friend link; the friend plays as a guest on the member's server and signs up there to play again.
 - Limits: 5 guest games per network an hour, 10 friend links per member a day. Admins can switch it all off ("Friend links for guests").
 
