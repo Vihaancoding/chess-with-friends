@@ -105,7 +105,7 @@ process.on('exit', () => { if (srv) srv.kill(); });
   if (bf) {
     await B.waitForSelector('#tourBanners .banner', { timeout: 15000 });
     ok('the lobby shows the waiting tournament match', /Autumn Cup/.test(await B.textContent('#tourBanners')));
-    await B.click(`#tourBanners [data-fx="${bf.id}"]`);
+    await B.click(`#tourBanners [data-tbplay][data-fx="${bf.id}"]`);
     await B.waitForFunction(() => snap && snap.tour && snap.players.w && snap.players.b);
     ok('the game screen names the tournament', /Autumn Cup/.test(await B.textContent('#mpTitle')), await B.textContent('#mpTitle'));
     ok('no "End match" in a tournament', await B.isHidden('#mpEnd'));
