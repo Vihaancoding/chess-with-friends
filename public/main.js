@@ -409,7 +409,7 @@ $('#ctaUp').onclick = () => showAuth('up'); $('#ctaIn').onclick = () => showAuth
   const el = $('#gBoard'); if (!el) return;
   'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R'.split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"></i>`); } else { el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"><img alt="" src="/piece/cburnett/${ch === ch.toUpperCase() ? 'w' : 'b'}${ch.toUpperCase()}.svg"></i>`); f++; } } });
 })();
-let guestLoad = null;
+let guestLoad = null, clubInv;
 const guestJs = () => guestLoad || (guestLoad = loadScript('/guest.js').catch((e) => { guestLoad = null; throw e; }));
 $('#gForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -2454,6 +2454,7 @@ function enterGame(code, seed) {
   show('game');
   $('#gcode').textContent = user && user.guest ? '' : code;      // a guest is never shown the game code
   if (user && user.guest && window.Guest) Guest.inGame(code);
+  if (!(user && user.guest) && clubInv === undefined) { clubInv = null; api('club_invite').then((r) => { clubInv = r.ok; $('#copyClub').classList.toggle('hidden', !r.ok); }); } else if (clubInv) $('#copyClub').classList.remove('hidden');
   gameSkeleton();
   if (seed) applySnapshot(seed);                       // board and players straight from the response/push
   openGameChat(code);
@@ -2514,6 +2515,7 @@ $('#leave').onclick = () => (isArchive() && archive.back === 'records' ? enterRe
 ['#top', '#bottom'].forEach((id) => $(id).addEventListener('click', (e) => { const n = e.target.closest('.plink'); if (n && n.dataset.name) enterProfile(n.dataset.name); }));
 $('#copyCode').onclick = () => copy(gameCode, '#copyCode');
 $('#copyLink').onclick = () => copy(location.origin + '/?game=' + gameCode, '#copyLink');
+$('#copyClub').onclick = async () => { const r = await api('club_invite'); if (r.ok) copy(`Join ${r.name} on Chess. Sign up with the club code ${r.code}: ${location.origin}/?join=${r.code}`, '#copyClub'); };
 $('#copyGuest').onclick = async () => { const r = await api('guest_link', { code: gameCode }); if (!r.ok) return alert(r.error || 'Could not make a guest link.'); copy(location.origin + '/?play=' + r.invite, '#copyGuest'); };
 function copy(t, sel) { navigator.clipboard.writeText(t).then(() => { const b = $(sel), o = b.textContent; b.textContent = 'Copied!'; setTimeout(() => b.textContent = o, 1200); }); }
 $('#resign').onclick = async () => { if (!confirm(isLocal() ? `Resign for ${snap.players[snap.state.turn].name}?` : 'Resign this game?')) return; if (isBot()) return botEnd(botGame.you === 'w' ? 'b' : 'w', 'resignation'); await api('resign', { code: gameCode }); kick(); };
@@ -2781,7 +2783,7 @@ function render() {
     if (mine && winner !== 'draw') t = winner === you ? `You win! (${status.reason})` : `You lose (${status.reason})`;
     if (snap.delta && mine) s = `Rating ${snap.delta[you] >= 0 ? '+' : ''}${snap.delta[you]}`;
   } else if (!players.w || !players.b) {
-    t = 'Waiting for your friend…'; s = user && user.guest ? 'Send them the link on the right' : `Share the code ${gameCode} · ${tcLabel(snap.tc)}`;
+    t = 'Waiting for your friend…'; s = user && user.guest ? 'Send them the link' : `Share the code ${gameCode} · ${tcLabel(snap.tc)}`;
   } else if (!mine) {
     t = `${state.turn === 'w' ? 'White' : 'Black'} to move`; s = 'You are spectating';
   } else {

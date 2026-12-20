@@ -177,6 +177,23 @@ const settle = () => new Promise((r) => setTimeout(r, 60));
   ok('a second club from the same network the same day is refused', (await call('guest_club_create', { clubName: 'Two', username: 'Tess', email: 't@x.io', password: 'password1' }, P(c2), '10.0.0.2')).status === 429);
   ok('…but a different network can make one', (await call('guest_club_create', { clubName: 'Two', username: 'Tess', email: 't@x.io', password: 'password1' }, P(c2), '10.6.6.6')).ok);
 
+  console.log('challenge links and the club invite');
+  ok('a signed-out visitor cannot make a challenge link', (await call('guest_challenge', {})).status === 401);
+  const d1 = await call('guest_start', { name: 'Dee' }, null, '10.3.3.1'), d2 = await call('guest_join', { inv: d1.invite, name: 'Eli' }, null, '10.3.3.2');
+  const chl = await call('guest_challenge', {}, P(d1));
+  ok('a guest copies a second link for a third friend', chl.ok && chl.invite && chl.invite !== d1.invite, chl);
+  ok('the same link is handed out until somebody uses it', (await call('guest_challenge', {}, P(d1))).invite === chl.invite);
+  const d3 = await call('guest_join', { inv: chl.invite, name: 'Fay' }, null, '10.3.3.4');
+  ok('the third friend plays them in a new game', d3.status === 200 && d3.snap.players.w.name === 'Dee' && d3.snap.players.b.name === 'Fay', d3.snap && d3.snap.players);
+  r = await call('guest_rivalry', {}, P(d1));
+  ok('the host is told and can still see the first rivalry', r.main && r.challenges.length === 1 && r.challenges[0].opp === 'Fay' && r.opp === 'Eli', r);
+  r = await call('guest_rivalry', { code: d3.code }, P(d1));
+  ok('…and the new game as its own rivalry', !r.main && r.opp === 'Fay' && r.score.me === 0, r);
+  ok('a new link after that is a new game', (await call('guest_challenge', {}, P(d1))).invite !== chl.invite);
+  const ci = await call('club_invite', {}, mayaM);
+  ok('a club member gets the club code and name for an invite message', ci.ok && ci.code === club.inviteCode && ci.name === 'Chess Cats', ci);
+  ok('someone on an ordinary server does not', (await call('club_invite', {}, ann)).status === 404);
+
   console.log('the admin switch');
   r = await call('admin_features', {}, ann);
   ok('"Guest play" is in the admin Features list', r.feats.some((f) => f.id === 'guest' && !f.off), r.feats);

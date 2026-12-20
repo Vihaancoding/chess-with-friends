@@ -74,7 +74,7 @@
   G.stop = function () { clearInterval(G.timer); G.timer = null; G.hide(); };
   G.refresh = async function () {
     if (G.busy) return;                                                   // the account is being turned into a real one: the guest login is about to go
-    const r = await api('guest_rivalry');
+    const r = await api('guest_rivalry', { code: G.code });
     if (!r.ok) { if (r.status === 401 || r.status === 404) { G.stop(); localStorage.removeItem('chess:user'); location.href = '/'; } return; }
     const was = JSON.stringify(G.v && [G.v.keepers, G.v.club, G.v.games.length, G.v.opp]);
     G.v = r; if (r.invite) G.inv = r.invite;
@@ -97,8 +97,13 @@
       return;
     }
     if (!v || !v.opp) { d.innerHTML = ''; return; }
-    d.innerHTML = `<div class="gsh">${esc(v.me)} vs ${esc(v.opp)}</div><div class="gsc">${esc(v.scoreText)}</div><div class="muted gsn">Game ${Math.min(v.played + (v.over ? 0 : 1), v.max)} of ${v.max} · unrated</div>`;
+    d.innerHTML = `<div class="gsh">${esc(v.me)} vs ${esc(v.opp)}</div><div class="gsc">${esc(v.scoreText)}</div><div class="muted gsn">Game ${Math.min(v.played + (v.over ? 0 : 1), v.max)} of ${v.max} · unrated</div>${chal(v)}`;
+    wireChal(d);
   }
+
+  // other friends who took a challenge link: one click to their game, and back
+  const chal = (v) => (v.challenges || []).filter((c) => !c.over).map((c) => `<button class="gchal" data-chal="${esc(c.code)}">${esc(c.opp)} took your challenge: play</button>`).join('') + (!v.main ? '<button class="gchal" data-chal="">Back to your first rivalry</button>' : '');
+  function wireChal(d) { d.querySelectorAll('[data-chal]').forEach((b) => { b.onclick = async () => { const c = b.dataset.chal; if (c) return enterGame(c, null); const r = await api('guest_rivalry', {}); if (r.ok) enterGame(r.code, null); }; }); }
 
   // ---------- after each game: the rivalry ----------
   G.over = async function (r) {
@@ -138,7 +143,7 @@
     }
     o.innerHTML = `<div class="box"><div class="gotitle ${kind}">${title}</div><div class="gosub">by ${esc(r.status.reason)}</div>
       <div class="gscore">${esc(v.scoreText || '')}</div><ul class="glist">${rows}</ul>
-      <div class="gdel">This rivalry is deleted in ${v.left} day${v.left === 1 ? '' : 's'}.</div>${act}<div class="gfoot"><button class="link" data-g="close">Look at the board</button></div></div>`;
+      <div class="gdel">This rivalry is deleted in ${v.left} day${v.left === 1 ? '' : 's'}.</div>${act}<div class="gfoot"><button class="link" data-g="share">Challenge another friend</button> · <button class="link" data-g="close">Look at the board</button></div></div>`;
     const f = $('#gJoin'); if (f) f.onsubmit = join;
   }
   async function onClick(e) {
@@ -146,15 +151,25 @@
     const a = b.dataset.g;
     if (a === 'close') { G.closedFor = (G.last || snap).startedAt; return G.hide(); }
     if (a === 'rematch') { b.disabled = true; const r = await api('rematch', { code: G.code }); if (!r.ok) alert(r.error || 'No rematch.'); kick(); return G.refresh(); }
-    if (a === 'keep') { b.disabled = true; const r = await api('guest_keep'); if (!r.ok) { alert(r.error || 'Could not keep it.'); b.disabled = false; return; } G.v = r; return G.preview(); }
+    if (a === 'keep') { b.disabled = true; const r = await api('guest_keep', { code: G.code }); if (!r.ok) { alert(r.error || 'Could not keep it.'); b.disabled = false; return; } G.v = r; return G.preview(); }
     if (a === 'preview') return G.preview();
+    if (a === 'share') return share(b);
     if (a === 'gohome') return finish();
+  }
+  // "I'm up 2–1 on Sam. Think you can beat me?" with a link to a new game of mine (the share card)
+  async function share(b) {
+    const r = await api('guest_challenge');
+    if (!r.ok) return alert(r.error || 'Could not make a challenge link.');
+    const v = G.v, url = `${location.origin}/?play=${r.invite}`, lead = v.score.me - v.score.opp;
+    const text = `${lead > 0 ? `I'm up ${half(v.score.me)}–${half(v.score.opp)} on ${v.opp}` : lead < 0 ? `I'm down ${half(v.score.me)}–${half(v.score.opp)} to ${v.opp}` : `${v.opp} and I are level at ${half(v.score.me)}–${half(v.score.opp)}`} at chess. Think you can beat me? No sign-up: ${url}`;
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch { /* closed: copy instead */ } }
+    copyBtn(b, text);
   }
   async function join(e) {
     e.preventDefault();
     const email = $('#gjEm').value.trim(), password = $('#gjPw').value;
     G.busy = true; stopGame();
-    const r = await api('guest_club_join', { email, password });
+    const r = await api('guest_club_join', { code: G.code, email, password });
     if (!r.ok) { G.busy = false; kick(); $('#gjErr').textContent = r.error || 'Could not join.'; return; }
     G.stop(); finishAuth(r); localStorage.removeItem('chess:ginv');
     codes(r, `You're in ${r.clubName}`);
@@ -163,7 +178,7 @@
 
   // ---------- the club, before it exists ----------
   G.preview = async function () {
-    const r = await api('guest_preview');
+    const r = await api('guest_preview', { code: G.code });
     if (!r.ok) return alert(r.error || 'Could not show the club.');
     const v = r;
     G.pv = r; G.hide();
@@ -194,7 +209,7 @@
     $('#gmBack').onclick = G.preview;
     $('#gmForm').onsubmit = async (e) => {
       e.preventDefault();
-      const body = { clubName: $('#gmClub').value, username: $('#gmUser').value.trim(), email: $('#gmEm').value.trim(), password: $('#gmPw').value };
+      const body = { code: G.code, clubName: $('#gmClub').value, username: $('#gmUser').value.trim(), email: $('#gmEm').value.trim(), password: $('#gmPw').value };
       if (!/^[A-Za-z0-9_-]{2,16}$/.test(body.username)) { $('#gmErr').textContent = 'Username must be 2-16 letters, numbers, _ or -.'; return; }
       if (!body.email) { $('#gmErr').textContent = 'Enter your email.'; return; }
       if (body.password.length < 8) { $('#gmErr').textContent = 'Password must be at least 8 characters.'; return; }
@@ -233,9 +248,10 @@
     screen(`<div class="gpanel"><h1 class="gh">${esc(title)}</h1>
       <div class="gcode"><div class="glab">Club invite code</div><div class="gbig" id="gInv">${esc(r.inviteCode)}</div><div class="muted gsn">Anyone with this code can join the club.</div><button id="gCopyInv">Copy</button></div>
       <div class="gcode"><div class="glab">Recovery code (shown only now)</div><div class="gbig" id="gRec">${esc(r.recovery)}</div><div class="muted gsn">If you forget your password, this code and your email set a new one. Write it down.</div><button id="gCopyRec">Copy</button></div>
-      <div class="grow"><button class="primary big" id="gGo">${gameUrl ? 'I saved them: go to the game' : 'I saved them: continue'}</button></div></div>`);
+      <div class="grow"><button id="gCopyMsg">Copy invite message</button><button class="primary big" id="gGo">${gameUrl ? 'I saved them: go to the game' : 'I saved them: continue'}</button></div></div>`);
     $('#gCopyInv').onclick = (e) => copyBtn(e.target, r.inviteCode);
     $('#gCopyRec').onclick = (e) => copyBtn(e.target, r.recovery);
+    $('#gCopyMsg').onclick = (e) => copyBtn(e.target, `Join ${r.clubName} on Chess. Sign up with the club code ${r.inviteCode}: ${location.origin}/?join=${r.inviteCode}`);
     $('#gGo').onclick = () => finish(gameUrl);
   }
 })();

@@ -18,3 +18,8 @@ Code: `lib/guestplay.js` (routes), `public/guest.js` (pages). Tests: `scripts/te
 - Per network: `GUEST_GAMES_PER_HOUR` (default 12), `GUEST_JOINS_PER_HOUR` (30), `CLUBS_PER_DAY` (3).
 - The network is `x-real-ip`, else the last `x-forwarded-for` entry, else the socket address.
 - Admin > Features > "Guest play" turns new guest games and invite links off (games already running continue).
+
+## Growth hooks
+- **Share your score:** the result card's "Challenge another friend" makes a second guest link (`guest_challenge`) to a new game of the guest's own and shares "I'm up 2–1 on Sam at chess…" (Web Share, else copy). The same link is reused until someone opens it; the host sees "<name> took your challenge" beside the board.
+- **Club invite message:** the codes screen and any club member's waiting game have a copy button (`club_invite`): "Join <club> on Chess. Sign up with the club code …" with a `/?join=CODE` link.
+- Landing, invite page and game work at phone width.

@@ -1839,3 +1839,11 @@
   #authPanel { max-width: 420px; margin-left: auto; margin-right: auto; }
   .ghook { background: var(--panel2); border-left: 3px solid var(--gold); padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; text-align: left; font-weight: 700; font-size: .94rem; }
   .gstand { font-size: 1.05rem; font-weight: 700; color: var(--green); margin: 2px 0 6px; }
+  @media (max-width: 800px) {
+    .gland { grid-template-columns: 1fr; gap: 28px; min-height: 0; padding: 28px 0 24px; }
+    .gtag { font-size: 2rem; margin: 20px 0; } #gForm #gStart { font-size: 1.1rem; }
+    .gboard { max-width: 300px; } .gsteps { flex-wrap: wrap; gap: 10px 14px; }
+    #gOver .box { padding: 20px 16px 14px; } .glist li { grid-template-columns: 64px 1fr; } .glist li .muted { grid-column: 1 / -1; }
+    #gAnim .gaw { font-size: 1.3rem; } #gAnim.s1 .gaw { gap: 120px; } #guest { padding-top: 5vh; } .gpanel { padding: 22px 18px; }
+  }
+  body[data-view="guest"] .side { display: none; } body[data-view="guest"] .app { display: block; }
