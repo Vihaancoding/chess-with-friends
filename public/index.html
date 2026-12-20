@@ -67,10 +67,23 @@
 
 <!-- sign in -->
 <div id="welcome" class="hidden">
-  <div class="brand"><img src="/piece/cburnett/wN.svg" alt="" onerror="this.remove()"><span>Chess<b>.</b></span></div>
-  <div class="muted" style="font-weight:600">Play your friends. Climb the leaderboard.</div>
-  <p class="pitch">A private chess club for you and your friends. Play live rated games, climb a leaderboard that is only yours, and settle scores in rivalries and tournaments. Review games with Stockfish, learn from lessons and a coach, and see your opponent on camera if you like. Each group gets its own server, kept honest by built-in fair-play checks.</p>
-  <div class="panel">
+  <section class="gland" id="gland">
+    <div class="gleft">
+      <div class="glogo" aria-label="Chess."><svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true"><rect x="4" y="4" width="38" height="38" rx="7" fill="#769656"/><rect x="22" y="22" width="38" height="38" rx="7" fill="#eeeed2"/></svg><span>Chess<b>.</b></span></div>
+      <h1 class="gtag">Play your friends.<br><span>No sign-up needed.</span></h1>
+      <form id="gForm" novalidate>
+        <label class="gsr" for="gName">Your name</label>
+        <input id="gName" maxlength="16" placeholder="Your name" autocomplete="nickname" spellcheck="false" autofocus>
+        <button class="primary big" id="gStart" type="submit">Play a friend now</button>
+        <div id="gErr" role="alert"></div>
+      </form>
+      <ol class="gsteps"><li><b>1</b> Play a friend now</li><li><b>2</b> Send them the link</li><li><b>3</b> Play</li></ol>
+      <div class="glinks"><button type="button" class="link" id="ctaIn">Log in</button><span aria-hidden="true">·</span><button type="button" class="link" id="ctaUp">Sign up</button></div>
+    </div>
+    <div class="gboard" id="gBoard" aria-hidden="true"></div>
+  </section>
+  <div id="authAnchor"></div>
+  <div class="panel hidden" id="authPanel">
     <div class="authtabs" id="authTabs"><button id="tabUp" class="on">Sign up</button><button id="tabIn">Log in</button></div>
     <form id="authForm" novalidate>
       <div id="authIntro" class="muted hidden" style="font-size:.9rem;font-weight:600;margin-top:10px"></div>
@@ -119,6 +132,9 @@
     </div>
   </div>
 </div>
+
+<!-- guest play: the invite page, the club preview and creating the club -->
+<div id="guest" class="hidden"></div>
 
 <!-- lobby -->
 <div id="lobby" class="hidden">
@@ -573,7 +589,7 @@ Your account, games and ratings are all there. Bookmark the new site. After this
     <div class="panel" id="invite">
       <div class="muted" style="font-size:.85rem;font-weight:600">Game code — send this to your friend</div>
       <div class="gcode" id="gcode"></div>
-      <div class="actions"><button id="copyCode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy code</button><button id="copyLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy link</button></div>
+      <div class="actions"><button id="copyCode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy code</button><button id="copyLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy link</button><button id="copyClub" class="hidden" title="Invite a friend into this club">Copy club invite</button><button id="copyGuest" title="A friend with no account plays you with this link">Copy guest link</button></div>
     </div>
     <div class="panel" style="padding:0;overflow:hidden">
       <div class="movenav">

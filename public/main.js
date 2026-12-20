@@ -40,7 +40,7 @@ const COACH_ARCHIVED = true;
 // Rooms (private rooms for friends) are archived the same way: no sidebar link, no Rooms card, room links open the main page.
 const ROOMS_ARCHIVED = (() => { try { return localStorage.getItem('chess:rooms') !== '1'; } catch { return true; } })();   // tests (or an admin) can switch it back on in one browser
 let showSeq = 0;                           // counts screen changes (see lazyOpen)
-const show = (id) => { showSeq++; if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'wcpage', 'mm', 'tune', 'reels', 'analysis', 'study'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
+const show = (id) => { showSeq++; if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'wcpage', 'mm', 'tune', 'reels', 'analysis', 'study', 'guest'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
 
 let user = null;       // { name, token, elo, ... }
 let view = 'welcome';
@@ -377,7 +377,7 @@ function onRtMove(ev) {
 
 // ---------- sign in ----------
 function finishAuth(r) {
-  user = { name: r.name, token: r.token, topic: r.topic, srv: r.srv, ns: r.ns || '' };
+  user = { name: r.name, token: r.token, topic: r.topic, srv: r.srv, ns: r.ns || '', ...(r.guest ? { guest: true } : {}) };
   if (r.ratings) myRatings = r.ratings;
   localStorage.setItem('chess:user', JSON.stringify(user));
   // the sidebar account card: filled here too, so it isn't left as placeholders when a game link opens straight into a game
@@ -419,6 +419,21 @@ function setMode(m) {
   $('#werr').textContent = ''; $('#wok').textContent = '';
 }
 setMode('up');                                                    // the first paint matches the Sign up tab
+// the landing page: one name box and "Play a friend now"; the account forms open from the two small links
+const showAuth = (m) => { $('#authPanel').classList.remove('hidden'); setMode(m); $('#authPanel').scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $(m === 'up' ? '#nameIn' : '#emailIn').focus({ preventScroll: true }), 300); };
+$('#ctaUp').onclick = () => showAuth('up'); $('#ctaIn').onclick = () => showAuth('in');
+(() => {   // a still mid-game position beside the form
+  const el = $('#gBoard'); if (!el) return;
+  'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R'.split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"></i>`); } else { el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"><img alt="" src="/piece/cburnett/${ch === ch.toUpperCase() ? 'w' : 'b'}${ch.toUpperCase()}.svg"></i>`); f++; } } });
+})();
+let guestLoad = null, clubInv;
+const guestJs = () => guestLoad || (guestLoad = loadScript('/guest.js').catch((e) => { guestLoad = null; throw e; }));
+$('#gForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try { await guestJs(); } catch { $('#gErr').textContent = 'Could not load. Check your connection.'; return; }
+  Guest.start($('#gName').value);
+});
+api('guest_status').then((r) => { if (r.ok && r.on === false) { $('#gForm').classList.add('hidden'); $('#gForm').insertAdjacentHTML('afterend', '<p class="muted" id="gOff">Playing without an account is switched off right now. Log in or sign up to play.</p>'); } });
 $('#tabUp').onclick = () => setMode('up');
 $('#tabIn').onclick = () => setMode('in');
 $('#backLink').onclick = () => { resetToken = null; history.replaceState(null, '', '/'); setMode('in'); };
@@ -491,7 +506,7 @@ $('#signout').onclick = () => { localStorage.removeItem('chess:user'); localStor
 const HANDOFF_FROM = ['https://chess-30.netlify.app'];   // old addresses whose sign-in is taken along (public/moving.html)
 async function boot() {
   const rt = new URLSearchParams(location.search).get('reset');
-  if (rt) { resetToken = rt; setMode('reset'); return show('welcome'); }
+  if (rt) { resetToken = rt; $('#authPanel').classList.remove('hidden'); setMode('reset'); return show('welcome'); }
   // arriving from the old address (public/moving.html): it brings the sign-in from there after #, so nobody has to log
   // in again after a move. Taken only from the old address, only when nobody is signed in here, and checked by the server.
   const hand = /^#handoff=(.+)$/.exec(location.hash);
@@ -510,6 +525,9 @@ async function boot() {
     if (!localStorage.getItem('chess:user')) { const r = await api('signin_link', { code: sl }); if (r.ok) finishAuth(r); else $('#werr').textContent = r.error || ''; }
   }
   const saved = (() => { try { return JSON.parse(localStorage.getItem('chess:user')); } catch { return null; } })();
+  const play = new URLSearchParams(location.search).get('play');                  // a guest invite link: ?play=<invite>
+  if (saved && saved.guest) { try { await guestJs(); return Guest.resume(saved); } catch { $('#werr').textContent = 'Could not load. Check your connection, then reload the page.'; return show('welcome'); } }
+  if (play && !(saved && saved.token)) { try { await guestJs(); return Guest.invite(play); } catch { $('#werr').textContent = 'Could not load. Check your connection, then reload the page.'; return show('welcome'); } }
   // signed in before: start straight away with the saved sign-in (and the last home page, see paintLobby) instead of
   // waiting for a round trip first. The check runs alongside; every call refuses a bad token anyway (401: sign in again).
   if (saved && saved.token && saved.topic) {
@@ -526,7 +544,7 @@ async function boot() {
     if (!(r.status && r.status < 500)) $('#werr').textContent = "Couldn't reach the server. Check your connection, then reload the page.";
   }
   const join = new URLSearchParams(location.search).get('join');      // an invite link: ?join=<server code>
-  if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); }
+  if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); $('#authPanel').classList.remove('hidden'); }
   show('welcome');
 }
 async function start() {
@@ -2448,9 +2466,12 @@ function enterGame(code, seed) {
   NET.since = Date.now(); NET.fails = 0; NET.rtt = [];
   stopLobby(); stopAdmin(); botLeave(); leaveArchive(); view = 'game'; gameCode = code; snap = null; sig = ''; selected = null; legal = [];
   viewPly = null; prevMoves = null; prevOver = false; prevCode = code; pending = null; sending = false; premoves = []; arrows = []; marks = []; $('#over').classList.add('hidden'); document.title = 'Chess With Friends';
-  history.replaceState(null, '', '?game=' + code);
+  document.body.classList.toggle('guest', !!(user && user.guest));
+  if (!(user && user.guest)) history.replaceState(null, '', '?game=' + code);   // a guest's address never shows the game code
   show('game');
-  $('#gcode').textContent = code;
+  $('#gcode').textContent = user && user.guest ? '' : code;      // a guest is never shown the game code
+  if (user && user.guest && window.Guest) Guest.inGame(code);
+  if (!(user && user.guest) && clubInv === undefined) { clubInv = null; api('club_invite').then((r) => { clubInv = r.ok; $('#copyClub').classList.toggle('hidden', !r.ok); }); } else if (clubInv) $('#copyClub').classList.remove('hidden');
   gameSkeleton();
   if (seed) applySnapshot(seed);                       // board and players straight from the response/push
   openGameChat(code);
@@ -2511,6 +2532,8 @@ $('#leave').onclick = () => (isArchive() && archive.back === 'records' ? enterRe
 ['#top', '#bottom'].forEach((id) => $(id).addEventListener('click', (e) => { const n = e.target.closest('.plink'); if (n && n.dataset.name) enterProfile(n.dataset.name); }));
 $('#copyCode').onclick = () => copy(gameCode, '#copyCode');
 $('#copyLink').onclick = () => copy(location.origin + '/?game=' + gameCode, '#copyLink');
+$('#copyClub').onclick = async () => { const r = await api('club_invite'); if (r.ok) copy(`Join ${r.name} on Chess. Sign up with the club code ${r.code}: ${location.origin}/?join=${r.code}`, '#copyClub'); };
+$('#copyGuest').onclick = async () => { const r = await api('guest_link', { code: gameCode }); if (!r.ok) return alert(r.error || 'Could not make a guest link.'); copy(location.origin + '/?play=' + r.invite, '#copyGuest'); };
 function copy(t, sel) { navigator.clipboard.writeText(t).then(() => { const b = $(sel), o = b.textContent; b.textContent = 'Copied!'; setTimeout(() => b.textContent = o, 1200); }); }
 $('#resign').onclick = async () => { if (!confirm(isLocal() ? `Resign for ${snap.players[snap.state.turn].name}?` : 'Resign this game?')) return; if (isBot()) return botEnd(botGame.you === 'w' ? 'b' : 'w', 'resignation'); await api('resign', { code: gameCode }); kick(); };
 $('#rematch').onclick = async () => {
@@ -2777,7 +2800,7 @@ function render() {
     if (mine && winner !== 'draw') t = winner === you ? `You win! (${status.reason})` : `You lose (${status.reason})`;
     if (snap.delta && mine) s = `Rating ${snap.delta[you] >= 0 ? '+' : ''}${snap.delta[you]}`;
   } else if (!players.w || !players.b) {
-    t = 'Waiting for your friend…'; s = `Share the code ${gameCode} · ${tcLabel(snap.tc)}`;
+    t = 'Waiting for your friend…'; s = user && user.guest ? 'Send them the link' : `Share the code ${gameCode} · ${tcLabel(snap.tc)}`;
   } else if (!mine) {
     t = `${state.turn === 'w' ? 'White' : 'Black'} to move`; s = 'You are spectating';
   } else {
@@ -4851,7 +4874,7 @@ paintSounds();
 function afterSnapshot(r) {
   const n = r.moves.length;
   if (n !== prevMoves) { arrows = []; marks = []; }
-  if (prevMoves !== null && n < prevMoves) { viewPly = null; $('#over').classList.add('hidden'); resetAnalysis(); } // rematch started
+  if (prevMoves !== null && n < prevMoves) { viewPly = null; $('#over').classList.add('hidden'); resetAnalysis(); if (window.Guest) Guest.hide(); } // rematch started
   if (prevMoves !== null) {
     if (r.status.over && !prevOver) { sfx('end'); showOver(r); }
     else if (n > prevMoves) {
@@ -4859,12 +4882,14 @@ function afterSnapshot(r) {
       sfx(/[+#]$/.test(m) ? 'check' : m.includes('x') ? 'capture' : 'move');
     }
   }
-  if (!r.status.over) $('#over').classList.add('hidden');
+  if (!r.status.over) { $('#over').classList.add('hidden'); if (window.Guest) Guest.hide(); }
   prevMoves = n; prevOver = r.status.over;
+  if (window.Guest && user && user.guest) Guest.snap(r);
   const myTurn = (r.you === 'w' || r.you === 'b') && !r.status.over && r.players.w && r.players.b && r.state.turn === r.you;
   document.title = isArchive() ? 'Game replay · Chess' : myTurn ? '● Your move · Chess' : 'Chess With Friends';
 }
 function showOver(r) {
+  if (user && user.guest && window.Guest) return Guest.over(r);   // a guest sees the rivalry card instead
   $('#over').classList.remove('hidden');
   streakToast(r);
   rvBriefFor(r);
@@ -4937,6 +4962,7 @@ function paintOver(r) {
 }
 $('#over').addEventListener('click', (e) => { const n = e.target.closest('.plink'); if (n) { $('#over').classList.add('hidden'); enterProfile(n.dataset.name); } });
 function updateOver() {
+  if (user && user.guest) return;
   if (!snap || $('#over').classList.contains('hidden')) return;
   if (snap.status.over) paintOver(snap);
   const b = $('#oRematch'), asked = snap.rematch.includes(snap.you);
