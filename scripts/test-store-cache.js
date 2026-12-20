@@ -93,6 +93,13 @@ const count = async (fn) => { const r0 = reqs; const v = await fn(); return { n:
   await sleep(450);
   c = await count(() => store.get('b'));
   ok('entries are re-read after STORE_CACHE_MS (a change by anyone else shows up)', c.n === 1 && c.v.y === 7, c);
+  console.log('"who is here" pings stay in memory');
+  c = await count(async () => { await store.create('pres:ABCD', { v: 1, w: 5 }, 60); await store.cas('pres:ABCD', { v: 2, w: 9 }, 1, 60); return store.get('pres:ABCD'); });
+  ok('written, swapped and read with no trip to Supabase', c.n === 0 && c.v.w === 9 && !db.has('pres:ABCD'), c);
+  c = await count(() => store.getMany(['pres:ABCD', 'a']));
+  ok('mixed with normal keys in one read', c.v[0].w === 9 && c.v[1] && c.n <= 1, c);
+  c = await count(() => store.inServer('2', () => store.set('pres:X1', { v: 1 })));
+  ok('on other servers too', c.n === 0, c);
   ok('stats count hits and misses', store.cacheStats().hit > 5 && store.cacheStats().miss > 3, store.cacheStats());
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })();
