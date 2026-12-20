@@ -23,3 +23,9 @@ Code: `lib/guestplay.js` (routes), `public/guest.js` (pages). Tests: `scripts/te
 - **Share your score:** the result card's "Challenge another friend" makes a second guest link (`guest_challenge`) to a new game of the guest's own and shares "I'm up 2–1 on Sam at chess…" (Web Share, else copy). The same link is reused until someone opens it; the host sees "<name> took your challenge" beside the board.
 - **Club invite message:** the codes screen and any club member's waiting game have a copy button (`club_invite`): "Join <club> on Chess. Sign up with the club code …" with a `/?join=CODE` link.
 - Landing, invite page and game work at phone width.
+
+## Stability test (property-based)
+
+`node scripts/test-guest-prop.js` (`RUNS=200 STEPS=30` for more; `SEED=<n>` replays one). No dependencies: a seeded generator picks random action sequences (play to a random end, rematch taps, keep, preview, club create/join, challenge links, forbidden routes, junk input, bad tokens) on two guests, and checks after every step that both players see the same score, the score equals the games played (1 point each), never more than 3 games, rematch rules, unrated games, no 5xx, and that games move into the club with their Match numbers. A failure prints the seed and the shortest failing action list.
+
+Known quirk it found: a game with no moves (resigned before the first move) counts in the score but is not archived, so it does not appear as a Match in the club.
