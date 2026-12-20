@@ -75,6 +75,9 @@ function applyOff(list) {
   ['dmg', 'fair', 'stats', 'streaks', 'poll', 'pics'].forEach((id) => document.documentElement.classList.toggle('off-' + id, OFF.has(id)));   // CSS in index.html hides them
 }
 applyOff();
+// tournament strikes (missed match deadlines: tourDeadlines in lib/app.js), from "me"
+const TSTRIKE = { n: 0, ban: 0 };
+const fmtDue = (ts) => new Date(ts).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const SAME_OK = new Set(['me', 'sync', 'tour_list', 'tour_get', 'wc_get', 'wc_brief', 'live_feed', 'site_stats', 'streak_board', 'streak_hunt', 'cycle_get', 'presence', 'lounge_mine', 'lounge_get', 'lounge_msgs', 'records_get', 'poll_get', 'nudge_get', 'mentions', 'games', 'profile', 'game_chat', 'damage_feed', 'rivalry_community', 'stats_board', 'rivalries', 'fair_cases', 'mm_get', 'puzzle_stats', 'puzzle_meta', 'feat_list', 'admin_overview', 'admin_servers', 'admin_analysis', 'admin_cycles', 'admin_pause_reports', 'admin_fair', 'admin_access_list', 'admin_dmg_targets', 'admin_fair_phrases', 'admin_fair_exempt', 'admin_fair_inv', 'live_obs']);
 const SAME = new Map();   // route + body + who -> { tag, text }
 async function api(route, body, opts) {
@@ -280,6 +283,20 @@ function onUserPing(d) {
   if (d.why === 'showdown' && d.sd) return showdownMine(d);
   if (d.why === 'note') { showToast('⚖', esc(d.text || ''), esc(d.more || '')); clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 15000); loadPlace(true); return; }
   if (d.why === 'cycle') { showToast('🗓️', esc(d.text || 'Competitive cycle'), esc(d.more || '')); if (view === 'lobby') loadCycles(true); return; }
+  if (d.why === 'tourdue') {                                            // a tournament match deadline (tourDeadlines in lib/app.js)
+    sfx('challenge');
+    showToast('⏰', `${d.first ? 'Your tournament match is ready' : 'Your tournament match is still unplayed'}: <b>vs ${esc(d.opp)}</b> · ${esc(d.name)} (${esc(d.stage)})`, `Play it by ${esc(fmtDue(d.due))}, or press I'll play on the main page, or you get a strike`);
+    clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 30000);
+    if (document.hidden && window.Notification && Notification.permission === 'granted') { try { new Notification(`Tournament match vs ${d.opp}`, { body: `Play it by ${fmtDue(d.due)} or you get a strike`, tag: 'chess-tourdue-' + d.fx }); } catch {} }
+    if (view === 'lobby') pollLobby(true);
+    return;
+  }
+  if (d.why === 'tourstrike') {
+    showToast('⚠', `You got a strike for missing a match in <b>${esc(d.name)}</b>`, d.ban ? `That's 3: you can't join tournaments until ${esc(fmtDue(d.ban))}` : `${d.left} more and you can't join tournaments for a week`);
+    clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 30000);
+    if (view === 'lobby') pollLobby(true);
+    return;
+  }
   if (d.why === 'tourwait' && d.code) {                                 // a tournament opponent is in the room, waiting for me
     if (view === 'game' && gameCode === d.code) return;
     sfx('challenge');
@@ -962,7 +979,7 @@ async function pollLobby(full = true) {
       paintLobby(r); meSave(r);
     }
     syncChallenges(r.inbox, r.outbox);
-    if (full) { renderResults(r.results || [], r.resultsOut || []); renderClones(r.clones || []); renderTourNext(r.tourNext || [], r.tourOpen || []); renderTourMini(r.tours || [], true); loadRvWatch(); loadDamage(); loadFair(); }
+    if (full) { renderResults(r.results || [], r.resultsOut || []); renderClones(r.clones || []); TSTRIKE.n = r.strikes || 0; TSTRIKE.ban = r.banUntil || 0; renderTourNext(r.tourNext || [], r.tourOpen || []); renderTourMini(r.tours || [], true); loadRvWatch(); loadDamage(); loadFair(); }
   } finally {
     lobbyBusy = false;
     if (lobbyRerun) { lobbyRerun = false; pollLobby(true); }
@@ -7604,7 +7621,7 @@ $('#tourNew').addEventListener('submit', async (e) => {
 });
 
 // one tournament
-const fxScore = (f) => (f.by === 'bye' ? 'bye' : f.by === 'awarded' || f.by === 'inactive' ? (f.res === 'draw' ? '½–½' : f.res === 'a' ? '1–0' : '0–1') : f.score ? `${half(f.score[0])}–${half(f.score[1])}` : f.room ? 'live' : 'vs');
+const fxScore = (f) => (f.by === 'noshow' && f.res === 'draw' ? '0–0' : f.by === 'bye' ? 'bye' : f.by === 'awarded' || f.by === 'inactive' || f.by === 'noshow' ? (f.res === 'draw' ? '½–½' : f.res === 'a' ? '1–0' : '0–1') : f.score ? `${half(f.score[0])}–${half(f.score[1])}` : f.room ? 'live' : 'vs');
 // organizers set results by hand only in "Edit results" mode, so the normal view stays clean
 let tourEdit = false;
 function fxActions(t, f, next) {
@@ -7648,14 +7665,14 @@ function bracketHTML(t, run) {
   const row = (f, side) => {
     const n = f[side], w = Tour.winnerOf(f);
     if (!n) return `<div class="kp tbd"><span class="sd"></span><span class="nm">${f.by === 'bye' ? 'bye' : 'TBD'}</span><span class="sc"></span></div>`;
-    const sc = f.score && f.by !== 'awarded' && f.by !== 'inactive' ? half(f.score[side === 'a' ? 0 : 1]) : w ? (w === n ? '✓' : '') : '';
+    const sc = f.score && f.by !== 'awarded' && f.by !== 'inactive' && f.by !== 'noshow' ? half(f.score[side === 'a' ? 0 : 1]) : w ? (w === n ? '✓' : '') : '';
     const byeTag = byes.has(n) && f.id.startsWith('k2-') ? ' <span class="kbyetag" title="Went straight through the play-in round">bye</span>' : '';
     return `<div class="kp${w ? (w === n ? ' w' : ' l') : ''}"><span class="sd">${seed(n)}</span><span class="nm">${esc(n)}${n === user.name ? ' <span class="youtag">you</span>' : ''}${byeTag}</span><span class="sc">${sc}</span></div>`;
   };
   const foot = (f) => {
     const mine = f.a === user.name || f.b === user.name;
     if (f.by === 'bye') return '<span>Bye: through to the next round</span>';
-    if (f.res) return `<span>${f.by === 'awarded' ? 'Set by the organizer' : f.by === 'inactive' ? `${esc(f.res === 'a' ? f.b : f.a)} was inactive` : 'Final score'}</span>${f.room ? `<button class="small" data-twatch="${f.room}">Replay</button>` : ''}`;
+    if (f.res) return `<span>${f.by === 'awarded' ? 'Set by the organizer' : f.by === 'inactive' ? `${esc(f.res === 'a' ? f.b : f.a)} was inactive` : f.by === 'noshow' ? 'Not played by the deadline' : 'Final score'}</span>${f.room ? `<button class="small" data-twatch="${f.room}">Replay</button>` : ''}`;
     if (!f.a || !f.b) return '<span>Waiting for the winners</span>';
     if (mine) return `<span>${f.id === next ? 'Your next game' : 'Your game'}</span>${fxActions(t, f, next)}`;
     if (f.room) return '<span class="klive"><i></i>Live</span>' + `<button class="small" data-twatch="${f.room}">Watch</button>`;
@@ -7710,7 +7727,7 @@ function paintTour(t) {
       </div><div class="muted" style="font-size:.85rem;font-weight:600;margin-top:8px">${!open ? `${tcLabel(t.tc)} won the vote.` : mine ? 'Tap to vote; you can change it until the tournament starts. Most votes wins (a tie goes to the first listed).' : 'Join the tournament to vote.'}</div></div>`;
   }
   if (t.phase === 'signup') body += `<div class="panel"><h2 class="ph">Players</h2>${t.players.length ? `<div class="tplayers">${t.players.map((p) => `<div><span>${esc(p.name)}</span><span class="muted">${p.elo}</span></div>`).join('')}</div>` : '<div class="muted">Nobody has joined yet.</div>'}
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-top:10px">${run ? `Start it when everyone is in (at least ${Tour.MIN[cfg.kind]} players). Seeding goes by rating.` : 'The organizer starts it when everyone is in.'}</div></div>`;
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-top:10px">${run ? `Start it when everyone is in (at least ${Tour.MIN[cfg.kind]} players). Seeding goes by rating.` : 'The organizer starts it when everyone is in.'} Each match has a deadline (a day): press I'll play or play it in time, or you get a strike. 3 strikes and you can't join tournaments for a week.</div></div>`;
   if (t.ko) body += bracketHTML(t, run);
   const quali = t.groups && t.cfg.kind !== 'rr' ? (() => {
     const { P, per, extra } = Tour.qualifySpots(t), place = ['winner', 'runner-up', 'third-placed player', 'fourth-placed player'];
@@ -7773,12 +7790,13 @@ let tourLastNext = [], tourLastOpen = [];
 function renderTourNext(list, open = []) {
   tourLastNext = list; tourLastOpen = open;
   open = open.filter((x) => !tourHidden.has(x.id));
-  const sig = JSON.stringify([list, open]);
+  const sig = JSON.stringify([list, open, TSTRIKE, Math.floor(Date.now() / 60e3)]);   // the minute: the time left moves on
   if (sig === tourBanSig) return;
   tourBanSig = sig;
   setHTML($('#tourBanners'), open.map((x) => `<div class="banner tinvite"><span>🏆 You're invited: <b>${esc(x.name)}</b> · ${esc(Tour.KINDS[x.kind] || '')} · ${x.poll ? 'vote on the time control' : tcLabel(x.tc)} · ${x.n} / ${x.max} signed up${x.startAt ? ` · starts ${esc(untilText(x.startAt))}` : ''}</span>
-    <span><button class="primary small" data-tbjoin="${esc(x.id)}">Join</button> <button class="small" data-tbopen="${esc(x.id)}">Details</button> <button class="small" data-tbhide="${esc(x.id)}">Not now</button></span></div>`).join('') + list.map((x) => `<div class="banner${x.wait ? ' twait' : ''}"><span>🏆 <b>${esc(x.name)}</b> · ${esc(x.stage)}: ${x.wait ? `<b>${esc(x.opp)}</b> is waiting for you in the game room (${esc(agoText(x.wait))})` : `your next match vs <b>${esc(x.opp)}</b> is ready`}.</span>
-    <span><button class="primary small" data-tbplay="${esc(x.id)}" data-fx="${esc(x.fx)}">${x.room ? 'Rejoin' : 'Play now'}</button> <button class="small" data-tbopen="${esc(x.id)}">Tournament</button></span></div>`).join(''));
+    <span><button class="primary small" data-tbjoin="${esc(x.id)}">Join</button> <button class="small" data-tbopen="${esc(x.id)}">Details</button> <button class="small" data-tbhide="${esc(x.id)}">Not now</button></span></div>`).join('') + list.map((x) => `<div class="banner${x.wait ? ' twait' : ''}"><span>🏆 <b>${esc(x.name)}</b> · ${esc(x.stage)}: ${x.wait ? `<b>${esc(x.opp)}</b> is waiting for you in the game room (${esc(agoText(x.wait))})` : `your next match vs <b>${esc(x.opp)}</b> is ready`}.${x.due ? ` <span class="${x.safe ? 'muted' : 'tdue'}">Play it by ${esc(fmtDue(x.due))} (${esc(untilText(x.due))})${x.safe ? '' : ': press I\'ll play or open it, or you get a strike'}.</span>` : ''}</span>
+    <span>${x.due && !x.safe ? `<button class="small" data-tbok="${esc(x.id)}" data-fx="${esc(x.fx)}">I'll play</button> ` : ''}<button class="primary small" data-tbplay="${esc(x.id)}" data-fx="${esc(x.fx)}">${x.room ? 'Rejoin' : 'Play now'}</button> <button class="small" data-tbopen="${esc(x.id)}">Tournament</button></span></div>`).join('')
+    + (TSTRIKE.n ? `<div class="banner"><span>⚠ ${TSTRIKE.ban ? `You missed ${TSTRIKE.n} tournament matches: you can't join tournaments until ${esc(fmtDue(TSTRIKE.ban))}.` : `You have ${TSTRIKE.n} tournament strike${TSTRIKE.n === 1 ? '' : 's'} for missed matches. At 3 you can't join tournaments for a week. Strikes clear after 30 days.`}</span></div>` : ''));
 }
 const agoText = (ts) => { const s = Math.max(0, Math.round((Date.now() - ts) / 1000)); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`; };
 // main page: the server's best matchups (not about you: the same for everyone), refreshed at most once a minute
@@ -8037,6 +8055,8 @@ $('#tourmini').addEventListener('click', async (e) => {
   }
 });
 $('#tourBanners').addEventListener('click', (e) => {
+  const k = e.target.closest('[data-tbok]');
+  if (k) { k.disabled = true; api('tour_ok', { id: k.dataset.tbok, fx: k.dataset.fx }).then((r) => { if (!r.ok) { $('#err').textContent = r.error || 'Could not save that.'; k.disabled = false; } else pollLobby(true); }); return; }
   const p = e.target.closest('[data-tbplay]'), o = e.target.closest('[data-tbopen]'), j = e.target.closest('[data-tbjoin]'), h = e.target.closest('[data-tbhide]');
   if (p) tourPlay(p.dataset.tbplay, p.dataset.fx); else if (o) enterTours(o.dataset.tbopen);
   else if (h) {

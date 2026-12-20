@@ -1847,3 +1847,4 @@
     #gAnim .gaw { font-size: 1.3rem; } #gAnim.s1 .gaw { gap: 120px; } #guest { padding-top: 5vh; } .gpanel { padding: 22px 18px; }
   }
   body[data-view="guest"] .side { display: none; } body[data-view="guest"] .app { display: block; }
+.tdue{color:#e0a43a;font-weight:700}
