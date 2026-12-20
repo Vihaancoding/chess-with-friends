@@ -202,7 +202,7 @@ const settle = () => new Promise((r) => setTimeout(r, 60));
   ok('the member\'s rating did not move', after.unrated === true && !after.ratings, after.ratings);
   ok('the guest cannot rematch: they sign up to', (await call('rematch', { code: mem.code }, cleo)).status === 400);
   const up = await call('guest_club_join', { email: 'cleo@x.io', password: 'password1' }, cleo);
-  ok('the guest signs up into the member\'s server', up.ok && up.name === 'Cleo' && up.clubName === 'Chess Cats' && up.snap.players.b.name === 'Cleo', up);
+  ok('the guest signs up into the member\'s server, with a new game waiting for the rematch', up.ok && up.name === 'Cleo' && up.clubName === 'Chess Cats' && !up.snap.status.over && [up.snap.players.w, up.snap.players.b].some((p) => p && p.name === 'Cleo'), up.snap && up.snap.players);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

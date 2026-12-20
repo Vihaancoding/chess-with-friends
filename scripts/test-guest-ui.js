@@ -41,7 +41,7 @@ const visible = (p, sel) => p.isVisible(sel);
 
   console.log('landing page');
   await A.goto(BASE + '/'); await sleep(600);
-  ok('wordmark and tagline', /Chess\./.test(await text(A, '.glogo')) && (await text(A, '.gtag')) === 'Play your friends. No sign-up needed.', await text(A, '#gland'));
+  ok('wordmark and tagline', /Chess\./.test(await text(A, '.glogo')) && /Play your friends\.\s*No sign-up needed\./.test(await text(A, '.gtag')), await text(A, '#gland'));
   ok('the logo is two overlapping tiles', (await A.$$('.glogo svg rect')).length === 2);
   ok('one name box and a big button', (await text(A, '#gStart')) === 'Play a friend now' && await visible(A, '#gName'));
   ok('small Log in and Sign up links', (await text(A, '.glinks')).includes('Log in') && (await text(A, '.glinks')).includes('Sign up'));

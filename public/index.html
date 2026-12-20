@@ -68,15 +68,19 @@
 <!-- sign in -->
 <div id="welcome" class="hidden">
   <section class="gland" id="gland">
-    <div class="glogo" aria-label="Chess."><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><rect x="4" y="4" width="38" height="38" rx="7" fill="#769656"/><rect x="22" y="22" width="38" height="38" rx="7" fill="#eeeed2" stroke="#262522" stroke-width="3"/></svg><span>Chess<b>.</b></span></div>
-    <h1 class="gtag">Play your friends. No sign-up needed.</h1>
-    <form id="gForm" novalidate>
-      <label class="gsr" for="gName">Your name</label>
-      <input id="gName" maxlength="16" placeholder="Your name" autocomplete="nickname" spellcheck="false">
-      <button class="primary big" id="gStart" type="submit">Play a friend now</button>
-      <div id="gErr" role="alert"></div>
-    </form>
-    <div class="glinks"><button type="button" class="link" id="ctaIn">Log in</button><span aria-hidden="true">·</span><button type="button" class="link" id="ctaUp">Sign up</button></div>
+    <div class="gleft">
+      <div class="glogo" aria-label="Chess."><svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true"><rect x="4" y="4" width="38" height="38" rx="7" fill="#769656"/><rect x="22" y="22" width="38" height="38" rx="7" fill="#eeeed2"/></svg><span>Chess<b>.</b></span></div>
+      <h1 class="gtag">Play your friends.<br><span>No sign-up needed.</span></h1>
+      <form id="gForm" novalidate>
+        <label class="gsr" for="gName">Your name</label>
+        <input id="gName" maxlength="16" placeholder="Your name (your friend will see it)" autocomplete="nickname" spellcheck="false" autofocus>
+        <button class="primary big" id="gStart" type="submit">Play a friend now</button>
+        <div id="gErr" role="alert"></div>
+      </form>
+      <ol class="gsteps"><li><b>1</b> Play a friend now</li><li><b>2</b> Send them the link</li><li><b>3</b> Play</li></ol>
+      <div class="glinks"><button type="button" class="link" id="ctaIn">Log in</button><span aria-hidden="true">·</span><button type="button" class="link" id="ctaUp">Sign up</button></div>
+    </div>
+    <div class="gboard" id="gBoard" aria-hidden="true"></div>
   </section>
   <div id="authAnchor"></div>
   <div class="panel hidden" id="authPanel">

@@ -405,6 +405,10 @@ setMode('up');                                                    // the first p
 // the landing page: one name box and "Play a friend now"; the account forms open from the two small links
 const showAuth = (m) => { $('#authPanel').classList.remove('hidden'); setMode(m); $('#authPanel').scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $(m === 'up' ? '#nameIn' : '#emailIn').focus({ preventScroll: true }), 300); };
 $('#ctaUp').onclick = () => showAuth('up'); $('#ctaIn').onclick = () => showAuth('in');
+(() => {   // a still mid-game position beside the form
+  const el = $('#gBoard'); if (!el) return;
+  'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R'.split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"></i>`); } else { el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"><img alt="" src="/piece/cburnett/${ch === ch.toUpperCase() ? 'w' : 'b'}${ch.toUpperCase()}.svg"></i>`); f++; } } });
+})();
 let guestLoad = null;
 const guestJs = () => guestLoad || (guestLoad = loadScript('/guest.js').catch((e) => { guestLoad = null; throw e; }));
 $('#gForm').addEventListener('submit', async (e) => {

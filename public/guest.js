@@ -152,9 +152,9 @@
   async function join(e) {
     e.preventDefault();
     const email = $('#gjEm').value.trim(), password = $('#gjPw').value;
-    G.busy = true;
+    G.busy = true; stopGame();
     const r = await api('guest_club_join', { email, password });
-    if (!r.ok) { G.busy = false; $('#gjErr').textContent = r.error || 'Could not join.'; return; }
+    if (!r.ok) { G.busy = false; kick(); $('#gjErr').textContent = r.error || 'Could not join.'; return; }
     G.stop(); finishAuth(r); localStorage.removeItem('chess:ginv');
     codes(r, `You're in ${r.clubName}`);
   }
@@ -198,9 +198,9 @@
       if (body.password.length < 8) { $('#gmErr').textContent = 'Password must be at least 8 characters.'; return; }
       $('#gmErr').textContent = ''; $('#gmForm button[type=submit]').disabled = true;
       const anim = animate(body.username, v.opp, body.clubName);                 // runs while the club is being made
-      G.busy = true;
+      G.busy = true; stopGame();                                                // the old guest login is about to go: stop its game polling first
       const res = await api('guest_club_create', body);
-      if (!res.ok) { G.busy = false; await anim.cancel(); $('#gmErr').textContent = res.error || 'Could not make the club.'; $('#gmForm button[type=submit]').disabled = false; return; }
+      if (!res.ok) { G.busy = false; kick(); await anim.cancel(); $('#gmErr').textContent = res.error || 'Could not make the club.'; $('#gmForm button[type=submit]').disabled = false; return; }
       await anim.done;
       G.stop(); finishAuth(res); localStorage.removeItem('chess:ginv');
       codes(res, `${res.clubName} is ready`);
