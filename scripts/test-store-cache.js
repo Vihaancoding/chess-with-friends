@@ -1,0 +1,98 @@
+// lib/store.js read cache, against a fake Supabase (PostgREST) that counts requests: repeat reads don't go out, writes
+// keep the copy right, a lost compare-and-swap reads again, a read in flight during a write can't put back the old
+// value, copies are private to the caller, and entries are re-read after STORE_CACHE_MS. Run: node scripts/test-store-cache.js
+process.env.SUPABASE_URL = 'http://fake.supabase'; process.env.SUPABASE_SERVICE_KEY = 'k'; process.env.STORE_CACHE_MS = '400';
+delete process.env.VERCEL; delete process.env.SERVERLESS; delete process.env.NETLIFY; delete process.env.STORE_CACHE;
+const db = new Map(); let reqs = 0, slow = 0;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const json = (status, body) => ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
+global.fetch = async (url, o = {}) => {
+  reqs++;
+  const u = new URL(url), q = u.searchParams, m = o.method || 'GET';
+  if (slow) await sleep(slow);
+  const eq = (q.get('key') || '').startsWith('eq.') ? q.get('key').slice(3) : null;
+  const row = (k) => { const r = db.get(k); return r && { key: k, value: JSON.parse(r.value), expires_at: r.expires_at }; };
+  if (m === 'GET') {
+    if (eq != null) return json(200, db.has(eq) ? [row(eq)] : []);
+    const keys = q.get('key').slice(4, -1).split(',').map((s) => s.replace(/^"|"$/g, ''));
+    const sel = q.get('select'), fld = /value:value->(\w+)/.exec(sel);
+    return json(200, keys.filter((k) => db.has(k)).map((k) => { const r = row(k); return fld ? { ...r, value: r.value[fld[1]] } : r; }));
+  }
+  const b = o.body ? JSON.parse(o.body) : null;
+  if (m === 'POST') {
+    const merge = /merge-duplicates/.test((o.headers || {}).Prefer || '');
+    if (db.has(b.key) && !merge) return json(409, { message: 'dup' });
+    db.set(b.key, { value: JSON.stringify(b.value), expires_at: b.expires_at }); return json(201, null);
+  }
+  if (m === 'PATCH') {
+    const cur = db.get(eq); if (!cur) return json(200, []);
+    const lt = q.get('expires_at'); if (lt && !(cur.expires_at && new Date(cur.expires_at) < new Date(lt.slice(3)))) return json(200, []);   // only an expired row
+    const vf = q.get('value->>v'), v = JSON.parse(cur.value).v;
+    if (vf === 'is.null' ? v != null : vf && String(v) !== vf.slice(3)) return json(200, []);
+    db.set(eq, { value: JSON.stringify(b.value), expires_at: b.expires_at }); return json(200, [{ key: eq }]);
+  }
+  if (m === 'DELETE') { db.delete(eq); return json(204, null); }
+};
+const store = require('../lib/store');
+let failed = 0, passed = 0;
+const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { failed++; console.log('  ✗', n, '\n      got:', JSON.stringify(g)); } };
+const count = async (fn) => { const r0 = reqs; const v = await fn(); return { n: reqs - r0, v }; };
+(async () => {
+  ok('the cache is on for a long-running server with Supabase', store.cacheStats().on, store.cacheStats());
+  await store.set('a', { v: 1, x: 'one' });
+  let c = await count(() => store.get('a'));
+  ok('a value just written is read without asking Supabase', c.n === 0 && c.v.x === 'one', c);
+  db.set('b', { value: JSON.stringify({ v: 3, y: 2 }), expires_at: null });
+  c = await count(() => store.get('b')); const c2 = await count(() => store.get('b'));
+  ok('first read goes out, the second does not', c.n === 1 && c2.n === 0 && c2.v.y === 2, [c, c2]);
+  c2.v.y = 99;
+  ok("changing what you got doesn't change the copy", (await store.get('b')).y === 2, null);
+  c = await count(() => store.get('nothing')); const c3 = await count(() => store.get('nothing'));
+  ok('a missing key is remembered as missing too', c.n === 1 && c3.n === 0 && c3.v === null, [c, c3]);
+  await store.set('nothing', { v: 1 });
+  ok('…until it is written', (await store.get('nothing')).v === 1, null);
+
+  console.log('getMany');
+  db.set('c', { value: JSON.stringify({ v: 1, z: 'zz' }), expires_at: null });
+  c = await count(() => store.getMany(['a', 'b', 'c', 'gone']));
+  ok('only the keys not held are fetched, in one request', c.n === 1 && c.v[0].x === 'one' && c.v[1].y === 2 && c.v[2].z === 'zz' && c.v[3] === null, c);
+  c = await count(() => store.getMany(['a', 'b', 'c', 'gone']));
+  ok('then none at all', c.n === 0 && c.v[2].z === 'zz', c);
+  c = await count(() => store.getMany(['a', 'c'], 'v'));
+  ok('a field-only read is answered from the copy', c.n === 0 && c.v.join() === '1,1', c);
+
+  console.log('compare-and-swap');
+  let r = await count(() => store.cas('a', { v: 2, x: 'two' }, 1));
+  ok('a won swap updates the copy', r.v === true && (await store.get('a')).x === 'two', r);
+  db.set('a', { value: JSON.stringify({ v: 5, x: 'someone else' }), expires_at: null });   // another writer
+  r = await count(() => store.cas('a', { v: 3, x: 'mine' }, 2));
+  ok('a lost swap drops the copy…', r.v === false, r);
+  c = await count(() => store.get('a'));
+  ok('…so the retry reads the database', c.n === 1 && c.v.x === 'someone else', c);
+
+  console.log('create and delete');
+  ok('create caches', (await store.create('n', { v: 1, k: 1 })) === true && (await count(() => store.get('n'))).n === 0, null);
+  ok('a clash is refused', (await store.create('n', { v: 1, k: 2 })) === false && (await store.get('n')).k === 1, null);
+  await store.del('n');
+  c = await count(() => store.get('n'));
+  ok('deleted: gone, with no trip', c.n === 0 && c.v === null, c);
+
+  console.log('a read in flight while a write lands');
+  db.set('r', { value: JSON.stringify({ v: 1, s: 'old' }), expires_at: null });
+  slow = 60; const reading = store.get('r'); await sleep(10); slow = 0;
+  await store.set('r', { v: 2, s: 'new' });
+  await reading;
+  ok('the older read does not replace the new value', (await store.get('r')).s === 'new', null);
+
+  console.log('expiry');
+  await store.set('t', { v: 1 }, 1);
+  ok('a value with a time-to-live is served while alive', (await store.get('t')).v === 1, null);
+  await sleep(1100);
+  ok('and treated as gone once its time is up', (await store.get('t')) === null, null);
+  db.set('b', { value: JSON.stringify({ v: 4, y: 7 }), expires_at: null });
+  await sleep(450);
+  c = await count(() => store.get('b'));
+  ok('entries are re-read after STORE_CACHE_MS (a change by anyone else shows up)', c.n === 1 && c.v.y === 7, c);
+  ok('stats count hits and misses', store.cacheStats().hit > 5 && store.cacheStats().miss > 3, store.cacheStats());
+  console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
+})();
