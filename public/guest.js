@@ -133,7 +133,8 @@
     } else {
       const rm = v.canRematch ? `<button class="big" data-g="rematch"${asked ? ' disabled' : ''}>${asked ? `Waiting for ${esc(v.opp)}…` : theyAsked ? `${esc(v.opp)} wants a rematch: accept` : `Rematch · game ${v.played + 1} of ${v.max}`}</button>` : `<div class="muted gsn">That was game ${v.max} of ${v.max}. To play on, keep this rivalry.</div>`;
       const keep = v.kept ? '<button class="primary big" data-g="preview">See your club</button>' : '<button class="primary big" data-g="keep">Keep this rivalry</button>';
-      act = `${v.oppKept && !v.kept ? `<div class="gwant"><b>${esc(v.opp)}</b> wants to keep this rivalry</div>` : ''}<div class="gbtns">${keep}${rm}</div>`;
+      const lead = v.score.me - v.score.opp, hook = lead < 0 ? `${esc(v.opp)} leads ${esc(half(v.score.opp))}–${esc(half(v.score.me))}. Keep this rivalry to win it back.` : lead > 0 ? `You lead ${esc(half(v.score.me))}–${esc(half(v.score.opp))}. Keep this rivalry to defend it.` : 'All square. Keep this rivalry to settle it.';
+      act = `<div class="ghook">${hook} <span class="muted">Otherwise it is deleted in ${v.left} day${v.left === 1 ? '' : 's'}.</span></div>${v.oppKept && !v.kept ? `<div class="gwant"><b>${esc(v.opp)}</b> wants to keep this rivalry</div>` : ''}<div class="gbtns">${keep}${rm}</div>`;
     }
     o.innerHTML = `<div class="box"><div class="gotitle ${kind}">${title}</div><div class="gosub">by ${esc(r.status.reason)}</div>
       <div class="gscore">${esc(v.scoreText || '')}</div><ul class="glist">${rows}</ul>
@@ -164,6 +165,7 @@
   G.preview = async function () {
     const r = await api('guest_preview');
     if (!r.ok) return alert(r.error || 'Could not show the club.');
+    const v = r;
     G.pv = r; G.hide();
     const board = r.board.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x.name)}</b></td><td>${x.w}</td><td>${x.l}</td></tr>`).join('');
     const hist = r.matches.map((m) => `<li><b>Match #${m.no}</b><span>${m.winner ? esc(m.winner) + ' won' : 'Draw'}</span><span class="muted">${esc(m.reason)} · ${m.moves} move${m.moves === 1 ? '' : 's'}</span></li>`).join('');
@@ -172,11 +174,11 @@
       const c = { ...r.last.card, line: r.last.card.line || '' };
       rep = `<h2 class="gh2">Your last game, analysed</h2><div class="gdmg">${dmgCardHTML(c, true, 'Damage Report')}</div>`;
     } else if (r.last) rep = '<h2 class="gh2">Your last game</h2><p class="muted">That one was too short for a Damage Report. The next one will have one.</p>';
-    screen(`<div class="gpanel gwide"><div class="gtop">Your club, before it exists</div><h1 class="gh">${esc(r.clubName)}</h1>
+    screen(`<div class="gpanel gwide"><div class="gtop">Your club, before it exists</div><h1 class="gh">${esc(r.clubName)}</h1><div class="gstand">${esc(v.scoreText)} · ${v.played} games already on the record</div>
       <table class="gtable"><thead><tr><th></th><th>Player</th><th>W</th><th>L</th></tr></thead><tbody>${board}</tbody></table>
       <h2 class="gh2">Match history</h2><ul class="glist">${hist}</ul>${rep}
-      <ul class="greasons"><li><b>Keep the record</b><span>Every game between you, saved for good.</span></li><li><b>Rematch in one tap</b><span>Your next game is already waiting.</span></li><li><b>Bring friends with one code</b><span>Anyone with it can join the club.</span></li></ul>
-      <div class="grow"><button class="primary big" id="gMake">Create the club</button><button id="gBack" class="link">Back to the game</button></div></div>`);
+      <ul class="greasons"><li><b>Keep the record</b><span>Your ${esc(half(v.score.me))}–${esc(half(v.score.opp))} and all ${v.played} games, saved for good. Otherwise they are gone in ${v.left} day${v.left === 1 ? '' : 's'}.</span></li><li><b>Rematch in one tap</b><span>${esc(v.opp)}'s next game is already waiting for you${v.score.me < v.score.opp ? ', and so is your revenge' : ''}.</span></li><li><b>Bring friends with one code</b><span>One code puts anyone on your leaderboard, where you are playing for first place.</span></li></ul>
+      <div class="grow"><button class="primary big" id="gMake">Create ${esc(r.clubName)}</button><button id="gBack" class="link">Back to the game</button></div></div>`);
     $('#gMake').onclick = G.form;
     $('#gBack').onclick = () => { show('game'); };
   };
