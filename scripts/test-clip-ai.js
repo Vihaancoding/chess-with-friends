@@ -29,5 +29,12 @@ const good = { hook: 'bob was cooking until move 5', wait: 'here it comes', low:
   ok('a draw card never says mate', C.problem('end', 'and that’s mate', C.factsOf({ ...card, reason: 'agreement', result: 'draw' }), []) === 'says mate', '');
   ok('no key: null', (await C.lines(card, [], { apiKey: '' })) === null, '');
 
+  const calls = [];
+  const fk = async (u, o) => { calls.push([u, o]); return { ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }; };
+  const v1 = await C.speak('Drop and give me twenty!', { apiKey: 'k', voice: 'gant', fetch: fk });
+  await C.speak('Drop and give me twenty!', { apiKey: 'k', voice: 'gant', fetch: fk });
+  ok('speech comes from the chosen ElevenLabs voice', v1 && v1.length === 3 && /v1\/text-to-speech\/gant\?output_format=mp3/.test(calls[0][0]) && calls[0][1].headers['xi-api-key'] === 'k', calls[0]);
+  ok('the same line is only made once', calls.length === 1, calls.length);
+  ok('no key: no speech', (await C.speak('x', { apiKey: '', voice: 'gant' })) === null, '');
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })();
