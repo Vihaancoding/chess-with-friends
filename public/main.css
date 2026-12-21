@@ -1848,3 +1848,5 @@
   }
   body[data-view="guest"] .side { display: none; } body[data-view="guest"] .app { display: block; }
 .tdue{color:#e0a43a;font-weight:700}
+
+  .gfoot { margin: 18px 0 0; font-size: .8rem; color: var(--muted); } .gfoot a { color: var(--muted); }
