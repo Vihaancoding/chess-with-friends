@@ -2444,30 +2444,70 @@ async function loadClipPicks() {
   CLIP.rows = [r.headline, ...(r.strip || [])].filter(Boolean);
   setHTML(sel, CLIP.rows.length ? CLIP.rows.map((c, i) => `<option value="${i}">${i === 0 ? '★ Best: ' : ''}${esc(c.label || '')} ${Math.round(c.score || 0)} · ${esc(c.w)} vs ${esc(c.b)} · ${esc(timeAgo(c.at || Date.now()))}</option>`).join('') : '<option value="">No games yet: play some!</option>');
 }
+// one clip from a Damage Report row: the game, fresh AI captions, the recording; the game is then marked as clipped
+async function clipOne(row, say) {
+  if (!self.Clips) await loadScript('clips.js');
+  if (!Clips.canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
+  const card = Clips.anon(row);                                     // no real names in a public video
+  const g = await api('game_get', { id: card.id });
+  if (!g.ok) throw new Error(g.error || 'Could not load that game.');
+  say('Writing the captions…');
+  const ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
+  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, onProgress: (f) => say(`Recording… ${Math.round(f * 100)}% (keep this tab in front)`) });
+  api('admin_clip_games', { done: card.id }).catch(() => {});
+  return { ...out, url: URL.createObjectURL(out.blob), name: `chess-clip-${card.id}.${out.ext}`, cap: Clips.caption(card, location.origin, ai) };
+}
+const clipInfo = (o) => `${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}`;
 $('#clipMake').onclick = async () => {
   const row = CLIP.rows[+$('#clipPick').value];
   if (!row || CLIP.busy) return;
   const msg = $('#clipMsg'), btn = $('#clipMake');
-  CLIP.busy = true; btn.disabled = true; msg.textContent = 'Getting the game…';
+  CLIP.busy = true; btn.disabled = true; $('#clipBatch').disabled = true; msg.textContent = 'Getting the game…';
   try {
-    if (!self.Clips) await loadScript('clips.js');
-    if (!Clips.canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
-    const card = Clips.anon(row);                                   // no real names in a public video
-    const g = await api('game_get', { id: card.id });
-    if (!g.ok) throw new Error(g.error || 'Could not load that game.');
-    msg.textContent = 'Writing the captions…';
-    const ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
-    const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, onProgress: (f) => { msg.textContent = `Recording… ${Math.round(f * 100)}% (keep this tab in front)`; } });
+    const out = await clipOne(row, (t) => { msg.textContent = t; });
     if (CLIP.url) URL.revokeObjectURL(CLIP.url);
-    CLIP.url = URL.createObjectURL(out.blob);
-    $('#clipVid').src = CLIP.url;
-    const dl = $('#clipDl'); dl.href = CLIP.url; dl.download = `chess-clip-${card.id}.${out.ext}`;
-    $('#clipCap').value = Clips.caption(card, location.origin, ai);
+    CLIP.url = out.url;
+    $('#clipVid').src = out.url;
+    const dl = $('#clipDl'); dl.href = out.url; dl.download = out.name;
+    $('#clipCap').value = out.cap;
     $('#clipOut').classList.remove('hidden');
-    msg.textContent = `Done: ${out.seconds} s, ${(out.blob.size / 1048576).toFixed(1)} MB, ${out.ext.toUpperCase()}.${out.ext === 'webm' ? ' (This browser makes WebM: YouTube and TikTok take it; Instagram needs MP4, so make it in Chrome or Edge for that.)' : ''}`;
+    msg.textContent = `Done: ${clipInfo(out)}.`;
   } catch (e) { msg.textContent = e.message || 'Could not make the clip.'; }
-  CLIP.busy = false; btn.disabled = false;
+  CLIP.busy = false; btn.disabled = false; $('#clipBatch').disabled = false;
 };
+// a batch: the site picks the best games not clipped yet and makes that many, one after another
+$('#clipBatch').onclick = async () => {
+  if (CLIP.busy) return;
+  const n = Math.max(1, Math.min(20, Math.floor(+$('#clipN').value) || 5)), msg = $('#clipMsg'), list = $('#clipList');
+  CLIP.busy = true; $('#clipBatch').disabled = true; $('#clipMake').disabled = true;
+  try {
+    msg.textContent = 'Finding the best games…';
+    const r = await api('admin_clip_games', { n });
+    if (!r.ok) throw new Error(r.error || 'Could not get the games.');
+    if (!r.games.length) throw new Error(r.off ? 'The Damage Report is switched off (Features).' : 'No new games to clip: every good game is done. Play some more!');
+    let made = 0;
+    for (const [i, row] of r.games.entries()) {
+      const head = `Clip ${i + 1} of ${r.games.length}: `;
+      try {
+        const o = await clipOne(row, (t) => { msg.textContent = head + t; });
+        made++;
+        const el = document.createElement('div');
+        el.className = 'clipItem'; el.style.cssText = 'display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start';
+        setHTML(el, `<video controls playsinline src="${o.url}" style="width:120px;border-radius:8px;background:#000"></video><div style="display:grid;gap:6px"><a data-clipdl href="${o.url}" download="${esc(o.name)}" style="text-align:center;padding:8px;border-radius:8px;background:#81b64c;color:#fff;font-weight:700;text-decoration:none">Download (${esc(clipInfo(o))})</a><textarea rows="4" style="width:100%">${esc(o.cap)}</textarea><button type="button" data-clipcopy>Copy the caption</button></div>`);
+        list.prepend(el);
+        $('#clipAll').classList.remove('hidden');
+      } catch (e) { msg.textContent = head + (e.message || 'failed'); await new Promise((ok) => setTimeout(ok, 1500)); }
+    }
+    msg.textContent = `Made ${made} of ${n} clip${n === 1 ? '' : 's'}${made < n ? ` (only ${r.games.length} new game${r.games.length === 1 ? '' : 's'} left to clip)` : ''}. Download them below.`;
+  } catch (e) { msg.textContent = e.message || 'Could not make the clips.'; }
+  CLIP.busy = false; $('#clipBatch').disabled = false; $('#clipMake').disabled = false;
+};
+$('#clipList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-clipcopy]'); if (!b) return;
+  const t = b.parentElement.querySelector('textarea');
+  navigator.clipboard.writeText(t.value).then(() => { b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy the caption'; }, 1500); }).catch(() => { t.select(); });
+});
+$('#clipAll').onclick = () => { [...document.querySelectorAll('#clipList [data-clipdl]')].forEach((a, i) => setTimeout(() => a.click(), i * 600)); };
 $('#clipCopy').onclick = () => { const t = $('#clipCap'); t.select(); navigator.clipboard.writeText(t.value).then(() => { $('#clipCopy').textContent = 'Copied ✓'; setTimeout(() => { $('#clipCopy').textContent = 'Copy the caption'; }, 1500); }).catch(() => {}); };
 function paintFeats(r) {
   if (!r || !r.ok) return;

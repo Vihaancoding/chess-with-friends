@@ -24,6 +24,8 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   await api('admin_claim', { key: 'k' }, P.ann);
   const g = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, P.ann); await api('join', { code: g.code }, P.bob);
   for (const [i, u] of fx[0].ucis.entries()) await api('move', { code: g.code, from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) }, i % 2 ? P.bob : P.ann);
+  const g2 = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, P.ann); await api('join', { code: g2.code }, P.bob);
+  for (const [i, u] of fx[1].ucis.entries()) await api('move', { code: g2.code, from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) }, i % 2 ? P.bob : P.ann);
   await sleep(50); await app.damageIdle();
   const feed = await api('damage_feed', {}, P.ann);
   ok('the game has a Damage Report card', !!feed.headline, feed);
@@ -50,6 +52,16 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   ok('the clip only knows White and Black', !/\b(ann|bob)\b/i.test(an) && /White/.test(an), an);
   ok('it took about as long as the clip', secs > 10 && secs < 60, secs);
   ok('no page errors', !errs.length, errs);
+  // the batch: asks for 2, only 1 game is left (the other was just clipped), then none
+  await p.fill('#clipN', '2'); await p.click('#clipBatch');
+  await p.waitForFunction(() => /^Made |No new games|Could not/.test(document.querySelector('#clipMsg').textContent), null, { timeout: 120000 });
+  const b1 = await p.evaluate(() => ({ msg: document.querySelector('#clipMsg').textContent, n: document.querySelectorAll('#clipList .clipItem').length, dl: [...document.querySelectorAll('#clipList [data-clipdl]')].map((a) => a.download), all: !document.querySelector('#clipAll').classList.contains('hidden') }));
+  ok('the batch makes the games not clipped yet', b1.n === 1 && /Made 1 of 2/.test(b1.msg) && b1.all, b1);
+  ok('it never repeats the game clipped before', b1.dl.length === 1 && b1.dl[0] !== info.name, b1);
+  await p.click('#clipBatch');
+  await p.waitForFunction(() => /No new games/.test(document.querySelector('#clipMsg').textContent), null, { timeout: 15000 }).catch(() => {});
+  ok('then it says every game is done', /No new games/.test(await p.textContent('#clipMsg')), await p.textContent('#clipMsg'));
+  ok('still no page errors', !errs.length, errs);
   if (SHOTS) {
     fs.mkdirSync(SHOTS, { recursive: true });
     const shots = await p.evaluate(async (card) => {
