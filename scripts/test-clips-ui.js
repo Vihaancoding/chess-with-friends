@@ -47,9 +47,6 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   ok('it has real content', info.size > 100e3, info.size);
   ok('it is named after the game, ready to download', /^chess-clip-.+\.(mp4|webm)$/.test(info.name), info.name);
   ok('the caption has the link and hashtags', info.cap.includes(`http://localhost:${PORT}`) && /#chess/.test(info.cap), info.cap);
-  ok('no real names in the caption', !/\b(ann|bob)\b/i.test(info.cap), info.cap);
-  const an = await p.evaluate((c) => JSON.stringify(Clips.anon(c)), feed.headline);
-  ok('the clip only knows made-up names', !/\b(ann|bob)\b/i.test(an) && JSON.parse(an).w !== JSON.parse(an).b, an);
   ok('an MP4 made frame by frame, with the move sounds', info.mp4 && info.soun && /\.mp4$/.test(info.name), info);
   ok('it plays for the whole clip', info.dur > 10 && info.dur < 60, info.dur);
   ok('it is made faster than real time', secs < info.dur + 8, { secs, dur: info.dur });
@@ -71,7 +68,7 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
     fs.mkdirSync(SHOTS, { recursive: true });
     const shots = await p.evaluate(async (card) => {
       const g = await api('game_get', { id: card.id }), out = [];
-      localStorage.setItem('chess:clipn', '0'); card = Clips.anon(card);
+      localStorage.setItem('chess:clipn', '0');
       let C = null;
       for (let i = 0; i < 3 && !(C && C.feat); i++) C = await Clips.make({ card, game: g.game, url: location.origin, pieces: '/piece/cburnett/' });
       const m = C.marks;

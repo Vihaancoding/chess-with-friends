@@ -79,20 +79,6 @@
     { icon: '🔥', title: 'Win streaks', line: 'see who is on a run right now', cap: 'there are streak boards too' },
     { icon: '🔗', title: 'Play with a link', line: 'send a link, your friend is in. free, no ads', cap: 'no ads, you just send your friend a link' },
   ];
-  // made-up usernames, a new pair for every clip
-  const ADJ = ['sneaky', 'tilted', 'sleepy', 'spicy', 'lowkey', 'chaotic', 'sweaty', 'feral', 'silent', 'lucky', 'cursed', 'casual', 'grumpy', 'turbo', 'mid', 'goated', 'shy', 'salty', 'dizzy', 'brave'];
-  const NOUN = ['knight', 'pawn', 'bishop', 'rook', 'queen', 'gambit', 'fork', 'castle', 'checkmate', 'blunder', 'endgame', 'tempo', 'zugzwang', 'pin', 'skewer', 'sac', 'stalemate', 'opening', 'king', 'pawnstorm'];
-  const cap1 = (x) => x[0].toUpperCase() + x.slice(1), rnd = (a) => a[Math.floor(Math.random() * a.length)], num = () => Math.floor(Math.random() * 99) + 1;
-  const STYLES = [() => cap1(rnd(ADJ)) + cap1(rnd(NOUN)) + num(), () => `${rnd(ADJ)}_${rnd(NOUN)}`, () => cap1(rnd(NOUN)) + 'Enjoyer' + num(), () => `${rnd(NOUN)}${rnd(NOUN)}${num()}`, () => cap1(rnd(ADJ)) + cap1(rnd(NOUN))];
-  function fakeNames() { const a = rnd(STYLES)(); let b = a; while (b.toLowerCase() === a.toLowerCase()) b = rnd(STYLES)(); return [a, b]; }
-  // the players stay anonymous: made-up names, also inside the card's text; no ratings
-  function anon(card) {
-    const [fw, fb] = fakeNames();
-    const names = [[card.w, fw], [card.b, fb]].filter(([n]) => n).sort((x, y) => String(y[0]).length - String(x[0]).length);
-    const scrub = (s) => { let o = String(s || ''); for (const [n, a] of names) o = o.replace(new RegExp(String(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), a); return o; };
-    const keep = ['id', 'result', 'reason', 'plies', 'moves', 'tc', 'cat', 'kind', 'score', 'band', 'label', 'at'];   // nothing else leaves (other fields can carry names)
-    return { ...Object.fromEntries(keep.filter((k) => k in card).map((k) => [k, card[k]])), w: fw, b: fb, headline: scrub(card.headline), line: scrub(card.line), detail: scrub(card.detail), ...(card.low ? { low: { ply: card.low.ply, move: card.low.move, label: scrub(card.low.label) } } : {}) };
-  }
   // the built-in lines rotate from clip to clip (a counter in this browser), so even without the AI they change
   const turn = () => { let n = 0; try { n = +(localStorage.getItem('chess:clipn') || 0) + 1; localStorage.setItem('chess:clipn', String(n)); } catch {} return n; };
   async function make({ card, game, url, pieces: pieceBase, lines: ai, onProgress }) {
@@ -395,5 +381,5 @@
     return `${n ? `wait for move ${n} 💀` : `${lose} was not ready 💀`}\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts`;
   }
 
-  self.Clips = { make, caption, canRecord, positions, anon };
+  self.Clips = { make, caption, canRecord, positions };
 })();

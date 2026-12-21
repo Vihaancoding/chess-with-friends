@@ -2449,7 +2449,7 @@ async function clipOne(row, say) {
   if (!self.Clips) await loadScript('clips.js');
   if (!self.Mp4Muxer) await loadScript('mp4-muxer.js').catch(() => {});   // the fast way, that also works in a background tab
   if (!Clips.canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
-  const card = Clips.anon(row);                                     // no real names in a public video
+  const card = row;
   const g = await api('game_get', { id: card.id });
   if (!g.ok) throw new Error(g.error || 'Could not load that game.');
   say('Writing the captions…');
