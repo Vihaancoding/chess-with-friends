@@ -47,6 +47,7 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   ok('it has real content', info.size > 100e3, info.size);
   ok('it is named after the game, ready to download', /^chess-clip-.+\.(mp4|webm)$/.test(info.name), info.name);
   ok('the caption has the link and hashtags', info.cap.includes(`http://localhost:${PORT}`) && /#chess/.test(info.cap), info.cap);
+  ok('the caption ends with the search keywords', /\n\.\n\.\n\.\nplay chess with friends online, .*chess for beginners$/.test(info.cap), info.cap);
   ok('an MP4 made frame by frame, with the move sounds', info.mp4 && info.soun && /\.mp4$/.test(info.name), info);
   ok('it plays for the whole clip', info.dur > 10 && info.dur < 60, info.dur);
   ok('it is made faster than real time', secs < info.dur + 8, { secs, dur: info.dur });
@@ -70,11 +71,14 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
       const g = await api('game_get', { id: card.id }), out = [];
       localStorage.setItem('chess:clipn', '0');
       let C = null;
-      for (let i = 0; i < 3 && !(C && C.feat); i++) C = await Clips.make({ card, game: g.game, url: location.origin, pieces: '/piece/cburnett/' });
+      const rv = await api('rivalry_public', { a: card.w, b: card.b });
+      C = await Clips.make({ card, game: g.game, url: location.origin, pieces: '/piece/cburnett/', rival: rv.ok ? rv.rival : null, feature: 'rival' });
       const m = C.marks;
       for (const t of [0.3, 1.5, m.lowAt + 0.2, m.lowAt + 1, m.T2 - 0.3, m.T2 + 1.5, m.T3 + 1, m.TF + 1]) { C.frame(t); out.push(C.canvas.toDataURL('image/jpeg', 0.7)); }
+      out.push('data:video/mp4;base64,' + await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result.split(',')[1]); fr.readAsDataURL(C.blob); }));
       return out;
     }, feed.headline);
+    fs.writeFileSync(path.join(SHOTS, 'clip.mp4'), Buffer.from(shots.pop().split(',')[1], 'base64'));
     shots.forEach((d, i) => fs.writeFileSync(path.join(SHOTS, `clip-${i}.jpg`), Buffer.from(d.split(',')[1], 'base64')));
   }
   await br.close();

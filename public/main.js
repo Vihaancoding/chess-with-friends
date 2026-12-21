@@ -2454,7 +2454,8 @@ async function clipOne(row, say) {
   if (!g.ok) throw new Error(g.error || 'Could not load that game.');
   say('Writing the captions…');
   const ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
-  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
+  const rv = await api('rivalry_public', { a: card.w, b: card.b }).catch(() => null);   // the pair's record, for the Rivalries card
+  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   api('admin_clip_games', { done: card.id }).catch(() => {});
   return { ...out, url: URL.createObjectURL(out.blob), name: `chess-clip-${card.id}.${out.ext}`, cap: Clips.caption(card, location.origin, ai) };
 }

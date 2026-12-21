@@ -53,14 +53,26 @@
     for (const px of sizes) { ctx.font = FONT(px, weight); const l = lines(ctx, text, maxW); if (l.length <= maxLines) return { px, l }; }
     const px = sizes[sizes.length - 1]; ctx.font = FONT(px, weight); return { px, l: lines(ctx, text, maxW).slice(0, maxLines) };
   }
-  // the caption people put on reels: white, heavy, a thick black outline, centred on y
-  function meme(ctx, text, cy, { sizes = [80, 70, 60, 52], maxLines = 3, maxW = 940, alpha = 1 } = {}) {
+  // the caption people put on reels: white, heavy, a thick black outline, centred on y; it pops in (age = seconds
+  // since it appeared) and its last real word is yellow
+  function meme(ctx, text, cy, { sizes = [80, 70, 60, 52], maxLines = 3, maxW = 940, alpha = 1, age = 9 } = {}) {
     if (!text || alpha <= 0) return;
     const f = fit(ctx, text, maxW, maxLines, sizes, 900), lh = f.px * 1.18, y0 = cy - (f.l.length * lh) / 2;
-    ctx.save(); ctx.globalAlpha = alpha;
-    ctx.font = FONT(f.px, 900); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
-    ctx.lineWidth = f.px * 0.16; ctx.strokeStyle = '#000'; ctx.fillStyle = INK;
-    f.l.forEach((s, i) => { ctx.strokeText(s, W / 2, y0 + i * lh); ctx.fillText(s, W / 2, y0 + i * lh); });
+    const words = f.l.map((l) => l.split(' ')), flat = words.flat(), hiAt = flat.map((w) => /[a-z0-9]/i.test(w)).lastIndexOf(true);
+    const sc = pop(age / 0.22), tilt = (1 - clamp01(age / 0.22)) * -0.05;
+    ctx.save(); ctx.globalAlpha = alpha * clamp01(age / 0.06);
+    ctx.translate(W / 2, cy); ctx.rotate(tilt); ctx.scale(sc, sc); ctx.translate(-W / 2, -cy);
+    ctx.font = FONT(f.px, 900); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+    ctx.lineWidth = f.px * 0.16; ctx.strokeStyle = '#000';
+    const sp = ctx.measureText(' ').width;
+    let n = 0;
+    words.forEach((ws, i) => {
+      let x = W / 2 - ctx.measureText(ws.join(' ')).width / 2;
+      for (const w of ws) {
+        ctx.strokeText(w, x, y0 + i * lh); ctx.fillStyle = n === hiAt && flat.length > 1 ? '#ffd400' : INK; ctx.fillText(w, x, y0 + i * lh);
+        x += ctx.measureText(w).width + sp; n++;
+      }
+    });
     ctx.restore();
   }
   const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -70,10 +82,13 @@
   const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const hue = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 
+  // the keywords at the end of every post caption, for search
+  const KEYWORDS = 'play chess with friends online, free chess game, chess no sign up, chess link game, browser chess, chess memes, funny chess, chess with friends, online chess free, chess challenge, beat your friends at chess, chess for beginners';
+  const STYLES = [{ kind: 'trap', bpms: [140, 145, 150], mpb: 2 }, { kind: 'phonk', bpms: [128, 132, 136], mpb: 2 }, { kind: 'lofi', bpms: [84, 88, 92], mpb: 1 }];
+  const rand = (i) => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };   // the same "random" every frame
   // parts of the site a clip can show off now and then (only what the site really has)
   const FEATURES = [
-    { icon: '💀', title: 'The Damage Report', line: 'every game you finish gets rated and roasted', cap: 'btw the site roasts every game you play' },
-    { icon: '⚔️', title: 'Rivalries', line: 'your head-to-head record with every friend', cap: 'it also keeps score vs each friend 👀' },
+    { id: 'rival', icon: '⚔️', title: 'Rivalries', line: 'your head-to-head record with every friend', cap: 'it also keeps score vs each friend 👀' },
     { icon: '🏆', title: 'Tournaments', line: 'run one for your friends, the site does the pairings', cap: 'you can run tournaments for your friends too' },
     { icon: '🧩', title: 'Puzzles', line: 'type what you want to practise, like "knight forks"', cap: 'and puzzles where you just type what you want' },
     { icon: '🔥', title: 'Win streaks', line: 'see who is on a run right now', cap: 'there are streak boards too' },
@@ -81,7 +96,7 @@
   ];
   // the built-in lines rotate from clip to clip (a counter in this browser), so even without the AI they change
   const turn = () => { let n = 0; try { n = +(localStorage.getItem('chess:clipn') || 0) + 1; localStorage.setItem('chess:clipn', String(n)); } catch {} return n; };
-  async function make({ card, game, url, pieces: pieceBase, lines: ai, onProgress }) {
+  async function make({ card, game, url, pieces: pieceBase, lines: ai, rival, feature, onProgress }) {
     if (!canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
     const pieces = await loadPieces(pieceBase || '/piece/cburnett/');
     const all = positions(game.hist || []);
@@ -92,7 +107,8 @@
     const plies = all.length - 1, low = card.low && card.low.ply > 0 && card.low.ply <= plies ? card.low : null;
     const seed = hue(card.id || winner + loser) + turn(), pick = (a) => a[seed % a.length];
     const L = ai || {};
-    const feat = seed % 3 === 0 ? FEATURES[Math.floor(seed / 3) % FEATURES.length] : null;   // about one clip in three shows off another part of the site
+    const feats = FEATURES.filter((f) => f.id !== 'rival' || (rival && rival.w + rival.l + rival.d > 1));
+    const feat = feature ? feats.find((f) => f.id === feature || f.title === feature) || null : seed % 3 === 0 ? feats[Math.floor(seed / 3) % feats.length] : null;   // about one clip in three shows off another part of the site
     const lowN = low ? Math.ceil(low.ply / 2) : 0;
     const why = String(card.reason || game.reason || '').toLowerCase();
     const how = /mate/.test(why) ? 'mate' : /resign/.test(why) ? 'resign' : /time|flag/.test(why) ? 'time' : /aband|left/.test(why) ? 'left' : '';
@@ -101,9 +117,12 @@
     const clockOf = (c, k) => { if (!base) return null; if (ck) for (let i = k; i >= 1; i--) if ((i % 2 ? 'w' : 'b') === c) return ck[i - 1]; return base; };
 
     // timings (seconds)
-    const LEAD = 0.5, PER = Math.max(0.6, Math.min(0.9, 22 / Math.max(1, plies))), SLIDE = Math.min(0.2, PER * 0.35), PAUSE = low ? 1.9 : 0;
+    // the music: a beat made for this clip (lib-free, synthesised), and the moves land on it
+    const style = STYLES[Math.floor(seed / 7) % STYLES.length], BPM = style.bpms[seed % style.bpms.length], BEAT = 60 / BPM;
+    const PER = BEAT * style.mpb, SLIDE = Math.min(0.2, PER * 0.3), LEAD = 2 * BEAT - SLIDE, PAUSE = low ? BEAT * (style.mpb === 1 ? 3 : 4) : 0;
     const T2 = LEAD + plies * PER + PAUSE + 1.1, T3 = T2 + 3.8, TF = T3 + (feat ? 2.8 : 0), TOTAL = TF + 2.2;
     const lowAt = low ? LEAD + low.ply * PER : 0, lowEnd = lowAt + PAUSE;
+    const landAt = (k) => LEAD + (k - 1) * PER + (low && k > low.ply ? PAUSE : 0) + SLIDE, endAt = landAt(plies);
     const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, '');
 
     // the captions, in the voice of someone posting their friend's game
@@ -114,6 +133,7 @@
     const wait = L.wait || pick(['wait for it…', 'here it comes', 'watch this 👀']), cta = L.cta || pick(['play your friends here 👇', 'your turn. link 👇', 'try it with your friends 👇']);
     const endCap = L.end || (how === 'mate' ? pick(['checkmate. gg', 'and that’s mate 💀']) : how === 'resign' ? `${loser} resigned 🏳️` : how === 'time' ? `${loser} flagged 💀` : how === 'left' ? `${loser} just left 💀` : 'gg');
     const roast = card.line || `${winner} beat ${loser}.`;
+    const verdict = L.verdict || pick(['the site’s verdict 👇', 'even the site roasted it 💀', 'the Damage Report said 👇', 'the site had something to say 💀']);
 
     // which move is on the board at time t, how far it has slid (0..1), and how far into the blunder pause
     const at = (t) => {
@@ -191,21 +211,117 @@
       }
       if (!k) { ctx.fillStyle = MUTED; ctx.fillText('…', BX + 24, y + h / 2); }
     }
-    function sticker(a) {                                             // the Damage Report card, slapped on like a sticker
-      const s = pop(a), w = 560, h = 270;
-      if (s <= 0) return;
-      ctx.save(); ctx.translate(W / 2, BY + BOARD * 0.5); ctx.rotate(-0.06); ctx.scale(s, s);
-      ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
-      rrect(ctx, -w / 2, -h / 2, w, h, 26); ctx.fillStyle = '#fff'; ctx.fill(); ctx.shadowColor = 'transparent';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = FONT(30, 800); ctx.fillStyle = RED; ctx.fillText('DAMAGE REPORT', 0, -h / 2 + 46);
-      ctx.font = FONT(72, 900); ctx.fillStyle = '#1c1b19'; ctx.fillText(String(card.label || 'Damage'), 0, 8, w - 40);
-      ctx.font = FONT(44, 800); ctx.fillStyle = MUTED; ctx.fillText(`${Math.round(card.score || 0)} / 100`, 0, h / 2 - 50);
+    // the site's own cards, drawn from its CSS (main.css .dmgcd and the Rivalries list) at S times their size
+    const ACC = { slight: '#8fa3b8', dominant: '#81b64c', brutal: '#ee6a3c', complete: '#fa412d', comeback: '#f7c631' };
+    const spaced = (em) => { if ('letterSpacing' in ctx) ctx.letterSpacing = em; };
+    function circle(x, cy, d, name, side, S) {                        // .rvcir: the player's initial in a circle
+      ctx.beginPath(); ctx.arc(x + d / 2, cy, d / 2, 0, Math.PI * 2); ctx.fillStyle = side === 'a' ? '#ebecd0' : '#4b4845'; ctx.fill();
+      if (side === 'b') { ctx.lineWidth = S; ctx.strokeStyle = '#5d5a56'; ctx.stroke(); }
+      ctx.font = FONT(Math.round(d * 0.45), 800); ctx.fillStyle = side === 'a' ? '#302e2b' : '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(name || '?')[0].toUpperCase(), x + d / 2, cy + S);
+    }
+    function dmgCard(a) {                                             // the Damage Report card from the home page
+      const sc = pop(a); if (sc <= 0) return;
+      const S = 2.85, w = 340 * S, x = -w / 2, P = 16 * S, cb = card.kind === 'comeback', acc = cb ? ACC.comeback : ACC[card.band] || ACC.slight;
+      ctx.font = FONT(Math.round(16.3 * S), 700); const ln = lines(ctx, roast, w - 2 * P).slice(0, 4);
+      const h = 14 * S + 12 * S + 8 * S + 66 * S + 12 * S + ln.length * 22 * S + 8 * S + 14 * S + 14 * S, y = -h / 2;
+      ctx.save(); ctx.translate(W / 2, BY + BOARD * 0.52); ctx.rotate(-0.025 * (1 - clamp01(a))); ctx.scale(sc, sc);
+      ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 12;
+      rrect(ctx, x, y, w, h, 12 * S);
+      let g;
+      if (card.band === 'complete' && !cb) { g = ctx.createRadialGradient(x + w * 0.85, y, 0, x + w * 0.85, y, w * 1.2); g.addColorStop(0, '#5a1b14'); g.addColorStop(0.55, '#251513'); g.addColorStop(1, '#1d1b19'); }
+      else { g = ctx.createLinearGradient(x, y, x + w * 0.5, y + h); const top = card.band === 'brutal' && !cb ? '#38261f' : cb ? '#3a3320' : '#2f2c28'; g.addColorStop(0, top); g.addColorStop(1, '#201f1c'); }
+      ctx.fillStyle = g; ctx.fill(); ctx.shadowColor = 'transparent';
+      ctx.save(); ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,0.016)';                       // the faint check pattern
+      for (let yy = y, i = 0; yy < y + h; yy += 19 * S, i++) for (let xx = x + (i % 2) * 19 * S; xx < x + w; xx += 38 * S) ctx.fillRect(xx, yy, 19 * S, 19 * S);
+      ctx.fillStyle = acc; ctx.fillRect(x, y, 4 * S, h);               // the band colour down the left
+      ctx.restore();
+      ctx.lineWidth = S; ctx.strokeStyle = card.band === 'complete' ? '#fa412d77' : 'rgba(255,255,255,0.07)'; rrect(ctx, x, y, w, h, 12 * S); ctx.stroke();
+      let yy = y + 14 * S;
+      ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.font = FONT(Math.round(11.5 * S), 900); spaced(`${1.15 * S}px`);
+      const tag = String(cb ? 'Comeback' : card.label || 'Damage').toUpperCase();
+      ctx.fillStyle = acc; ctx.fillText(tag, x + P, yy); const tw = ctx.measureText(tag).width;
+      ctx.fillStyle = MUTED; ctx.fillText('JUST NOW', x + P + tw + 8 * S, yy); spaced('0px');
+      yy += 12 * S + 8 * S;
+      const win = card.result, scW = 78 * S;
+      [['w', 'a'], ['b', 'b']].forEach(([c, side], i) => {            // .dmgp rows
+        const cy = yy + 15 * S + i * 36 * S, isW = win === c;
+        circle(x + P, cy, 30 * S, nm[c], side, S);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = FONT(Math.round(16 * S), isW ? 900 : 700); ctx.fillStyle = isW ? '#fff' : MUTED;
+        const nx = x + P + 38 * S; ctx.fillText(nm[c], nx, cy + S, w - 2 * P - scW - 120 * S);
+        const nw = Math.min(ctx.measureText(nm[c]).width, w - 2 * P - scW - 120 * S);
+        if (rt[c]) { ctx.font = FONT(Math.round(13.5 * S), 700); ctx.fillStyle = MUTED; ctx.fillText(String(rt[c]), nx + nw + 8 * S, cy + S); }
+        ctx.textAlign = 'right'; ctx.font = FONT(Math.round(16 * S), 900); ctx.fillStyle = isW ? '#81b64c' : MUTED; ctx.fillText(isW ? '1' : '0', x + w - P - scW - 14 * S, cy + S);
+      });
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = acc;    // .dmgsc: the score
+      ctx.font = FONT(Math.round((cb ? 35 : 48) * S), 900); ctx.fillText(cb ? '↺' : String(Math.round(card.score || 0)), x + w - P - scW / 2, yy + 26 * S);
+      ctx.font = FONT(Math.round(10.5 * S), 900); spaced(`${1.25 * S}px`); ctx.fillText(String(cb ? 'Comeback' : card.label || '').toUpperCase(), x + w - P - scW / 2, yy + 58 * S, scW + 20 * S); spaced('0px');
+      yy += 66 * S + 12 * S;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = FONT(Math.round(16.3 * S), 700); ctx.fillStyle = '#f2f1ec';
+      ln.forEach((l, i) => ctx.fillText(l, x + P, yy + i * 22 * S));
+      yy += ln.length * 22 * S + 8 * S;
+      ctx.font = FONT(Math.round(12.8 * S), 700); ctx.fillStyle = MUTED; ctx.fillText(String(card.headline || card.detail || ''), x + P, yy, w - 2 * P);
+      if (card.band === 'complete' && !cb) {                           // the stamp
+        ctx.save(); ctx.translate(x + w - 70 * S, y + h - 52 * S); ctx.rotate(-0.157); ctx.font = FONT(Math.round(16 * S), 900); spaced(`${2.2 * S}px`);
+        const st = (card.id || '').charCodeAt(0) % 2 ? 'FINISHED' : 'NO SURVIVORS', sw = ctx.measureText(st).width + 18 * S;
+        ctx.globalAlpha *= 0.85; ctx.lineWidth = 3 * S; ctx.strokeStyle = '#fa412dcc'; ctx.strokeRect(-sw / 2, -12 * S, sw, 24 * S);
+        ctx.fillStyle = '#fa412dcc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(st, 0, S); spaced('0px'); ctx.restore();
+      }
+      ctx.restore();
+    }
+    function rivalCard(a, y0) {                                       // the "Rivalries to watch" panel from the home page
+      const S = 2.85, w = 340 * S, x = (W - w) / 2, P = 18 * S, h = 150 * S, y = y0;
+      ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 12;
+      rrect(ctx, x, y, w, h, 10 * S); ctx.fillStyle = '#262522'; ctx.fill(); ctx.shadowColor = 'transparent';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = FONT(Math.round(17 * S), 800); ctx.fillStyle = '#fff'; ctx.fillText('Rivalries', x + P, y + P);
+      const cy = y + P + 52 * S, aw = rival.w, bw = rival.l;
+      circle(x + P, cy, 30 * S, nm.w, 'a', S); circle(x + w - P - 30 * S, cy, 30 * S, nm.b, 'b', S);
+      ctx.font = FONT(Math.round(16 * S), 700); ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left'; ctx.fillText(nm.w, x + P + 38 * S, cy + S, 100 * S); ctx.textAlign = 'right'; ctx.fillText(nm.b, x + w - P - 38 * S, cy + S, 100 * S);
+      ctx.font = FONT(Math.round(21 * S), 800); ctx.textAlign = 'center';   // .rvw .n: the score, the leader in white
+      const mid = W / 2, dash = '–';
+      ctx.fillStyle = aw >= bw ? '#fff' : '#77756f'; ctx.fillText(String(aw), mid - 22 * S, cy + S);
+      ctx.fillStyle = bw >= aw ? '#fff' : '#77756f'; ctx.fillText(String(bw), mid + 22 * S, cy + S);
+      ctx.font = FONT(Math.round(17 * S), 800); ctx.fillStyle = '#5a5855'; ctx.fillText(dash, mid, cy + S);
+      const tier = String((rival.tier && rival.tier.label) || 'Rivals').toUpperCase(), games = rival.w + rival.l + rival.d;
+      const why = `${games} game${games === 1 ? '' : 's'}${rival.d ? ` · ${rival.d} draw${rival.d === 1 ? '' : 's'}` : ''}${rival.streak && rival.streak.n > 1 ? ` · ${rival.streak.who === 'me' ? nm.w : nm.b} won the last ${rival.streak.n}` : ''}`;
+      ctx.font = FONT(Math.round(10.2 * S), 800); spaced(`${1 * S}px`); const tw = ctx.measureText(tier).width + 18 * S; spaced('0px');
+      ctx.font = FONT(Math.round(12.5 * S), 600); const ww = ctx.measureText(why).width, tot = tw + 8 * S + ww, ty = cy + 40 * S;
+      let tx = mid - tot / 2;
+      rrect(ctx, tx, ty - 10 * S, tw, 20 * S, 10 * S); ctx.fillStyle = '#f7c63126'; ctx.fill();
+      ctx.font = FONT(Math.round(10.2 * S), 800); spaced(`${1 * S}px`); ctx.fillStyle = '#f7c631'; ctx.textAlign = 'center'; ctx.fillText(tier, tx + tw / 2, ty + S); spaced('0px');
+      ctx.font = FONT(Math.round(12.5 * S), 600); ctx.fillStyle = MUTED; ctx.textAlign = 'left'; ctx.fillText(why, tx + tw + 8 * S, ty + S);
       ctx.restore();
     }
 
+    const bgc = document.createElement('canvas'); bgc.width = 90; bgc.height = 160;
+    const bgx = bgc.getContext('2d');
+    function arrow(from, to, a) {                                     // the blunder, drawn like an engine arrow
+      const [x0, y0] = sqXY(from), [x1, y1] = sqXY(to), ang = Math.atan2(y1 - y0, x1 - x0), len = Math.hypot(x1 - x0, y1 - y0) - SQ * 0.32;
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(x0 + SQ / 2, y0 + SQ / 2); ctx.rotate(ang); ctx.fillStyle = 'rgba(250, 65, 45, 0.85)';
+      ctx.fillRect(0, -SQ * 0.09, len - SQ * 0.25, SQ * 0.18);
+      ctx.beginPath(); ctx.moveTo(len, 0); ctx.lineTo(len - SQ * 0.32, -SQ * 0.25); ctx.lineTo(len - SQ * 0.32, SQ * 0.25); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    function burst(age, set, n = 14) {                                // emojis flying up
+      if (age < 0 || age > 2.2) return;
+      ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let i = 0; i < n; i++) {
+        const d = rand(i + set.length) * 0.4, a = age - d; if (a < 0) continue;
+        const x = 80 + rand(i * 3 + 1) * (W - 160), y = H + 60 - a * (700 + rand(i * 7) * 600), sz = 70 + rand(i * 5) * 70;
+        ctx.globalAlpha = clamp01(1 - (a - 1.2) / 0.8); ctx.font = FONT(Math.round(sz), 400);
+        ctx.fillText(set[i % set.length], x + Math.sin(a * 4 + i) * 30, y);
+      }
+      ctx.restore();
+    }
     function frame(t) {
+      // the background: the board itself, blurred and dark (last frame's board, so it moves with the game)
+      bgx.filter = 'blur(5px)'; bgx.drawImage(cv, BX, BY, BOARD, BOARD, -10, -10, 110, 180); bgx.filter = 'none';
       ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 0.9; ctx.drawImage(bgc, 0, 0, W, H); ctx.globalAlpha = 1;
+      const vg = ctx.createRadialGradient(W / 2, H * 0.55, 200, W / 2, H * 0.55, H * 0.75);
+      vg.addColorStop(0, 'rgba(0,0,0,0.45)'); vg.addColorStop(1, 'rgba(0,0,0,0.85)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
       const done = t >= T2, r = done ? { k: plies, s: 1, lowT: -1 } : at(t);
       const pos = all[r.k], prev = all[Math.max(0, r.k - 1)];
       const top = flip ? 'w' : 'b', bot = flip ? 'b' : 'w', turn = r.k % 2 ? 'b' : 'w', over = r.k === plies && r.s >= 1;
@@ -218,39 +334,57 @@
         const z = 1 + 0.22 * ease(r.lowT / 0.25) * (1 - ease((r.lowT - (PAUSE - 0.35)) / 0.35));
         const sh = r.lowT < 0.35 ? Math.sin(r.lowT * 90) * 14 * (1 - r.lowT / 0.35) : 0;
         ctx.translate(cx + sh, cy); ctx.scale(z, z); ctx.translate(-cx, -cy);
+      } else {                                                        // the camera: a slow drift, and a punch on captures and checks
+        let z = 1.0 + 0.015 * Math.sin(t * 0.6);
+        if (!done && pos.last && (pos.cap || pos.chk) && r.k) { const a = t - landAt(r.k); if (a >= 0 && a < 0.5) z += 0.035 * Math.exp(-a * 9); }
+        if (over && !done) { const a = t - endAt; if (a >= 0 && a < 0.6) z += 0.06 * Math.exp(-a * 7); }
+        const cx = W / 2, cy = BY + BOARD / 2;
+        ctx.translate(cx, cy); ctx.scale(z, z); ctx.translate(-cx, -cy);
       }
       bar(top, BY - 96, r.k, !over && turn === top);
       bar(bot, BY + BOARD + 20, r.k, !over && turn === bot);
       moveList(r.k);
       drawBoard(pos, prev, r.s);
+      if (low && r.k === low.ply && r.lowT >= 0) arrow(pos.last.from, pos.last.to, clamp01((r.lowT - 0.15) / 0.15));
       if (low && r.k === low.ply) badge(pos.last.to, '??', BLUNDER, r.lowT >= 0 ? pop(r.lowT / 0.3) : 1);
       if (over && how === 'mate') badge(pos.board.indexOf(winC === 'w' ? 'bK' : 'wK'), '#', RED);   // the mated king
       ctx.restore();
+      if (r.lowT >= 0) {                                              // the blunder: a white flash, then a red pulse round the edges
+        if (r.lowT < 0.18) { ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - r.lowT / 0.18)})`; ctx.fillRect(0, 0, W, H); }
+        const rv = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.7);
+        rv.addColorStop(0, 'rgba(200,0,0,0)'); rv.addColorStop(1, `rgba(200,0,0,${0.35 + 0.15 * Math.sin(r.lowT * 12)})`); ctx.fillStyle = rv; ctx.fillRect(0, 0, W, H);
+      }
+      if (low) burst(t - lowAt - 0.2, ['💀', '😭', '💀', '🤡']);
+      if (how === 'mate' || how === 'resign') burst(t - endAt - 0.1, ['💀', '🔥', '👑', '💀'], 12);
 
       // the captions
       if (!done) {
-        if (t < 2.6) meme(ctx, hook, 370, { sizes: [96, 84, 72, 60], alpha: ease(t / 0.15) });
-        else if (r.lowT >= 0) meme(ctx, lowCap, 370, { sizes: [110, 96, 84, 72], alpha: ease(r.lowT / 0.12) });
-        else if (low && lowAt - t > 0 && lowAt - t < 1.6) meme(ctx, wait, 370, { sizes: [96, 84] });
-        else if (over) meme(ctx, endCap, 370, { sizes: [110, 96, 84, 72] });
-        else if (low && t > lowEnd && t < lowEnd + 1.8) meme(ctx, after, 370, { sizes: [96, 84, 72] });
+        if (t < 2.6) meme(ctx, hook, 370, { sizes: [96, 84, 72, 60], age: t });
+        else if (r.lowT >= 0) meme(ctx, lowCap, 370, { sizes: [110, 96, 84, 72], age: r.lowT });
+        else if (low && lowAt - t > 0 && lowAt - t < 1.6) meme(ctx, wait, 370, { sizes: [96, 84], age: t - (lowAt - 1.6) });
+        else if (over) meme(ctx, endCap, 370, { sizes: [110, 96, 84, 72], age: t - endAt });
+        else if (low && t > lowEnd && t < lowEnd + 1.8) meme(ctx, after, 370, { sizes: [96, 84, 72], age: t - lowEnd });
       } else if (t < T3) {
-        sticker((t - T2) / 0.35);
-        meme(ctx, roast, 360, { sizes: [78, 70, 62, 54, 48], maxLines: 5, alpha: ease((t - T2 - 0.4) / 0.2) });
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.45 * ease((t - T2) / 0.3)})`; ctx.fillRect(0, 0, W, H);
+        dmgCard((t - T2) / 0.35);
+        meme(ctx, verdict, 360, { sizes: [92, 82, 72], age: t - T2 - 0.3 });
       } else if (t < TF) {                                          // "btw the site also has…"
         const a = ease((t - T3) / 0.3), w = 820, h = 420, y = BY + BOARD / 2 - h / 2 + 80 * (1 - a);
         ctx.fillStyle = `rgba(0, 0, 0, ${0.55 * a})`; ctx.fillRect(0, 0, W, H);
-        meme(ctx, feat.cap, 360, { sizes: [88, 78, 68, 58], alpha: a });
-        ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 30;
-        rrect(ctx, (W - w) / 2, y, w, h, 32); ctx.fillStyle = '#fff'; ctx.fill(); ctx.shadowColor = 'transparent';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = FONT(110, 400); ctx.fillText(feat.icon, W / 2, y + 100);
-        ctx.font = FONT(60, 900); ctx.fillStyle = '#1c1b19'; ctx.fillText(feat.title, W / 2, y + 220, w - 60);
-        ctx.font = FONT(40, 600); ctx.fillStyle = '#5d5b58'; lines(ctx, feat.line, w - 100).slice(0, 2).forEach((l, i) => ctx.fillText(l, W / 2, y + 300 + i * 52));
-        ctx.restore();
+        meme(ctx, feat.cap, 360, { sizes: [88, 78, 68, 58], alpha: a, age: t - T3 });
+        if (feat.id === 'rival') rivalCard(a, y);
+        else {                                                        // the other features, as a panel in the site's colours
+          ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 40;
+          rrect(ctx, (W - w) / 2, y, w, h, 28); ctx.fillStyle = '#262522'; ctx.fill(); ctx.shadowColor = 'transparent';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = FONT(110, 400); ctx.fillText(feat.icon, W / 2, y + 100);
+          ctx.font = FONT(60, 900); ctx.fillStyle = '#fff'; ctx.fillText(feat.title, W / 2, y + 220, w - 60);
+          ctx.font = FONT(40, 600); ctx.fillStyle = MUTED; lines(ctx, feat.line, w - 100).slice(0, 2).forEach((l, i) => ctx.fillText(l, W / 2, y + 300 + i * 52));
+          ctx.restore();
+        }
       } else {
         const a = ease((t - TF) / 0.25);
-        meme(ctx, cta, 310, { sizes: [88, 78, 68], alpha: a });
+        meme(ctx, cta, 310, { sizes: [88, 78, 68], alpha: a, age: t - TF });
         ctx.save(); ctx.globalAlpha = a;
         ctx.font = FONT(50, 800); const tw = Math.min(900, ctx.measureText(host).width + 80);
         rrect(ctx, (W - tw) / 2, 450, tw, 96, 48); ctx.fillStyle = '#fff'; ctx.fill();
@@ -285,6 +419,67 @@
         g.gain.setValueAtTime(0.6, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6);
         o.connect(g); g.connect(dest); o.start(t0); o.stop(t0 + 0.65);
       }
+      music(ac, dest, base);
+    }
+    // the beat: trap, phonk or lofi, a new key, tempo and chords each clip. It builds up (a closing filter) before the
+    // blunder, drops out during it and comes back hard on the next move; it fades at the end
+    function music(ac, dest, base) {
+      const bus = ac.createGain(), lp = ac.createBiquadFilter(), comp = ac.createDynamicsCompressor();
+      lp.type = 'lowpass'; lp.frequency.value = 18000; bus.gain.value = 0.55;
+      bus.connect(lp); lp.connect(comp); comp.connect(dest);
+      const T = (x) => base + x;
+      if (low) {
+        const drop = lowEnd + SLIDE;
+        lp.frequency.setValueAtTime(18000, T(Math.max(0, lowAt - 2 * BEAT)));
+        lp.frequency.exponentialRampToValueAtTime(450, T(lowAt));
+        bus.gain.setValueAtTime(0.55, T(lowAt)); bus.gain.linearRampToValueAtTime(0.12, T(lowAt + 0.05));
+        bus.gain.setValueAtTime(0.12, T(drop - 0.02)); bus.gain.linearRampToValueAtTime(0.6, T(drop));
+        lp.frequency.setValueAtTime(450, T(drop - 0.02)); lp.frequency.exponentialRampToValueAtTime(18000, T(drop + 0.01));
+      }
+      bus.gain.setValueAtTime(low ? 0.6 : 0.55, T(TOTAL - 1.3)); bus.gain.linearRampToValueAtTime(0.0001, T(TOTAL));
+      const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), nd = noise.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+      const env = (g, t0, v, dec, att = 0.003) => { g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dec); };
+      const osc = (type, f, t0, dur, v, dec, to = bus) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); env(g, t0, v, dec); o.connect(g); g.connect(to); o.start(t0); o.stop(t0 + dur); return o; };
+      const hiss = (t0, v, dec, type, f, q = 1) => { const n = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = noise; fl.type = type; fl.frequency.value = f; fl.Q.value = q; env(g, t0, v, dec); n.connect(fl); fl.connect(g); g.connect(bus); n.start(t0, Math.random() * 0.5); n.stop(t0 + dec + 0.02); };
+      const kick = (t0, v = 1) => { const o = osc('sine', 150, t0, 0.35, v, 0.32); o.frequency.exponentialRampToValueAtTime(42, t0 + 0.12); };
+      const clap = (t0, v = 0.5) => { for (const d of [0, 0.012, 0.024]) hiss(t0 + d, v, 0.12, 'bandpass', 1400, 0.8); };
+      const hat = (t0, v = 0.12) => hiss(t0, v, 0.035, 'highpass', 8000);
+      const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
+      const sat = ac.createWaveShaper(), curve = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) { const x = (i / 511.5) - 1; curve[i] = Math.tanh(x * (style.kind === 'phonk' ? 4 : 2)); }
+      sat.curve = curve; const satG = ac.createGain(); satG.gain.value = 0.5; sat.connect(satG); satG.connect(bus);
+      const sub = (m, t0, dur, v = 0.7) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(midi(m), t0); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g); g.connect(sat); o.start(t0); o.stop(t0 + dur + 0.02); };
+      // key and chords (a minor key: i, VI, III, VII, or a variation)
+      const root = [45, 43, 40, 41, 38][seed % 5], PROGS = [[0, -4, 3, -2], [0, -2, -4, -5], [0, 3, -4, -2], [0, -4, -2, -5]];
+      const prog = PROGS[Math.floor(seed / 5) % PROGS.length], minorAt = (o) => o === 0 || o === -5;
+      const STEP = BEAT / 4, BAR = BEAT * 4, bars = Math.ceil(TOTAL / BAR) + 1;
+      const swing = style.kind === 'lofi' ? STEP * 0.33 : 0;
+      for (let b = 0; b < bars; b++) {
+        const t0 = b * BAR, deg = prog[b % prog.length], third = minorAt(deg) ? 3 : 4;
+        if (T(t0) > base + TOTAL) break;
+        const at = (step) => T(t0 + step * STEP + (step % 2 ? swing : 0));
+        if (style.kind === 'lofi') {
+          [0, 10].forEach((st) => kick(at(st), 0.7)); [4, 12].forEach((st) => hiss(at(st), 0.3, 0.15, 'bandpass', 2200, 0.6));
+          for (let st = 0; st < 16; st += 2) hat(at(st), st % 4 ? 0.06 : 0.1);
+          for (const n of [0, third, 7, 10]) osc('triangle', midi(root + 12 + deg + n), T(t0), BAR, 0.05, BAR * 0.95);
+          sub(root - 12 + deg + 12, T(t0), BAR * 0.9, 0.5);
+          hiss(T(t0), 0.015, BAR, 'highpass', 3000);                  // vinyl hiss
+        } else {
+          const kicks = style.kind === 'trap' ? [0, 6, 10] : [0, 8, 10];
+          kicks.forEach((st) => { kick(at(st)); sub(root - 12 + deg, at(st), style.kind === 'phonk' ? STEP * 5 : STEP * 3.5); });
+          [4, 12].forEach((st) => clap(at(st)));
+          const roll = style.kind === 'trap' && b % 2 === 1;
+          for (let st = 0; st < 16; st += style.kind === 'trap' ? 1 : 2) { if (roll && st >= 13) { for (let k = 0; k < 3; k++) hat(at(st) + k * STEP / 3, 0.09); } else if (style.kind === 'phonk' || st % 2 === 0) hat(at(st), st % 4 ? 0.07 : 0.11); }
+          if (style.kind === 'phonk') {                                // the cowbell riff
+            const riff = [[0, 7], [3, 10], [6, 7], [8, 3], [10, 5], [12, 7], [14, 3]];
+            for (const [st, n] of riff) { osc('square', midi(root + 36 + deg + n), at(st), STEP * 1.5, 0.05, STEP * 1.4); osc('square', midi(root + 36 + deg + n) * 1.48, at(st), STEP * 1.5, 0.03, STEP * 1.2); }
+          } else {                                                     // a dark pad
+            for (const n of [0, third, 7]) osc('sawtooth', midi(root + 24 + deg + n), T(t0), BAR, 0.018, BAR * 0.98);
+          }
+        }
+      }
+      if (low) { const d = T(lowEnd + SLIDE); kick(d, 1.2); sub(root - 12, d, 1.2, 0.9); hiss(d, 0.25, 0.6, 'highpass', 4000); }   // the drop
     }
     const extra = { seconds: Math.round(TOTAL), canvas: cv, frame, marks: { lowAt, T2, T3, TF }, feat: feat && feat.title };
     const fast = await encode({ TOTAL, frame, cv, sound, onProgress }).catch(() => null);
@@ -377,8 +572,8 @@
   function caption(card, url, ai) {
     const lose = card.result === 'b' ? card.w : card.b;
     const n = card.low && card.low.ply ? Math.ceil(card.low.ply / 2) : 0;
-    if (ai && ai.post) return `${ai.post}\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts`;
-    return `${n ? `wait for move ${n} 💀` : `${lose} was not ready 💀`}\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts`;
+    const top = ai && ai.post ? ai.post : n ? `wait for move ${n} 💀` : `${lose} was not ready 💀`;
+    return `${top}\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
   }
 
   self.Clips = { make, caption, canRecord, positions };
