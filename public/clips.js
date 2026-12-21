@@ -411,7 +411,7 @@
         const n = Math.floor(ac.sampleRate * 0.05), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
         for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
         const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t0 = base + t;
-        f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2; g.gain.value = vol;
+        f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2; g.gain.value = vol * 0.7;
         src.buffer = buf; src.connect(f); f.connect(g); g.connect(dest); src.start(t0);
         const o = ac.createOscillator(), og = ac.createGain();
         o.type = 'triangle'; o.frequency.setValueAtTime(130, t0); o.frequency.exponentialRampToValueAtTime(80, t0 + 0.07);
@@ -434,7 +434,7 @@
     // blunder, drops out during it and comes back hard on the next move; it fades at the end
     function music(ac, dest, base) {
       const bus = ac.createGain(), lp = ac.createBiquadFilter(), comp = ac.createDynamicsCompressor();
-      lp.type = 'lowpass'; lp.frequency.value = 18000; bus.gain.value = 0.55;
+      lp.type = 'lowpass'; lp.frequency.value = 18000; bus.gain.value = 0.9;
       const duck = ac.createGain();                                   // the music dips under the commentator
       bus.connect(duck); duck.connect(lp); lp.connect(comp); comp.connect(dest);
       const T = (x) => base + x;
@@ -447,54 +447,62 @@
         const drop = lowEnd + SLIDE;
         lp.frequency.setValueAtTime(18000, T(Math.max(0, lowAt - 2 * BEAT)));
         lp.frequency.exponentialRampToValueAtTime(450, T(lowAt));
-        bus.gain.setValueAtTime(0.55, T(lowAt)); bus.gain.linearRampToValueAtTime(0.12, T(lowAt + 0.05));
-        bus.gain.setValueAtTime(0.12, T(drop - 0.02)); bus.gain.linearRampToValueAtTime(0.6, T(drop));
+        bus.gain.setValueAtTime(0.9, T(lowAt)); bus.gain.linearRampToValueAtTime(0.2, T(lowAt + 0.05));
+        bus.gain.setValueAtTime(0.2, T(drop - 0.02)); bus.gain.linearRampToValueAtTime(1, T(drop));
         lp.frequency.setValueAtTime(450, T(drop - 0.02)); lp.frequency.exponentialRampToValueAtTime(18000, T(drop + 0.01));
       }
-      bus.gain.setValueAtTime(low ? 0.6 : 0.55, T(TOTAL - 1.3)); bus.gain.linearRampToValueAtTime(0.0001, T(TOTAL));
+      bus.gain.setValueAtTime(low ? 1 : 0.9, T(TOTAL - 1.3)); bus.gain.linearRampToValueAtTime(0.0001, T(TOTAL));
       const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), nd = noise.getChannelData(0);
       for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
       const env = (g, t0, v, dec, att = 0.003) => { g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dec); };
       const osc = (type, f, t0, dur, v, dec, to = bus) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); env(g, t0, v, dec); o.connect(g); g.connect(to); o.start(t0); o.stop(t0 + dur); return o; };
       const hiss = (t0, v, dec, type, f, q = 1) => { const n = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = noise; fl.type = type; fl.frequency.value = f; fl.Q.value = q; env(g, t0, v, dec); n.connect(fl); fl.connect(g); g.connect(bus); n.start(t0, Math.random() * 0.5); n.stop(t0 + dec + 0.02); };
-      const kick = (t0, v = 1) => { const o = osc('sine', 150, t0, 0.35, v, 0.32); o.frequency.exponentialRampToValueAtTime(42, t0 + 0.12); };
-      const clap = (t0, v = 0.5) => { for (const d of [0, 0.012, 0.024]) hiss(t0 + d, v, 0.12, 'bandpass', 1400, 0.8); };
-      const hat = (t0, v = 0.12) => hiss(t0, v, 0.035, 'highpass', 8000);
+      // small speakers can't play deep bass, so the kick ends higher and has a click on top
+      const kick = (t0, v = 1) => { const o = osc('sine', 180, t0, 0.3, v, 0.28); o.frequency.exponentialRampToValueAtTime(58, t0 + 0.1); hiss(t0, v * 0.35, 0.02, 'bandpass', 3500, 0.7); };
+      const clap = (t0, v = 0.8) => { for (const d of [0, 0.012, 0.024]) hiss(t0 + d, v, 0.12, 'bandpass', 1400, 0.8); };
+      const hat = (t0, v = 0.2) => hiss(t0, v, 0.035, 'highpass', 8000);
       const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
       const sat = ac.createWaveShaper(), curve = new Float32Array(1024);
       for (let i = 0; i < 1024; i++) { const x = (i / 511.5) - 1; curve[i] = Math.tanh(x * (style.kind === 'phonk' ? 4 : 2)); }
-      sat.curve = curve; const satG = ac.createGain(); satG.gain.value = 0.5; sat.connect(satG); satG.connect(bus);
+      sat.curve = curve; const satG = ac.createGain(); satG.gain.value = 0.8; sat.connect(satG); satG.connect(bus);
       const sub = (m, t0, dur, v = 0.7) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(midi(m), t0); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g); g.connect(sat); o.start(t0); o.stop(t0 + dur + 0.02); };
       // key and chords (a minor key: i, VI, III, VII, or a variation)
       const root = [45, 43, 40, 41, 38][seed % 5], PROGS = [[0, -4, 3, -2], [0, -2, -4, -5], [0, 3, -4, -2], [0, -4, -2, -5]];
       const prog = PROGS[Math.floor(seed / 5) % PROGS.length], minorAt = (o) => o === 0 || o === -5;
       const STEP = BEAT / 4, BAR = BEAT * 4, bars = Math.ceil(TOTAL / BAR) + 1;
+      const SCALE = [0, 3, 5, 7, 10, 12, 15];                         // minor pentatonic; the line changes with the seed
+      let r = seed * 9301 + 49297; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+      const melody = [0, 3, 6, 8, 10, 14].filter((st, i) => i === 0 || rnd() > 0.25).map((st) => [st, SCALE[Math.floor(rnd() * SCALE.length)]]);
       const swing = style.kind === 'lofi' ? STEP * 0.33 : 0;
       for (let b = 0; b < bars; b++) {
         const t0 = b * BAR, deg = prog[b % prog.length], third = minorAt(deg) ? 3 : 4;
         if (T(t0) > base + TOTAL) break;
         const at = (step) => T(t0 + step * STEP + (step % 2 ? swing : 0));
+        if (style.kind !== 'phonk') {                                  // a pluck melody in the mids, heard on any speaker
+          for (const [st, n] of melody) osc('triangle', midi(root + 24 + deg + n), at(st), STEP * 2, style.kind === 'lofi' ? 0.13 : 0.16, STEP * 1.9);
+          for (const [st, n] of melody) osc('square', midi(root + 36 + deg + n), at(st), STEP, 0.025, STEP * 0.9);
+        }
         if (style.kind === 'lofi') {
           [0, 10].forEach((st) => kick(at(st), 0.7)); [4, 12].forEach((st) => hiss(at(st), 0.3, 0.15, 'bandpass', 2200, 0.6));
-          for (let st = 0; st < 16; st += 2) hat(at(st), st % 4 ? 0.06 : 0.1);
-          for (const n of [0, third, 7, 10]) osc('triangle', midi(root + 12 + deg + n), T(t0), BAR, 0.05, BAR * 0.95);
+          for (let st = 0; st < 16; st += 2) hat(at(st), st % 4 ? 0.1 : 0.16);
+          for (const n of [0, third, 7, 10]) osc('triangle', midi(root + 12 + deg + n), T(t0), BAR, 0.09, BAR * 0.95);
           sub(root - 12 + deg + 12, T(t0), BAR * 0.9, 0.5);
           hiss(T(t0), 0.015, BAR, 'highpass', 3000);                  // vinyl hiss
         } else {
           const kicks = style.kind === 'trap' ? [0, 6, 10] : [0, 8, 10];
-          kicks.forEach((st) => { kick(at(st)); sub(root - 12 + deg, at(st), style.kind === 'phonk' ? STEP * 5 : STEP * 3.5); });
+          kicks.forEach((st) => { kick(at(st)); sub(root + deg, at(st), style.kind === 'phonk' ? STEP * 5 : STEP * 3.5); });
           [4, 12].forEach((st) => clap(at(st)));
           const roll = style.kind === 'trap' && b % 2 === 1;
-          for (let st = 0; st < 16; st += style.kind === 'trap' ? 1 : 2) { if (roll && st >= 13) { for (let k = 0; k < 3; k++) hat(at(st) + k * STEP / 3, 0.09); } else if (style.kind === 'phonk' || st % 2 === 0) hat(at(st), st % 4 ? 0.07 : 0.11); }
+          for (let st = 0; st < 16; st += style.kind === 'trap' ? 1 : 2) { if (roll && st >= 13) { for (let k = 0; k < 3; k++) hat(at(st) + k * STEP / 3, 0.14); } else if (style.kind === 'phonk' || st % 2 === 0) hat(at(st), st % 4 ? 0.12 : 0.18); }
           if (style.kind === 'phonk') {                                // the cowbell riff
             const riff = [[0, 7], [3, 10], [6, 7], [8, 3], [10, 5], [12, 7], [14, 3]];
-            for (const [st, n] of riff) { osc('square', midi(root + 36 + deg + n), at(st), STEP * 1.5, 0.05, STEP * 1.4); osc('square', midi(root + 36 + deg + n) * 1.48, at(st), STEP * 1.5, 0.03, STEP * 1.2); }
+            for (const [st, n] of riff) { osc('square', midi(root + 36 + deg + n), at(st), STEP * 1.5, 0.09, STEP * 1.4); osc('square', midi(root + 36 + deg + n) * 1.48, at(st), STEP * 1.5, 0.05, STEP * 1.2); }
           } else {                                                     // a dark pad
-            for (const n of [0, third, 7]) osc('sawtooth', midi(root + 24 + deg + n), T(t0), BAR, 0.018, BAR * 0.98);
+            for (const n of [0, third, 7]) osc('sawtooth', midi(root + 24 + deg + n), T(t0), BAR, 0.045, BAR * 0.98);
           }
         }
       }
-      if (low) { const d = T(lowEnd + SLIDE); kick(d, 1.2); sub(root - 12, d, 1.2, 0.9); hiss(d, 0.25, 0.6, 'highpass', 4000); }   // the drop
+      if (low) { const d = T(lowEnd + SLIDE); kick(d, 1.2); sub(root, d, 1.2, 0.9); hiss(d, 0.25, 0.6, 'highpass', 4000); }   // the drop
     }
     const extra = { voice: vb.filter(Boolean).length, seconds: Math.round(TOTAL), canvas: cv, frame, marks: { lowAt, T2, T3, TF }, feat: feat && feat.title };
     const fast = await encode({ TOTAL, frame, cv, sound, onProgress }).catch(() => null);
