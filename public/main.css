@@ -81,9 +81,26 @@
   }
 
   /* ---------- sign-in ---------- */
-  #welcome { max-width: 420px; margin: 0 auto; padding: 7vh 16px 40px; text-align: center; }
-  #welcome .brand { justify-content: center; font-size: 2.4rem; padding-bottom: 6px; } #welcome .brand img { width: 56px; height: 56px; }
-  #welcome .panel { margin-top: 22px; text-align: left; }
+  #welcome { max-width: 1020px; margin: 0 auto; padding: 5vh 20px 48px; text-align: center; }
+  #welcome .brand { justify-content: flex-start; font-size: 2rem; padding: 0 0 10px; } #welcome .brand img { width: 44px; height: 44px; }
+  .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; text-align: left; }
+  .heroH { margin: 6px 0 0; font-size: 2.5rem; line-height: 1.1; font-weight: 800; letter-spacing: -.025em; }
+  .hero .pitch { text-align: left; margin: 16px 0 0; font-size: .95rem; max-width: 520px; }
+  .heroCta { display: flex; gap: 10px; margin-top: 22px; } .heroCta button { width: auto; flex: none; padding-left: 28px; padding-right: 28px; }
+  .heroBoard { justify-self: center; width: 100%; max-width: 400px; }
+  .demoBoard { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border-radius: 8px; overflow: hidden; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+  .demoBoard i { position: relative; display: block; background: #eeeed2; } .demoBoard i.d { background: #769656; }
+  .demoBoard i.hl::before { content: ''; position: absolute; inset: 0; background: rgba(247,198,49,.45); }
+  .demoBoard img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .demoCap { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; font-size: .85rem; color: var(--muted); }
+  .demoCap b { color: var(--text); font-size: .95rem; }
+  .feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 44px; text-align: left; }
+  .feats div { background: var(--panel); border-radius: 10px; padding: 16px; border-top: 3px solid var(--green-dark); }
+  .feats b { display: block; font-size: .98rem; margin-bottom: 4px; } .feats span { color: var(--muted); font-size: .85rem; line-height: 1.5; }
+  #authAnchor { height: 1px; margin-top: 36px; }
+  #welcome .panel { max-width: 420px; margin-left: auto; margin-right: auto; }
+  @media (max-width: 800px) { .hero { grid-template-columns: 1fr; } .feats { grid-template-columns: 1fr 1fr; } .heroH { font-size: 1.9rem; } }
+  #welcome .panel { margin-top: 0; text-align: left; }
   #welcome .label { display: block; margin: 14px 0 6px; }
   #welcome input { text-align: left; display: block; width: 100%; }
   .authtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 4px; }
@@ -1734,4 +1751,102 @@
   display: none !important;
 }
 .off-dmg #dmgcard,.off-fair #fpcard,.off-stats #srvstats,.off-streaks #strkcard,.off-streaks #shcard,.off-poll #sitePoll,.off-pics img.avi{display:none!important}   /* features an admin switched off (applyOff in main.js) */
+
+  /* ---------- guest-first play: the landing page, a guest's game, the rivalry card, the club preview ---------- */
+  #welcome { max-width: 520px; }
+  .gland { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 4vh 0 22px; }
+  .glogo { display: flex; align-items: center; gap: 14px; font-size: 2.6rem; font-weight: 800; letter-spacing: -.02em; }
+  .glogo b { color: var(--green); }
+  .gtag { margin: 14px 0 22px; font-size: 1.35rem; font-weight: 700; color: var(--text); }
+  #gForm { width: min(100%, 360px); display: grid; gap: 12px; }
+  #gForm input, #guest input { display: block; width: 100%; text-align: left; font-size: 1.05rem; padding: 14px 14px; }
+  #gForm #gStart { width: 100%; padding: 16px 0; font-size: 1.2rem; }
+  #gErr, .gerr { min-height: 1.2em; color: var(--bad); font-size: .88rem; font-weight: 600; }
+  .glinks { display: flex; gap: 10px; align-items: center; margin-top: 14px; color: var(--muted); }
+  .glinks .link, #gland .link { font-size: .92rem; }
+  #gOff { margin-top: 10px; }
+  .gsr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #authPanel { margin-top: 18px; }
+
+  /* a guest sees only their game */
+  body.guest .side { display: none; }
+  body.guest .app { display: block; }
+  body.guest #leave, body.guest #invite, body.guest #copyGuest { display: none !important; }
+  .gsh { font-weight: 800; margin-bottom: 6px; }
+  .gsc { font-size: 1.5rem; font-weight: 800; }
+  .gsn { font-size: .82rem; margin-top: 6px; }
+  .glink { background: var(--panel2); border-radius: 8px; padding: 10px 12px; font-size: .86rem; word-break: break-all; user-select: all; margin: 6px 0 10px; font-weight: 600; }
+
+  /* the card after each game */
+  #gOver { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 30; padding: 16px; overflow-y: auto; }
+  #gOver .box { background: var(--panel); border-radius: 14px; padding: 24px 24px 18px; width: min(100%, 430px); text-align: center; box-shadow: 0 30px 70px -20px #000; animation: popin .22s ease-out; }
+  .gotitle { font-size: 1.7rem; font-weight: 800; } .gotitle.win { color: var(--green); } .gotitle.loss { color: var(--bad); }
+  .gosub { color: var(--muted); font-weight: 600; text-transform: capitalize; margin-bottom: 12px; }
+  .gscore { font-size: 1.6rem; font-weight: 800; margin: 6px 0 10px; }
+  .glist { list-style: none; margin: 0 0 10px; padding: 0; text-align: left; }
+  .glist li { display: grid; grid-template-columns: 74px 1fr auto; gap: 8px; padding: 7px 10px; background: var(--row); border-radius: 6px; margin-bottom: 4px; font-size: .88rem; }
+  .gdel { color: var(--muted); font-size: .82rem; margin-bottom: 14px; }
+  .gwant, .gclub { background: var(--panel2); border-left: 3px solid var(--green-dark); padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; text-align: left; font-size: .94rem; }
+  .gbtns { display: grid; gap: 10px; } .gbtns button { padding: 14px 0; }
+  .gfoot { margin-top: 12px; }
+  .gform { display: grid; gap: 8px; text-align: left; } .gform button.big { margin-top: 6px; }
+  .glab { font-weight: 700; font-size: .85rem; color: var(--muted); margin-top: 6px; }
+
+  /* the invite page, the club preview and the club form */
+  #guest { max-width: 640px; margin: 0 auto; padding: 8vh 18px 48px; }
+  .gpanel { background: var(--panel); border-radius: 14px; padding: 28px 26px; text-align: left; } .gpanel.gwide { max-width: 640px; }
+  .gh { margin: 0 0 8px; font-size: 1.7rem; font-weight: 800; line-height: 1.2; } .gh b { color: var(--green); }
+  .gh2 { font-size: 1.05rem; margin: 20px 0 8px; }
+  .gtop { color: var(--muted); font-weight: 700; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 4px; }
+  .gpanel form { display: grid; gap: 10px; margin-top: 14px; }
+  .grow { display: flex; gap: 14px; align-items: center; margin-top: 18px; flex-wrap: wrap; } .grow .big { flex: 1 1 220px; padding: 15px 0; }
+  .gbtn { display: inline-block; padding: 12px 18px; background: var(--btn); border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 700; }
+  .gtable { width: 100%; border-collapse: collapse; margin: 12px 0; } .gtable th { text-align: left; color: var(--muted); font-size: .78rem; font-weight: 700; padding: 4px 10px; }
+  .gtable td { padding: 10px; background: var(--row); font-size: 1rem; } .gtable td:first-child { width: 28px; color: var(--muted); } .gtable tr + tr td { border-top: 2px solid var(--panel); }
+  .gdmg { margin: 8px 0; } .gdmg .dmgact { display: none; }
+  .greasons { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 8px; }
+  .greasons li { background: var(--row); border-left: 3px solid var(--green-dark); padding: 12px 14px; border-radius: 6px; } .greasons b { display: block; } .greasons span { color: var(--muted); font-size: .88rem; }
+  .gcode { background: var(--panel2); border-radius: 10px; padding: 14px 16px; margin-top: 14px; display: grid; gap: 6px; justify-items: start; }
+  .gbig { font-size: 1.5rem; font-weight: 800; letter-spacing: .12em; font-family: ui-monospace, Menlo, Consolas, monospace; user-select: all; }
+
+  /* making the club: two names meet, a small board forms between them, and it becomes the club name */
+  #gAnim { position: fixed; inset: 0; z-index: 60; background: #1f1e1b; display: grid; place-items: center; }
+  #gAnim .gaw { position: relative; display: flex; align-items: center; justify-content: center; gap: 26vw; font-size: 1.9rem; font-weight: 800; transition: gap 1s var(--ease-out); width: 100%; }
+  #gAnim.s1 .gaw { gap: 150px; }
+  #gAnim .gaL, #gAnim .gaR { transition: opacity .5s, transform 1s var(--ease-out); opacity: 0; transform: translateX(-40px); } #gAnim .gaR { transform: translateX(40px); }
+  #gAnim.s1 .gaL, #gAnim.s1 .gaR { opacity: 1; transform: none; }
+  #gAnim .gaBoard { position: absolute; left: 50%; top: 50%; width: 112px; height: 112px; margin: -56px 0 0 -56px; display: grid; grid-template-columns: repeat(4, 1fr); border-radius: 6px; overflow: hidden; opacity: 0; transform: scale(.3); transition: opacity .4s, transform .8s var(--ease-out); }
+  #gAnim .gaBoard i { background: var(--light); opacity: 0; transition: opacity .3s calc(var(--i) * 40ms); } #gAnim .gaBoard i.d { background: var(--dark); }
+  #gAnim.s2 .gaBoard { opacity: 1; transform: none; } #gAnim.s2 .gaBoard i { opacity: 1; }
+  #gAnim.s3 .gaL, #gAnim.s3 .gaR { opacity: 0; } #gAnim.s3 .gaBoard { opacity: 0; transform: scale(.5); }
+  #gAnim .gaClub { position: absolute; left: 0; right: 0; top: 50%; margin-top: -1.2rem; text-align: center; opacity: 0; transform: scale(.9); transition: opacity .6s, transform .7s var(--ease-out); font-size: 2.2rem; color: var(--green); }
+  #gAnim.s3 .gaClub { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { #gAnim .gaw, #gAnim .gaL, #gAnim .gaR, #gAnim .gaBoard, #gAnim .gaBoard i, #gAnim .gaClub { transition: none; } }
+  body.guest #matchpanel, body.guest #gchat, body.guest .prating, body.guest #emergBtn, body.guest #pauseBtn, body.guest #anBtn { display: none !important; }
+  /* landing, second pass: form on the left, a still board on the right */
+  #welcome { max-width: 1040px; }
+  .gland { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; min-height: 78vh; padding: 0; text-align: left; }
+  .gleft { display: flex; flex-direction: column; align-items: flex-start; }
+  .glogo { font-size: 1.8rem; gap: 10px; } .glogo svg { width: 44px; height: 44px; }
+  .gtag { margin: 26px 0 26px; font-size: 2.6rem; line-height: 1.12; font-weight: 800; letter-spacing: -.02em; } .gtag span { color: var(--muted); }
+  #gForm { width: 100%; max-width: 380px; }
+  #gForm input::placeholder { color: #bdbcba; }
+  .gsteps { list-style: none; display: flex; gap: 18px; margin: 18px 0 0; padding: 0; color: var(--muted); font-size: .86rem; font-weight: 600; }
+  .gsteps b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--btn); color: var(--text); font-size: .75rem; margin-right: 6px; }
+  .glinks { margin-top: 22px; } .glinks .link { padding: 8px 6px; color: #c9c8c6; }
+  .gboard { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; width: 100%; max-width: 460px; justify-self: center; border-radius: 8px; overflow: hidden; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+  .gboard i { position: relative; background: var(--light); } .gboard i.d { background: var(--dark); } .gboard img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #authPanel { max-width: 420px; margin-left: auto; margin-right: auto; }
+  .ghook { background: var(--panel2); border-left: 3px solid var(--gold); padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; text-align: left; font-weight: 700; font-size: .94rem; }
+  .gstand { font-size: 1.05rem; font-weight: 700; color: var(--green); margin: 2px 0 6px; }
+  @media (max-width: 800px) {
+    .gland { grid-template-columns: 1fr; gap: 28px; min-height: 0; padding: 28px 0 24px; }
+    .gtag { font-size: 2rem; margin: 20px 0; } #gForm #gStart { font-size: 1.1rem; }
+    .gboard { max-width: 300px; } .gsteps { flex-wrap: wrap; gap: 10px 14px; }
+    #gOver .box { padding: 20px 16px 14px; } .glist li { grid-template-columns: 64px 1fr; } .glist li .muted { grid-column: 1 / -1; }
+    #gAnim .gaw { font-size: 1.3rem; } #gAnim.s1 .gaw { gap: 120px; } #guest { padding-top: 5vh; } .gpanel { padding: 22px 18px; }
+  }
+  body[data-view="guest"] .side { display: none; } body[data-view="guest"] .app { display: block; }
 .tdue{color:#e0a43a;font-weight:700}
+
+  .gfoot { margin: 18px 0 0; font-size: .8rem; color: var(--muted); } .gfoot a { color: var(--muted); }

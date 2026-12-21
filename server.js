@@ -13,7 +13,7 @@ process.on('unhandledRejection', (e) => console.error('unhandled rejection:', e 
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.png': 'image/png', '.jpg': 'image/jpeg' };
 
 // Static files: gzip once per file version and answer repeat visits with 304 (ETag), so a page load
 // costs ~250 KB the first time and almost nothing after. Hosts bill by bandwidth; index.html alone is ~900 KB raw.
@@ -40,6 +40,7 @@ function serveStatic(req, res, full) {
     fs.readFile(full, (err2, raw) => {
       if (err2) { res.writeHead(404); return res.end('Not found'); }
       if (full === INDEX && CDN_BASE) raw = Buffer.from(cdn.rewriteIndex(raw.toString('utf8'), CDN_BASE));
+      if (full === INDEX) raw = Buffer.from(raw.toString('utf8').replace(/__ORIGIN__/g, (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '')));   // link-preview tags need absolute addresses
       const type = MIME[path.extname(full)] || 'application/octet-stream';
       const gz = raw.length > 1024 && !/^image\/(png|jpe?g|gif|webp)/.test(type) ? zlib.gzipSync(raw, { level: 9 }) : null;
       const etag = '"' + require('crypto').createHash('sha1').update(raw).digest('base64url').slice(0, 20) + '"';
