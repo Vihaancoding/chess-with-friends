@@ -61,8 +61,8 @@ function slam(id,t,t0,from=1.5,dur=.16){const e=$(id);const u=cl((t-t0)/dur);e.s
 function show(el,on){el.style.display=on?'block':'none'}
 let impact=-9;
 function setT(t){
- const sc=[0,2.5,8,12,15,18,22.0001];const idx=sc.findIndex((s,i)=>t>=s&&t<sc[i+1]);
- for(let i=0;i<6;i++)show($('L'+(i+1)),i===idx);
+ const sc=[0,2.5,8,11,14,18.0001];const idx=sc.findIndex((s,i)=>t>=s&&t<sc[i+1]);const LAY=['L1','L2','L4','L5','L6'];
+ for(let i=0;i<5;i++)show($(LAY[i]),i===idx);
  let flash=0,sx=0,sy=0;
  const hit=(t0,f=.7,A=16,k=9)=>{if(t>=t0&&t<t0+.12)flash=Math.max(flash,f*(1-(t-t0)/.12));const s=shake(t,t0,A,k);sx+=s[0];sy+=s[1]};
  // S1
@@ -81,38 +81,25 @@ function setT(t){
   // the ply cuts get a tiny push on each move
   const u=(t-2.5)%.25;if(t<5.75&&t>=2.5){camT(c2,k[0],k[1],k[2]*(1+.012*(1-cl(u/.12))),0,0,-80)}
  }
- if(idx===2){const l=t-8;
-  // slide in tilted, then straighten and zoom
-  const k=kf(t,[[8,960,540,.86,-3],[8.5,960,540,.86,-3],[8.51,700,160,2.35,0],[9.5,700,160,2.35,0],[9.5001,760,626,2.2,0],[10.5,760,626,2.2,0],[10.51,960,540,1.0,0],[12,960,540,1.03,0]]);
-  camT(c3,k[0],k[1],k[2],k[3]);
-  const lbi=$('lbw');lbi.style.transform=idx===2&&t<8.5?`perspective(1800px) rotateY(${-10*(1-eo(cl((t-8)/.4)))}deg) scale(${.95+.05*eo(cl((t-8)/.4))})`:'none';
-  lbi.style.filter=t>=10.5?'blur(14px) brightness(.45)':'none';
-  $('p3').style.display=t<10.5?'block':'none';
-  $('p3').textContent=t<9.5?'A leaderboard with a crown':t<10.5?'Win streaks get a target on them':'';
-  const s1=t>=10.5;$('sst').style.display=s1?'block':'none';$('sst2').style.display=s1?'block':'none';
-  slam('sst',t,10.5,1.4,.14);slam('sst2',t,11.0,1.4,.14);
-  hit(8.0,.6,10,10);hit(9.5,.35,10,10);hit(10.5,.6,18,8);hit(11.0,.9,24,7);
-  // gold ring highlights in camera space
+ if(idx===2){
+  const l=t-8;const p=eo(cl(l/.18));
+  const dw=$('dw');const s=2.9+.15*cl(l/3);dw.style.transform=`translate(${960-290*s}px,${560-138*s}px) scale(${s}) rotate(${-1.2}deg)`;dw.style.transformOrigin='290px 138px';dw.style.transform=`translate(${960-290}px,${580-138}px) scale(${s*(.7+.3*p)}) rotate(-1.2deg)`;
+  $('d0').style.opacity=eo(cl((t-8.3)/.2));
+  hit(8,.8,24,7);
+  $('L4').style.background=`radial-gradient(ellipse at 50% 55%,rgba(${70+40*(t<8.4?1:0)},26,10,1),#141311 75%)`;
  }
  if(idx===3){
-  const l=t-12;const p=eo(cl(l/.18));
-  const dw=$('dw');const s=2.9+.15*cl(l/3);dw.style.transform=`translate(${960-290*s}px,${560-138*s}px) scale(${s}) rotate(${-1.2}deg)`;dw.style.transformOrigin='290px 138px';dw.style.transform=`translate(${960-290}px,${580-138}px) scale(${s*(.7+.3*p)}) rotate(-1.2deg)`;
-  $('d0').style.opacity=eo(cl((t-12.3)/.2));
-  hit(12,.8,24,7);
-  $('L4').style.background=`radial-gradient(ellipse at 50% 55%,rgba(${70+40*(t<12.4?1:0)},26,10,1),#141311 75%)`;
- }
- if(idx===4){
-  const sh=[['rivals',15,'Rivalries',[1064,770,1.75]],['reels',16,'Reels',[1050,520,1.7]],['puzzles',17,'Puzzles',[1010,520,1.5]]];
-  const j=Math.min(2,Math.floor(t-15));const s=sh[j];
+  const sh=[['rivals',11,'Rivalries',[1064,770,1.75]],['reels',12,'Reels',[1050,520,1.7]],['puzzles',13,'Puzzles',[1010,520,1.5]]];
+  const j=Math.min(2,Math.floor(t-11));const s=sh[j];
   ['rivals','reels','puzzles'].forEach((n,i)=>$('m_'+n).style.display=i===j?'block':'none');
   const l=t-s[1];const zoom=s[3][2]*(1+.06*cl(l));camT(c5,s[3][0],s[3][1],zoom,0);
   c5.style.filter='none';
   const m=$('m0');m.textContent=s[2];m.style.display='block';slam('m0',t,s[1]+.04,1.5,.15);
   hit(s[1],.5,16,9);
  }
- if(idx===5){slam('o1',t,18.0,1.5,.2);slam('o2',t,18.5,1.4,.16);slam('o3',t,19.0,1.0,.3);hit(18,.8,22,8);hit(18.5,.3,10,10);
-  slam('o4',t,20.0,1.6,.2);hit(20.0,.9,26,7);slam('o5',t,20.5,1.0,.3);
-  const pu=t>=20.4?1+.02*Math.sin((t-20.4)*Math.PI*2*1.0):1;if(t>=20.2)$('o4').style.transform=`scale(${pu})`}
+ if(idx===4){slam('o1',t,14.0,1.5,.2);slam('o2',t,14.5,1.4,.16);slam('o3',t,15.0,1.0,.3);hit(14,.8,22,8);hit(14.5,.3,10,10);
+  slam('o4',t,16.0,1.6,.2);hit(16.0,.9,26,7);slam('o5',t,16.5,1.0,.3);
+  const pu=t>=16.4?1+.02*Math.sin((t-16.4)*Math.PI*2*1.0):1;if(t>=16.2)$('o4').style.transform=`scale(${pu})`}
  // global shake on the active layer
  $('stage').style.transform=`translate(${sx}px,${sy}px)`;
  $('flash').style.opacity=flash;

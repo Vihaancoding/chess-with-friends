@@ -1,0 +1,123 @@
+<!doctype html><meta charset=utf-8><style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#141311}
+body{position:relative;font-family:"Inter Display","Inter",sans-serif;color:#fff}
+.layer{position:absolute;inset:0;display:none;overflow:hidden}
+.cam{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;will-change:transform}
+.cam img{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.win{box-shadow:0 40px 120px #000c,0 0 0 1px #ffffff14;border-radius:14px;overflow:hidden}
+.k{position:absolute;font-weight:900;letter-spacing:-.045em;text-transform:uppercase;line-height:.9;white-space:nowrap;transform-origin:0 100%}
+.gold{color:#f7c631}.green{color:#81b64c}.red{color:#fa412d}.org{color:#ee6a3c}
+.pill{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);background:#141311ee;border:2px solid #81b64c;border-radius:999px;padding:18px 44px;font-weight:800;font-size:46px;letter-spacing:-.01em;white-space:nowrap}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#grain{position:absolute;inset:-100px;opacity:.09;pointer-events:none;mix-blend-mode:overlay}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 55%,#000a 100%)}
+#stage{position:absolute;inset:0}
+</style>
+<div id=stage>
+<div id=L1 class=layer style="background:radial-gradient(ellipse at 30% 40%,#2a2824,#141311 70%)">
+ <div class="k" id=w1 style="left:110px;top:150px;font-size:215px">Your friends</div>
+ <div class="k" id=w2 style="left:110px;top:400px;font-size:215px">think they can</div>
+ <div class="k gold" id=w3 style="left:110px;top:650px;font-size:300px">play.</div>
+</div>
+<div id=L2 class=layer style="background:#262522"><div class=cam id=c2></div><div class=pill id=p2>Live rated games with your friends</div><div class="k" id=mate style="left:90px;bottom:70px;font-size:250px;text-shadow:0 8px 40px #000">Checkmate.</div></div>
+<div id=L3 class=layer style="background:radial-gradient(ellipse at 70% 30%,#2e2c28,#141311 75%)"><div class=cam id=c3></div><div class=pill id=p3 style="border-color:#f7c631">A leaderboard with a crown</div>
+ <div class="k" id=sst style="left:110px;top:260px;font-size:290px;text-shadow:0 10px 60px #000">Someone</div><div class="k gold" id=sst2 style="left:110px;top:540px;font-size:290px;text-shadow:0 10px 60px #000">stop them.</div></div>
+<div id=L4 class=layer style="background:radial-gradient(ellipse at 50% 50%,#3a1a10,#141311 75%)"><div class=cam id=c4></div><div class="k org" id=d0 style="left:110px;top:70px;font-size:96px">The Damage Report</div></div>
+<div id=L5 class=layer style="background:radial-gradient(ellipse at 50% 40%,#242b1e,#141311 75%)"><div class=cam id=c5></div><div class="k" id=m0 style="left:90px;bottom:60px;font-size:190px;text-shadow:0 8px 40px #000"></div></div>
+<div id=L6 class=layer style="background:radial-gradient(ellipse at 50% 45%,#26331c,#141311 75%)">
+ <div class="k" id=o1 style="left:0;width:1920px;text-align:center;top:110px;font-size:230px;transform-origin:50% 100%">Chess<span class=green>.</span></div>
+ <div class="k" id=o2 style="left:0;width:1920px;text-align:center;top:350px;font-size:104px;transform-origin:50% 100%">With friends</div>
+ <div class="k green" id=o3 style="left:0;width:1920px;text-align:center;top:500px;font-size:54px;letter-spacing:-.01em;text-transform:none;font-weight:800">Free. No ads. Send a link, start playing.</div>
+ <div class="k" id=o4 style="left:560px;width:800px;top:620px;height:150px;background:#81b64c;color:#10200a;border-radius:30px;box-shadow:0 12px 0 #45753c,0 30px 80px #81b64c55;text-align:center;font-size:96px;line-height:150px;transform-origin:50% 50%;letter-spacing:-.02em">Play now</div>
+ <div class="k" id=o5 style="left:0;width:1920px;text-align:center;top:850px;font-size:50px;letter-spacing:-.01em;text-transform:none;font-weight:800;color:#fff">chess-with-friends-dj9o.onrender.com</div>
+</div>
+</div>
+<div id=vig></div>
+<svg id=grain width=2120 height=1280><filter id=n><feTurbulence type=fractalNoise baseFrequency=.9 numOctaves=2 seed=3 /></filter><rect width=100% height=100% filter=url(#n)></rect></svg>
+<div id=flash></div>
+<script>
+const cl=x=>Math.max(0,Math.min(1,x));
+const eo=x=>1-Math.pow(1-x,3), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, ob=x=>{const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const $=id=>document.getElementById(id);
+const IMGS={};const load=n=>{const i=new Image();i.src='real/'+n+'.png';IMGS[n]=i;return i};
+const names=[...Array(14).keys()].map(i=>'ply'+String(i).padStart(2,'0')).concat(['lb','damagecard','rivals','reels','tour','puzzles']);
+names.forEach(load);
+// scene 2 images
+const c2=$('c2');for(let i=0;i<14;i++){const im=IMGS['ply'+String(i).padStart(2,'0')];im.id='ply'+i;c2.appendChild(im)}
+// scene 3
+const c3=$('c3');const lbw=document.createElement('div');lbw.className='cam';lbw.id='lbw';c3.appendChild(lbw);lbw.appendChild(IMGS.lb);
+// scene 4: crop top card of damage card
+const c4=$('c4');const dwrap=document.createElement('div');dwrap.id='dw';dwrap.className='win';dwrap.style.cssText='position:absolute;left:0;top:0;width:580px;height:277px;overflow:hidden;transform-origin:0 0';
+const dimg=IMGS.damagecard;dimg.style.cssText='position:absolute;left:-18px;top:-65px;width:616px;height:688px';dwrap.appendChild(dimg);c4.appendChild(dwrap);
+// scene 5
+const c5=$('c5');['rivals','reels','puzzles'].forEach(n=>{const im=IMGS[n];im.id='m_'+n;c5.appendChild(im)});
+function camT(el,cx,cy,s,rot=0,dx=0,dy=0){el.style.transform=`translate(${960+dx}px,${540+dy}px) rotate(${rot}deg) scale(${s}) translate(${-cx}px,${-cy}px)`}
+function kf(t,ks){ // ks:[[t,cx,cy,s,rot,ease]]
+ for(let i=0;i<ks.length-1;i++){const a=ks[i],b=ks[i+1];if(t>=a[0]&&t<b[0]){const p=eio(cl((t-a[0])/(b[0]-a[0])));return a.slice(1,5).map((v,j)=>v+(b[1+j]-v)*p)}}
+ return ks[ks.length-1].slice(1,5)}
+function shake(t,t0,A=16,k=9){if(t<t0)return[0,0];const u=t-t0,d=A*Math.exp(-k*u);return[d*Math.sin(u*70),d*Math.cos(u*83)]}
+function slam(id,t,t0,from=1.5,dur=.16){const e=$(id);const u=cl((t-t0)/dur);e.style.opacity=u>0?1:0;e.style.transform=`scale(${from+(1-from)*ob(u)})`}
+function show(el,on){el.style.display=on?'block':'none'}
+let impact=-9;
+function setT(t){
+ const sc=[0,2.5,8,12,15,18,22.0001];const idx=sc.findIndex((s,i)=>t>=s&&t<sc[i+1]);
+ for(let i=0;i<6;i++)show($('L'+(i+1)),i===idx);
+ let flash=0,sx=0,sy=0;
+ const hit=(t0,f=.7,A=16,k=9)=>{if(t>=t0&&t<t0+.12)flash=Math.max(flash,f*(1-(t-t0)/.12));const s=shake(t,t0,A,k);sx+=s[0];sy+=s[1]};
+ // S1
+ if(idx===0){slam('w1',t,.0);slam('w2',t,.5);slam('w3',t,1.0,2.2,.2);hit(1.0,.9,26,7);
+  $('w3').style.opacity=t>=1.0?1:0}
+ if(idx===1){
+  const ply=Math.min(13,Math.max(0,Math.floor((t-2.5)/.25)));
+  for(let i=0;i<14;i++)$('ply'+i).style.display=i===ply?'block':'none';
+  const k=kf(t,[[2.5,874,490,1.0],[5.75,874,490,1.12],[5.76,926,200,2.5],[6.5,926,200,2.7],[7.0,1490,60,3.1],[8,1490,60,3.1]]);
+  const jump=t>=5.76?0:0;
+  const dy2=t<5.76?-80:0;camT(c2,k[0],k[1],k[2],0,0,dy2);
+  $('p2').style.display=(t>=2.8&&t<5.75)||t>=7.0?'block':'none';$('p2').textContent=t>=7.0?'Every game is rated':'Live rated games with your friends';
+  slam('p2',t,2.8,1.0,.2);if(t>=7.0)slam('p2',t,7.0,1.0,.2);$('p2').style.transform='translateX(-50%)';
+  $('mate').style.display=(t>=5.75&&t<6.5)?'block':'none';slam('mate',t,5.75,1.6,.14);
+  hit(5.75,1.0,30,6);
+  // the ply cuts get a tiny push on each move
+  const u=(t-2.5)%.25;if(t<5.75&&t>=2.5){camT(c2,k[0],k[1],k[2]*(1+.012*(1-cl(u/.12))),0,0,-80)}
+ }
+ if(idx===2){const l=t-8;
+  // slide in tilted, then straighten and zoom
+  const k=kf(t,[[8,960,540,.86,-3],[8.5,960,540,.86,-3],[8.51,700,160,2.35,0],[9.5,700,160,2.35,0],[9.5001,760,626,2.2,0],[10.5,760,626,2.2,0],[10.51,960,540,1.0,0],[12,960,540,1.03,0]]);
+  camT(c3,k[0],k[1],k[2],k[3]);
+  const lbi=$('lbw');lbi.style.transform=idx===2&&t<8.5?`perspective(1800px) rotateY(${-10*(1-eo(cl((t-8)/.4)))}deg) scale(${.95+.05*eo(cl((t-8)/.4))})`:'none';
+  lbi.style.filter=t>=10.5?'blur(14px) brightness(.45)':'none';
+  $('p3').style.display=t<10.5?'block':'none';
+  $('p3').textContent=t<9.5?'A leaderboard with a crown':t<10.5?'Win streaks get a target on them':'';
+  const s1=t>=10.5;$('sst').style.display=s1?'block':'none';$('sst2').style.display=s1?'block':'none';
+  slam('sst',t,10.5,1.4,.14);slam('sst2',t,11.0,1.4,.14);
+  hit(8.0,.6,10,10);hit(9.5,.35,10,10);hit(10.5,.6,18,8);hit(11.0,.9,24,7);
+  // gold ring highlights in camera space
+ }
+ if(idx===3){
+  const l=t-12;const p=eo(cl(l/.18));
+  const dw=$('dw');const s=2.9+.15*cl(l/3);dw.style.transform=`translate(${960-290*s}px,${560-138*s}px) scale(${s}) rotate(${-1.2}deg)`;dw.style.transformOrigin='290px 138px';dw.style.transform=`translate(${960-290}px,${580-138}px) scale(${s*(.7+.3*p)}) rotate(-1.2deg)`;
+  $('d0').style.opacity=eo(cl((t-12.3)/.2));
+  hit(12,.8,24,7);
+  $('L4').style.background=`radial-gradient(ellipse at 50% 55%,rgba(${70+40*(t<12.4?1:0)},26,10,1),#141311 75%)`;
+ }
+ if(idx===4){
+  const sh=[['rivals',15,'Rivalries',[1064,770,1.75]],['reels',16,'Reels',[1050,520,1.7]],['puzzles',17,'Puzzles',[1010,520,1.5]]];
+  const j=Math.min(2,Math.floor(t-15));const s=sh[j];
+  ['rivals','reels','puzzles'].forEach((n,i)=>$('m_'+n).style.display=i===j?'block':'none');
+  const l=t-s[1];const zoom=s[3][2]*(1+.06*cl(l));camT(c5,s[3][0],s[3][1],zoom,0);
+  c5.style.filter='none';
+  const m=$('m0');m.textContent=s[2];m.style.display='block';slam('m0',t,s[1]+.04,1.5,.15);
+  hit(s[1],.5,16,9);
+ }
+ if(idx===5){slam('o1',t,18.0,1.5,.2);slam('o2',t,18.5,1.4,.16);slam('o3',t,19.0,1.0,.3);hit(18,.8,22,8);hit(18.5,.3,10,10);
+  slam('o4',t,20.0,1.6,.2);hit(20.0,.9,26,7);slam('o5',t,20.5,1.0,.3);
+  const pu=t>=20.4?1+.02*Math.sin((t-20.4)*Math.PI*2*1.0):1;if(t>=20.2)$('o4').style.transform=`scale(${pu})`}
+ // global shake on the active layer
+ $('stage').style.transform=`translate(${sx}px,${sy}px)`;
+ $('flash').style.opacity=flash;
+ $('grain').style.transform=`translate(${(Math.floor(t*30)*37)%100}px,${(Math.floor(t*30)*53)%100}px)`;
+}
+window.setT=setT;
+Promise.all([...Object.values(IMGS).map(i=>i.decode()),document.fonts.ready]).then(()=>{window.ready=true});
+</script>
