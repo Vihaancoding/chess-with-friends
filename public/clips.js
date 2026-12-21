@@ -4,7 +4,8 @@
 // a zoom and a shake, and the captions are short outlined meme text. Drawn on a canvas and recorded in the browser
 // (MediaRecorder), so the server does no work. MP4 where the browser can record it (Chrome, Edge, Safari), WebM
 // otherwise. Loaded only when an admin opens the clip maker.
-// Clips.make({ card, game, url, pieces, onProgress }) -> Promise<{ blob, type, ext, seconds }>
+// Clips.make({ card, game, url, pieces, lines, onProgress }): lines are the AI's captions (lib/clipai.js), if any
+//   -> Promise<{ blob, type, ext, seconds }>
 (function () {
   const W = 1080, H = 1920, FPS = 30;
   const BG = '#302e2b', INK = '#ffffff', MUTED = '#9e9b98', RED = '#ca3431', BLUNDER = '#fa412d';
@@ -68,7 +69,9 @@
   const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const hue = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 
-  async function make({ card, game, url, pieces: pieceBase, onProgress }) {
+  // the built-in lines rotate from clip to clip (a counter in this browser), so even without the AI they change
+  const turn = () => { let n = 0; try { n = +(localStorage.getItem('chess:clipn') || 0) + 1; localStorage.setItem('chess:clipn', String(n)); } catch {} return n; };
+  async function make({ card, game, url, pieces: pieceBase, lines: ai, onProgress }) {
     if (!canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
     const pieces = await loadPieces(pieceBase || '/piece/cburnett/');
     const all = positions(game.hist || []);
@@ -77,7 +80,8 @@
     const rt = { w: card.rw, b: card.rb }, winner = nm[winC], loser = nm[winC === 'w' ? 'b' : 'w'];
     const flip = winC === 'b';                                        // the winner sits at the bottom, like it's their recording
     const plies = all.length - 1, low = card.low && card.low.ply > 0 && card.low.ply <= plies ? card.low : null;
-    const seed = hue(card.id || winner + loser), pick = (a) => a[seed % a.length];
+    const seed = hue(card.id || winner + loser) + turn(), pick = (a) => a[seed % a.length];
+    const L = ai || {};
     const lowN = low ? Math.ceil(low.ply / 2) : 0;
     const why = String(card.reason || game.reason || '').toLowerCase();
     const how = /mate/.test(why) ? 'mate' : /resign/.test(why) ? 'resign' : /time|flag/.test(why) ? 'time' : /aband|left/.test(why) ? 'left' : '';
@@ -92,11 +96,12 @@
     const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, '');
 
     // the captions, in the voice of someone posting their friend's game
-    const hook = low ? pick([`watch move ${lowN} 💀`, `${loser} was doing fine until move ${lowN}…`, `wait for move ${lowN} 😭`, `${winner} vs ${loser}. watch move ${lowN}`])
-      : pick([`${loser} thought this was a normal game 💀`, `${winner} vs ${loser}… this one hurt`, `${loser} did not see this coming`]);
-    const lowCap = low ? pick([`${String(low.label || 'blunder').toLowerCase()} 😭`, 'nah why would you play that 💀', `move ${lowN}. why.`, 'bro had ONE job 😭']) : '';
-    const after = pick(['and it only gets worse', 'it gets worse btw', 'no recovery from that', '…anyway']);
-    const endCap = how === 'mate' ? pick(['checkmate. gg', 'and that’s mate 💀']) : how === 'resign' ? `${loser} resigned 🏳️` : how === 'time' ? `${loser} flagged 💀` : how === 'left' ? `${loser} just left 💀` : 'gg';
+    const hook = L.hook || (low ? pick([`watch move ${lowN} 💀`, `${loser} was doing fine until move ${lowN}…`, `wait for move ${lowN} 😭`, `${winner} vs ${loser}. watch move ${lowN}`])
+      : pick([`${loser} thought this was a normal game 💀`, `${winner} vs ${loser}… this one hurt`, `${loser} did not see this coming`]));
+    const lowCap = L.low || (low ? pick([`${String(low.label || 'blunder').toLowerCase()} 😭`, 'nah why would you play that 💀', `move ${lowN}. why.`, 'bro had ONE job 😭']) : '');
+    const after = L.after || pick(['and it only gets worse', 'it gets worse btw', 'no recovery from that', '…anyway']);
+    const wait = L.wait || pick(['wait for it…', 'here it comes', 'watch this 👀']), cta = L.cta || pick(['play your friends here 👇', 'your turn. link 👇', 'try it with your friends 👇']);
+    const endCap = L.end || (how === 'mate' ? pick(['checkmate. gg', 'and that’s mate 💀']) : how === 'resign' ? `${loser} resigned 🏳️` : how === 'time' ? `${loser} flagged 💀` : how === 'left' ? `${loser} just left 💀` : 'gg');
     const roast = card.line || `${winner} beat ${loser}.`;
 
     // which move is on the board at time t, how far it has slid (0..1), and how far into the blunder pause
@@ -200,7 +205,7 @@
       if (!done) {
         if (t < 2.6) meme(ctx, hook, 330, { alpha: ease(t / 0.15) });
         else if (r.lowT >= 0) meme(ctx, lowCap, 330, { sizes: [96, 84, 72, 60], alpha: ease(r.lowT / 0.12) });
-        else if (low && lowAt - t > 0 && lowAt - t < 1.6) meme(ctx, 'wait for it…', 330);
+        else if (low && lowAt - t > 0 && lowAt - t < 1.6) meme(ctx, wait, 330);
         else if (over) meme(ctx, endCap, 330, { sizes: [96, 84, 72] });
         else if (low && t > lowEnd && t < lowEnd + 1.8) meme(ctx, after, 330);
       } else if (t < T3) {
@@ -208,7 +213,7 @@
         meme(ctx, roast, 300, { sizes: [66, 58, 52, 46], maxLines: 5, alpha: ease((t - T2 - 0.4) / 0.2) });
       } else {
         const a = ease((t - T3) / 0.25);
-        meme(ctx, 'play your friends here 👇', 290, { sizes: [72, 64], alpha: a });
+        meme(ctx, cta, 290, { sizes: [72, 64], alpha: a });
         ctx.save(); ctx.globalAlpha = a;
         ctx.font = FONT(50, 800); const tw = Math.min(900, ctx.measureText(host).width + 80);
         rrect(ctx, (W - tw) / 2, 400, tw, 96, 48); ctx.fillStyle = '#fff'; ctx.fill();
@@ -276,9 +281,10 @@
   }
 
   // the post text: short and casual, the link, a few hashtags
-  function caption(card, url) {
+  function caption(card, url, ai) {
     const win = card.result === 'b' ? card.b : card.w, lose = card.result === 'b' ? card.w : card.b;
     const n = card.low && card.low.ply ? Math.ceil(card.low.ply / 2) : 0;
+    if (ai && ai.post) return `${ai.post}\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts`;
     return `${n ? `wait for move ${n} 💀` : `${lose} was not ready 💀`} (${win} vs ${lose})\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts`;
   }
 

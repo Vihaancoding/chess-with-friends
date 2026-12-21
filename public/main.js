@@ -2436,12 +2436,14 @@ $('#clipMake').onclick = async () => {
     if (!Clips.canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
     const g = await api('game_get', { id: card.id });
     if (!g.ok) throw new Error(g.error || 'Could not load that game.');
-    const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, onProgress: (f) => { msg.textContent = `Recording… ${Math.round(f * 100)}% (keep this tab in front)`; } });
+    msg.textContent = 'Writing the captions…';
+    const ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
+    const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, onProgress: (f) => { msg.textContent = `Recording… ${Math.round(f * 100)}% (keep this tab in front)`; } });
     if (CLIP.url) URL.revokeObjectURL(CLIP.url);
     CLIP.url = URL.createObjectURL(out.blob);
     $('#clipVid').src = CLIP.url;
     const dl = $('#clipDl'); dl.href = CLIP.url; dl.download = `chess-clip-${card.id}.${out.ext}`;
-    $('#clipCap').value = Clips.caption(card, location.origin);
+    $('#clipCap').value = Clips.caption(card, location.origin, ai);
     $('#clipOut').classList.remove('hidden');
     msg.textContent = `Done: ${out.seconds} s, ${(out.blob.size / 1048576).toFixed(1)} MB, ${out.ext.toUpperCase()}.${out.ext === 'webm' ? ' (This browser makes WebM: YouTube and TikTok take it; Instagram needs MP4, so make it in Chrome or Edge for that.)' : ''}`;
   } catch (e) { msg.textContent = e.message || 'Could not make the clip.'; }
