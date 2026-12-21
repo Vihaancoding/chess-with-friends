@@ -1,5 +1,5 @@
 import numpy as np, wave
-sr=44100;D=20.0;n=int(sr*D);beat=.5
+sr=44100;D=22.0;n=int(sr*D);beat=.5
 L=np.zeros(n);R=np.zeros(n);rng=np.random.default_rng(7)
 def add(sig,t,g=1.0,pan=0.0):
     i=int(t*sr);
@@ -36,7 +36,7 @@ for b in range(int(D/beat)):
     if int(round((t-2.5)/beat))%2==1:add(snare(),t,.28,.05)
     ch=chords[bar]
     for k in range(2):add(tone(nf(ch[(b*2+k)%3]+12),.3,.004,.22),t+k*beat/2,.05,-.3 if k else .3)
-for bar in range(9):
+for bar in range(10):
     for m in chords[bar%4]:
         x=X(2.0);add(np.sin(2*np.pi*nf(m)*x)*np.minimum(x/.4,1)*np.minimum((2-x)/.4,1),2.5+bar*2,.03)
 # hook: thuds on the three slams, drone
@@ -59,6 +59,7 @@ for t,g in [(8.0,.7),(9.5,.45),(10.5,.7),(11.0,.95),(12.0,1.0),(15.0,.6),(16.0,.
 add(whoosh(.5,.9),11.5,.3);add(whoosh(.5,.9),14.5,.3)
 # damage stinger 12.0: detuned saw swell down
 x=X(1.5);saw=sum(np.sin(2*np.pi*nf(m)*x+0)*1 for m in [45,45.15,57]);add(saw*np.exp(-x*2)*.06,12.0)
+add(thud(.9,.6),20.0,.7);add(tone(nf(81),.8,.004,.5),20.0,.08);add(tone(nf(88),.8,.004,.5),20.5,.06)
 # outro chord
 for m in [57,60,64,69,72]:add(tone(nf(m),2.0,.01,1.2),18.0,.07)
 fo=np.clip((D-np.arange(n)/sr)/1.0,0,1);L*=fo;R*=fo

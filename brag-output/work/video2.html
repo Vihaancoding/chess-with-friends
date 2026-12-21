@@ -25,10 +25,12 @@ body{position:relative;font-family:"Inter Display","Inter",sans-serif;color:#fff
  <div class="k" id=sst style="left:110px;top:260px;font-size:290px;text-shadow:0 10px 60px #000">Someone</div><div class="k gold" id=sst2 style="left:110px;top:540px;font-size:290px;text-shadow:0 10px 60px #000">stop them.</div></div>
 <div id=L4 class=layer style="background:radial-gradient(ellipse at 50% 50%,#3a1a10,#141311 75%)"><div class=cam id=c4></div><div class="k org" id=d0 style="left:110px;top:70px;font-size:96px">The Damage Report</div></div>
 <div id=L5 class=layer style="background:radial-gradient(ellipse at 50% 40%,#242b1e,#141311 75%)"><div class=cam id=c5></div><div class="k" id=m0 style="left:90px;bottom:60px;font-size:190px;text-shadow:0 8px 40px #000"></div></div>
-<div id=L6 class=layer style="background:radial-gradient(ellipse at 50% 50%,#26331c,#141311 75%)">
- <div class="k" id=o1 style="left:0;width:1920px;text-align:center;top:300px;font-size:250px;transform-origin:50% 100%">Chess<span class=green>.</span></div>
- <div class="k" id=o2 style="left:0;width:1920px;text-align:center;top:560px;font-size:118px;transform-origin:50% 100%">With friends</div>
- <div class="k green" id=o3 style="left:0;width:1920px;text-align:center;top:780px;font-size:56px;letter-spacing:-.01em;text-transform:none;font-weight:800">Free. No ads. Send a link, start playing.</div>
+<div id=L6 class=layer style="background:radial-gradient(ellipse at 50% 45%,#26331c,#141311 75%)">
+ <div class="k" id=o1 style="left:0;width:1920px;text-align:center;top:110px;font-size:230px;transform-origin:50% 100%">Chess<span class=green>.</span></div>
+ <div class="k" id=o2 style="left:0;width:1920px;text-align:center;top:350px;font-size:104px;transform-origin:50% 100%">With friends</div>
+ <div class="k green" id=o3 style="left:0;width:1920px;text-align:center;top:500px;font-size:54px;letter-spacing:-.01em;text-transform:none;font-weight:800">Free. No ads. Send a link, start playing.</div>
+ <div class="k" id=o4 style="left:560px;width:800px;top:620px;height:150px;background:#81b64c;color:#10200a;border-radius:30px;box-shadow:0 12px 0 #45753c,0 30px 80px #81b64c55;text-align:center;font-size:96px;line-height:150px;transform-origin:50% 50%;letter-spacing:-.02em">Play now</div>
+ <div class="k" id=o5 style="left:0;width:1920px;text-align:center;top:850px;font-size:50px;letter-spacing:-.01em;text-transform:none;font-weight:800;color:#fff">chess-with-friends-dj9o.onrender.com</div>
 </div>
 </div>
 <div id=vig></div>
@@ -59,7 +61,7 @@ function slam(id,t,t0,from=1.5,dur=.16){const e=$(id);const u=cl((t-t0)/dur);e.s
 function show(el,on){el.style.display=on?'block':'none'}
 let impact=-9;
 function setT(t){
- const sc=[0,2.5,8,12,15,18,20.0001];const idx=sc.findIndex((s,i)=>t>=s&&t<sc[i+1]);
+ const sc=[0,2.5,8,12,15,18,22.0001];const idx=sc.findIndex((s,i)=>t>=s&&t<sc[i+1]);
  for(let i=0;i<6;i++)show($('L'+(i+1)),i===idx);
  let flash=0,sx=0,sy=0;
  const hit=(t0,f=.7,A=16,k=9)=>{if(t>=t0&&t<t0+.12)flash=Math.max(flash,f*(1-(t-t0)/.12));const s=shake(t,t0,A,k);sx+=s[0];sy+=s[1]};
@@ -108,7 +110,9 @@ function setT(t){
   const m=$('m0');m.textContent=s[2];m.style.display='block';slam('m0',t,s[1]+.04,1.5,.15);
   hit(s[1],.5,16,9);
  }
- if(idx===5){slam('o1',t,18.0,1.5,.2);slam('o2',t,18.5,1.4,.16);slam('o3',t,18.5,1.0,.3);hit(18,.8,22,8);hit(18.5,.3,10,10);}
+ if(idx===5){slam('o1',t,18.0,1.5,.2);slam('o2',t,18.5,1.4,.16);slam('o3',t,19.0,1.0,.3);hit(18,.8,22,8);hit(18.5,.3,10,10);
+  slam('o4',t,20.0,1.6,.2);hit(20.0,.9,26,7);slam('o5',t,20.5,1.0,.3);
+  const pu=t>=20.4?1+.02*Math.sin((t-20.4)*Math.PI*2*1.0):1;if(t>=20.2)$('o4').style.transform=`scale(${pu})`}
  // global shake on the active layer
  $('stage').style.transform=`translate(${sx}px,${sy}px)`;
  $('flash').style.opacity=flash;
