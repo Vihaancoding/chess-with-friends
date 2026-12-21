@@ -225,13 +225,13 @@ flowchart LR
 | `public/boardkit.js` | 190 | Board kit: the play board from live games (public/index.html's #board), packaged for the Analysis and Study boards. |
 | `public/bot.js` | 266 | Chess bot: alpha-beta search over the shared engine (chess.js) for the computer opponents, and the analysis engine |
 | `public/chess.js` | 197 | Chess engine shared by server (authoritative) and browser (move hints). |
-| `public/clips.js` | 293 | Clip maker (admin page): turns a Damage Report card and its game into a short portrait video (1080x1920) for |
+| `public/clips.js` | 321 | Clip maker (admin page): turns a Damage Report card and its game into a short portrait video (1080x1920) for |
 | `public/coachask.js` | 256 | "Ask the coach": answers questions like "teach me the Caro-Kann" or "what is a pin?" with a short explanation and |
 | `public/engine.js` | 533 | Analysis engine: game review, live move grades, the evaluation bar, the coach's grading and the playstyle models. |
 | `public/excite.js` | 128 | LIVE TUNE-IN and REELS share this: how exciting is a game right now, and what just happened in it? |
 | `public/lessons.js` | 303 | Interactive lessons. Every move here is checked by scripts/check-lessons.js (legality + engine). |
 | `public/lounge.js` | 327 | Rooms (lounges): private rooms for a group of friends. Loaded the first time someone opens "Rooms". |
-| `public/main.js` | 8082 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
+| `public/main.js` | 8083 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
 | `public/match.js` | 92 | Head-to-head matches: two players play game after game in the same room until the format decides who is better. |
 | `public/matchmaking.js` | 158 | ANONYMOUS MATCHMAKING: the page where you search for an anonymous opponent (loaded on demand by index.html). |
 | `public/msrules.js` | 71 | The move-stats rules, shared by the server (lib/damage.js, lib/movestats.js) and the game review in the browser, so the |

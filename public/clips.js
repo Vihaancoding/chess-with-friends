@@ -69,6 +69,22 @@
   const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const hue = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 
+  // parts of the site a clip can show off now and then (only what the site really has)
+  const FEATURES = [
+    { icon: '💀', title: 'The Damage Report', line: 'every game you finish gets rated and roasted', cap: 'btw the site roasts every game you play' },
+    { icon: '⚔️', title: 'Rivalries', line: 'your head-to-head record with every friend', cap: 'it also keeps score vs each friend 👀' },
+    { icon: '🏆', title: 'Tournaments', line: 'run one for your friends, the site does the pairings', cap: 'you can run tournaments for your friends too' },
+    { icon: '🧩', title: 'Puzzles', line: 'type what you want to practise, like "knight forks"', cap: 'and puzzles where you just type what you want' },
+    { icon: '🔥', title: 'Win streaks', line: 'see who is on a run right now', cap: 'there are streak boards too' },
+    { icon: '🔗', title: 'Play with a link', line: 'send a link, your friend is in. free, no ads', cap: 'no ads, you just send your friend a link' },
+  ];
+  // the players stay anonymous: White and Black, also inside the card's text; no ratings
+  function anon(card) {
+    const names = [[card.w, 'White'], [card.b, 'Black']].filter(([n]) => n).sort((x, y) => String(y[0]).length - String(x[0]).length);
+    const scrub = (s) => { let o = String(s || ''); for (const [n, a] of names) o = o.replace(new RegExp(String(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), a); return o; };
+    const keep = ['id', 'result', 'reason', 'plies', 'moves', 'tc', 'cat', 'kind', 'score', 'band', 'label', 'at'];   // nothing else leaves (other fields can carry names)
+    return { ...Object.fromEntries(keep.filter((k) => k in card).map((k) => [k, card[k]])), w: 'White', b: 'Black', headline: scrub(card.headline), line: scrub(card.line), detail: scrub(card.detail), ...(card.low ? { low: { ply: card.low.ply, move: card.low.move, label: scrub(card.low.label) } } : {}) };
+  }
   // the built-in lines rotate from clip to clip (a counter in this browser), so even without the AI they change
   const turn = () => { let n = 0; try { n = +(localStorage.getItem('chess:clipn') || 0) + 1; localStorage.setItem('chess:clipn', String(n)); } catch {} return n; };
   async function make({ card, game, url, pieces: pieceBase, lines: ai, onProgress }) {
@@ -82,6 +98,7 @@
     const plies = all.length - 1, low = card.low && card.low.ply > 0 && card.low.ply <= plies ? card.low : null;
     const seed = hue(card.id || winner + loser) + turn(), pick = (a) => a[seed % a.length];
     const L = ai || {};
+    const feat = seed % 3 === 0 ? FEATURES[Math.floor(seed / 3) % FEATURES.length] : null;   // about one clip in three shows off another part of the site
     const lowN = low ? Math.ceil(low.ply / 2) : 0;
     const why = String(card.reason || game.reason || '').toLowerCase();
     const how = /mate/.test(why) ? 'mate' : /resign/.test(why) ? 'resign' : /time|flag/.test(why) ? 'time' : /aband|left/.test(why) ? 'left' : '';
@@ -91,7 +108,7 @@
 
     // timings (seconds)
     const LEAD = 0.5, PER = Math.max(0.3, Math.min(0.6, 11 / Math.max(1, plies))), SLIDE = Math.min(0.16, PER * 0.5), PAUSE = low ? 1.9 : 0;
-    const T2 = LEAD + plies * PER + PAUSE + 1.1, T3 = T2 + 3.8, TOTAL = T3 + 2.2;
+    const T2 = LEAD + plies * PER + PAUSE + 1.1, T3 = T2 + 3.8, TF = T3 + (feat ? 2.8 : 0), TOTAL = TF + 2.2;
     const lowAt = low ? LEAD + low.ply * PER : 0, lowEnd = lowAt + PAUSE;
     const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, '');
 
@@ -211,8 +228,19 @@
       } else if (t < T3) {
         sticker((t - T2) / 0.35);
         meme(ctx, roast, 300, { sizes: [66, 58, 52, 46], maxLines: 5, alpha: ease((t - T2 - 0.4) / 0.2) });
+      } else if (t < TF) {                                          // "btw the site also has…"
+        const a = ease((t - T3) / 0.3), w = 820, h = 420, y = BY + BOARD / 2 - h / 2 + 80 * (1 - a);
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.55 * a})`; ctx.fillRect(0, 0, W, H);
+        meme(ctx, feat.cap, 300, { sizes: [72, 64, 56], alpha: a });
+        ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 30;
+        rrect(ctx, (W - w) / 2, y, w, h, 32); ctx.fillStyle = '#fff'; ctx.fill(); ctx.shadowColor = 'transparent';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = FONT(110, 400); ctx.fillText(feat.icon, W / 2, y + 100);
+        ctx.font = FONT(60, 900); ctx.fillStyle = '#1c1b19'; ctx.fillText(feat.title, W / 2, y + 220, w - 60);
+        ctx.font = FONT(40, 600); ctx.fillStyle = '#5d5b58'; lines(ctx, feat.line, w - 100).slice(0, 2).forEach((l, i) => ctx.fillText(l, W / 2, y + 300 + i * 52));
+        ctx.restore();
       } else {
-        const a = ease((t - T3) / 0.25);
+        const a = ease((t - TF) / 0.25);
         meme(ctx, cta, 290, { sizes: [72, 64], alpha: a });
         ctx.save(); ctx.globalAlpha = a;
         ctx.font = FONT(50, 800); const tw = Math.min(900, ctx.measureText(host).width + 80);
@@ -277,16 +305,16 @@
     stream.getTracks().forEach((x) => x.stop());
     if (ac) ac.close().catch(() => {});
     const mime = type.split(';')[0];
-    return { blob: new Blob(chunks, { type: mime }), type: mime, ext: mime === 'video/mp4' ? 'mp4' : 'webm', seconds: Math.round(TOTAL), sound: withSound, canvas: cv, frame, marks: { lowAt, T2, T3 } };
+    return { blob: new Blob(chunks, { type: mime }), type: mime, ext: mime === 'video/mp4' ? 'mp4' : 'webm', seconds: Math.round(TOTAL), sound: withSound, canvas: cv, frame, marks: { lowAt, T2, T3, TF }, feat: feat && feat.title };
   }
 
   // the post text: short and casual, the link, a few hashtags
   function caption(card, url, ai) {
-    const win = card.result === 'b' ? card.b : card.w, lose = card.result === 'b' ? card.w : card.b;
+    const lose = card.result === 'b' ? card.w : card.b;
     const n = card.low && card.low.ply ? Math.ceil(card.low.ply / 2) : 0;
     if (ai && ai.post) return `${ai.post}\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts`;
-    return `${n ? `wait for move ${n} 💀` : `${lose} was not ready 💀`} (${win} vs ${lose})\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts`;
+    return `${n ? `wait for move ${n} 💀` : `${lose} was not ready 💀`}\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts`;
   }
 
-  self.Clips = { make, caption, canRecord, positions };
+  self.Clips = { make, caption, canRecord, positions, anon };
 })();

@@ -45,15 +45,20 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   ok('it has real content', info.size > 100e3, info.size);
   ok('it is named after the game, ready to download', /^chess-clip-.+\.(mp4|webm)$/.test(info.name), info.name);
   ok('the caption has the link and hashtags', info.cap.includes(`http://localhost:${PORT}`) && /#chess/.test(info.cap), info.cap);
+  ok('no real names in the caption', !/\b(ann|bob)\b/i.test(info.cap), info.cap);
+  const an = await p.evaluate((c) => JSON.stringify(Clips.anon(c)), feed.headline);
+  ok('the clip only knows White and Black', !/\b(ann|bob)\b/i.test(an) && /White/.test(an), an);
   ok('it took about as long as the clip', secs > 10 && secs < 60, secs);
   ok('no page errors', !errs.length, errs);
   if (SHOTS) {
     fs.mkdirSync(SHOTS, { recursive: true });
     const shots = await p.evaluate(async (card) => {
       const g = await api('game_get', { id: card.id }), out = [];
-      const C = await Clips.make({ card, game: g.game, url: location.origin, pieces: '/piece/cburnett/' });
+      localStorage.setItem('chess:clipn', '0'); card = Clips.anon(card);
+      let C = null;
+      for (let i = 0; i < 3 && !(C && C.feat); i++) C = await Clips.make({ card, game: g.game, url: location.origin, pieces: '/piece/cburnett/' });
       const m = C.marks;
-      for (const t of [0.3, 1.5, m.lowAt + 0.04, m.lowAt + 0.2, m.lowAt + 1, m.T2 - 0.3, m.T2 + 1.5, m.T3 + 1]) { C.frame(t); out.push(C.canvas.toDataURL('image/jpeg', 0.7)); }
+      for (const t of [0.3, 1.5, m.lowAt + 0.2, m.lowAt + 1, m.T2 - 0.3, m.T2 + 1.5, m.T3 + 1, m.TF + 1]) { C.frame(t); out.push(C.canvas.toDataURL('image/jpeg', 0.7)); }
       return out;
     }, feed.headline);
     shots.forEach((d, i) => fs.writeFileSync(path.join(SHOTS, `clip-${i}.jpg`), Buffer.from(d.split(',')[1], 'base64')));

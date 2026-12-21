@@ -2427,13 +2427,14 @@ async function loadClipPicks() {
   setHTML(sel, CLIP.rows.length ? CLIP.rows.map((c, i) => `<option value="${i}">${i === 0 ? '★ Best: ' : ''}${esc(c.label || '')} ${Math.round(c.score || 0)} · ${esc(c.w)} vs ${esc(c.b)} · ${esc(timeAgo(c.at || Date.now()))}</option>`).join('') : '<option value="">No games yet: play some!</option>');
 }
 $('#clipMake').onclick = async () => {
-  const card = CLIP.rows[+$('#clipPick').value];
-  if (!card || CLIP.busy) return;
+  const row = CLIP.rows[+$('#clipPick').value];
+  if (!row || CLIP.busy) return;
   const msg = $('#clipMsg'), btn = $('#clipMake');
   CLIP.busy = true; btn.disabled = true; msg.textContent = 'Getting the game…';
   try {
     if (!self.Clips) await loadScript('clips.js');
     if (!Clips.canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
+    const card = Clips.anon(row);                                   // no real names in a public video
     const g = await api('game_get', { id: card.id });
     if (!g.ok) throw new Error(g.error || 'Could not load that game.');
     msg.textContent = 'Writing the captions…';
