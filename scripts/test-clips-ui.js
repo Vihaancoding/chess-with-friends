@@ -52,8 +52,8 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
     const shots = await p.evaluate(async (card) => {
       const g = await api('game_get', { id: card.id }), out = [];
       const C = await Clips.make({ card, game: g.game, url: location.origin, pieces: '/piece/cburnett/' });
-      for (const t of [1.5, 4, 7, 99]) { C.frame(Math.min(t, C.seconds - 0.2 > t ? t : t)); out.push(C.canvas.toDataURL('image/jpeg', 0.7)); }
-      for (const t of [C.seconds - 5, C.seconds - 1]) { C.frame(t); out.push(C.canvas.toDataURL('image/jpeg', 0.7)); }
+      const m = C.marks;
+      for (const t of [0.3, 1.5, m.lowAt + 0.04, m.lowAt + 0.2, m.lowAt + 1, m.T2 - 0.3, m.T2 + 1.5, m.T3 + 1]) { C.frame(t); out.push(C.canvas.toDataURL('image/jpeg', 0.7)); }
       return out;
     }, feed.headline);
     shots.forEach((d, i) => fs.writeFileSync(path.join(SHOTS, `clip-${i}.jpg`), Buffer.from(d.split(',')[1], 'base64')));
