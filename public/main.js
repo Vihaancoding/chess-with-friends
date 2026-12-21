@@ -2447,13 +2447,14 @@ async function loadClipPicks() {
 // one clip from a Damage Report row: the game, fresh AI captions, the recording; the game is then marked as clipped
 async function clipOne(row, say) {
   if (!self.Clips) await loadScript('clips.js');
+  if (!self.Mp4Muxer) await loadScript('mp4-muxer.js').catch(() => {});   // the fast way, that also works in a background tab
   if (!Clips.canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
   const card = Clips.anon(row);                                     // no real names in a public video
   const g = await api('game_get', { id: card.id });
   if (!g.ok) throw new Error(g.error || 'Could not load that game.');
   say('Writing the captions…');
   const ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
-  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, onProgress: (f) => say(`Recording… ${Math.round(f * 100)}% (keep this tab in front)`) });
+  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   api('admin_clip_games', { done: card.id }).catch(() => {});
   return { ...out, url: URL.createObjectURL(out.blob), name: `chess-clip-${card.id}.${out.ext}`, cap: Clips.caption(card, location.origin, ai) };
 }
