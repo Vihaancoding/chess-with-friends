@@ -2230,6 +2230,7 @@ async function loadAdmin() {
   if (view !== 'admin') return;
   const [r, sv] = await Promise.all([api('admin_overview'), api('admin_servers')]);
   api('admin_features').then(paintFeats);
+  if (!CLIP.rows.length) loadClipPicks();
   paintAdBoost();                                                     // the Count faster button has its own panel: it never waits on the analysis panel
   api('admin_analysis').then((a) => {
     if (a.ok) { MC.pend = a.stats.pending; MC.helpers = a.boost || []; paintAdBoost(); paintAdBoostAcc(); if (view === 'admin') paintAdAnalysis(a); }
@@ -2434,6 +2435,40 @@ $('#mailTest').onclick = () => mailAll(true);
 let SL = [];
 const slMsg = (x) => `Hi ${x.name}! Chess With Friends has a new home so it stops going down. Tap this to open it already signed in (it's just for you and works once): ${x.link}`;
 async function slCopy(text, btn) { try { await navigator.clipboard.writeText(text); if (btn) { const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = t; }, 1500); } } catch { prompt('Copy this:', text); } }
+// ---------- clip maker (public/clips.js, loaded on first use): a Damage Report game as a portrait video ----------
+const CLIP = { rows: [], url: null, busy: false };
+async function loadClipPicks() {
+  const r = await api('damage_feed');
+  const sel = $('#clipPick');
+  if (!r.ok || r.off || r.hide) { setHTML(sel, '<option value="">No Damage Report games to use</option>'); $('#clipMsg').textContent = r.off ? 'The Damage Report is switched off (Features).' : r.hide ? 'You hid the Damage Report on your account: show it again on the main page to use its games.' : ''; return; }
+  CLIP.rows = [r.headline, ...(r.strip || [])].filter(Boolean);
+  setHTML(sel, CLIP.rows.length ? CLIP.rows.map((c, i) => `<option value="${i}">${i === 0 ? '★ Best: ' : ''}${esc(c.label || '')} ${Math.round(c.score || 0)} · ${esc(c.w)} vs ${esc(c.b)} · ${esc(timeAgo(c.at || Date.now()))}</option>`).join('') : '<option value="">No games yet: play some!</option>');
+}
+$('#clipMake').onclick = async () => {
+  const row = CLIP.rows[+$('#clipPick').value];
+  if (!row || CLIP.busy) return;
+  const msg = $('#clipMsg'), btn = $('#clipMake');
+  CLIP.busy = true; btn.disabled = true; msg.textContent = 'Getting the game…';
+  try {
+    if (!self.Clips) await loadScript('clips.js');
+    if (!Clips.canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
+    const card = Clips.anon(row);                                   // no real names in a public video
+    const g = await api('game_get', { id: card.id });
+    if (!g.ok) throw new Error(g.error || 'Could not load that game.');
+    msg.textContent = 'Writing the captions…';
+    const ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
+    const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, onProgress: (f) => { msg.textContent = `Recording… ${Math.round(f * 100)}% (keep this tab in front)`; } });
+    if (CLIP.url) URL.revokeObjectURL(CLIP.url);
+    CLIP.url = URL.createObjectURL(out.blob);
+    $('#clipVid').src = CLIP.url;
+    const dl = $('#clipDl'); dl.href = CLIP.url; dl.download = `chess-clip-${card.id}.${out.ext}`;
+    $('#clipCap').value = Clips.caption(card, location.origin, ai);
+    $('#clipOut').classList.remove('hidden');
+    msg.textContent = `Done: ${out.seconds} s, ${(out.blob.size / 1048576).toFixed(1)} MB, ${out.ext.toUpperCase()}.${out.ext === 'webm' ? ' (This browser makes WebM: YouTube and TikTok take it; Instagram needs MP4, so make it in Chrome or Edge for that.)' : ''}`;
+  } catch (e) { msg.textContent = e.message || 'Could not make the clip.'; }
+  CLIP.busy = false; btn.disabled = false;
+};
+$('#clipCopy').onclick = () => { const t = $('#clipCap'); t.select(); navigator.clipboard.writeText(t.value).then(() => { $('#clipCopy').textContent = 'Copied ✓'; setTimeout(() => { $('#clipCopy').textContent = 'Copy the caption'; }, 1500); }).catch(() => {}); };
 function paintFeats(r) {
   if (!r || !r.ok) return;
   setHTML($('#featList'), r.feats.map((f) => `<label class="row" style="gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-feat="${f.id}" ${f.off ? '' : 'checked'}> ${esc(f.label)} <span class="muted" style="font-size:.8rem">${f.off ? 'off' : 'on'}</span></label>`).join(''));

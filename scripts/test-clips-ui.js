@@ -1,0 +1,68 @@
+// Clip maker (admin page, public/clips.js): a Damage Report game becomes a portrait video recorded in the browser,
+// with a download link and a caption that carries the site's link. Frames are drawn to PNGs when SHOTS is set.
+// Run: node scripts/test-clips-ui.js          (needs Playwright)
+const fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+process.env.PORT = String(4130 + Math.floor(Math.random() * 9));
+process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k';
+process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; delete process.env.ANTHROPIC_API_KEY;
+const PORT = process.env.PORT, SHOTS = process.env.SHOTS || '';
+const origLog = console.log; console.log = () => {};
+require('../server.js');
+console.log = origLog;
+const app = require('../lib/app');
+const fx = require('./fixtures/damage-games.json');
+let failed = 0, passed = 0;
+const ok = (name, cond, got) => { if (cond) { passed++; console.log('  ✓', name); } else { failed++; console.log('  ✗', name, '\n      got:', JSON.stringify(got)); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const api = async (route, body, who) => { const r = await fetch(`http://localhost:${PORT}/api?r=${route}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-name': who.name, 'x-token': who.token } : {}) }, body: JSON.stringify(body || {}) }); return { status: r.status, ...(await r.json()) }; };
+const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
+(async () => {
+  await sleep(300);
+  const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
+  const P = {}; for (const n of ['ann', 'bob']) P[n] = await su(n);
+  await api('admin_claim', { key: 'k' }, P.ann);
+  const g = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, P.ann); await api('join', { code: g.code }, P.bob);
+  for (const [i, u] of fx[0].ucis.entries()) await api('move', { code: g.code, from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) }, i % 2 ? P.bob : P.ann);
+  await sleep(50); await app.damageIdle();
+  const feed = await api('damage_feed', {}, P.ann);
+  ok('the game has a Damage Report card', !!feed.headline, feed);
+
+  const br = await chromium.launch(), ctx = await br.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true }), p = await ctx.newPage();
+  await p.route(/fonts\.g|jsdelivr/, (x) => x.abort());
+  await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:whatsnew', 'x'); localStorage.setItem('chess:help', '0'); }, P.ann);
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(`http://localhost:${PORT}/?admin=1`); await p.waitForSelector('#onlinelist');
+  await p.evaluate(() => (typeof enterAdmin === 'function' ? enterAdmin() : null));
+  await p.waitForFunction(() => document.querySelector('#clipPick option[value="0"]'), null, { timeout: 15000 });
+  ok('the clip maker offers the game', /ann vs bob|bob vs ann/.test(await p.textContent('#clipPick')), await p.textContent('#clipPick'));
+  const t0 = Date.now();
+  await p.click('#clipMake');
+  await p.waitForSelector('#clipOut:not(.hidden)', { timeout: 90000 });
+  const secs = (Date.now() - t0) / 1000;
+  const info = await p.evaluate(async () => { const a = document.querySelector('#clipDl'), b = await (await fetch(a.href)).blob(); const v = document.querySelector('#clipVid'); await new Promise((ok) => (v.readyState >= 1 ? ok() : v.addEventListener('loadedmetadata', ok, { once: true }))); return { size: b.size, type: b.type, name: a.download, w: v.videoWidth, h: v.videoHeight, msg: document.querySelector('#clipMsg').textContent, cap: document.querySelector('#clipCap').value }; });
+  ok('a portrait video comes out (1080x1920)', info.w === 1080 && info.h === 1920, info);
+  ok('it has real content', info.size > 100e3, info.size);
+  ok('it is named after the game, ready to download', /^chess-clip-.+\.(mp4|webm)$/.test(info.name), info.name);
+  ok('the caption has the link and hashtags', info.cap.includes(`http://localhost:${PORT}`) && /#chess/.test(info.cap), info.cap);
+  ok('no real names in the caption', !/\b(ann|bob)\b/i.test(info.cap), info.cap);
+  const an = await p.evaluate((c) => JSON.stringify(Clips.anon(c)), feed.headline);
+  ok('the clip only knows White and Black', !/\b(ann|bob)\b/i.test(an) && /White/.test(an), an);
+  ok('it took about as long as the clip', secs > 10 && secs < 60, secs);
+  ok('no page errors', !errs.length, errs);
+  if (SHOTS) {
+    fs.mkdirSync(SHOTS, { recursive: true });
+    const shots = await p.evaluate(async (card) => {
+      const g = await api('game_get', { id: card.id }), out = [];
+      localStorage.setItem('chess:clipn', '0'); card = Clips.anon(card);
+      let C = null;
+      for (let i = 0; i < 3 && !(C && C.feat); i++) C = await Clips.make({ card, game: g.game, url: location.origin, pieces: '/piece/cburnett/' });
+      const m = C.marks;
+      for (const t of [0.3, 1.5, m.lowAt + 0.2, m.lowAt + 1, m.T2 - 0.3, m.T2 + 1.5, m.T3 + 1, m.TF + 1]) { C.frame(t); out.push(C.canvas.toDataURL('image/jpeg', 0.7)); }
+      return out;
+    }, feed.headline);
+    shots.forEach((d, i) => fs.writeFileSync(path.join(SHOTS, `clip-${i}.jpg`), Buffer.from(d.split(',')[1], 'base64')));
+  }
+  await br.close();
+  console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
+})();

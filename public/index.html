@@ -500,6 +500,18 @@ Your account, games and ratings are all there. Bookmark the new site. After this
     <div class="muted" id="slOut" style="font-size:.85rem;font-weight:600;margin-top:6px"></div>
     <div id="slList" style="display:grid;gap:6px;margin-top:8px"></div>
   </div>
+  <div class="panel" id="clipPanel">
+    <h2 class="ph">Clip maker (Shorts, Reels, TikTok)</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Turns a Damage Report game into a 15–25 second portrait video with your link at the end. Made in this browser (nothing for the server to do): keep this tab in front while it records. Only players who allow the Damage Report to feature them are offered.</div>
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><select id="clipPick" style="max-width:100%"><option>Loading the best games…</option></select><button type="button" class="primary" id="clipMake">Make the clip</button></div>
+    <div class="muted" id="clipMsg" role="status" style="font-size:.85rem;font-weight:600;margin-top:6px"></div>
+    <div id="clipOut" class="hidden" style="margin-top:10px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start">
+      <video id="clipVid" controls playsinline style="width:220px;border-radius:10px;background:#000"></video>
+      <div style="display:grid;gap:8px"><a id="clipDl" download style="display:inline-block;text-align:center;padding:10px 14px;border-radius:8px;background:#81b64c;color:#fff;font-weight:700;text-decoration:none">Download the video</a>
+        <textarea id="clipCap" rows="8" style="width:100%"></textarea><button type="button" id="clipCopy">Copy the caption</button>
+        <div class="muted" style="font-size:.8rem;font-weight:600">Post it as a YouTube Short, an Instagram Reel and a TikTok. Add a trending sound in the app. To post a week at once, queue them in Buffer (free).</div></div>
+    </div>
+  </div>
   <div class="panel">
     <h2 class="ph">Features</h2>
     <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Switch features off for everyone to save data (the host's monthly cap). A switched-off feature disappears and stops loading; turn it back on any time.</div>
