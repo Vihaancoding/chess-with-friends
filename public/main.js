@@ -2454,12 +2454,16 @@ async function clipOne(row, say) {
   if (!g.ok) throw new Error(g.error || 'Could not load that game.');
   say('Writing the captions…');
   const ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
+  say('Recording the commentator…');
+  const vr = await api('admin_clip_voice', { lines: Clips.voiceLines(card, ai) }).catch(() => null);
+  const voice = vr && Array.isArray(vr.voice) ? vr.voice.map((b) => (b ? Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer : null)) : null;
+  CLIP.voiceWhy = vr && !vr.voice ? vr.why : vr && vr.why ? 'Commentator: ' + vr.why : '';
   const rv = await api('rivalry_public', { a: card.w, b: card.b }).catch(() => null);   // the pair's record, for the Rivalries card
-  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
+  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   api('admin_clip_games', { done: card.id }).catch(() => {});
   return { ...out, url: URL.createObjectURL(out.blob), name: `chess-clip-${card.id}.${out.ext}`, cap: Clips.caption(card, location.origin, ai) };
 }
-const clipInfo = (o) => `${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}`;
+const clipInfo = (o) => `${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}`;
 $('#clipMake').onclick = async () => {
   const row = CLIP.rows[+$('#clipPick').value];
   if (!row || CLIP.busy) return;
@@ -2473,7 +2477,7 @@ $('#clipMake').onclick = async () => {
     const dl = $('#clipDl'); dl.href = out.url; dl.download = out.name;
     $('#clipCap').value = out.cap;
     $('#clipOut').classList.remove('hidden');
-    msg.textContent = `Done: ${clipInfo(out)}.`;
+    msg.textContent = `Done: ${clipInfo(out)}.${CLIP.voiceWhy ? ' ' + CLIP.voiceWhy : ''}`;
   } catch (e) { msg.textContent = e.message || 'Could not make the clip.'; }
   CLIP.busy = false; btn.disabled = false; $('#clipBatch').disabled = false;
 };

@@ -96,7 +96,7 @@
   ];
   // the built-in lines rotate from clip to clip (a counter in this browser), so even without the AI they change
   const turn = () => { let n = 0; try { n = +(localStorage.getItem('chess:clipn') || 0) + 1; localStorage.setItem('chess:clipn', String(n)); } catch {} return n; };
-  async function make({ card, game, url, pieces: pieceBase, lines: ai, rival, feature, onProgress }) {
+  async function make({ card, game, url, pieces: pieceBase, lines: ai, rival, feature, voice, onProgress }) {
     if (!canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
     const pieces = await loadPieces(pieceBase || '/piece/cburnett/');
     const all = positions(game.hist || []);
@@ -122,7 +122,9 @@
     const PER = BEAT * style.mpb, SLIDE = Math.min(0.2, PER * 0.3), LEAD = 2 * BEAT - SLIDE, PAUSE = low ? BEAT * (style.mpb === 1 ? 3 : 4) : 0;
     const T2 = LEAD + plies * PER + PAUSE + 1.1, T3 = T2 + 3.8, TF = T3 + (feat ? 2.8 : 0), TOTAL = TF + 2.2;
     const lowAt = low ? LEAD + low.ply * PER : 0, lowEnd = lowAt + PAUSE;
-    const landAt = (k) => LEAD + (k - 1) * PER + (low && k > low.ply ? PAUSE : 0) + SLIDE, endAt = landAt(plies);
+    // the commentator's lines (MP3 bytes from the server), when there are any: at the start, the blunder, the end
+    const vb = await Promise.all((voice || []).map((b) => (b ? new OfflineAudioContext(1, 1, 48000).decodeAudioData(b.slice(0)).catch(() => null) : null)));
+    const landAt = (k) => LEAD + (k - 1) * PER + (low && k > low.ply ? PAUSE : 0) + SLIDE, endAt = landAt(plies), vAt = [0.25, low ? lowAt + 0.15 : null, endAt + 0.2];
     const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, '');
 
     // the captions, in the voice of someone posting their friend's game
@@ -295,8 +297,6 @@
       ctx.restore();
     }
 
-    const bgc = document.createElement('canvas'); bgc.width = 90; bgc.height = 160;
-    const bgx = bgc.getContext('2d');
     function arrow(from, to, a) {                                     // the blunder, drawn like an engine arrow
       const [x0, y0] = sqXY(from), [x1, y1] = sqXY(to), ang = Math.atan2(y1 - y0, x1 - x0), len = Math.hypot(x1 - x0, y1 - y0) - SQ * 0.32;
       ctx.save(); ctx.globalAlpha = a; ctx.translate(x0 + SQ / 2, y0 + SQ / 2); ctx.rotate(ang); ctx.fillStyle = 'rgba(250, 65, 45, 0.85)';
@@ -315,11 +315,16 @@
       }
       ctx.restore();
     }
+    // the background: the board itself, softly blurred and dark (last frame's board, so it moves with the game). Made
+    // at a third of the size with a wide blur and scaled up smoothly, so it stays soft rather than blocky
+    const bgc = document.createElement('canvas'); bgc.width = 360; bgc.height = 640;
+    const bgx = bgc.getContext('2d');
+    let bgN = 0;
     function frame(t) {
-      // the background: the board itself, blurred and dark (last frame's board, so it moves with the game)
-      bgx.filter = 'blur(5px)'; bgx.drawImage(cv, BX, BY, BOARD, BOARD, -10, -10, 110, 180); bgx.filter = 'none';
+      if (bgN++ % 3 === 0) { bgx.filter = 'blur(18px)'; bgx.drawImage(cv, BX, BY, BOARD, BOARD, -60, -60, 480, 760); bgx.filter = 'none'; }   // the blur is slow: every third frame is plenty
       ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
-      ctx.globalAlpha = 0.9; ctx.drawImage(bgc, 0, 0, W, H); ctx.globalAlpha = 1;
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.globalAlpha = 0.85; ctx.drawImage(bgc, 0, 0, W, H); ctx.globalAlpha = 1;
       const vg = ctx.createRadialGradient(W / 2, H * 0.55, 200, W / 2, H * 0.55, H * 0.75);
       vg.addColorStop(0, 'rgba(0,0,0,0.45)'); vg.addColorStop(1, 'rgba(0,0,0,0.85)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
       const done = t >= T2, r = done ? { k: plies, s: 1, lowT: -1 } : at(t);
@@ -419,6 +424,10 @@
         g.gain.setValueAtTime(0.6, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6);
         o.connect(g); g.connect(dest); o.start(t0); o.stop(t0 + 0.65);
       }
+      for (const [i, b] of vb.entries()) {                            // the commentator
+        if (!b || vAt[i] == null) continue;
+        const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = b; g.gain.value = 1.1; src.connect(g); g.connect(dest); src.start(base + vAt[i]);
+      }
       music(ac, dest, base);
     }
     // the beat: trap, phonk or lofi, a new key, tempo and chords each clip. It builds up (a closing filter) before the
@@ -426,8 +435,14 @@
     function music(ac, dest, base) {
       const bus = ac.createGain(), lp = ac.createBiquadFilter(), comp = ac.createDynamicsCompressor();
       lp.type = 'lowpass'; lp.frequency.value = 18000; bus.gain.value = 0.55;
-      bus.connect(lp); lp.connect(comp); comp.connect(dest);
+      const duck = ac.createGain();                                   // the music dips under the commentator
+      bus.connect(duck); duck.connect(lp); lp.connect(comp); comp.connect(dest);
       const T = (x) => base + x;
+      for (const [i, b] of vb.entries()) {
+        if (!b || vAt[i] == null) continue;
+        const a = T(vAt[i]), e = a + b.duration;
+        duck.gain.setValueAtTime(1, Math.max(0, a - 0.08)); duck.gain.linearRampToValueAtTime(0.3, a); duck.gain.setValueAtTime(0.3, e); duck.gain.linearRampToValueAtTime(1, e + 0.25);
+      }
       if (low) {
         const drop = lowEnd + SLIDE;
         lp.frequency.setValueAtTime(18000, T(Math.max(0, lowAt - 2 * BEAT)));
@@ -481,7 +496,7 @@
       }
       if (low) { const d = T(lowEnd + SLIDE); kick(d, 1.2); sub(root - 12, d, 1.2, 0.9); hiss(d, 0.25, 0.6, 'highpass', 4000); }   // the drop
     }
-    const extra = { seconds: Math.round(TOTAL), canvas: cv, frame, marks: { lowAt, T2, T3, TF }, feat: feat && feat.title };
+    const extra = { voice: vb.filter(Boolean).length, seconds: Math.round(TOTAL), canvas: cv, frame, marks: { lowAt, T2, T3, TF }, feat: feat && feat.title };
     const fast = await encode({ TOTAL, frame, cv, sound, onProgress }).catch(() => null);
     if (fast) return { ...fast, ...extra };
 
@@ -510,7 +525,7 @@
     stream.getTracks().forEach((x) => x.stop());
     if (ac) ac.close().catch(() => {});
     const mime = type.split(';')[0];
-    return { blob: new Blob(chunks, { type: mime }), type: mime, ext: mime === 'video/mp4' ? 'mp4' : 'webm', sound: withSound, live: true, ...extra };
+    return { blob: new Blob(chunks, { type: mime }), type: mime, ext: mime === 'video/mp4' ? 'mp4' : 'webm', sound: withSound ? (/mp4a/.test(type) ? 'aac' : 'opus') : false, soundWhy: withSound ? '' : 'this browser cannot record sound', live: true, ...extra };
   }
 
   // The fast way (Chrome, Edge, recent Safari and Firefox): draw each frame, encode it with WebCodecs and write the MP4
@@ -519,16 +534,40 @@
   async function encode({ TOTAL, frame, cv, sound, onProgress }) {
     const vcfg = { codec: 'avc1.640028', width: W, height: H, bitrate: 8e6, framerate: FPS };
     if (!self.Mp4Muxer || !window.VideoEncoder || !window.VideoFrame || !(await VideoEncoder.isConfigSupported(vcfg)).supported) return null;
+    // the sound first, so a clip never comes out silent without saying so: mix it, then encode it as AAC (what every
+    // player and app plays); Opus only when AAC is missing and live recording can't do better
     const RATE = 48000;
-    let au = null;                                                  // AAC where the browser has it (Windows, Mac), Opus otherwise
-    if (window.AudioEncoder && window.OfflineAudioContext) {
-      for (const [codec, m] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
+    let au = null, why = '';
+    try {
+      if (!window.AudioEncoder || !window.OfflineAudioContext) throw new Error('this browser cannot encode sound');
+      const oac = new OfflineAudioContext(1, Math.ceil(TOTAL * RATE), RATE);
+      sound(oac, oac.destination, 0);
+      const pcm = (await oac.startRendering()).getChannelData(0);
+      let e2 = 0; for (let i = 0; i < pcm.length; i += 64) e2 += pcm[i] * pcm[i];
+      if (Math.sqrt(e2 / (pcm.length / 64)) < 1e-4) throw new Error('the sound mix came out silent');
+      const tryCodec = async (codec, m) => {
         const cfg = { codec, sampleRate: RATE, numberOfChannels: 1, bitrate: 128000 };
-        if ((await AudioEncoder.isConfigSupported(cfg).catch(() => ({}))).supported) { au = { cfg, m }; break; }
-      }
-    }
+        if (!(await AudioEncoder.isConfigSupported(cfg).catch(() => ({}))).supported) return null;
+        const chunks = []; let aerr = null;
+        const ae = new AudioEncoder({ output: (c, meta) => chunks.push([c, meta]), error: (e) => { aerr = e; } });
+        ae.configure(cfg);
+        for (let off = 0; off < pcm.length; off += 4800) {
+          const n = Math.min(4800, pcm.length - off);
+          const ad = new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: n, numberOfChannels: 1, timestamp: Math.round((off / RATE) * 1e6), data: pcm.slice(off, off + n) });
+          ae.encode(ad); ad.close();
+        }
+        await ae.flush().catch((e) => { aerr = aerr || e; }); try { ae.close(); } catch {}
+        if (aerr || !chunks.length) { why = `${m.toUpperCase()} failed: ${(aerr && aerr.message) || 'no output'}`; return null; }
+        return { m, chunks };
+      };
+      au = await tryCodec('mp4a.40.2', 'aac');
+      if (!au && pickType(true).includes('mp4a')) return null;       // live recording can make AAC here: use that
+      if (!au) au = await tryCodec('opus', 'opus');
+      if (!au) throw new Error(why || 'no sound encoder');
+    } catch (e) { why = e.message || String(e); au = null; }
     const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), fastStart: 'in-memory', firstTimestampBehavior: 'offset',
       video: { codec: 'avc', width: W, height: H, frameRate: FPS }, ...(au ? { audio: { codec: au.m, sampleRate: RATE, numberOfChannels: 1 } } : {}) });
+    if (au) for (const [c, meta] of au.chunks) muxer.addAudioChunk(c, meta);
     let err = null;
     const ve = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { err = e; } });
     ve.configure(vcfg);
@@ -546,26 +585,20 @@
     }
     await ve.flush(); ve.close();
     if (err) throw err;
-    let withSound = false;
-    if (au) {
-      try {
-        const oac = new OfflineAudioContext(1, Math.ceil(TOTAL * RATE), RATE);
-        sound(oac, oac.destination, 0);
-        const pcm = (await oac.startRendering()).getChannelData(0);
-        let aerr = null;
-        const ae = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => { aerr = e; } });
-        ae.configure(au.cfg);
-        for (let off = 0; off < pcm.length; off += 4800) {
-          const n = Math.min(4800, pcm.length - off);
-          const ad = new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: n, numberOfChannels: 1, timestamp: Math.round((off / RATE) * 1e6), data: pcm.slice(off, off + n) });
-          ae.encode(ad); ad.close();
-        }
-        await ae.flush(); ae.close();
-        withSound = !aerr;
-      } catch {}
-    }
     muxer.finalize();
-    return { blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), type: 'video/mp4', ext: 'mp4', sound: withSound, live: false };
+    return { blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), type: 'video/mp4', ext: 'mp4', sound: au ? au.m : false, soundWhy: au ? '' : why, live: false };
+  }
+
+  // what the commentator barks (the AI's lines, or these): at the start, on the blunder (null if none), at the end
+  function voiceLines(card, ai) {
+    const L = ai || {}, lose = card.result === 'b' ? card.w : card.b, win = card.result === 'b' ? card.b : card.w;
+    const n = card.low && card.low.ply ? Math.ceil(card.low.ply / 2) : 0, r = (a) => a[Math.floor(Math.random() * a.length)];
+    const mate = /mate/i.test(card.reason || '');
+    return [
+      L.vo_hook || r([`Listen up! ${lose}, this is your last warning!`, `Eyes on the board! ${win} versus ${lose}. Move!`, `${lose}! You are not ready for this!`]),
+      n ? L.vo_low || r(['What was that?! Drop and give me twenty!', 'Unacceptable! That is a blunder, soldier!', `Move ${n}?! Who taught you that?!`]) : null,
+      L.vo_end || (mate ? r(['Checkmate! Dismissed!', `Checkmate! ${lose}, get off my board!`]) : r(['Game over! Dismissed!', `It's over, ${lose}! Get out!`])),
+    ];
   }
 
   // the post text: short and casual, the link, a few hashtags
@@ -576,5 +609,5 @@
     return `${top}\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
   }
 
-  self.Clips = { make, caption, canRecord, positions };
+  self.Clips = { make, caption, canRecord, positions, voiceLines };
 })();
