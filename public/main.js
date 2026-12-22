@@ -2444,6 +2444,15 @@ async function loadClipPicks() {
   CLIP.rows = [r.headline, ...(r.strip || [])].filter(Boolean);
   setHTML(sel, CLIP.rows.length ? CLIP.rows.map((c, i) => `<option value="${i}">${i === 0 ? '★ Best: ' : ''}${esc(c.label || '')} ${Math.round(c.score || 0)} · ${esc(c.w)} vs ${esc(c.b)} · ${esc(timeAgo(c.at || Date.now()))}</option>`).join('') : '<option value="">No games yet: play some!</option>');
 }
+// the commentator is on only some reels (the setting under the clip maker): every reel, 1 in 3, or none
+function clipVoiceTurn() {
+  const m = $('#clipVo') ? $('#clipVo').value : '3';
+  if (m === '0') return false;
+  if (m === '1') return true;
+  const n = (+localStorage.getItem('chess:clipvo') || 0) + 1;
+  localStorage.setItem('chess:clipvo', n);
+  return n % 3 === 1;                                    // the 1st, 4th, 7th… reel
+}
 // one clip from a Damage Report row: the game, fresh AI captions, the recording; the game is then marked as clipped
 async function clipOne(row, say) {
   if (!self.Clips) await loadScript('clips.js');
@@ -2454,10 +2463,18 @@ async function clipOne(row, say) {
   if (!g.ok) throw new Error(g.error || 'Could not load that game.');
   say('Writing the captions…');
   const ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
-  say('Recording the commentator…');
-  const vr = await api('admin_clip_voice', { lines: Clips.voiceLines(card, ai) }).catch(() => null);
-  const voice = vr && Array.isArray(vr.voice) ? vr.voice.map((b) => (b ? Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer : null)) : null;
-  CLIP.voiceWhy = vr && !vr.voice ? vr.why : vr && vr.why ? 'Commentator: ' + vr.why : '';
+  let voice = null; CLIP.voiceWhy = '';
+  if (clipVoiceTurn()) {
+    say('Recording the commentator…');
+    const lines = Clips.voiceLines(card, ai);
+    const vr = await api('admin_clip_voice', { lines }).catch(() => null);   // ElevenLabs, only if the site has a key for it
+    if (vr && Array.isArray(vr.voice) && vr.voice.some(Boolean)) voice = vr.voice.map((b) => (b ? Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer : null));
+    else {                                                                       // the free open-source voice, made in this browser
+      say('Recording the commentator (free voice: the first time it downloads about 90 MB)…');
+      try { if (!self.ClipVoice) await loadScript('clipvoice.js'); voice = await ClipVoice.say(lines); }
+      catch (e) { CLIP.voiceWhy = `Commentator: the free voice could not load (${e.message || e}).`; }
+    }
+  }
   const rv = await api('rivalry_public', { a: card.w, b: card.b }).catch(() => null);   // the pair's record, for the Rivalries card
   const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   api('admin_clip_games', { done: card.id }).catch(() => {});
