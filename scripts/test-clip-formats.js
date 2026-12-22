@@ -8,6 +8,9 @@ process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k';
 process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; delete process.env.ANTHROPIC_API_KEY;
 const PORT = process.env.PORT, OUT = process.env.FMT_OUT || '', ONLY = process.env.FMT ? process.env.FMT.split(',') : null;
 delete process.env.ELEVENLABS_API_KEY;
+// a fake AI (set before the server starts: loading the chess engine puts back the fetch it found)
+const real = global.fetch; let asked = '';
+global.fetch = async (u, o) => (/api\.anthropic\.com/.test(String(u)) ? (asked = JSON.parse(o.body).messages[0].content, { ok: true, json: async () => ({ content: [{ text: JSON.stringify({ chat: [['them', 'easy win today'], ['me', 'look again'], ['them', 'oh.'], ['me', 'yep']], hook: 'he spoke too soon', cta: 'annoy your friends here', post: 'should have stayed quiet', vo_hook: 'Read this.', vo_end: 'Ouch.' }) }] }) }) : real(u, o));
 const origLog = console.log; console.log = () => {};
 require('../server.js');
 console.log = origLog;
@@ -52,9 +55,20 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   await p.selectOption('#clipFmt', 'shutup');
   ok('the chat box shows for the social formats', await p.isVisible('#clipChat'));
   await p.selectOption('#clipFmt', 'mix');
-  ok('mixed hides it, and never picks a social format', !(await p.isVisible('#clipChat')) && await p.evaluate(() => { for (let i = 0; i < 200; i++) if (/chat|shutup/.test(clipFormat(T[0].card, T[0].game))) return false; return true; }));
+  ok('mixed hides it, and never picks a social format', !(await p.isVisible('#clipChat')) && await p.evaluate(() => { for (let i = 0; i < 200; i++) if (/chat|shutup|pause/.test(clipFormat(T[0].card, T[0].game))) return false; return true; }));
 
-  for (const f of ONLY || ['full', 'cold', 'puzzle', 'chat', 'shutup']) {
+  // the chat written by the AI (a fake one here), through the clip maker itself; with no key it says the chat is ready-made
+  ok('no AI key: the clip maker gets a reason', (await api('admin_clip_social', { fmt: 'chat', card: feed.headline }, P.ann)).why === 'nokey');
+  if (!ONLY || ONLY.includes('ai')) {
+    process.env.ANTHROPIC_API_KEY = 'test';
+    await p.selectOption('#clipFmt', 'chat'); await p.click('#clipMake'); await p.waitForFunction(() => /^Done/.test(document.querySelector('#clipMsg').textContent), null, { timeout: 90000 });
+    const m = await p.textContent('#clipMsg'), cap = await p.inputValue('#clipCap');
+    ok('the clip maker uses the AI chat and says so', /Game chat, chat by the AI/.test(m) && /should have stayed quiet/.test(cap) && /(me|them): \S+/.test(asked) && !/\b(ann|bob)\b/i.test(asked), { m, cap: cap.slice(0, 80), asked: asked.slice(0, 200) });
+    if (OUT) fs.writeFileSync(path.join(OUT, 'ai.mp4'), Buffer.from(await p.evaluate(async () => { const b = await (await fetch(document.querySelector('#clipDl').href)).blob(); return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(b); }); }), 'base64'));
+    delete process.env.ANTHROPIC_API_KEY;
+  }
+
+  for (const f of ONLY ? ONLY.filter((x) => x !== 'ai') : ['full', 'cold', 'puzzle', 'chat', 'shutup', 'pause']) {
     const o = await p.evaluate(async (f) => {
       try {
         const x = f === 'puzzle' ? { card: { id: 'pz', w: 'James', b: 'Emma', result: 'w', reason: 'checkmate', headline: 'James mated Emma', line: 'Emma lost in four moves.' }, game: MATE } : T.find((y) => y.can.includes(f));
