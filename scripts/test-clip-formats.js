@@ -95,10 +95,10 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   ok('guess the rating, rivalry and clone can be made', ['rate', 'rival', 'clone'].every((f) => rec.can.some((c) => c.includes(f))), rec);
   await p.selectOption('#clipFmt', 'mix');
   const mix = await p.evaluate(() => { const x = T.find((y) => y.can.includes('cold')), n = {}; for (let i = 0; i < 1000; i++) { const f = clipFormat(x.card, x.game); n[f] = (n[f] || 0) + 1; } return n; });
-  ok('mixed makes mostly cold opens and teacher clips, and crowns', mix.cold > 200 && mix.pause > 120 && mix.crown > 60 && mix.rate > 30 && mix.rival > 40 && mix.clone > 10, mix);
+  ok('mixed makes mostly cold opens and teacher clips, and crowns', mix.cold > 170 && mix.pause > 120 && mix.crown > 60 && mix.rate > 30 && mix.rival > 40 && mix.watch > 40 && mix.clone > 5, mix);
 
   await p.evaluate((n) => { self.TIPN = n; }, +process.env.TIP || 1);
-  for (const f of ONLY ? ONLY.filter((x) => !/^(ai|ui|parts)$/.test(x)) : ['full', 'cold', 'puzzle', 'chat', 'shutup', 'pause', 'rate', 'rival', 'clone', 'crown', 'cliff', 'tip', 'pause:mate', 'pause:again', 'pause:plays']) {
+  for (const f of ONLY ? ONLY.filter((x) => !/^(ai|ui|parts)$/.test(x)) : ['full', 'cold', 'puzzle', 'chat', 'shutup', 'watch', 'pause', 'rate', 'rival', 'clone', 'crown', 'cliff', 'tip', 'pause:mate', 'pause:again', 'pause:plays']) {
     const o = await p.evaluate(async (f0) => {
       const [f, scene] = f0.split(':');
       try {

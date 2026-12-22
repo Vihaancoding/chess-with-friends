@@ -38,6 +38,8 @@ const good = { hook: 'bob was cooking until move 5', wait: 'here it comes', low:
   ok('a chat from a recent clip is refused', !(await soc('chat', [{ ...line, chat }], ['this will be quick']))[0]);
   const fans = [['fan', 'nice blunder'], ['me', 'please stop'], ['fan', 'i am helping'], ['fan', 'you missed it again']];
   ok('SHUT UP: the spectator has the last word before the button', !!(await soc('shutup', [{ ...line, hook: '{fan} never stops', chat: fans }]))[0] && !(await soc('shutup', [{ ...line, chat: [...fans, ['me', 'enough']] }]))[0]);
+  const crew = [['fan', 'who is winning'], ['fan2', 'no idea'], ['fan3', 'just got here'], ['fan', 'oh no'], ['fan2', 'why that move'], ['them', 'can you all leave']];
+  ok('friends watching: six messages, mostly from the friends', !!(await soc('watch', [{ ...line, chat: crew }]))[0] && !(await soc('watch', [{ ...line, chat: crew.slice(0, 4) }]))[0] && !(await soc('watch', [{ ...line, chat: crew.map((m, i) => (i % 2 ? ['me', m[1]] : m)) }]))[0]);
   const pause = { ...line, hook: 'pov: maths class', alert: 'teacher!!', back: 'all clear' };
   const [p1] = await soc('pause', [{ ...pause, back: 'unlimited pauses, 5 minutes each' }]);
   ok('the pause clip: the AI sets the scene but may not state rules of the button', p1 && p1.alert === 'teacher!!' && !p1.back, p1);

@@ -2548,7 +2548,7 @@ function clipFormat(card, game) {
   const can = Clips.formats(card, game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
   if (NO_GAME(want) || (want !== 'mix' && can.includes(want))) return want;
   // out of 100 (22 Dec 2026: the teacher got the most views, then the cold open; brag clips the most shares); what this game can't be is left out
-  const pool = Object.entries({ cold: 28, pause: 20, crown: 12, rival: 10, cliff: 9, rate: 8, tip: 6, clone: 4, puzzle: 1, full: 2 }).filter(([f]) => (NO_GAME(f) ? want === 'mix' : can.includes(f)) && !(CLIP.skip || []).includes(f));
+  const pool = Object.entries({ cold: 24, pause: 20, crown: 12, rival: 8, watch: 8, cliff: 9, rate: 8, tip: 5, clone: 3, puzzle: 1, full: 2 }).filter(([f]) => (NO_GAME(f) ? want === 'mix' : can.includes(f)) && !(CLIP.skip || []).includes(f));
   let r = Math.random() * pool.reduce((s, x) => s + x[1], 0);
   for (const [f, w] of pool) if ((r -= w) < 0) return f;
   return 'full';
@@ -2569,7 +2569,7 @@ async function clipOne(row, say, only, again = {}) {
   const fmt = clipFormat(card, g.game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
   if (only && want !== 'mix' && fmt !== want) { const e = new Error('not this one'); e.skip = true; throw e; }   // a batch of one format: on to the next game
   if (NO_GAME(fmt)) return clipNoGame(fmt, say);                                // the mix's turn for a puzzle or a tip: the game stays unused
-  const staged = /^(chat|shutup|pause)$/.test(fmt), own = staged && fmt !== 'pause' && $('#clipChat') ? $('#clipChat').value.trim() : '';
+  const staged = /^(chat|shutup|watch|pause)$/.test(fmt), own = staged && fmt !== 'pause' && $('#clipChat') ? $('#clipChat').value.trim() : '';
   const story = /^(rate|rival|clone|crown)$/.test(fmt), scene = fmt === 'pause' ? Clips.sceneOf(card, g.game) : '';   // which story in class
   let ai = null, by = want !== 'mix' && fmt !== want ? `this game can't be a ${FMT_NAME[want] || want} clip (${CLIP_WHY[want] || 'too short'})` : '';
   if (own) by = 'your own chat';
@@ -2629,8 +2629,8 @@ async function clipHeard(blob) {
     return n && Math.sqrt(e / n) > 1e-4 ? 'yes' : 'silent';
   } catch { return 'unknown'; }
 }
-const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', pause: 'Teacher in class', crown: 'I took the crown', rate: 'Guess the rating', rival: 'Rivalry story', clone: 'Clone', cliff: 'Puzzle cliffhanger', tip: 'Chess tip', crowd: 'Comments vs the computer' };
-if ($('#clipFmt')) $('#clipFmt').onchange = () => $('#clipChatBox').classList.toggle('hidden', !/^(chat|shutup)$/.test($('#clipFmt').value));
+const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', watch: 'Friends watching live', pause: 'Teacher in class', crown: 'I took the crown', rate: 'Guess the rating', rival: 'Rivalry story', clone: 'Clone', cliff: 'Puzzle cliffhanger', tip: 'Chess tip', crowd: 'Comments vs the computer' };
+if ($('#clipFmt')) $('#clipFmt').onchange = () => $('#clipChatBox').classList.toggle('hidden', !/^(chat|shutup|watch)$/.test($('#clipFmt').value));
 const clipInfo = (o) => `${FMT_NAME[o.format] || 'Full game'}${o.part ? ` part ${o.part}` : ''}, ${o.by ? o.by + ', ' : ''}${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
 $('#clipMake').onclick = async () => {
   clipAudioOn();

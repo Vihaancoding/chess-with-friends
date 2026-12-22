@@ -102,11 +102,12 @@
   const rand = (i) => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };   // the same "random" every frame
   // parts of the site a clip can show off now and then (only what the site really has)
   const FEATURES = [
-    { id: 'rival', icon: '⚔️', title: 'Rivalries', line: 'your head-to-head record with every friend', cap: 'it also keeps score vs each friend 👀' },
-    { id: 'tour', icon: '🏆', title: 'Tournaments', line: 'run one for your friends, the site does the pairings', cap: 'you can run tournaments for your friends too' },
-    { icon: '🧩', title: 'Puzzles', line: 'type what you want to practise, like "knight forks"', cap: 'and puzzles where you just type what you want' },
-    { icon: '🔥', title: 'Win streaks', line: 'see who is on a run right now', cap: 'there are streak boards too' },
-    { icon: '🔗', title: 'Play with a link', line: 'send a link, your friend is in. free, no ads', cap: 'no ads, you just send your friend a link' },
+    { id: 'rival', icon: '⚔️', title: 'Rivalries', line: 'your head-to-head record with every friend', cap: 'and it keeps the score between you two' },
+    { id: 'tour', icon: '🏆', title: 'Tournaments', line: 'run one for your friends, the site does the pairings', cap: 'we run tournaments on here too' },
+    { icon: '🧩', title: 'Puzzles', line: 'type what you want to practise, like "knight forks"', cap: 'you can just type the puzzles you want' },
+    { icon: '🔥', title: 'Win streaks', line: 'see who is on a run right now', cap: 'it shows who’s on a win streak' },
+    { icon: '🔗', title: 'Play with a link', line: 'send a link, your friend is in. free, no ads', cap: 'you just send your friend a link' },
+    { icon: '👀', title: 'Watch live', line: 'watch your friends play and talk in the game chat', cap: 'you can watch your friends play live' },
   ];
   // the built-in lines rotate from clip to clip (a counter in this browser), so even without the AI they change
   const turn = () => { let n = 0; try { n = +(localStorage.getItem('chess:clipn') || 0) + 1; localStorage.setItem('chess:clipn', String(n)); } catch {} return n; };
@@ -130,9 +131,9 @@
     return null;
   }
   // the formats this game can be made in; 'chat' and 'shutup' show the social side, only when asked for; 'pause' is the emergency pause in class
-  const SOCIAL = /^(chat|shutup)$/;
+  const SOCIAL = /^(chat|shutup|watch)$/;                            // 'watch' is a live game as its spectators see it
   // how the emergency pause really works (lib/app.js pause_emergency, unpause, pause_review): change these with it
-  const RULES = ['the whole board disappears 👻', 'both clocks stop ⏸️', 'only you can unpause it', 'one per game. don’t waste it 👀', 'fake it and you get reported 💀'], ALERT = 2.3;
+  const RULES = ['the whole board disappears', 'both clocks stop', 'only you can unpause it', 'you only get one per game', 'fake it and you can get reported'], ALERT = 2.3;
   // 'rate' (guess the rating), 'rival' (the pair's story) and 'clone' (I cloned my friend) open on the action like the cold
   // open, then rewind
   // 'crown' is the site's King of the Server (lib/king.js): the longest win streak, 5 or more, wears the crown until someone beats them
@@ -142,10 +143,10 @@
   const reignOf = (card) => (card.moment && card.moment.k === 'streak' && card.moment.len >= 5 ? card.moment.len : 5 + (hue(card.id || card.w) % 9));
   // the stories in class: rules = which of RULES it shows, tell = what happens, for the AI. 'mate' needs a game that ends in checkmate
   const SCENES = {
-    class: { rules: [0, 1, 2, 3, 4], tell: 'The teacher leaves and they play on.', hook: ['POV: chess in the back of class 🏫', 'playing chess in class goes wrong 💀', 'me vs my friend during maths 🏫'], back: ['ok coast is clear 😌', 'teacher’s gone. where were we 😌', 'and we’re back 😭'] },
-    mate: { rules: [0, 1, 2], tell: '"me" was one move away from checkmate when the teacher came. The teacher leaves and "me" plays the checkmate.', hook: ['one move from checkmate and THIS happens 😭', 'about to win in class… then footsteps 👣', 'the worst time for a teacher to walk over 💀'], back: ['teacher’s gone. now finish it 😈', 'ok. where was i 😈'] },
-    again: { rules: [0, 1, 3], tell: 'The teacher leaves and they play on, but then the teacher comes back, the pause is already used, and they get caught.', hook: ['we thought we got away with it 😭', 'POV: the teacher comes BACK 💀', 'how we got caught playing chess 💀'], back: ['ok coast is clear 😌', 'easy. teacher’s gone 😌'] },
-    plays: { rules: [0, 1], tell: 'The teacher already saw the board, tells them to go on, and watches the end of the game.', hook: ['my teacher caught us playing chess 💀', 'the teacher saw the whole game 😭', 'getting caught went better than expected 😭'], back: ['wait what 😭', 'is this a trap 😭'] },
+    class: { rules: [0, 1, 2, 3, 4], tell: 'The teacher leaves and they play on.', hook: ['POV: playing chess at the back of class', 'me and my friend during maths', 'we play chess in class. it was going fine'], back: ['ok they’re gone', 'ok where were we', 'that was so close 😭'] },
+    mate: { rules: [0, 1, 2], tell: '"me" was one move away from checkmate when the teacher came. The teacher leaves and "me" plays the checkmate.', hook: ['i was one move from checkmate', 'about to win in class and then this', 'worst possible time for the teacher to come 😭'], back: ['ok they’re gone. one move', 'right. where was i'] },
+    again: { rules: [0, 1, 3], tell: 'The teacher leaves and they play on, but then the teacher comes back, the pause is already used, and they get caught.', hook: ['how we got caught playing chess in class', 'we really thought we got away with it', 'this is why we’re not allowed phones 😭'], back: ['ok they’re gone', 'easy'] },
+    plays: { rules: [0, 1], tell: 'The teacher already saw the board, tells them to go on, and watches the end of the game.', hook: ['my teacher caught us playing chess', 'the teacher saw the whole game 😭', 'so we got caught in class'], back: ['wait what', 'is this a trap'] },
   };
   // a story this game can tell, not the one told last (in this browser)
   function sceneOf(card, game) {
@@ -175,6 +176,7 @@
   function storyOf(card, fmt, scene) {
     if (fmt === 'pause') return SCENES[scene].tell;
     if (fmt === 'crown') return `${card.result === 'b' ? card.w : card.b} had won ${reignOf(card)} games in a row and wore the crown. ${card.result === 'b' ? card.b : card.w} won this game and took the crown.`;
+    if (fmt === 'watch') return card.moment ? 'That move is a great one.' : card.low && card.low.ply ? `That move is a blunder by ${card.low.ply % 2 ? card.w : card.b}.` : 'That move ends the game.';
     if (fmt !== 'rival') return '';
     const r = card.record, win = card.result === 'b' ? card.b : card.w, lose = card.result === 'b' ? card.w : card.b;
     if (!r) return '';
@@ -187,7 +189,7 @@
     const all = positions((game && game.hist) || []), out = ['full'];
     if (hitOf(card, all.length - 1) >= 4) out.push('cold');
     if (puzzleOf(card, all, game)) out.push('puzzle');
-    if (all.length > 4) out.push('chat', 'shutup');
+    if (all.length > 4) out.push('chat', 'shutup', 'watch');
     if (all.length > 8) out.push('pause', 'clone');
     if (all.length > 8 && /^[wb]$/.test(card.result || '')) out.push('crown');
     if (all.length > 8 && ratingAt(game, hitOf(card, all.length - 1) || all.length - 1)) out.push('rate');
@@ -196,11 +198,19 @@
   }
   // the chat in a social clip: the admin's own lines ("me: …", "them: …", anything else is the spectator), or a script.
   // Staged messages under made-up names, never the players' real chat.
-  function chatScript(fmt, text, ai) {
-    const own = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 6).map((x) => { const m = /^(me|them|fan)\s*:\s*(.+)$/i.exec(x); return [m ? m[1].toLowerCase() : 'fan', (m ? m[2] : x).slice(0, 60)]; });
+  function chatScript(fmt, text, ai, nice) {
+    const own = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 6).map((x) => { const m = /^(me|them|fan[23]?)\s*:\s*(.+)$/i.exec(x); return [m ? m[1].toLowerCase() : 'fan', (m ? m[2] : x).slice(0, 60)]; });
     if (own.length && (fmt === 'chat' || own.some((x) => x[0] === 'fan'))) return own;
     if (Array.isArray(ai) && ai.length) return ai;                  // written by the AI for this game (lib/clipai.js social)
     const r = (a) => a[Math.floor(Math.random() * a.length)];
+    if (fmt === 'watch') return r(nice ? [                            // three messages before the big move, three right after it
+      [['fan', 'ok this is getting good'], ['fan2', 'nobody say anything'], ['fan3', 'who’s winning'], ['fan', 'NO WAY'], ['fan2', 'did you all see that'], ['me', 'thanks for coming everyone']],
+      [['fan2', 'i have to go in 2 min'], ['fan', 'you can’t leave now'], ['fan2', 'fine one more move'], ['fan2', 'WHAT'], ['fan', 'see'], ['them', 'why are there so many of you']],
+    ] : [
+      [['fan2', 'who’s winning'], ['fan', 'it’s close'], ['fan3', 'just got here what did i miss'], ['fan', 'NOOO'], ['fan2', 'why would you do that'], ['fan3', 'ok good timing']],
+      [['fan', 'this is about to go wrong'], ['fan2', 'have some faith'], ['fan', 'wait for it'], ['fan2', 'oh my god'], ['fan', 'told you'], ['them', 'can everyone leave']],
+      [['fan3', 'i give it 3 more moves'], ['fan', 'be nice'], ['fan2', 'they can read this you know'], ['fan', 'oh no'], ['fan3', 'that was ONE move'], ['them', 'i can read this you know']],
+    ]);
     return fmt === 'shutup' ? r([
       [['fan', 'why would you move there'], ['fan', 'my little cousin plays better'], ['them', 'who invited this person'], ['fan', 'just resign already'], ['fan', 'hello??? RESIGN']],
       [['fan', 'i saw a better move'], ['fan', 'not telling you though'], ['me', 'can you not'], ['fan', 'you missed it AGAIN'], ['fan', 'i would be winning btw']],
@@ -224,10 +234,10 @@
     const plies = all.length - 1, mo = card.moment || null;
     // the format: 'full' (the moves around the key moment, then the end), 'cold' (opens on the blunder or the moment, then "how did we get
     // here?"), 'puzzle' (the position as a challenge: a countdown, then the answer), 'chat' / 'shutup' (the game chat)
-    const fmt = formats(card, game).includes(format) ? format : 'full', cliff = fmt === 'cliff', pz = cliff ? { key: all.length, kind: card.puzzle.mateIn ? 'mate' : 'find' } : fmt === 'puzzle' ? puzzleOf(card, all, game) : null, soc = SOCIAL.test(fmt), su = fmt === 'shutup', ep = fmt === 'pause', crn = fmt === 'crown', reign = crn ? reignOf(card) : 0, st = STORY.test(fmt), rec = card.record || null, cr = fmt === 'crowd' ? card.crowd : null, tip = fmt === 'tip' ? card.tip : null;
+    const fmt = formats(card, game).includes(format) ? format : 'full', cliff = fmt === 'cliff', pz = cliff ? { key: all.length, kind: card.puzzle.mateIn ? 'mate' : 'find' } : fmt === 'puzzle' ? puzzleOf(card, all, game) : null, soc = SOCIAL.test(fmt), su = fmt === 'shutup', wa = fmt === 'watch', ep = fmt === 'pause', crn = fmt === 'crown', reign = crn ? reignOf(card) : 0, st = STORY.test(fmt), rec = card.record || null, cr = fmt === 'crowd' ? card.crowd : null, tip = fmt === 'tip' ? card.tip : null;
     const hitPly = hitOf(card, plies);                                // a highlight stops on its big moment instead of a blunder
-    const low = cr || tip ? null : crn ? { ply: plies, label: '' } : soc || ep ? (su || ep ? { ply: -1, label: '' } : null) : pz ? { ply: pz.key, label: '' } : mo ? (hitPly > 0 ? { ply: hitPly, label: mo.cat } : null) : hitPly ? card.low : st ? { ply: plies, label: '' } : null;
-    const plain = crn || (st && !mo && !hitPly);                              // no blunder and no big moment: the finish is the action
+    const low = cr || tip ? null : crn ? { ply: plies, label: '' } : wa ? { ply: hitPly || plies, label: '' } : soc || ep ? (su || ep ? { ply: -1, label: '' } : null) : pz ? { ply: pz.key, label: '' } : mo ? (hitPly > 0 ? { ply: hitPly, label: mo.cat } : null) : hitPly ? card.low : st ? { ply: plies, label: '' } : null;
+    const plain = crn || ((st || wa) && !mo && !hitPly);                              // no blunder and no big moment: the finish is the action
     const good = mo && /brilliant|tactic/.test(mo.k), gold = !!(mo || pz || plain);
     const flip = cr ? false : tip ? tip.side === 'b' : pz ? pz.key % 2 === 0 : winC === 'b';               // the winner (the solver) sits at the bottom, like it's their recording
     const seed = seed0 != null ? seed0 : hue(card.id || winner + loser) + turn(), pick = (a) => a[seed % a.length];
@@ -252,10 +262,14 @@
     const CUT = 4;                                                    // more moves left than this: cut to the end
     if (soc) {                                                        // the chat fills up while the moves play; SHUT UP opens on the slam, then rewinds
       const A = su ? 1.3 : 0, GAP = 1.15; coldEnd = A;
-      msgs = chatScript(fmt, chat, L.chat).map(([who, text], i) => ({ who, text, t: A + 0.35 + i * GAP }));
+      msgs = chatScript(fmt, chat, L.chat, gold).map(([who, text], i) => ({ who, text, t: A + 0.35 + i * GAP }));
       const tC = msgs[msgs.length - 1].t + 1.1, n = Math.max(1, Math.floor((tC - A - 0.8) / PER)), end = hitPly || plies;
-      k0 = Math.max(0, end - n);
-      for (let k = k0 + 1; k <= end; k++) steps.push({ k, t: A + 0.6 + (k - k0 - 1) * PER, sl: SLIDE });
+      k0 = Math.max(0, end - n); let from = A + 0.6;
+      if (wa) {                                                       // the big move lands right before the reactions to it
+        const land = msgs[Math.min(3, msgs.length - 1)].t - 0.4; k0 = Math.max(0, end - Math.max(1, Math.floor((land - 0.3 - SLIDE) / PER) + 1));
+        from = land - SLIDE - (end - k0 - 1) * PER; pauses.push({ k: end, at: land + 0.02, len: PAUSE });
+      }
+      for (let k = k0 + 1; k <= end; k++) steps.push({ k, t: from + (k - k0 - 1) * PER, sl: SLIDE });
       if (su) { slam = tC + 0.5; T2 = slam + 2.4 + 1.7; } else T2 = tC + 1.2;
     } else if (ep) {                                                  // in class: moves, the teacher comes, the pause and its rules, then play goes on
       const n1 = Math.floor(3.2 / PER), n2 = scn === 'mate' ? 1 : scn === 'again' ? 4 : 3; k0 = Math.max(0, plies - n1 - n2);
@@ -318,47 +332,48 @@
     const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, ''), addr = host + (cliff ? '/p' + num : tip ? '/learn-' + tip.slug : '');
 
     // the captions, in the voice of someone posting their friend's game
+    const secs = mo && mo.secs ? `${mo.secs} second${mo.secs === 1 ? '' : 's'}` : '', final = mo && /^final$/i.test(mo.stage);
     const MO = mo ? {
-      streak: { hook: [`${loser} was on a ${mo.len} game win streak…`, `${mo.len} wins in a row. then this happened`, `nobody could beat ${loser}. ${mo.len} straight wins…`], low: [`${winner} said not today 😤`, 'and the streak is DEAD 💀', `${winner} dethroned the king 👑`], end: [`${mo.len} game streak. gone. 💀`, `streak over. ${winner} did that 👑`] },
-      upset: { hook: [`${loser} was ${mo.gap} points higher rated…`, `${mo.gap} rating points of difference 💀`], low: ['and it actually happened 😱', `${winner} did NOT care 😤`], end: [`${winner} just took down a giant 👑`, 'rating means nothing 💀'] },
-      tour: { hook: [`${mo.stage || 'tournament'} of ${mo.tourName} 🏆`, `${mo.stage || 'tournament'} game. everything on the line`], low: ['for the trophy 😤', 'this is it 🏆'], end: [/^final$/i.test(mo.stage) ? `${winner} takes the title 🏆` : `${winner} goes through 🏆`, `${winner} was built for this 👑`] },
-      scramble: { hook: [`${mo.secs} seconds left on the clock…`, 'watch the clock 👀'], low: ['and still won 😱', `${mo.secs} seconds. no problem 😤`], end: [`${winner} with ice in the veins 🥶`, 'cutting it close 😭'] },
-    }[mo.k] || { hook: [`${winner} found something crazy here`, `watch what ${winner} does 👀`], low: [`${winner} saw it 🔥`, 'nah this is crazy 😱'], end: [`${winner} cooked 🔥`, 'gg 👑'] } : null;
-    const hook = L.hook || (MO ? pick(MO.hook) : low ? pick([`watch move ${lowN} 💀`, `${loser} was doing fine until move ${lowN}…`, `wait for move ${lowN} 😭`, `${winner} vs ${loser}. watch move ${lowN}`])
-      : pick([`${loser} thought this was a normal game 💀`, `${winner} vs ${loser}… this one hurt`, `${loser} did not see this coming`]));
-    const lowCap = L.low || (MO ? pick(MO.low) : low ? pick([`${String(low.label || 'blunder').toLowerCase()} 😭`, 'nah why would you play that 💀', `move ${lowN}. why.`, 'bro had ONE job 😭']) : '');
-    const after = L.after || pick(['and it only gets worse', 'it gets worse btw', 'no recovery from that', '…anyway']);
-    const wait = L.wait || pick(['wait for it…', 'here it comes', 'watch this 👀']), cta = L.cta || pick(['play your friends here 👇', 'your turn. link 👇', 'try it with your friends 👇']);
-    const endCap = L.end || (MO ? pick(MO.end) : how === 'mate' ? pick(['checkmate. gg', 'and that’s mate 💀']) : how === 'resign' ? `${loser} resigned 🏳️` : how === 'time' ? `${loser} flagged 💀` : how === 'left' ? `${loser} just left 💀` : 'gg');
+      streak: { hook: [`${loser} had won ${mo.len} in a row before this`, `${mo.len} wins in a row. this was the next game`, `we all thought ${loser} couldn’t lose`], low: ['and that’s the streak gone', `${winner} actually did it`, 'oh. it’s over 💀'], end: [`${mo.len} wins, gone in one game`, `${winner} will never shut up about this 😭`] },
+      upset: { hook: [`${loser} is rated ${mo.gap} points higher. watch`, `${mo.gap} points apart. should’ve been easy`], low: ['wait. hold on', `${winner} really played that`], end: [`${mo.gap} points and it didn’t matter`, 'so much for ratings'] },
+      tour: { hook: [`this was the ${String(mo.stage || 'big game').toLowerCase()} of ${mo.tourName}`, `${String(mo.stage || 'tournament game').toLowerCase()}. no second chances`], low: ['this is the moment', 'right here'], end: [final ? `${winner} wins the whole thing 🏆` : `${winner} goes through`, `${winner} earned that`] },
+      scramble: { hook: [`${secs} left. look at the clock`, 'keep an eye on the clock'], low: [`with ${secs} left`, 'how'], end: [`${winner} had ${secs} left btw`, 'way too close 😭'] },
+    }[mo.k] || { hook: [`i still don’t get how ${winner} saw this`, `watch what ${winner} plays here`], low: ['yeah. that', 'i had to look twice'], end: [`${winner} knew the whole time`, 'good game honestly'] } : null;
+    const hook = L.hook || (MO ? pick(MO.hook) : low ? pick([`${loser} was fine until move ${lowN}`, `everything was normal until move ${lowN}`, `keep an eye on move ${lowN}`, `${loser} still thinks about move ${lowN} 😭`])
+      : pick([`${loser} thought this would be a quick one`, `${winner} vs ${loser}. this got bad fast`, `nobody warned ${loser}`]));
+    const lowCap = L.low || (MO ? pick(MO.low) : low ? pick([`and there it is. ${String(low.label || 'blunder').toLowerCase()}`, 'no no no', 'why. just why', `${loser} saw it one second too late`]) : '');
+    const after = L.after || pick(['it doesn’t get better', 'there’s no saving this', 'and it keeps going']);
+    const wait = L.wait || pick(['ok here', 'any second now', 'watch this one']), cta = L.cta || pick(['play your own friends 👇', 'who would you play first? 👇', 'go play your friends 👇']);
+    const endCap = L.end || (MO ? pick(MO.end) : how === 'mate' ? pick(['checkmate', 'and that’s mate']) : how === 'resign' ? `${loser} resigned` : how === 'time' ? `${loser} ran out of time` : how === 'left' ? `${loser} just left 😭` : 'good game');
     const roast = card.line || `${winner} beat ${loser}.`;
     const side = pz ? (pz.key % 2 ? 'white' : 'black') : '', ans = pz && !cliff ? all[pz.key].san : '';
-    const pzHook = cliff ? (card.puzzle.mateIn ? pick([`${side} to move. mate in ${card.puzzle.mateIn} 🧠`, `mate in ${card.puzzle.mateIn}. can you see it? 🧠`, `find the checkmate 🧠 ${side} to move`]) : pick([`${side} to move. find the best move 🧠`, `one move wins this. ${side} to move 🧠`])) : pz ? (pz.kind === 'mate' ? pick([`${side} to move. mate in 1 🧠`, `mate in 1. can you see it? 🧠`, `find the checkmate 🧠 ${side} to move`])
-      : pz.kind === 'punish' ? pick([`${side} to move and win the ${pz.piece} 🧠`, `${loser} just blundered. punish it 🧠`]) : pick([`${side} to move. find the best move 🧠`])) : '';
-    const pzAns = pz ? (pz.kind === 'mate' ? `${ans}. checkmate 💀` : `${ans}! did you get it?`) : '';
-    const rewind = pick(['how did we get here? ⏪', 'ok but how did we get here ⏪', 'rewind ⏪']), again = pick(['yep. that 💀', 'one more time 😭', 'again. 💀']);
+    const pzHook = cliff ? (card.puzzle.mateIn ? pick([`${side} to move. mate in ${card.puzzle.mateIn}`, `there’s a mate in ${card.puzzle.mateIn} here. see it?`, `${side} can force checkmate. how?`]) : pick([`${side} to move. what would you play?`, `only one move wins here. ${side} to move`])) : pz ? (pz.kind === 'mate' ? pick([`${side} to move. mate in 1`, 'there’s a mate in 1 here. see it?', `${side} has checkmate. where?`])
+      : pz.kind === 'punish' ? pick([`${side} to move. win the ${pz.piece}`, `${loser} just blundered. what now?`]) : pick([`${side} to move. what would you play?`])) : '';
+    const pzAns = pz ? (pz.kind === 'mate' ? `${ans}. checkmate` : `${ans}. did you get it?`) : '';
+    const rewind = pick(['ok so how did this happen', 'let me go back a bit', 'so here’s what happened']), again = pick(['there. that one', 'still hurts', 'yep']);
     const fan = FIRST[(seed * 7) % FIRST.length] === nm.w || FIRST[(seed * 7) % FIRST.length] === nm.b ? 'Milo' : FIRST[(seed * 7) % FIRST.length];
-    const whoIs = { me: winner, them: loser, fan };
+    const mates = FIRST.filter((n) => n !== nm.w && n !== nm.b && n !== fan), whoIs = { me: winner, them: loser, fan, fan2: mates[(seed * 11) % mates.length], fan3: mates[(seed * 11 + 5) % mates.length] };
     const withFan = (s) => (s ? s.replace(/\{fan\}/g, fan) : '');
-    const socHook = withFan(L.hook) || (su ? pick([`${fan} would NOT stop talking 💀`, `every group has a ${fan} 💀`, `${fan} is just here to WATCH 😭`]) : pick(['the chat is half the game 😭', 'never talk before you win 💀', 'read the chat 😭']));
-    const socEnd = withFan(L.end) || pick(['silence. finally 😌', 'you can actually do this 😭', 'peace and quiet 😌']);
-    const socCta = withFan(L.cta) || (su ? pick(['shut your friends up here 👇', 'mute your loudest friend 👇']) : pick(['trash talk your friends here 👇', 'play and chat with friends 👇']));
-    const epHook = L.hook || (ep && pick(SCENES[scn].hook)), epAlert = L.alert || pick(['TEACHER 😱', 'teacher walking over 😱', 'don’t look at my screen 😱']);
-    const epBack = L.back || (ep && pick(SCENES[scn].back)), epCta = L.cta || pick(['built for school emergencies 👇', 'play your friends here 👇', 'you’ll need this one day 👇']);
+    const socHook = withFan(L.hook) || (su ? pick([`${fan} would not stop talking`, `there’s always one ${fan}`, `${fan} was only supposed to watch 😭`]) : wa ? pick(['POV: your friends are playing and you’re watching', 'watching your friends play is so stressful 😭', 'everyone came to watch this game']) : pick(['read the chat', 'they should’ve stayed quiet', 'never talk before you’ve won 😭']));
+    const socEnd = withFan(L.end) || pick(['finally', 'you can actually do this 😭', 'so peaceful']);
+    const socCta = withFan(L.cta) || (su ? pick(['for the friend who won’t shut up 👇', 'you know who this is for 👇']) : wa ? pick(['watch your friends play live 👇', 'come watch your friends lose 👇']) : pick(['play and talk to your friends 👇', 'who’s this in your group? 👇']));
+    const epHook = L.hook || (ep && pick(SCENES[scn].hook)), epAlert = L.alert || pick(['TEACHER', 'teacher’s coming', 'act normal act normal 😭']);
+    const epBack = L.back || (ep && pick(SCENES[scn].back)), epCta = L.cta || pick(['for when you’re playing in class 👇', 'you’ll need this one day 👇', 'who would you play in class? 👇']);
     // guess the rating, the rivalry, the clone
     const guess = fmt === 'rate' ? ratingAt(game, low.ply) : 0, good2 = gold && !(mo && !good && mo.k === 'comeback');
     const opts = guess ? (() => { const g = Math.round(guess / 50) * 50, at0 = seed % 3, gap = 250 + (seed % 3) * 50; return [0, 1, 2].map((i) => Math.max(50, g + (i - (g - at0 * gap < 100 ? 0 : at0)) * gap)); })() : [], right = guess ? opts.indexOf(Math.round(guess / 50) * 50) : -1;
     const sideName = low && low.ply % 2 ? 'white' : 'black';
     const rec0 = rec && fmt === 'rival' ? rec : null, sc = (o) => `${o.me}-${o.them}`;
-    const rvHook = !rec0 ? '' : rec0.before.me === rec0.before.them ? pick([`${sc(rec0.before)}. this one breaks the tie 😳`, `all square at ${sc(rec0.before)}. then this 😳`])
-      : rec0.run && rec0.run.who === 'them' ? `${winner} lost ${rec0.run.n} in a row to ${loser}. then this 😤` : rec0.after.me === rec0.after.them ? `${winner} needed this one to catch up 😤`
-      : rec0.run ? `${loser} had lost ${rec0.run.n} straight to ${winner} 😭` : pick([`game ${rec0.n} between these two 😳`, `they’ve played ${rec0.n} times. this one hurt 💀`]);
-    const rvEnd = !rec0 ? '' : rec0.after.me === rec0.after.them ? `${sc(rec0.after)}. all square 🔥` : rec0.before.me === rec0.before.them ? `${winner} takes the lead 👑` : pick([`${sc(rec0.after)}. run it back 😤`, `and it’s ${sc(rec0.after)} 👀`]);
-    const stHook = (part === 2 && pick(['the answer. did you guess it? 👀', 'last chance to guess 👀', 'time to find out 👀'])) || L.hook || (fmt === 'rate' ? (good2 ? pick([`what rating finds this? 👇`, `guess the rating 👇`]) : pick(['what rating plays this? 😭', 'guess the rating 💀', 'be honest. what rating is this? 😭']))
-      : fmt === 'rival' ? rvHook : crn ? pick([`${loser} won ${reign} in a row and wore the crown 👑`, `${loser} was king. ${reign} straight wins 👑`, `nobody could take ${loser}’s crown. until this 👑`]) : pick([`i cloned ${loser}’s chess brain 🧠`, `i trained against a clone of ${loser} 💀`, `${loser} doesn’t know i cloned them 🤫`]));
-    const stEnd = L.end || (fmt === 'rival' ? rvEnd : pick([`${loser} still has no idea 🤫`, 'the clone was harder 😭', 'studied. 📚']));
-    const stCta = (part === 1 && pick(['A, B or C? comment it. answer in part 2 👇', 'comment your guess. part 2 has the answer 👇'])) || L.cta || (fmt === 'rate' ? pick(['what’s your rating? find out 👇', 'what’s yours? find out here 👇']) : fmt === 'rival' ? pick(['start your own rivalry 👇', 'who’s your rival? 👇']) : crn ? pick(['take your friend’s crown 👇', 'who’s the king of your group? 👇', 'think you’d keep the crown? 👇']) : pick(['clone your friends here 👇', 'clone your rival here 👇']));
-    const pzCta = cliff ? pick([`solve puzzle #${num} yourself. link in the caption 🔗`, `did you see it? play puzzle #${num}, link in the caption 🔗`]) : pick(['think you’d find it in a real game? 👇', 'try it on your friends 👇', 'now do it in a real game 👇']);
-    const verdict = L.verdict || (mo ? pick(['the site saw it all 👇', 'the receipts 👇', 'it’s on record 👇']) : null) || pick(['the site’s verdict 👇', 'even the site roasted it 💀', 'the Damage Report said 👇', 'the site had something to say 💀']);
+    const rvHook = !rec0 ? '' : rec0.before.me === rec0.before.them ? pick([`${sc(rec0.before)} all time. this one breaks the tie`, `they were level at ${sc(rec0.before)}`])
+      : rec0.run && rec0.run.who === 'them' ? `${winner} lost ${rec0.run.n} in a row to ${loser}. then this` : rec0.after.me === rec0.after.them ? `${winner} needed this one to catch up`
+      : rec0.run ? `${loser} had already lost ${rec0.run.n} in a row to ${winner} 😭` : pick([`game ${rec0.n} between these two`, `they’ve played ${rec0.n} times and still aren’t done`]);
+    const rvEnd = !rec0 ? '' : rec0.after.me === rec0.after.them ? `${sc(rec0.after)}. all level now` : rec0.before.me === rec0.before.them ? `${winner} goes ahead` : pick([`${sc(rec0.after)} now`, `so it’s ${sc(rec0.after)}. again?`]);
+    const stHook = (part === 2 && pick(['ok here’s the answer', 'last chance to guess', 'did you guess it?'])) || L.hook || (fmt === 'rate' ? (good2 ? pick(['what rating finds this move?', 'guess the rating of whoever saw this']) : pick(['what rating do you think this is?', 'guess the rating. be honest', 'who plays this 😭']))
+      : fmt === 'rival' ? rvHook : crn ? pick([`${loser} won ${reign} in a row. nobody could take the crown`, `${loser} was king for ${reign} wins`, `${reign} wins in a row, and then this`]) : pick([`i practised against a copy of ${loser}`, `${loser} doesn’t know i cloned them`, `i kept losing to ${loser} so i cloned them 😭`]));
+    const stEnd = L.end || (fmt === 'rival' ? rvEnd : pick([`${loser} still has no idea`, 'the clone was harder honestly', 'nobody tell them 😭']));
+    const stCta = (part === 1 && pick(['A, B or C? answer in part 2', 'comment your guess. answer in part 2'])) || L.cta || (fmt === 'rate' ? pick(['find out your own rating 👇', 'what’s yours? 👇']) : fmt === 'rival' ? pick(['who’s your rival? 👇', 'who do you always play? 👇']) : crn ? pick(['go take your friend’s crown 👇', 'who’d be king in your group? 👇', 'how long would you keep it? 👇']) : pick(['clone your own friends 👇', 'who would you clone? 👇']));
+    const pzCta = cliff ? pick([`try puzzle #${num} yourself, link in the caption`, `think you’ve got it? puzzle #${num}, link in the caption`]) : pick(['would you see it in a real game? 👇', 'try it on a friend 👇']);
+    const verdict = L.verdict || (mo ? pick(['it’s on the record now', 'the site saved it forever']) : null) || pick(['this is what the site said', 'the site was not kind', 'the report made it worse 😭']);
 
     // comments vs the computer: the captions, and the vote in an order that doesn't give the winner away
     const crT = cr && cr.votes[0], crShare = crT ? Math.round((100 * crT.n) / cr.total) : 0, crRows = cr ? cr.votes.slice().sort((a, b) => (a.san < b.san ? -1 : 1)) : [];
@@ -561,7 +576,7 @@
     // the game chat, drawn to the measurements of the site's own panel (main.css #gchat, #specbar, #gclog, #gcForm), in CSS
     // pixels scaled up: tabs, who is watching, the messages (white's name cream, black's blue), the message box
     function chatPanel(t) {
-      const S = 960 / 360, told = su && t >= slam + 0.3, pressed = su && t >= slam - 0.55, hasFan = msgs.some((m) => m.who === 'fan');
+      const S = 960 / 360, told = su && t >= slam + 0.3, pressed = su && t >= slam - 0.55, hasFan = wa || msgs.some((m) => m.who === 'fan');
       const top = hasFan ? 88 : 51, H0 = top + 170 + 63;
       ctx.save(); ctx.translate(60, 940); ctx.scale(S, S);
       rrect(ctx, 0, 0, 360, H0, 10); ctx.fillStyle = '#262522'; ctx.fill(); ctx.clip();
@@ -569,7 +584,10 @@
       rrect(ctx, 14, 9, 68, 33.5, 8); ctx.fillStyle = '#161512'; ctx.fill(); rrect(ctx, 16, 11, 64, 29.5, 6); ctx.fillStyle = '#1f1e1b'; ctx.fill();
       ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.font = FONT(11.8, 800); spaced('1.2px');
       ctx.fillStyle = '#fff'; ctx.fillText('CHAT', 48.5, 26.3); spaced('0px');
-      if (hasFan) {                                                   // the bar with who is watching
+      if (wa) {                                                       // what a spectator reads on the game page
+        const n = 3 + msgs.filter((m) => t >= m.t).length; ctx.textAlign = 'left'; ctx.fillStyle = '#81b64c'; ctx.beginPath(); ctx.arc(18, 69.5, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.font = FONT(14, 700); ctx.fillStyle = '#fff'; ctx.fillText('You are spectating', 30, 69.8); const w = ctx.measureText('You are spectating').width; ctx.font = FONT(14, 500); ctx.fillStyle = '#a09f9d'; ctx.fillText(`· ${n} watching`, 35 + w, 69.8);
+      } else if (hasFan) {                                            // the bar with who is watching
         ctx.textAlign = 'left'; ctx.font = FONT(13.4, 400); ctx.fillStyle = '#a09f9d'; ctx.fillText('Watching', 8, 69.5);
         ctx.font = FONT(13.4, 700); const nw = ctx.measureText(fan).width, bw = tag(null, 0, 'SHUT UP', told ? SUBADGE : SUACT);
         const rw = told ? 6 + tag(null, 0, 'Let them talk', SUACT) : 0;
@@ -588,7 +606,7 @@
           ctx.textAlign = 'left'; ctx.font = FONT(12, 400); ctx.fillStyle = '#fff'; ctx.fillText('🤐', X0 + 6, y0 + 13);
           ctx.font = 'italic ' + FONT(13.1, 800); ctx.fillStyle = '#a09f9d'; ctx.fillText(`${winner} told ${fan} to SHUT UP.`, X0 + 25, y0 + 13.3);
         }]); y = y0 + 27; return; }
-        const n = whoIs[m.who], isFan = m.who === 'fan', side = m.who === 'me' ? winC : m.who === 'them' ? (winC === 'w' ? 'b' : 'w') : '';
+        const n = whoIs[m.who], isFan = /^fan/.test(m.who), side = m.who === 'me' ? winC : m.who === 'them' ? (winC === 'w' ? 'b' : 'w') : '';
         let x = X0, ly = y0 + LH / 2;
         const put = (w, gap, fn) => { if (x > X0 && x + w > XR) { x = X0; ly += LH; } const px = x, py = ly; draw.push([a, () => fn(px, py)]); x += w + gap; return [px, py]; };
         const text = (str, wt, col, gap) => { ctx.font = FONT(14.4, wt); put(ctx.measureText(str).width, gap, (px, py) => { ctx.font = FONT(14.4, wt); ctx.textAlign = 'left'; ctx.fillStyle = col; ctx.fillText(str, px, py + 0.4); }); };
@@ -596,7 +614,7 @@
         if (isFan && told) put(tag(null, 0, 'SHUT UP', SUBADGE), 4, (px, py) => tag(px, py, 'SHUT UP', SUBADGE));
         if (isFan) put(tag(null, 0, 'SPECTATOR', SPEC), 4, (px, py) => tag(px, py, 'SPECTATOR', SPEC));
         for (const w of m.text.split(' ')) text(w, 400, '#fff', 3.75);
-        if (isFan && !told) {
+        if (isFan && !told && !wa) {
           const last = m === seen[seen.length - 1], st = last && pressed ? { ...SUACT, bg: '#e63946', fg: '#fff' } : SUACT; x += 6;
           const at0 = put(tag(null, 0, 'SHUT UP', SUACT), 0, (px, py) => tag(px, py, 'SHUT UP', st)); if (last) tap = at0;
         }
@@ -953,33 +971,33 @@
           ctx.restore();
         }
       } else if (!done && soc) {
-        if (su && t < coldEnd + 1.3) meme(ctx, '10 seconds earlier…', 190, { sizes: [84], age: t - coldEnd });
+        if (su && t < coldEnd + 1.3) meme(ctx, '10 seconds before that', 190, { sizes: [84], age: t - coldEnd });
         else meme(ctx, su && t > slam ? socEnd : socHook, 190, { sizes: [84, 74, 64], maxLines: 2, age: t - (su ? (t > slam ? slam + 2.4 : coldEnd + 1.3) : -0.25) });
       } else if (!done && ep) {                                         // the scene, then the pause's real rules one by one
         const i = Math.floor((t - EP - 1.2) / 1.35), o = { sizes: [92, 80, 70, 60], maxLines: 2 };
         if (t < ALERT) meme(ctx, epHook, 300, { ...o, age: t + 0.25 });
         else if (t < EP) meme(ctx, epAlert, 300, { ...o, sizes: [120, 104, 88, 74], age: t - ALERT });
-        else if (t < EP + 1.2) meme(ctx, 'emergency pause 🚨', 300, { ...o, sizes: [84, 76], age: t - EP });
-        else if (t < EB && t >= EP + 1.2 + rules.length * 1.35) meme(ctx, 'oh no 💀', 300, { ...o, age: t - EP - 1.2 - rules.length * 1.35 });
+        else if (t < EP + 1.2) meme(ctx, 'emergency pause', 300, { ...o, sizes: [84, 76], age: t - EP });
+        else if (t < EB && t >= EP + 1.2 + rules.length * 1.35) meme(ctx, 'oh no', 300, { ...o, age: t - EP - 1.2 - rules.length * 1.35 });
         else if (t < EB) { const n = Math.min(rules.length - 1, i), age = t - EP - 1.2 - n * 1.35; ctx.save(); ctx.globalAlpha = clamp01(age / 0.1); ctx.font = FONT(40, 900); spaced('4px'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f7c631'; ctx.fillText(`RULE ${n + 1} OF ${rules.length}`, W / 2, 150); spaced('0px'); ctx.restore(); meme(ctx, rules[n], 310, { ...o, age }); }
-        else if (A3 && t >= A3) meme(ctx, 'caught 😭', 215, { ...o, sizes: [120], age: t - A3 });
-        else if (A2 && t >= A2) meme(ctx, t < A2 + 0.95 ? 'teacher’s BACK 😱' : 'and the pause is already used 💀', 300, { ...o, age: t < A2 + 0.95 ? t - A2 : t - A2 - 0.95 });
-        else if (scn === 'mate' && t >= endAt) meme(ctx, 'checkmate. in class 💀', 300, { ...o, age: t - endAt });
-        else if (scn === 'plays' && t >= says[3][0]) meme(ctx, 'a win is a win 😭', 300, { ...o, age: t - says[3][0] });
+        else if (A3 && t >= A3) meme(ctx, 'caught', 215, { ...o, sizes: [120], age: t - A3 });
+        else if (A2 && t >= A2) meme(ctx, t < A2 + 0.95 ? 'they’re BACK' : 'and we already used the pause', 300, { ...o, age: t < A2 + 0.95 ? t - A2 : t - A2 - 0.95 });
+        else if (scn === 'mate' && t >= endAt) meme(ctx, 'checkmate. in class', 300, { ...o, age: t - endAt });
+        else if (scn === 'plays' && t >= says[3][0]) meme(ctx, 'still counts', 300, { ...o, age: t - says[3][0] });
         else meme(ctx, epBack, 300, { ...o, age: t - EB });
       } else if (!done && st) {
         const o = { sizes: [92, 80, 70, 60], maxLines: 2 }, say = (s, from, y = 300) => meme(ctx, s, y, { ...o, age: t - from });
         if (part) { ctx.save(); ctx.font = FONT(40, 900); spaced('4px'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f7c631'; ctx.fillText(`PART ${part} OF 2`, W / 2, 140); spaced('0px'); ctx.restore(); }
         if (t < coldEnd) say(stHook, -0.25);
-        else if (fmt === 'rate') { if (t < RV) say(t < QT ? `watch ${sideName}. what rating? 🤔` : 'A, B or C? 👇', t < QT ? coldEnd : QT); else say(`${guess}! did you get it? ${good2 ? '🔥' : '💀'}`, RV); }
-        else if (fmt === 'clone' && t < UE) { const u = t - UI; if (u < 1.7) say('type your friend’s name', UI, 330); else if (u < 3.2) say('it reads their last 40 games 👀', UI + 1.7, 330); else say('and now you can play their clone 😭', UI + 3.2, 330); }
-        else if (fmt === 'clone' && t < lowAt) say(`then i played the real ${loser} 😈`, UE);
-        else if (fmt === 'rival' && t < lowAt) say(`game ${rec.n}. how it happened ⏪`, coldEnd);
-        else if (crn && t < lowAt) say('how it happened ⏪', coldEnd);
+        else if (fmt === 'rate') { if (t < RV) say(t < QT ? `watch ${sideName}. what rating?` : 'A, B or C?', t < QT ? coldEnd : QT); else say(`${guess}. did you get it?`, RV); }
+        else if (fmt === 'clone' && t < UE) { const u = t - UI; if (u < 1.7) say('type your friend’s name', UI, 330); else if (u < 3.2) say('it reads their last 40 games', UI + 1.7, 330); else say('and now you can play their clone', UI + 3.2, 330); }
+        else if (fmt === 'clone' && t < lowAt) say(`then i played the real ${loser}`, UE);
+        else if (fmt === 'rival' && t < lowAt) say(`game ${rec.n}. here’s how it went`, coldEnd);
+        else if (crn && t < lowAt) say('here’s how it went', coldEnd);
         else if (t >= SC) say(stEnd, SC);
-        else if (crn && r.lowT >= 0) say('and the crown is GONE 💀', lowAt);
+        else if (crn && r.lowT >= 0) say('and there goes the crown', lowAt);
         else if (r.lowT >= 0) say(again, lowAt);
-        else if (skipAt >= 0 && t >= skipAt) say(`${skipN} move${skipN === 1 ? '' : 's'} later…`, skipAt);
+        else if (skipAt >= 0 && t >= skipAt) say(`${skipN} move${skipN === 1 ? '' : 's'} later`, skipAt);
       } else if (!done && tip) {
         ctx.save(); ctx.font = FONT(40, 900); spaced('4px'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f7c631'; ctx.fillText(`CHESS TIP #${tip.n}`, W / 2, 118); spaced('0px'); ctx.restore();
         const o = { sizes: [96, 84, 72, 62, 54], maxLines: 3 }; let k = r.k; while (k > 0 && !tip.say[k - 1]) k--;   // a reply keeps the caption before it
@@ -993,7 +1011,7 @@
         else if (fmt === 'cold' && t < coldEnd + 2.2) meme(ctx, rewind, 370, { sizes: [96, 84, 72], age: t - coldEnd });
         else if (fmt !== 'cold' && t < 2.6) meme(ctx, hook, 370, { sizes: [96, 84, 72, 60], age: t + 0.25 });
         else if (r.lowT >= 0) meme(ctx, fmt === 'cold' ? again : lowCap, 370, { sizes: [110, 96, 84, 72], age: r.lowT });
-        else if (skipAt >= 0 && t >= skipAt && t < skipAt + 1.4) meme(ctx, `${skipN} moves later…`, 370, { sizes: [96, 84], age: t - skipAt });
+        else if (skipAt >= 0 && t >= skipAt && t < skipAt + 1.4) meme(ctx, `${skipN} moves later`, 370, { sizes: [96, 84], age: t - skipAt });
         else if (low && lowAt - t > 0 && lowAt - t < 1.6) meme(ctx, wait, 370, { sizes: [96, 84], age: t - (lowAt - 1.6) });
         else if (over) meme(ctx, endCap, 370, { sizes: [110, 96, 84, 72], age: t - endAt });
         else if (low && t > lowEnd && t < lowEnd + 1.8) meme(ctx, after, 370, { sizes: [96, 84, 72], age: t - lowEnd });
@@ -1019,7 +1037,7 @@
       } else {
         const a = ease((t - TF) / 0.25);
         if (soc) { ctx.fillStyle = `rgba(0,0,0,${0.7 * a})`; wash(); }
-        meme(ctx, soc ? socCta : ep ? epCta : st ? stCta : pz ? pzCta : tip ? 'learn more on the chess website. link in the caption 🔗' : cta, part === 1 || cliff || tip ? 285 : 310, { sizes: [88, 78, 68], alpha: a, age: t - TF });
+        meme(ctx, soc ? socCta : ep ? epCta : st ? stCta : pz ? pzCta : tip ? 'learn more on the chess website. link in the caption' : cta, part === 1 || cliff || tip ? 285 : 310, { sizes: [88, 78, 68], alpha: a, age: t - TF });
         ctx.save(); ctx.globalAlpha = a;
         ctx.font = FONT(50, 800); const tw = Math.min(900, ctx.measureText(addr).width + 80);
         rrect(ctx, (W - tw) / 2, 450, tw, 96, 48); ctx.fillStyle = '#fff'; ctx.fill();
@@ -1275,15 +1293,19 @@
     const lose = card.result === 'b' ? card.w : card.b;
     const n = card.low && card.low.ply ? Math.ceil(card.low.ply / 2) : 0;
     const m = card.moment, win = card.result === 'b' ? card.b : card.w;
-    const mtop = m ? ({ streak: `${win} ended a ${m.len} game win streak 👑`, upset: `${m.gap} rating points and it didn't matter 💀`, tour: `${m.stage || 'tournament'} game of ${m.tourName} 🏆`, scramble: `won with ${m.secs} seconds left 🥶` }[m.k] || `${win} cooked 🔥`) : null;
+    const any = (a) => a[Math.floor(Math.random() * a.length)], f = out && out.format;
+    const mtop = m ? ({ streak: any([`${m.len} wins in a row, then ${win} turned up`, `${win} ended a ${m.len} game win streak and won’t stop mentioning it`]), upset: `${m.gap} rating points between them and it didn’t matter at all`, tour: `the ${String(m.stage || 'big game').toLowerCase()} of ${m.tourName}. i was stressed just watching`, scramble: `won with ${m.secs} second${m.secs === 1 ? '' : 's'} left. never again` }[m.k] || `still thinking about this move from ${win}`) : null;
+    const where = `${any(['we play here, it’s free and there’s no ads', 'if you want to play your own friends, it’s free', 'you just send your friend a link and play, it’s free'])}: ${url}`;
     if (card.crowd) { const c = card.crowd; return `${card.result || card.reason ? `day ${c.day}: it’s over 👀 new game tomorrow` : c.votes.length ? `day ${c.day} ♟️ comment your move, the most requested one gets played` : 'my comments vs the computer 🤖 comment the first move'}\n\n(comments vs the computer: game ${c.no}, day ${c.day})\n\nplay your friends free, no ads: ${url}\n\n#chess #chesstok #chessgame #reels\n.\n.\n.\n${KEYWORDS}`; }
-    if (card.tip) return `chess tip: ${card.tip.rule} 🧠\n\nlearn more on the chess website, no sign up 👇\n\n${url}/learn-${card.tip.slug}\n\n#chess #chesstips #learnchess #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
-    if (out && out.format === 'cliff') return `puzzle #${out.num} 🧠 solve it yourself, no sign up 👇\n\n${url}/p${out.num}\n\n#chess #chesspuzzle #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
-    const pk = out && out.format === 'puzzle' ? out.puzzle : null;
-    const ptop = pk === 'mate' ? 'mate in 1. did you get it? 🧠' : pk === 'punish' ? 'spot the punishment 🧠 answer at the end' : pk ? 'can you find the move? 🧠 answer at the end' : null;
-    const stop = out && out.format === 'shutup' ? 'yes the shut up button is real 😭' : out && out.format === 'chat' ? 'the chat is half the game 😭' : out && out.format === 'rate' ? (out.part === 2 ? 'part 2: the answer 👀 did you get it?' : out.part === 1 ? 'A, B or C? comment your guess, answer in part 2 👇' : 'what did you guess? A, B or C 👇') : out && out.format === 'rival' ? (card.record ? `game ${card.record.n} and they still can’t stop playing 😭` : 'a proper rivalry 😤') : out && out.format === 'clone' ? 'you can clone your friends and practise on them 😭' : out && out.format === 'crown' ? `${reignOf(card)} wins in a row and the crown is still gone 👑` : out && out.format === 'pause' ? 'every school chess game needs this button 😭' : null;
-    const top = (stop && !(out && out.part) && ai && ai.post) || stop || ptop || (ai && ai.post ? ai.post : mtop || (n ? `wait for move ${n} 💀` : `${lose} was not ready 💀`));
-    return `${top}\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
+    if (card.tip) return `chess tip: ${card.tip.rule}\n\nlearn more on the chess website, you don’t need an account:\n\n${url}/learn-${card.tip.slug}\n\n#chess #chesstips #learnchess #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
+    if (out && out.format === 'cliff') return `puzzle #${out.num}. have a go yourself, you don’t need an account:\n\n${url}/p${out.num}\n\n#chess #chesspuzzle #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
+    const pk = f === 'puzzle' ? out.puzzle : null;
+    const ptop = pk === 'mate' ? 'mate in 1. how long did it take you?' : pk ? 'pause before the answer and tell me what you’d play' : null;
+    const stop = { shutup: any(['yes the shut up button is real. yes we needed it', 'we all have a friend who needs this']), chat: any(['the chat is honestly the best part', 'typing before you’ve won is always a mistake']), watch: any(['watching your friends play is more stressful than playing', 'nobody plays well with the whole group watching', 'we all watch each other’s games now. it’s a problem']),
+      rate: out && out.part === 2 ? 'part 2, here’s the answer. were you close?' : out && out.part === 1 ? 'A, B or C? comment your guess, i’ll post the answer in part 2' : 'what did you guess?', rival: card.record ? `game ${card.record.n} between them and neither will stop` : 'these two will not stop playing each other', clone: 'you can make a bot that plays like your friend. so i did',
+      crown: `${reignOf(card)} wins in a row, then one bad game`, pause: any(['every class has two people doing this', 'not saying we play chess in class. but this button helps', 'tag who you’d play in class']) }[f] || null;
+    const top = (stop && !(out && out.part) && ai && ai.post) || stop || ptop || (ai && ai.post ? ai.post : mtop || (n ? any([`move ${n}. that’s all i’ll say`, `it was going so well for ${lose} until move ${n}`]) : any([`${lose} would like us all to forget this game`, `not ${lose}’s best game`])));
+    return `${top}\n\n${where}\n\n#chess #chessmemes #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
   }
 
   self.Clips = { make, caption, canRecord, positions, alias, formats, lastMoves, recordOf, storyOf, sceneOf, SCENES };
