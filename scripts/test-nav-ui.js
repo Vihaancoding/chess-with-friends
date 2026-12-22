@@ -49,5 +49,23 @@ const api = async (route, body, who) => { const r = await fetch(`${BASE}/api?r=$
   if (inv.invite) { const g = await api('guest_join', { inv: inv.invite, name: 'gus' }); ok('…nor through its guest link', g.status === 404, g); }
   const c2 = (await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, A)).code; await api('join', { code: c2 }, B);
   const late = await api('game_cancel', { code: c2 }, A); ok('a game with two players cannot be cancelled', late.status === 400, late);
+  // a replay that does not exist hides the board; the next game must bring it back
+  const board = () => p.evaluate(() => document.querySelector('#game .boardcol').offsetHeight > 100);
+  await p.evaluate(() => enterArchive('nosuchgame')); await sleep(700); ok('a broken replay link shows no board', !(await board()));
+  await p.evaluate((c) => enterGame(c), c2); await sleep(900); ok('…and the next game has its board', await board());
+  // a draw offer answered with a move
+  await api('move', { code: c2, from: 52, to: 36 }, A); await api('move', { code: c2, from: 12, to: 28 }, B); await sleep(700);
+  await api('draw_offer', { code: c2 }, A); await sleep(700); await api('move', { code: c2, from: 62, to: 45 }, A); await sleep(700);
+  ok('my own move leaves my draw offer standing', !/declined/.test(await p.textContent('#chatToast')), await p.textContent('#chatToast'));
+  await api('move', { code: c2, from: 1, to: 18 }, B); await sleep(900);
+  ok('a draw offer answered with a move says it was declined', /declined/.test(await p.textContent('#chatToast')), await p.textContent('#chatToast'));
+  // the Live page's boards: the real position, for a game nobody analyses
+  const row = (await api('live_feed', {}, B)).rows.find((r) => r.code === c2); ok('a live game nobody analyses has its board and move number', row && row.moves === 4 && row.board.slice(72, 74) === 'wP', row);
+  // Back, then a click elsewhere before the page has opened
+  await p.evaluate(() => enterLobby()); await sleep(500);
+  await p.route(/r=join/, async (x) => { await sleep(1200); await x.continue(); });
+  await p.goBack(); await sleep(200); await p.click('#navLearn'); await sleep(1800); s = await at();
+  ok('a click while a game is still opening wins', s.view === 'learn' && !/game=/.test(s.url), s);
+  await p.goBack(); await sleep(1800); s = await at(); ok('…and is its own step in the history', /game=/.test(s.url) && s.view === 'game', s);
   await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log(e); process.exit(1); });

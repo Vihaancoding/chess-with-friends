@@ -42,7 +42,8 @@ const ROOMS_ARCHIVED = (() => { try { return localStorage.getItem('chess:rooms')
 let showSeq = 0;                           // counts screen changes (see lazyOpen)
 // The address bar: each page is a step in the browser's history, so Back and Forward move inside the site. While a page is being
 // opened from its address (first load, Back, Forward) the address is only corrected, never added to.
-let routing = 0;
+let routing = null, addrSeq = 0;
+document.addEventListener('click', () => { routing = null; }, true);   // a click while a page is still opening is a step of its own
 function setUrl(url) {
   const to = new URL(url, location.origin);
   if (to.pathname + to.search === location.pathname + location.search) return;
@@ -613,7 +614,7 @@ const lessonPath = () => { const m = /^\/learn-([a-z]+)$/.exec(location.pathname
 const reelPath = () => { const m = /^\/(?:puzzle|p(\d{1,6}))$/.exec(location.pathname); return m ? +(m[1] || new URLSearchParams(location.search).get('n')) || 0 : null; };   // null: not a reel puzzle's address
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.addEventListener('popstate', () => { if (user && !user.guest && !document.body.classList.contains('visitor')) start(); });
-async function start() { routing++; try { await openAddress(); } finally { routing--; } }
+async function start() { const my = routing = {}; addrSeq++; try { await openAddress(); } finally { if (routing === my) routing = null; } }
 async function openAddress() {   // the page this address stands for
   try { const n = JSON.parse(sessionStorage.getItem('chess:newrec')); if (n && n[1] && n[0] === user.name) { show('welcome'); return showRecovery(n[1]); } } catch {}
   ensureSessionSubs();
@@ -646,7 +647,7 @@ async function openAddress() {   // the page this address stands for
   if (aid) return enterArchive(aid);
   if (params.has('bot')) { const b = botLoad(); if (b) return enterBot(b); }
   if (params.has('local')) { const b = botLoad('chess:local'); if (b) return enterBot(b); }
-  if (q) { const r = await api('join', { code: q }); if (r.ok) return enterGame(r.code, r.snap); }
+  if (q) { const s = showSeq, a = addrSeq, r = await api('join', { code: q }); if (s !== showSeq || a !== addrSeq) return; if (r.ok) return enterGame(r.code, r.snap); }
   enterLobby();
 }
 
@@ -2450,6 +2451,7 @@ $('#admin').addEventListener('change', async (e) => {
   if (!confirm(`Move ${sel.dataset.name} to ${to.name}? They'll only see players, games and chat on ${to.name}.`)) { sel.value = user.srv; return; }
   const r = await api('admin_move', { name: sel.dataset.name, to: sel.value });
   if (!r.ok) alert(r.error || 'Could not move them.');
+  sel.value = user.srv; if (document.activeElement === sel) sel.blur();   // done: let the table refresh
   loadAdmin();
 });
 $('#adNewSrv').onclick = async () => {
@@ -3170,8 +3172,8 @@ function render() {
   const db = $('#drawBtn');
   db.classList.toggle('hidden', !canDraw);
   const offered = snap.drawOffer === you;
-  if (drawAsked === gameCode + ':' + moves.length && !offered && !status.over && !isBot() && mine) showToast('½', 'Your draw offer was declined', 'Play on');
-  drawAsked = offered ? gameCode + ':' + moves.length : '';
+  if (drawAsked && drawAsked.code === gameCode && moves.length >= drawAsked.n && !offered && !status.over && !isBot() && mine) showToast('½', 'Your draw offer was declined', 'Play on');
+  drawAsked = offered ? { code: gameCode, n: moves.length } : null;
   if (db.disabled !== (snap.drawOffer === you)) db.disabled = snap.drawOffer === you;
   setText(db, isLocal() ? 'Draw' : snap.drawOffer === you ? 'Draw offered' : 'Offer draw');
   // mutual pause
@@ -6080,7 +6082,7 @@ function cloneReport(b) {
 let archive = null;                                     // { id, back, game } while an archived game is open
 const isArchive = () => archive !== null && gameCode === 'ARCHIVE';
 function leaveArchive() {
-  stopReplay();
+  stopReplay(); document.body.classList.remove('nogame');
   if (!archive) return;
   archive = null; document.body.classList.remove('archive'); resetAnalysis();
   setText($('#leave').lastChild, ' Lobby');
@@ -6594,7 +6596,7 @@ function paintAsk() {
   if (!ASK.log.length) box.innerHTML = `<div class="askchips">${['Teach me the Sicilian', 'Which opening should I learn?', 'The London System as White', 'What is a pin?', 'How do I improve?'].map((x) => `<button data-ask="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
   box.scrollTop = box.scrollHeight;
 }
-let drawAsked = '';                                        // my draw offer still on the table: '<game>:<moves>'
+let drawAsked = null;                                      // my draw offer still on the table: { code, n: moves when seen }
 let trainFrom = 'coach';
 function askAction(x) {
   if (x.kind === 'lesson') { learnCourse = x.cid; enterLearn(x.cid).then(() => { const i = COURSES[x.cid].lessons.findIndex((l) => l.id === x.id); if (i >= 0) openLesson(x.cid, i); }); }
