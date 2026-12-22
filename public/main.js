@@ -3618,6 +3618,9 @@ $('#gcForm').addEventListener('submit', async (e) => {
 // ---------- voice chat room: players and spectators. Audio goes browser-to-browser; the server only relays the handshake. ----------
 const isPlayer = () => snap && (snap.you === 'w' || snap.you === 'b');
 const VC = { on: false, joining: false, stream: null, muted: false, needTap: false, peers: new Map(), roster: new Map(), early: new Map() };
+// The game page's Camera tab and voice chat are switched off: no Camera tab, no Start voice button. The code stays
+// so they can come back by setting this to true.
+const CALLS_ON = false;
 const MAX_VOICE = 6;
 const vcSend = (t, d, to) => api('rtc_signal', { code: gameCode, t, d, to });
 const HEADSET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>';
@@ -3633,6 +3636,7 @@ const micError = (e) => {
 };
 function paintCall() {
   const el = $('#callctl'), ppl = $('#vcpeople'); if (!el || !snap) return;
+  if (!CALLS_ON) { setHTML(el, ''); ppl.classList.add('hidden'); return; }
   const n = VC.roster.size;
   const html = !VC.on
     ? `${n ? `<span class="cstate live">${n} in voice</span>` : ''}<button data-c="join" ${VC.joining || n >= MAX_VOICE ? 'disabled' : ''} title="${n >= MAX_VOICE ? 'Voice chat is full' : 'Talk with everyone in this game'}">${HEADSET} ${VC.joining ? 'Joining…' : n ? 'Join voice' : 'Start voice'}</button>`
@@ -3756,8 +3760,8 @@ window.addEventListener('beforeunload', () => { if (VC.on && gameCode) vcSend('l
 // Video only: getUserMedia is asked for video and never audio, no audio track is ever added, nothing is recorded or stored.
 // The server relays only the handshake, privately to the opponent (cam_signal); the video itself goes browser to browser.
 // The player with the alphabetically smaller name makes the call; every change of either camera is a fresh, numbered negotiation.
-const camAvail = () => view === 'game' && !!gameCode && !isBot() && !isArchive() && isPlayer() && !!snap && !snap.status.over;
-const camSpecAvail = () => view === 'game' && !!gameCode && !isBot() && !isArchive() && !!snap && snap.you === 's' && !snap.status.over && !!snap.players.w && !!snap.players.b && !snap.players.w.bot && !snap.players.b.bot;
+const camAvail = () => CALLS_ON && view === 'game' && !!gameCode && !isBot() && !isArchive() && isPlayer() && !!snap && !snap.status.over;
+const camSpecAvail = () => CALLS_ON && view === 'game' && !!gameCode && !isBot() && !isArchive() && !!snap && snap.you === 's' && !snap.status.over && !!snap.players.w && !!snap.players.b && !snap.players.w.bot && !snap.players.b.bot;
 const CAM_MAX_VIEWERS = 3;                                                      // spectators one player sends video to at once (each costs a little upload)
 const camOpp = () => { const p = snap && snap.anon !== true && snap.players && snap.players[snap.you === 'w' ? 'b' : 'w']; return p && !p.bot ? p.name : null; };
 const camOfferer = () => { const o = camOpp(); return !!o && user.name.toLowerCase() < o.toLowerCase(); };
