@@ -683,7 +683,7 @@ function paintFmt() {
   const f = fmtOf();
   if (!f) pickFmt = '';
   document.querySelectorAll('#fmtPick button').forEach((b) => b.classList.toggle('on', b.dataset.f === pickFmt));
-  setText($('#fmtDesc'), f ? FMT_DESC[f.fmt](f.n) : 'A single game. Pick a format to play a head-to-head match: game after game until one of you comes out on top.');
+  setText($('#fmtDesc'), f ? FMT_DESC[f.fmt](f.n) : '');
   setText($('#create'), f ? 'Create match' : 'Create game');
   setText($('#localStart'), f ? 'Start pass & play match' : 'Start pass & play');
 }
@@ -803,13 +803,13 @@ function paintNotify() {
   const has = 'Notification' in window, perm = has ? Notification.permission : 'unsupported';
   $('#notifyRow').classList.toggle('hidden', perm === 'granted' || perm === 'unsupported');
   $('#notifyBtn').disabled = perm === 'denied';
-  $('#notifyNote').textContent = perm === 'denied' ? 'Blocked — allow notifications for this site in your browser settings.' : 'Get a pop-up when someone challenges you.';
+  $('#notifyNote').textContent = perm === 'denied' ? 'Blocked — allow notifications for this site in your browser settings.' : 'Know when someone challenges you or it is your move.';
 }
 $('#notifyBtn').onclick = async () => {
   if (!('Notification' in window)) return;
   try { await Notification.requestPermission(); } catch {}
   paintNotify();
-  if (Notification.permission === 'granted') { try { new Notification('Challenge alerts are on', { body: "You'll get a pop-up when someone challenges you." }); } catch {} }
+  if (Notification.permission === 'granted') { try { new Notification('Alerts are on', { body: "You'll get a pop-up when someone challenges you or it's your move." }); } catch {} }
 };
 paintNotify();
 function renderBanners() {
@@ -1386,7 +1386,7 @@ function paintCycles() {
   else if ($('#cyFrom')) { $('#cyFrom').value = 18; $('#cyTo').value = 22; }
 }
 // ----- ranked cycles: standings for this cycle (live), the last finished one, and the all-time table -----
-let cycRankTab = null;
+let cycRankTab = null, cycRankOpen = false;
 const MEDAL = ['🥇', '🥈', '🥉'];
 const half2 = (x) => (x % 1 ? `${Math.floor(x) || ''}½` : String(x));
 function cycRanksHTML(c) {
@@ -1397,6 +1397,9 @@ function cycRanksHTML(c) {
   const me = (r) => (r.name === user.name ? ' class="me"' : '');
   const who = (r) => `<span class="plink" data-name="${esc(r.name)}">${esc(r.name)}</span>`;
   const place = (r, medals) => (medals && r.rank <= 3 && r.pts > 0 ? `<span class="cymedal" title="#${r.rank}">${MEDAL[r.rank - 1]}</span>` : `#${r.rank}`);
+  const mine = R.cur && R.cur.rows.some((r) => r.pts > 0) && R.cur.rows.find((r) => r.name === user.name),   // nobody has a point yet: no places to speak of
+    head = (x) => `<div class="cyrhead"><b>Standings${mine ? ` <span class="muted">you are #${mine.rank} of ${R.cur.rows.length}</span>` : ''}</b>${x}<button class="small" data-cyrshow aria-expanded="${cycRankOpen}">${cycRankOpen ? 'Hide' : 'Show'}</button></div>`;
+  if (!cycRankOpen) return `<div class="cyranks">${head('')}</div>`;
   let table;
   if (cycRankTab === 'all') {
     table = `<table class="cyrank"><thead><tr><th>#</th><th>Player</th><th class="r" title="Gold, silver, bronze">Medals</th><th class="r">Points</th><th class="r">W–D–L</th><th class="r">Cycles</th><th class="r" title="Best finish in a cycle">Best</th><th class="r" title="Highest seeded cycle played in">Top cycle</th></tr></thead><tbody>${R.all.rows.map((r) => `<tr${me(r)}><td>${r.rank}</td><td>${who(r)}</td><td class="r">${r.gold || r.silver || r.bronze ? `${r.gold ? `🥇${r.gold} ` : ''}${r.silver ? `🥈${r.silver} ` : ''}${r.bronze ? `🥉${r.bronze}` : ''}` : '<span class="muted">—</span>'}</td><td class="r"><b>${half2(r.pts)}</b></td><td class="r">${r.w}–${r.d}–${r.l}</td><td class="r">${r.cycles}</td><td class="r">#${r.best}</td><td class="r muted">${r.top ? `#${r.top}` : '—'}</td></tr>`).join('')}</tbody></table>`;
@@ -1407,10 +1410,11 @@ function cycRanksHTML(c) {
   }
   const note = cycRankTab === 'cur' ? `${R.cur.of > 1 ? `Each draw splits players into ${R.cur.of} cycles by rating; #1 has the highest rated. You play only inside yours. ` : ''}Live standings. Win or opponent no-show = 1 point, draw = ½. Ties: more wins, then fewer losses, then the better seed.`
     : cycRankTab === 'last' ? 'Final standings. The top three of every cycle take gold, silver and bronze.' : 'Every finished cycle counts. Ranked by golds, then silvers, then bronzes, then points.';
-  return `<div class="cyranks"><div class="cyrhead"><b>Standings</b><div class="lbtabs">${tabs.map(([k, l]) => `<button data-cyrt="${k}"${k === cycRankTab ? ' class="on"' : ''}>${l}</button>`).join('')}</div></div>${table}<div class="cyfoot">${note}</div></div>`;
+  return `<div class="cyranks">${head(`<div class="lbtabs">${tabs.map(([k, l]) => `<button data-cyrt="${k}"${k === cycRankTab ? ' class="on"' : ''}>${l}</button>`).join('')}</div>`)}${table}<div class="cyfoot">${note}</div></div>`;
 }
 $('#cyclecard').addEventListener('click', async (e) => {
   const q = (sel) => e.target.closest(sel), set = (r) => { if (r.ok) { CYC = r; cycAt = Date.now(); paintCycles(); } else $('#err').textContent = r.error; };
+  if (q('[data-cyrshow]')) { cycRankOpen = !cycRankOpen; return paintCycles(); }
   if (q('[data-cyrt]')) { cycRankTab = q('[data-cyrt]').dataset.cyrt; return paintCycles(); }
   const b = q('[data-cyc]');
   if (b) { const r = await api('cycle_play', { fx: b.dataset.cyc }); if (r.ok) enterGame(r.code); else $('#err').textContent = r.error; loadCycles(true); return; }
@@ -1441,22 +1445,38 @@ $('#mygamelist').addEventListener('click', async (e) => {
 });
 // ----- customize the home screen: show/hide and reorder the main page's cards (saved on this device) -----
 const HOME_CARDS = {
-  left: [['dailycard', 'Daily puzzle'], ['dmgcard', 'The Damage Report'], ['previewwrap', 'Board preview'], ['cyclecard', 'Competitive cycle'], ['rvwatch', 'Rivalries to watch'], ['tourcard', 'Tournaments'], ['livecard', 'Live games']],
-  right: [['mygames', 'Your games'], ['onlinecard', 'Players'], ['chatcard', 'Lobby chat'], ['srvstats', 'Server stats']],
+  left: [['dailycard', 'Daily puzzle'], ['dmgcard', 'The Damage Report'], ['previewwrap', 'Board preview'], ['cyclecard', 'Competitive cycle'], ['rvwatch', 'Rivalries to watch'], ['tourcard', 'Tournaments'], ['livecard', 'Live games'], ['srvstats', 'Server stats']],
+  right: [['mygames', 'Your games'], ['onlinecard', 'Players'], ['chatcard', 'Lobby chat']],
   bottom: [['lbcard', 'Leaderboard'], ['shcard', 'Streak hunt'], ['strkcard', 'Win streaks']],
 };
-const HOME_COLS = { left: 'Left column', right: 'Under Play Chess', bottom: 'Below' };
+const HOME_COLS = { left: 'Left column', right: 'Under Play Chess', bottom: 'Tables below (tabs)' };
+const homeHide = () => HOME.hide || ['previewwrap'];                   // the board preview is only decoration: off until ticked
+let homeTab = null;                                                    // which table below is open
 let HOME = (() => { try { return JSON.parse(localStorage.getItem('chess:home')) || {}; } catch { return {}; } })();
 const homeOrder = (col) => { const ids = HOME_CARDS[col].map((x) => x[0]), saved = ((HOME.order || {})[col] || []).filter((id) => ids.includes(id));
   return [...saved, ...ids.filter((id) => !saved.includes(id))]; };
 const homeName = (id) => Object.values(HOME_CARDS).flat().find((x) => x[0] === id)[1];
 function homeSave() { try { localStorage.setItem('chess:home', JSON.stringify(HOME)); } catch {} }
 function applyHome() {
-  const hide = HOME.hide || [];
+  const hide = homeHide(), tabs = homeOrder('bottom').filter((id) => !hide.includes(id));
+  if (!tabs.includes(homeTab)) homeTab = tabs[0] || null;
+  setHTML($('#homeTabs'), tabs.map((id) => `<button data-hb="${id}" class="${id === homeTab ? 'on' : ''}" aria-pressed="${id === homeTab}">${esc(homeName(id))}</button>`).join(''));
+  HOME_CARDS.bottom.forEach(([id]) => $('#' + id).classList.toggle('tabhide', id !== homeTab));
   for (const col of Object.keys(HOME_CARDS)) homeOrder(col).forEach((id, i) => { const el = $('#' + id); if (!el) return; el.style.order = 10 + i; el.classList.toggle('hhide', hide.includes(id)); });
 }
+$('#homeTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-hb]'); if (b) { homeTab = b.dataset.hb; applyHome(); $(`#homeTabs [data-hb="${homeTab}"]`).focus(); } });
+// The notices at the top (cycle games, tournaments, the title race): one row each, the first two shown and the rest behind "more"
+const TODO_ROWS = 2; let todoOpen = false;
+function paintTodo() {
+  const rows = [...document.querySelectorAll('#todo > .cyrem:not(.hidden), #tourBanners > .banner, #todo > .wcbanner:not(.hidden)')], more = rows.length - TODO_ROWS, b = $('#todoMore');
+  rows.forEach((r, i) => { const x = !todoOpen && i >= TODO_ROWS; if (r.classList.contains('tdx') !== x) r.classList.toggle('tdx', x); });
+  b.classList.toggle('hidden', more <= 0); b.setAttribute('aria-expanded', String(todoOpen));
+  setText(b, todoOpen ? 'Show less' : `Show ${more} more`);
+}
+new MutationObserver(paintTodo).observe($('#todo'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+$('#todoMore').onclick = () => { todoOpen = !todoOpen; paintTodo(); };
 function paintHome() {
-  const hide = HOME.hide || [];
+  const hide = homeHide();
   $('#homeLists').innerHTML = Object.keys(HOME_CARDS).map((col) => { const ord = homeOrder(col);
     return `<div class="label">${HOME_COLS[col]}</div>` + ord.map((id, i) => `<div class="hmrow ${hide.includes(id) ? 'off' : ''}">
       <label><input type="checkbox" data-hshow="${id}" ${hide.includes(id) ? '' : 'checked'}> ${esc(homeName(id))}</label>
@@ -1464,7 +1484,7 @@ function paintHome() {
 }
 $('#homeLists').addEventListener('change', (e) => {
   const id = e.target.dataset.hshow; if (!id) return;
-  const hide = new Set(HOME.hide || []); e.target.checked ? hide.delete(id) : hide.add(id);
+  const hide = new Set(homeHide()); e.target.checked ? hide.delete(id) : hide.add(id);
   HOME.hide = [...hide]; homeSave(); applyHome(); paintHome();
 });
 $('#homeLists').addEventListener('click', (e) => {
@@ -3781,7 +3801,7 @@ $('#chatToast').onclick = (e) => {
   if (tt.profile) { tt.profile = ''; return enterProfile(user.name); }
   if (tt.game) { const g = tt.game; tt.game = ''; return enterArchive(g); }
   if (tt.watch) { const c = tt.watch; tt.watch = ''; return watchLive(c); }
-  if (tt.streaks) { tt.streaks = ''; enterLobby(); return setTimeout(() => { const el = $('#shcard'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 300); }
+  if (tt.streaks) { tt.streaks = ''; enterLobby(); homeTab = 'shcard'; applyHome(); return setTimeout(() => { const el = $('#shcard'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 300); }
   if (tt.tour) { enterTours(tt.tour); if (tt.chat) setTimeout(() => $('#tcIn').focus({ preventScroll: false }), 400); return; }
   if (tt.lobby) { enterLobby(); if (tt.chat) setTimeout(() => { $('#chatcard').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#chatIn').focus({ preventScroll: true }); }, 300); return; }
   if (code) { enterGame(code); setTimeout(() => $('#gcIn').focus({ preventScroll: true }), 300); return; }
@@ -4467,6 +4487,7 @@ function paintWcBanner() {
   else if (c && c.phase === 'match' && c.match) h = `<b>Title Race #${c.no}: title match</b><span><span class="plink" data-name="${esc(c.match.champ)}">${esc(c.match.champ)}</span> vs <span class="plink" data-name="${esc(c.match.challenger)}">${esc(c.match.challenger)}</span>, best of 8.</span>`;
   el.innerHTML = h ? `<div class="wcb-t">${h}</div><button class="small primary" type="button" data-wcopen="1">${c.phase === 'match' ? 'Watch' : 'Open'}</button>` : '';
   el.classList.toggle('hidden', !h);
+  tourBanSig = ''; renderTourNext(tourLastNext, tourLastOpen);        // the Candidates invitation gives way to this row
 }
 $('#wcBanner').addEventListener('click', (e) => { if (e.target.closest('[data-wcopen]')) enterWc(); });
 function onWc(d) {
@@ -8135,13 +8156,13 @@ const tourHidden = (() => { try { return new Set(JSON.parse(localStorage.getItem
 let tourLastNext = [], tourLastOpen = [];
 function renderTourNext(list, open = []) {
   tourLastNext = list; tourLastOpen = open;
-  open = open.filter((x) => !tourHidden.has(x.id));
+  open = open.filter((x) => !tourHidden.has(x.id) && !(/^World Championship Candidates/.test(x.name) && !$('#wcBanner').classList.contains('hidden')));
   const sig = JSON.stringify([list, open, TSTRIKE, Math.floor(Date.now() / 60e3)]);   // the minute: the time left moves on
   if (sig === tourBanSig) return;
   tourBanSig = sig;
-  setHTML($('#tourBanners'), open.map((x) => `<div class="banner tinvite"><span>🏆 You're invited: <b>${esc(x.name)}</b> · ${esc(Tour.KINDS[x.kind] || '')} · ${x.poll ? 'vote on the time control' : tcLabel(x.tc)} · ${x.n} / ${x.max} signed up${x.startAt ? ` · starts ${esc(untilText(x.startAt))}` : ''}</span>
-    <span><button class="primary small" data-tbjoin="${esc(x.id)}">Join</button> <button class="small" data-tbopen="${esc(x.id)}">Details</button> <button class="small" data-tbhide="${esc(x.id)}">Not now</button></span></div>`).join('') + list.map((x) => `<div class="banner${x.wait ? ' twait' : ''}"><span>🏆 <b>${esc(x.name)}</b> · ${esc(x.stage)}: ${x.wait ? `<b>${esc(x.opp)}</b> is waiting for you in the game room (${esc(agoText(x.wait))})` : `your next match vs <b>${esc(x.opp)}</b> is ready`}.${x.due ? ` <span class="${x.safe ? 'muted' : 'tdue'}">Play it by ${esc(fmtDue(x.due))} (${esc(untilText(x.due))})${x.safe ? '' : ': press I\'ll play or open it, or you get a strike'}.</span>` : ''}</span>
-    <span>${x.due && !x.safe ? `<button class="small" data-tbok="${esc(x.id)}" data-fx="${esc(x.fx)}">I'll play</button> ` : ''}<button class="primary small" data-tbplay="${esc(x.id)}" data-fx="${esc(x.fx)}">${x.room ? 'Rejoin' : 'Play now'}</button> <button class="small" data-tbopen="${esc(x.id)}">Tournament</button></span></div>`).join('')
+  setHTML($('#tourBanners'), list.map((x) => `<div class="banner${x.wait ? ' twait' : ''}"><span>🏆 <b>${esc(x.name)}</b> · ${esc(x.stage)}: ${x.wait ? `<b>${esc(x.opp)}</b> is waiting for you in the game room (${esc(agoText(x.wait))})` : `your next match vs <b>${esc(x.opp)}</b> is ready`}.${x.due ? ` <span class="${x.safe ? 'muted' : 'tdue'}">Play it by ${esc(fmtDue(x.due))} (${esc(untilText(x.due))})${x.safe ? '' : ': press I\'ll play or open it, or you get a strike'}.</span>` : ''}</span>
+    <span>${x.due && !x.safe ? `<button class="small" data-tbok="${esc(x.id)}" data-fx="${esc(x.fx)}">I'll play</button> ` : ''}<button class="primary small" data-tbplay="${esc(x.id)}" data-fx="${esc(x.fx)}">${x.room ? 'Rejoin' : 'Play now'}</button> <button class="small" data-tbopen="${esc(x.id)}">Tournament</button></span></div>`).join('') + open.map((x) => `<div class="banner tinvite"><span>🏆 You're invited: <b>${esc(x.name)}</b> · ${esc(Tour.KINDS[x.kind] || '')} · ${x.poll ? 'vote on the time control' : tcLabel(x.tc)} · ${x.n} / ${x.max} signed up${x.startAt ? ` · starts ${esc(untilText(x.startAt))}` : ''}</span>
+    <span><button class="primary small" data-tbjoin="${esc(x.id)}">Join</button> <button class="small" data-tbopen="${esc(x.id)}">Details</button> <button class="small" data-tbhide="${esc(x.id)}">Not now</button></span></div>`).join('')
     + (TSTRIKE.n ? `<div class="banner"><span>⚠ ${TSTRIKE.ban ? `You missed ${TSTRIKE.n} tournament matches: you can't join tournaments until ${esc(fmtDue(TSTRIKE.ban))}.` : `You have ${TSTRIKE.n} tournament strike${TSTRIKE.n === 1 ? '' : 's'} for missed matches. At 3 you can't join tournaments for a week. Strikes clear after 30 days.`}</span></div>` : ''));
 }
 const agoText = (ts) => { const s = Math.max(0, Math.round((Date.now() - ts) / 1000)); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`; };
@@ -8233,7 +8254,7 @@ function dmgRender(d) {
   const body = $('#dmgbody');
   DMG.rows = [d.headline, ...(d.strip || [])].filter(Boolean);
   if (!d.headline) {
-    setHTML(body, `<div class="dmgempty"><b>Nobody has been humiliated yet.</b>${d.pending ? `${d.pending} game${d.pending === 1 ? ' is' : 's are'} being looked at.` : 'Win a game by a mile and you will be the first.'}</div>`);
+    setHTML(body, `<div class="dmgempty${d.pending ? '' : ' none'}"><b>Nobody has been humiliated yet.</b>${d.pending ? `${d.pending} game${d.pending === 1 ? ' is' : 's are'} being looked at.` : 'Win a game by a mile and you will be the first.'}</div>`);
     DMG.sig = ''; stopDmgTimer(); return;
   }
   const strip = d.strip || [];
@@ -8415,6 +8436,6 @@ $('#tourBanners').addEventListener('click', (e) => {
   }
 });
 
-$('#navLb').onclick = () => { if (view !== 'lobby') enterLobby(); setTimeout(() => $('#lbcard').scrollIntoView({ behavior: 'smooth' }), 120); };
+$('#navLb').onclick = () => { if (view !== 'lobby') enterLobby(); homeTab = 'lbcard'; applyHome(); setTimeout(() => $('#lbcard').scrollIntoView({ behavior: 'smooth' }), 120); };
 boot();
 visitSoon();

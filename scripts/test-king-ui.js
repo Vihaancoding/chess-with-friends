@@ -25,7 +25,7 @@ const MV = ['e2e4', 'a7a6', 'f1c4', 'a6a5', 'd1h5', 'a5a4', 'a2a3', 'b7b6', 'h2h
     await p.goto(`http://localhost:${PORT}/${url || ''}`); return p;
   };
   const lobby = await open('cat');
-  await lobby.waitForSelector('#shcard', { timeout: 15000 }); await sleep(2500);
+  await lobby.click('#homeTabs [data-hb="shcard"]'); await lobby.waitForSelector('#shcard', { timeout: 15000 }); await sleep(2500);
   const crown = await lobby.evaluate(() => { const e = [...document.querySelectorAll('.plink')].find((x) => x.dataset.name === 'ann'); return e ? getComputedStyle(e, '::after').backgroundImage : null; });
   ok('the King wears a crown beside their name', crown && /svg/.test(crown), crown);
 

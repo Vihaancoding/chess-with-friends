@@ -678,7 +678,21 @@
   #moves .mv[data-sym]::after { content: attr(data-sym); margin-left: 5px; font-size: .72rem; font-weight: 900; color: var(--symc); }
   /* board & piece skins */
   .hhide { display: none !important; } #fpcard, #dmgcard { order: 10; }   /* right after the board preview, as before */
-  .homebar { display: flex; justify-content: flex-end; margin: -6px 0 10px; }
+  .homebar { display: flex; justify-content: space-between; margin: 0 0 10px; } .homebar #homeEdit { margin-left: auto; }
+  /* the to-do rows: one line each */
+  #todo .tdx { display: none; }
+  #todo .banner, #todo .cyrem, #todo .wcbanner { margin-bottom: 6px; padding: 6px 8px 6px 12px; min-height: 46px; border-radius: 8px; flex-wrap: nowrap; }
+  #todo .banner > span:first-child { flex: 1; min-width: 0; } #todo .banner > span:last-child:not(:first-child) { flex: none; display: flex; gap: 6px; }
+  #todo .tinvite > span:first-child, #todo .wcb-t > span, #todo .cyremt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #todo .wcb-t, #todo .cyremt { display: flex; flex-direction: row; align-items: baseline; gap: 10px; flex: 1; min-width: 0; } #todo .wcb-t b, #todo .cyremt b { flex: none; }
+  /* Play Chess: Create game stays on the first screen of a laptop */
+  #playcard .ptitle { margin: 0 0 10px; } #playcard .label { margin: 10px 0 6px; }
+  #playcard .tcgroup { margin-bottom: 4px; } #playcard .tcgroup button, #playcard .colorpick button, #playcard .levels button { min-height: 34px; padding: 3px 4px; }
+  #colorRow { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 6px; margin-top: 10px; } #colorRow.hidden { display: none; } #playcard #colorRow .label { margin: 0; }
+  #fmtDesc:empty { display: none; } #fmtDesc { min-height: 0 !important; } #playcard .createrow { margin-top: 12px; }
+  #mygames:has(.empty) > .muted, #dmgcard:has(.dmgempty.none) { display: none; } #mygames .empty { padding: 0; text-align: left; }
+  #homeBottom .tabhide { display: none; } #homeTabs { margin: 28px 0 0; align-self: flex-start; } #homeTabs:empty { display: none; } #homeBottom > .panel { margin-top: 10px !important; }
+  .cyrhead b .muted { font-weight: 600; font-size: .82rem; margin-left: 6px; }
   .homebar button { display: inline-flex; align-items: center; gap: 6px; } .homebar svg { width: 15px; height: 15px; }
   #homeBottom { display: flex; flex-direction: column; }
   #homeModal { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 30; padding: 16px; }
@@ -1767,7 +1781,7 @@
 #nl-badge-frame {
   display: none !important;
 }
-.off-dmg #dmgcard,.off-fair #fpcard,.off-stats #srvstats,.off-streaks #strkcard,.off-streaks #shcard,.off-poll #sitePoll,.off-pics img.avi{display:none!important}   /* features an admin switched off (applyOff in main.js) */
+.off-dmg #dmgcard,.off-fair #fpcard,.off-stats #srvstats,.off-streaks #strkcard,.off-streaks #shcard,.off-streaks [data-hb=strkcard],.off-streaks [data-hb=shcard],.off-poll #sitePoll,.off-pics img.avi{display:none!important}   /* features an admin switched off (applyOff in main.js) */
 
   /* ---------- guest-first play: the landing page, a guest's game, the rivalry card, the club preview ---------- */
   #welcome { max-width: 520px; }

@@ -15,7 +15,18 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, A);
   await p.goto(`http://localhost:${PORT}/`); await sleep(1500);
   const top = (id) => p.evaluate((i) => document.getElementById(i).getBoundingClientRect().top, id);
-  ok('default order: preview above tournaments above live games; beside them, players above chat', (await top('previewwrap')) < (await top('tourcard')) && (await top('tourcard')) < (await top('livecard')) && (await top('onlinecard')) < (await top('chatcard')) && await p.evaluate(() => document.getElementById('chatcard').getBoundingClientRect().left >= document.getElementById('livecard').getBoundingClientRect().right));
+  ok('default order: tournaments above live games; beside them, players above chat', (await top('tourcard')) < (await top('livecard')) && (await top('onlinecard')) < (await top('chatcard')));
+  ok('the board preview is off until it is ticked', !(await p.isVisible('#previewwrap')));
+  const tabs = () => p.$$eval('#homeTabs button', (l) => l.map((b) => b.dataset.hb).join());
+  ok('one table at a time, on tabs', (await tabs()) === 'lbcard,shcard,strkcard' && await p.isVisible('#lbcard') && !(await p.isVisible('#strkcard')), await tabs());
+  await p.click('#homeTabs [data-hb="strkcard"]'); ok('a tab opens its table', await p.isVisible('#strkcard') && !(await p.isVisible('#lbcard')));
+  await p.click('#navLb'); await sleep(700); ok('Leaderboard in the sidebar opens its tab', await p.isVisible('#lbcard'));
+  await p.setViewportSize({ width: 1280, height: 720 }); await p.evaluate(() => { scrollTo(0, 0); for (const n of [1, 2, 3, 4]) document.querySelector('#tourBanners').insertAdjacentHTML('beforeend', `<div class="banner tinvite"><span>Cup ${n}</span></div>`); }); await sleep(200);
+  const shown = () => p.$$eval('#todo .banner, #todo .cyrem, #todo .wcbanner', (l) => l.filter((x) => x.offsetHeight).length);
+  ok('two notices show, the rest are behind a button', (await shown()) === 2 && /Show \d more/.test(await p.textContent('#todoMore')), await shown());
+  ok('Create game is on the first screen of a laptop', await p.evaluate(() => document.querySelector('#create').getBoundingClientRect().bottom <= innerHeight));
+  await p.click('#todoMore'); await sleep(100); ok('the button shows them all', (await shown()) >= 4, await shown());
+  await p.evaluate(() => { document.querySelector('#tourBanners').innerHTML = ''; }); await p.setViewportSize({ width: 1280, height: 900 }); await sleep(100);
   await p.click('#homeEdit'); await sleep(200);
   ok('Customize opens the panel listing the cards', await p.isVisible('#homeModal') && /Lobby chat/.test(await p.textContent('#homeLists')) && /Leaderboard/.test(await p.textContent('#homeLists')));
   await p.uncheck('[data-hshow="livecard"]'); await sleep(100);
@@ -23,11 +34,11 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   for (let i = 0; i < 2; i++) await p.click('[data-hmove="right:chatcard:-1"]'); await sleep(100);
   ok('moving Lobby chat up puts it above Players', (await top('chatcard')) < (await top('onlinecard')));
   await p.click('[data-hmove="bottom:strkcard:-1"]'); await p.click('[data-hmove="bottom:strkcard:-1"]'); await sleep(100);
-  ok('bottom cards reorder too: Win streaks above Leaderboard', (await top('strkcard')) < (await top('lbcard')));
+  ok('tables reorder too: Win streaks before Leaderboard', (await tabs()).startsWith('strkcard,lbcard'), await tabs());
   await p.click('#homeDone'); await p.reload(); await sleep(1500);
-  ok('saved: after a reload the card stays hidden and the order stays', !(await p.isVisible('#livecard')) && (await top('chatcard')) < (await top('onlinecard')) && (await top('strkcard')) < (await top('lbcard')));
+  ok('saved: after a reload the card stays hidden and the order stays', !(await p.isVisible('#livecard')) && (await top('chatcard')) < (await top('onlinecard')) && (await tabs()).startsWith('strkcard,lbcard') && await p.isVisible('#strkcard'));
   await p.click('#homeEdit'); await p.click('#homeReset'); await p.click('#homeDone'); await sleep(200);
-  ok('Reset brings back the default', await p.isVisible('#livecard') && (await top('onlinecard')) < (await top('chatcard')) && (await top('lbcard')) < (await top('strkcard')));
+  ok('Reset brings back the default', await p.isVisible('#livecard') && (await top('onlinecard')) < (await top('chatcard')) && (await tabs()).startsWith('lbcard'));
   if (process.env.SHOT) { await p.click('#homeEdit'); await sleep(200); await p.screenshot({ path: process.env.SHOT }); }
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
