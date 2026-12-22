@@ -104,7 +104,11 @@
     const nm = { w: card.w || (game.players.w && game.players.w.name) || 'White', b: card.b || (game.players.b && game.players.b.name) || 'Black' };
     const rt = { w: card.rw, b: card.rb }, winner = nm[winC], loser = nm[winC === 'w' ? 'b' : 'w'];
     const flip = winC === 'b';                                        // the winner sits at the bottom, like it's their recording
-    const plies = all.length - 1, low = card.low && card.low.ply > 0 && card.low.ply <= plies ? card.low : null;
+    const plies = all.length - 1, mo = card.moment || null;
+    // a highlight clip stops on its big moment (the winning move, the sacrifice...) instead of a blunder
+    const hitPly = mo ? Math.min(plies, mo.ply > 0 && /brilliant|tactic|comeback/.test(mo.k) ? mo.ply : plies) : 0;
+    const low = mo ? (hitPly > 0 ? { ply: hitPly, label: mo.cat } : null) : card.low && card.low.ply > 0 && card.low.ply <= plies ? card.low : null;
+    const good = mo && /brilliant|tactic/.test(mo.k);
     const seed = hue(card.id || winner + loser) + turn(), pick = (a) => a[seed % a.length];
     const L = ai || {};
     const feats = FEATURES.filter((f) => f.id !== 'rival' || (rival && rival.w + rival.l + rival.d > 1));
@@ -128,14 +132,20 @@
     const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, '');
 
     // the captions, in the voice of someone posting their friend's game
-    const hook = L.hook || (low ? pick([`watch move ${lowN} 💀`, `${loser} was doing fine until move ${lowN}…`, `wait for move ${lowN} 😭`, `${winner} vs ${loser}. watch move ${lowN}`])
+    const MO = mo ? {
+      streak: { hook: [`${loser} was on a ${mo.len} game win streak…`, `${mo.len} wins in a row. then this happened`, `nobody could beat ${loser}. ${mo.len} straight wins…`], low: [`${winner} said not today 😤`, 'and the streak is DEAD 💀', `${winner} dethroned the king 👑`], end: [`${mo.len} game streak. gone. 💀`, `streak over. ${winner} did that 👑`] },
+      upset: { hook: [`${loser} was ${mo.gap} points higher rated…`, `${mo.gap} rating points of difference 💀`], low: ['and it actually happened 😱', `${winner} did NOT care 😤`], end: [`${winner} just took down a giant 👑`, 'rating means nothing 💀'] },
+      tour: { hook: [`${mo.stage || 'tournament'} of ${mo.tourName} 🏆`, `${mo.stage || 'tournament'} game. everything on the line`], low: ['for the trophy 😤', 'this is it 🏆'], end: [/^final$/i.test(mo.stage) ? `${winner} takes the title 🏆` : `${winner} goes through 🏆`, `${winner} was built for this 👑`] },
+      scramble: { hook: [`${mo.secs} seconds left on the clock…`, 'watch the clock 👀'], low: ['and still won 😱', `${mo.secs} seconds. no problem 😤`], end: [`${winner} with ice in the veins 🥶`, 'cutting it close 😭'] },
+    }[mo.k] || { hook: [`${winner} found something crazy here`, `watch what ${winner} does 👀`], low: [`${winner} saw it 🔥`, 'nah this is crazy 😱'], end: [`${winner} cooked 🔥`, 'gg 👑'] } : null;
+    const hook = L.hook || (MO ? pick(MO.hook) : low ? pick([`watch move ${lowN} 💀`, `${loser} was doing fine until move ${lowN}…`, `wait for move ${lowN} 😭`, `${winner} vs ${loser}. watch move ${lowN}`])
       : pick([`${loser} thought this was a normal game 💀`, `${winner} vs ${loser}… this one hurt`, `${loser} did not see this coming`]));
-    const lowCap = L.low || (low ? pick([`${String(low.label || 'blunder').toLowerCase()} 😭`, 'nah why would you play that 💀', `move ${lowN}. why.`, 'bro had ONE job 😭']) : '');
+    const lowCap = L.low || (MO ? pick(MO.low) : low ? pick([`${String(low.label || 'blunder').toLowerCase()} 😭`, 'nah why would you play that 💀', `move ${lowN}. why.`, 'bro had ONE job 😭']) : '');
     const after = L.after || pick(['and it only gets worse', 'it gets worse btw', 'no recovery from that', '…anyway']);
     const wait = L.wait || pick(['wait for it…', 'here it comes', 'watch this 👀']), cta = L.cta || pick(['play your friends here 👇', 'your turn. link 👇', 'try it with your friends 👇']);
-    const endCap = L.end || (how === 'mate' ? pick(['checkmate. gg', 'and that’s mate 💀']) : how === 'resign' ? `${loser} resigned 🏳️` : how === 'time' ? `${loser} flagged 💀` : how === 'left' ? `${loser} just left 💀` : 'gg');
+    const endCap = L.end || (MO ? pick(MO.end) : how === 'mate' ? pick(['checkmate. gg', 'and that’s mate 💀']) : how === 'resign' ? `${loser} resigned 🏳️` : how === 'time' ? `${loser} flagged 💀` : how === 'left' ? `${loser} just left 💀` : 'gg');
     const roast = card.line || `${winner} beat ${loser}.`;
-    const verdict = L.verdict || pick(['the site’s verdict 👇', 'even the site roasted it 💀', 'the Damage Report said 👇', 'the site had something to say 💀']);
+    const verdict = L.verdict || (mo ? pick(['the site saw it all 👇', 'the receipts 👇', 'it’s on record 👇']) : null) || pick(['the site’s verdict 👇', 'even the site roasted it 💀', 'the Damage Report said 👇', 'the site had something to say 💀']);
 
     // which move is on the board at time t, how far it has slid (0..1), and how far into the blunder pause
     const at = (t) => {
@@ -224,7 +234,7 @@
     }
     function dmgCard(a) {                                             // the Damage Report card from the home page
       const sc = pop(a); if (sc <= 0) return;
-      const S = 2.85, w = 340 * S, x = -w / 2, P = 16 * S, cb = card.kind === 'comeback', acc = cb ? ACC.comeback : ACC[card.band] || ACC.slight;
+      const S = 2.85, w = 340 * S, x = -w / 2, P = 16 * S, cb = card.kind === 'comeback', acc = mo ? '#f7c631' : cb ? ACC.comeback : ACC[card.band] || ACC.slight;
       ctx.font = FONT(Math.round(16.3 * S), 700); const ln = lines(ctx, roast, w - 2 * P).slice(0, 4);
       const h = 14 * S + 12 * S + 8 * S + 66 * S + 12 * S + ln.length * 22 * S + 8 * S + 14 * S + 14 * S, y = -h / 2;
       ctx.save(); ctx.translate(W / 2, BY + BOARD * 0.52); ctx.rotate(-0.025 * (1 - clamp01(a))); ctx.scale(sc, sc);
@@ -242,7 +252,7 @@
       ctx.lineWidth = S; ctx.strokeStyle = card.band === 'complete' ? '#fa412d77' : 'rgba(255,255,255,0.07)'; rrect(ctx, x, y, w, h, 12 * S); ctx.stroke();
       let yy = y + 14 * S;
       ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.font = FONT(Math.round(11.5 * S), 900); spaced(`${1.15 * S}px`);
-      const tag = String(cb ? 'Comeback' : card.label || 'Damage').toUpperCase();
+      const tag = String(mo ? mo.cat : cb ? 'Comeback' : card.label || 'Damage').toUpperCase();
       ctx.fillStyle = acc; ctx.fillText(tag, x + P, yy); const tw = ctx.measureText(tag).width;
       ctx.fillStyle = MUTED; ctx.fillText('JUST NOW', x + P + tw + 8 * S, yy); spaced('0px');
       yy += 12 * S + 8 * S;
@@ -257,8 +267,8 @@
         ctx.textAlign = 'right'; ctx.font = FONT(Math.round(16 * S), 900); ctx.fillStyle = isW ? '#81b64c' : MUTED; ctx.fillText(isW ? '1' : '0', x + w - P - scW - 14 * S, cy + S);
       });
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = acc;    // .dmgsc: the score
-      ctx.font = FONT(Math.round((cb ? 35 : 48) * S), 900); ctx.fillText(cb ? '↺' : String(Math.round(card.score || 0)), x + w - P - scW / 2, yy + 26 * S);
-      ctx.font = FONT(Math.round(10.5 * S), 900); spaced(`${1.25 * S}px`); ctx.fillText(String(cb ? 'Comeback' : card.label || '').toUpperCase(), x + w - P - scW / 2, yy + 58 * S, scW + 20 * S); spaced('0px');
+      ctx.font = FONT(Math.round((cb || (mo && String(mo.big).length > 3) ? 35 : 48) * S), 900); ctx.fillText(mo ? String(mo.big) : cb ? '↺' : String(Math.round(card.score || 0)), x + w - P - scW / 2, yy + 26 * S, scW + 10 * S);
+      ctx.font = FONT(Math.round(10.5 * S), 900); spaced(`${1.25 * S}px`); ctx.fillText(String(mo ? mo.unit : cb ? 'Comeback' : card.label || '').toUpperCase(), x + w - P - scW / 2, yy + 58 * S, scW + 20 * S); spaced('0px');
       yy += 66 * S + 12 * S;
       ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = FONT(Math.round(16.3 * S), 700); ctx.fillStyle = '#f2f1ec';
       ln.forEach((l, i) => ctx.fillText(l, x + P, yy + i * 22 * S));
@@ -350,16 +360,17 @@
       bar(bot, BY + BOARD + 20, r.k, !over && turn === bot);
       moveList(r.k);
       drawBoard(pos, prev, r.s);
-      if (low && r.k === low.ply && r.lowT >= 0) arrow(pos.last.from, pos.last.to, clamp01((r.lowT - 0.15) / 0.15));
-      if (low && r.k === low.ply) badge(pos.last.to, '??', BLUNDER, r.lowT >= 0 ? pop(r.lowT / 0.3) : 1);
+      if (low && !mo && r.k === low.ply && r.lowT >= 0) arrow(pos.last.from, pos.last.to, clamp01((r.lowT - 0.15) / 0.15));
+      if (low && (!mo || good) && r.k === low.ply) badge(pos.last.to, good ? '!!' : '??', good ? '#26c2a3' : BLUNDER, r.lowT >= 0 ? pop(r.lowT / 0.3) : 1);
       if (over && how === 'mate') badge(pos.board.indexOf(winC === 'w' ? 'bK' : 'wK'), '#', RED);   // the mated king
       ctx.restore();
       if (r.lowT >= 0) {                                              // the blunder: a white flash, then a red pulse round the edges
         if (r.lowT < 0.18) { ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - r.lowT / 0.18)})`; ctx.fillRect(0, 0, W, H); }
         const rv = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.7);
-        rv.addColorStop(0, 'rgba(200,0,0,0)'); rv.addColorStop(1, `rgba(200,0,0,${0.35 + 0.15 * Math.sin(r.lowT * 12)})`); ctx.fillStyle = rv; ctx.fillRect(0, 0, W, H);
+        const rc = mo ? '255,190,0' : '200,0,0';                     // a highlight glows gold, a blunder pulses red
+        rv.addColorStop(0, `rgba(${rc},0)`); rv.addColorStop(1, `rgba(${rc},${0.35 + 0.15 * Math.sin(r.lowT * 12)})`); ctx.fillStyle = rv; ctx.fillRect(0, 0, W, H);
       }
-      if (low) burst(t - lowAt - 0.2, ['💀', '😭', '💀', '🤡']);
+      if (low) burst(t - lowAt - 0.2, mo ? ['🔥', '👑', '😱', '🔥'] : ['💀', '😭', '💀', '🤡']);
       if (how === 'mate' || how === 'resign') burst(t - endAt - 0.1, ['💀', '🔥', '👑', '💀'], 12);
 
       // the captions
@@ -625,11 +636,32 @@
     return { blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), type: 'video/mp4', ext: 'mp4', sound: au && au.heard !== 'silent' ? au.m : false, heard: au ? au.heard : '', soundWhy: !au ? why : au.heard === 'silent' ? `the ${au.m.toUpperCase()} track played back silent` : '', live: false };
   }
 
+  // made-up first names for the two players (no usernames in a public video), also inside the card's text; a new pair each clip
+  const FIRST = ['James', 'Jack', 'Colin', 'Liam', 'Noah', 'Oliver', 'Ethan', 'Mason', 'Lucas', 'Ryan', 'Dylan', 'Owen', 'Leo', 'Max', 'Sam', 'Ben',
+    'Tom', 'Harry', 'Charlie', 'George', 'Oscar', 'Finn', 'Jake', 'Luke', 'Adam', 'Nathan', 'Kyle', 'Connor', 'Aiden', 'Caleb', 'Logan', 'Tyler',
+    'Emma', 'Olivia', 'Ava', 'Mia', 'Sophie', 'Chloe', 'Grace', 'Lily', 'Ella', 'Zoe', 'Ruby', 'Isla', 'Maya', 'Leah', 'Hannah', 'Amy'];
+  function alias(card) {
+    const real = [card.w, card.b].map((n) => String(n || '').toLowerCase());
+    const pool = FIRST.filter((n) => !real.includes(n.toLowerCase()));
+    const w = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], b = pool[Math.floor(Math.random() * pool.length)];
+    const names = [[card.w, w], [card.b, b]].filter(([n]) => n).sort((x, y) => String(y[0]).length - String(x[0]).length);
+    const scrub = (s) => { let o = String(s || ''); for (const [n, a] of names) o = o.replace(new RegExp(String(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), a); return o; };
+    const keep = ['id', 'result', 'reason', 'plies', 'moves', 'tc', 'cat', 'kind', 'score', 'band', 'label', 'at'];   // nothing else leaves (other fields can carry names)
+    return { ...Object.fromEntries(keep.filter((k) => k in card).map((k) => [k, card[k]])), w, b, headline: scrub(card.headline), line: scrub(card.line), detail: scrub(card.detail), ...(card.low ? { low: { ply: card.low.ply, move: card.low.move, label: scrub(card.low.label) } } : {}),
+      ...(card.moment ? { moment: { ...card.moment, head: scrub(card.moment.head), victim: scrub(card.moment.victim), breaker: scrub(card.moment.breaker) } } : {}) };
+  }
+
   // what the commentator barks (the AI's lines, or these): at the start, on the blunder (null if none), at the end
   function voiceLines(card, ai) {
     const L = ai || {}, lose = card.result === 'b' ? card.w : card.b, win = card.result === 'b' ? card.b : card.w;
     const n = card.low && card.low.ply ? Math.ceil(card.low.ply / 2) : 0, r = (a) => a[Math.floor(Math.random() * a.length)];
-    const mate = /mate/i.test(card.reason || '');
+    const mate = /mate/i.test(card.reason || ''), m = card.moment;
+    if (m) {                                                        // a highlight: hype the moment
+      const mid = { streak: [`${m.len} wins! Over! Dismissed!`, `${win} just ended the streak!`], upset: [`${m.gap} points higher! And he lost!`, 'Upset! Upset on my board!'],
+        tour: ['This is for the trophy, soldier!', 'Everything on the line! Move!'], scramble: [`${m.secs} seconds! And he still won!`, 'No time! No fear!'] }[m.k] || [`Look at that, ${win}!`, 'Now that is how it is done!'];
+      return [L.vo_hook || r(m.k === 'streak' ? [`${lose}! ${m.len} wins in a row! Not today!`, `Listen up! ${m.len} straight wins ends here!`] : m.k === 'tour' ? [`Attention! The ${m.stage || 'tournament'} starts now!`] : [`Eyes on the board! ${win} versus ${lose}!`]),
+        L.vo_low || r(mid), L.vo_end || r([`${win}! Outstanding! Dismissed!`, `That is a champion! Dismissed!`])];
+    }
     return [
       L.vo_hook || r([`Listen up! ${lose}, this is your last warning!`, `Eyes on the board! ${win} versus ${lose}. Move!`, `${lose}! You are not ready for this!`]),
       n ? L.vo_low || r(['What was that?! Drop and give me twenty!', 'Unacceptable! That is a blunder, soldier!', `Move ${n}?! Who taught you that?!`]) : null,
@@ -641,9 +673,11 @@
   function caption(card, url, ai) {
     const lose = card.result === 'b' ? card.w : card.b;
     const n = card.low && card.low.ply ? Math.ceil(card.low.ply / 2) : 0;
-    const top = ai && ai.post ? ai.post : n ? `wait for move ${n} 💀` : `${lose} was not ready 💀`;
+    const m = card.moment, win = card.result === 'b' ? card.b : card.w;
+    const mtop = m ? ({ streak: `${win} ended a ${m.len} game win streak 👑`, upset: `${m.gap} rating points and it didn't matter 💀`, tour: `${m.stage || 'tournament'} game of ${m.tourName} 🏆`, scramble: `won with ${m.secs} seconds left 🥶` }[m.k] || `${win} cooked 🔥`) : null;
+    const top = ai && ai.post ? ai.post : mtop || (n ? `wait for move ${n} 💀` : `${lose} was not ready 💀`);
     return `${top}\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
   }
 
-  self.Clips = { make, caption, canRecord, positions, voiceLines };
+  self.Clips = { make, caption, canRecord, positions, voiceLines, alias };
 })();

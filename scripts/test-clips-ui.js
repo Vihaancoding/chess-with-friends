@@ -60,6 +60,9 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   ok('the caption has the link and hashtags', info.cap.includes(`http://localhost:${PORT}`) && /#chess/.test(info.cap), info.cap);
   ok('the caption ends with the search keywords', /\n\.\n\.\n\.\nplay chess with friends online, .*chess for beginners$/.test(info.cap), info.cap);
   ok('the commentator is voiced by ElevenLabs (the set voice and key)', tts.length >= 2 && tts.every((x) => /text-to-speech\/gant\?/.test(x.u) && x.key === 'el-test' && x.text), tts);
+  const al = await p.evaluate(() => Clips.alias({ w: 'ann', b: 'bob', result: 'w', headline: 'ann crushed bob', line: 'bob blundered', low: { ply: 9, label: 'bob hung the queen' } }));
+  ok('players get made-up first names, also inside the card text', /^[A-Z][a-z]+$/.test(al.w) && /^[A-Z][a-z]+$/.test(al.b) && al.w !== al.b && !/\b(ann|bob)\b/i.test(JSON.stringify(al)) && al.headline === `${al.w} crushed ${al.b}`, al);
+  ok('no username in the caption or the commentator lines', !/\b(ann|bob)\b/i.test(info.cap + tts.map((x) => x.text).join(' ')), { cap: info.cap, tts: tts.map((x) => x.text) });
   ok('the page says it has sound, checked by playing the file back', /🔊 music \+ voice \(sound checked\)/.test(info.msg), info.msg);
   ok('an MP4 made frame by frame, with the move sounds', info.mp4 && info.soun && /\.mp4$/.test(info.name), info);
   ok('it plays for the whole clip', info.dur > 10 && info.dur < 60, info.dur);
@@ -80,6 +83,23 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   await p.click('#clipBatch');
   await p.waitForFunction(() => /No new games/.test(document.querySelector('#clipMsg').textContent), null, { timeout: 15000 }).catch(() => {});
   ok('then it says every game is done', /No new games/.test(await p.textContent('#clipMsg')), await p.textContent('#clipMsg'));
+  // big moments: a streak break on record becomes a highlight clip
+  const store = require('../lib/store'), gid = feed.headline.id, gm = (await api('game_get', { id: gid }, P.ann)).game;
+  const wn = gm.result === 'b' ? 'b' : 'w', brk = gm.players[wn].name, vic = gm.players[wn === 'w' ? 'b' : 'w'].name, hid = gid + ':streak';
+  await store.set('hl:' + hid, { id: hid, g: gid, k: 'streak', cat: 'STREAK BREAKER', ply: gm.hist.length, w: { name: gm.players.w.name, elo: 1200 }, b: { name: gm.players.b.name, elo: 1200 }, result: gm.result, reason: gm.reason, head: '8 WINS. ONE DEFEAT.', text: `${brk} ended ${vic}'s 8-game win streak.`, sc: 64, ver: 'record', len: 8 });
+  await store.set('hlidx', [{ id: hid, g: gid, k: 'streak', sc: 64, at: Date.now() }]);
+  const mlist = await api('admin_clip_moments', { n: 5 }, P.ann);
+  ok('the big moments list has the streak break, with its number', mlist.moments && mlist.moments.length === 1 && mlist.moments[0].big === '8' && mlist.moments[0].unit === 'GAME STREAK', mlist);
+  await p.selectOption('#clipKind', 'moments'); await p.fill('#clipN', '1'); await p.click('#clipBatch');
+  await p.waitForFunction(() => /^Made |No new|Could not/.test(document.querySelector('#clipMsg').textContent), null, { timeout: 120000 });
+  const mo = await p.evaluate(() => ({ msg: document.querySelector('#clipMsg').textContent, items: [...document.querySelectorAll('#clipList .clipItem')].map((el) => ({ dl: el.querySelector('[data-clipdl]').download, cap: el.querySelector('textarea').value })) }));
+  const mi = mo.items.find((x) => /^chess-clip-m-/.test(x.dl));
+  if (process.env.MOMENT_OUT && mi) { const bytes = await p.evaluate(async (dl) => { const a = [...document.querySelectorAll('#clipList [data-clipdl]')].find((x) => x.download === dl); const b = await (await fetch(a.href)).blob(); return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(b); }); }, mi.dl); fs.writeFileSync(process.env.MOMENT_OUT, Buffer.from(bytes, 'base64')); }   // MOMENT_OUT=file.mp4 saves the highlight clip
+  ok('a highlight clip is made from the moment', /Made 1 of 1/.test(mo.msg) && !!mi, mo);
+  ok('its post text hypes the streak break, with made-up names', !!mi && /ended a 8 game win streak/.test(mi.cap) && !/\b(ann|bob)\b/i.test(mi.cap), mi);
+  await sleep(300);
+  const after = await api('admin_clip_moments', { n: 5 }, P.ann);
+  ok('a moment is never clipped twice', after.moments && after.moments.length === 0, after);
   ok('still no page errors', !errs.length, errs);
   if (SHOTS) {
     fs.mkdirSync(SHOTS, { recursive: true });

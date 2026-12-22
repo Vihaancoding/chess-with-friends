@@ -2460,6 +2460,13 @@ async function loadClipPicks() {
   CLIP.rows = [r.headline, ...(r.strip || [])].filter(Boolean);
   setHTML(sel, CLIP.rows.length ? CLIP.rows.map((c, i) => `<option value="${i}">${i === 0 ? '★ Best: ' : ''}${esc(c.label || '')} ${Math.round(c.score || 0)} · ${esc(c.w)} vs ${esc(c.b)} · ${esc(timeAgo(c.at || Date.now()))}</option>`).join('') : '<option value="">No games yet: play some!</option>');
 }
+// a big moment (admin_clip_moments) as a card for the clip maker: the game's facts plus what happened
+function clipMomentCard(m, game) {
+  const P = game.players || {}, win = game.result === 'w' || game.result === 'b' ? game.result : null;
+  const winner = win ? P[win].name : P.w.name, loser = win ? P[win === 'w' ? 'b' : 'w'].name : P.b.name;
+  return { id: m.mid, w: P.w.name, b: P.b.name, result: game.result, reason: game.reason, plies: (game.hist || []).length, label: m.cat, headline: m.head, line: m.text,
+    moment: { k: m.k, cat: m.cat, head: m.head, big: m.big, unit: m.unit, ply: m.ply || 0, len: m.len, gap: m.gap, secs: m.secs, victim: loser, breaker: winner, tourName: m.tour ? m.tour.name : '', stage: m.tour ? m.tour.stage : '' } };
+}
 // the commentator is on only some reels (the setting under the clip maker): every reel, 1 in 3, or none
 function clipVoiceTurn() {
   const m = $('#clipVo') ? $('#clipVo').value : '3';
@@ -2474,9 +2481,9 @@ async function clipOne(row, say) {
   if (!self.Clips) await loadScript('clips.js');
   if (!self.Mp4Muxer) await loadScript('mp4-muxer.js').catch(() => {});   // the fast way, that also works in a background tab
   if (!Clips.canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
-  const card = row;
-  const g = await api('game_get', { id: card.id });
+  const g = await api('game_get', { id: row.mid ? row.g : row.id });
   if (!g.ok) throw new Error(g.error || 'Could not load that game.');
+  const card = Clips.alias(row.mid ? clipMomentCard(row, g.game) : row);   // made-up first names, not usernames, in a public video
   say('Writing the captions…');
   const ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
   let voice = null; CLIP.voiceWhy = '';
@@ -2491,12 +2498,12 @@ async function clipOne(row, say) {
       catch (e) { CLIP.voiceWhy = `Commentator: the free voice could not load (${e.message || e}).`; }
     }
   }
-  const rv = await api('rivalry_public', { a: card.w, b: card.b }).catch(() => null);   // the pair's record, for the Rivalries card
+  const rv = await api('rivalry_public', { a: g.game.players.w.name, b: g.game.players.b.name }).catch(() => null);   // the pair's record, for the Rivalries card
   const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   // the fast way already checked its mix was not silent; a live recording is played back to check it
   if (out.sound) { if (out.live) say('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; }
   api('admin_clip_games', { done: card.id }).catch(() => {});
-  return { ...out, url: URL.createObjectURL(out.blob), name: `chess-clip-${card.id}.${out.ext}`, cap: Clips.caption(card, location.origin, ai) };
+  return { ...out, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}.${out.ext}`, cap: Clips.caption(card, location.origin, ai) };
 }
 // the sound is turned on during the click itself: many browsers keep it off when it starts later (live recording uses it)
 function clipAudioOn() {
@@ -2538,9 +2545,11 @@ $('#clipBatch').onclick = async () => {
   CLIP.busy = true; $('#clipBatch').disabled = true; $('#clipMake').disabled = true;
   try {
     msg.textContent = 'Finding the best games…';
-    const r = await api('admin_clip_games', { n });
+    const moments = $('#clipKind') && $('#clipKind').value === 'moments';
+    const r = moments ? await api('admin_clip_moments', { n }) : await api('admin_clip_games', { n });
     if (!r.ok) throw new Error(r.error || 'Could not get the games.');
-    if (!r.games.length) throw new Error(r.off ? 'The Damage Report is switched off (Features).' : 'No new games to clip: every good game is done. Play some more!');
+    if (moments) r.games = r.moments;
+    if (!r.games.length) throw new Error(moments ? 'No new big moments to clip: no streak breaks, upsets or tournament games left. Play some more!' : r.off ? 'The Damage Report is switched off (Features).' : 'No new games to clip: every good game is done. Play some more!');
     let made = 0;
     for (const [i, row] of r.games.entries()) {
       const head = `Clip ${i + 1} of ${r.games.length}: `;
