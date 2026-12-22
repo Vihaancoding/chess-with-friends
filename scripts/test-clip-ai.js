@@ -42,6 +42,11 @@ const good = { hook: 'bob was cooking until move 5', wait: 'here it comes', low:
   const [p1] = await soc('pause', [{ ...pause, back: 'unlimited pauses, 5 minutes each' }]);
   ok('the pause clip: the AI sets the scene but may not state rules of the button', p1 && p1.alert === 'teacher!!' && !p1.back, p1);
 
+  const tale = async (fmt, ans, story) => C.social(fmt, card, [], [], { apiKey: 'k', fetch: fakeAI([ans]).fetch }, story);
+  const r1 = await tale('rival', { ...line, hook: '4-4. nobody blinks', end: '9-2 now' }, 'Before it: 4 wins, 4 wins. After it: 5-4.');
+  ok('the rivalry clip: only the real numbers', r1 && r1.hook === '4-4. nobody blinks' && !r1.end, r1);
+  ok('guess the rating: the AI may not give a number away', !(await tale('rate', { ...line, hook: 'this is 800 for sure' })) && !!(await tale('rate', { ...line, hook: 'guess it' })));
+
   const calls = [];
   const fk = async (u, o) => { calls.push([u, o]); return { ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }; };
   const v1 = await C.speak('Drop and give me twenty!', { apiKey: 'k', voice: 'gant', fetch: fk });
