@@ -2489,7 +2489,7 @@ async function clipOne(row, say) {
   let voice = null; CLIP.voiceWhy = '';
   if (clipVoiceTurn()) {
     say('Recording the commentator…');
-    const lines = Clips.voiceLines(card, ai);
+    const lines = Clips.voiceLines(card, ai, g.game);
     const vr = await api('admin_clip_voice', { lines }).catch(() => null);   // ElevenLabs, only if the site has a key for it
     if (vr && Array.isArray(vr.voice) && vr.voice.some(Boolean)) voice = vr.voice.map((b) => (b ? Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer : null));
     else {                                                                       // the free open-source voice, made in this browser

@@ -651,27 +651,67 @@
       ...(card.moment ? { moment: { ...card.moment, head: scrub(card.moment.head), victim: scrub(card.moment.victim), breaker: scrub(card.moment.breaker) } } : {}) };
   }
 
-  // what the commentator says (the AI's lines, or these): a hype streamer losing it over the clip. At the start, on the
-  // blunder or the big moment (null if none), at the end. Short, so they land over the moves.
-  function voiceLines(card, ai) {
+  // what the commentator says (the AI's lines, or these), like a friend reacting to the clip out loud: at the start, on
+  // the blunder or the big moment (null if none), at the end. Built from what really happens in the game (the piece that
+  // was lost, the moves, the opening, the clock), and never a line from the last clips (kept in this browser).
+  const PIECE = { Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+  function voiceLines(card, ai, game) {
     const L = ai || {}, lose = card.result === 'b' ? card.w : card.b, win = card.result === 'b' ? card.b : card.w;
-    const n = card.low && card.low.ply ? Math.ceil(card.low.ply / 2) : 0, r = (a) => a[Math.floor(Math.random() * a.length)];
-    const why = String(card.reason || '').toLowerCase(), mate = /mate/.test(why), resign = /resign/.test(why), flag = /time|flag/.test(why), m = card.moment;
-    const endLine = mate ? [`Checkmate! ${lose} is cooked!`, 'And that is MATE! Unreal!', `${win} just ended it! Checkmate!`]
-      : resign ? [`${lose} rage quit! Resigned!`, `And ${lose} just gave up! GG!`] : flag ? [`${lose} ran out of time! Brutal!`, 'The clock hit zero! GG!'] : [`GG! ${win} takes it!`, `${win} wins it! What a game!`];
-    if (m) {                                                        // a highlight: hype the moment
-      const hook = { streak: [`Yo, ${lose} has won ${m.len} in a row. Watch this.`, `${m.len} game win streak on the line, chat.`], upset: [`${lose} is ${m.gap} points higher. This should be easy.`, `${m.gap} rating points of difference. Watch.`],
-        tour: [`This is the ${m.stage || 'tournament'}, chat. Everything on the line.`, `${m.stage || 'Tournament'} game. Let's go.`], scramble: [`Watch the clock, chat. ${m.secs} seconds.`, 'Okay, the clock is running out. Watch.'] }[m.k] || [`Chat, watch what ${win} does here.`, `Okay, ${win} versus ${lose}. Watch this.`];
-      const mid = { streak: ['NO WAY! The streak is GONE!', `${win} just ended the streak! Let's GO!`, `${m.len} games! DONE! Are you kidding me?!`], upset: [`NO WAY! ${win} actually did it!`, `${win} just beat a giant! Insane!`],
-        tour: ['Oh my god, for the trophy!', `${win} is going crazy right now!`], scramble: [`${m.secs} seconds and still won! INSANE!`, 'No time left and still won! Are you kidding me?!'] }[m.k] || [`NO WAY! ${win} found it!`, 'What did I just watch?!'];
-      return [L.vo_hook || r(hook), L.vo_low || r(mid), L.vo_end || r(m.k === 'streak' ? [`The king is dethroned! ${win}!`, `${m.len} game streak, deleted. GG.`] : [`${win} is HIM! GG!`, ...endLine])];
+    const why = String(card.reason || (game && game.reason) || '').toLowerCase(), m = card.moment;
+    const how = /mate/.test(why) ? 'mate' : /resign/.test(why) ? 'resign' : /time|flag/.test(why) ? 'time' : /aband|left/.test(why) ? 'left' : '';
+    const all = game && game.hist ? positions(game.hist) : null, plies = all ? all.length - 1 : card.plies || 0, moves = Math.ceil(plies / 2);
+    const lowPly = card.low && card.low.ply ? card.low.ply : 0, n = lowPly ? Math.ceil(lowPly / 2) : 0;
+    // the piece the blunder lost: what the reply (or the move after) took
+    let lost = '';
+    if (all && lowPly) for (const k of [lowPly + 1, lowPly + 3]) {
+      const p = all[k], prev = all[k - 1];
+      if (p && p.cap && p.last) { const t = String(prev.board[p.last.to] || '')[1]; if (t && t !== 'P') { lost = PIECE[t]; break; } }
     }
-    return [
-      L.vo_hook || r([`Okay chat, ${win} versus ${lose}. Watch this.`, `${lose} thinks this is a normal game, chat.`, `Chat, this one is crazy. Watch.`]),
-      n ? L.vo_low || r([`NO WAY! Move ${n}?! What was that?!`, `Bro just threw the whole game!`, `Why would you play that?! I'm crying!`, `${lose} is COOKED! Move ${n}!`]) : null,
-      L.vo_end || r(endLine),
-    ];
+    const opening = game && game.opening ? String(game.opening).split(':')[0] : '';
+    const seen = (() => { try { return JSON.parse(localStorage.getItem('chess:clipvo:said') || '[]'); } catch { return []; } })();
+    const said = [];
+    const pick = (pool) => {
+      const ok = pool.filter(Boolean), fresh = ok.filter((x) => !seen.includes(x) && !said.includes(x));
+      const out = (fresh.length ? fresh : ok)[Math.floor(Math.random() * (fresh.length || ok.length))];
+      said.push(out); return out;
+    };
+    const ends = {
+      mate: [`And that's checkmate.`, `Checkmate. ${lose} never saw it coming.`, `Checkmate. That's the whole video.`, `And it's mate. In ${moves} moves.`, `Checkmate. Rest in peace, ${lose}.`, `That's mate. Somebody check on ${lose}.`],
+      resign: [`${lose} resigned. Fair enough, honestly.`, `And ${lose} has seen enough.`, `${lose} just quit. Can't blame them.`, `Resigned. That was the right call.`, `${lose} saw the future and resigned.`],
+      time: [`And the clock runs out.`, `Out of time. Unlucky, ${lose}.`, `The clock hit zero. Brutal.`, `${lose} flagged. It's over.`],
+      left: [`And ${lose} just left the game.`, `${lose} closed the tab. Legend.`],
+      '': [`Game over. ${win} wins.`, `And that's that. ${win} wins it.`, `${win} takes it. Good game.`],
+    }[how];
+    let hook, mid = null, end;
+    if (m) {                                                        // a highlight: the moment, with its numbers
+      hook = {
+        streak: [`${lose} has won ${m.len} games in a row.`, `${m.len} wins in a row. Nobody could stop ${lose}.`, `This is ${lose}. ${m.len} straight wins.`, `${lose} is on a ${m.len} game win streak. For now.`],
+        upset: [`${lose} is rated ${m.gap} points higher. This should be easy.`, `On paper, ${win} has no chance here.`, `${m.gap} rating points between these two.`],
+        tour: [`This is the ${m.stage || 'tournament'}.`, `${m.stage || 'Tournament'} game. No pressure.`, `Everything comes down to this game.`],
+        scramble: [`Keep an eye on the clock.`, `Look at the clock. Then look at the board.`],
+      }[m.k] || [`Watch what ${win} does here.`, `Pay attention to ${win}.`];
+      mid = {
+        streak: [`And the streak is over!`, `No way. ${m.len} wins, gone.`, `${win} actually did it!`, `That's the end of the streak!`],
+        upset: [`No way. ${win} actually did it.`, `Ratings mean nothing!`, `The underdog wins!`],
+        tour: [`For the trophy!`, `${win} came to win this one.`, `Oh, that's huge!`],
+        scramble: [`${m.secs} seconds left, and still won!`, `With no time left! Unreal!`],
+        brilliant: [`Oh, that is beautiful.`, `What a move by ${win}!`, `Did you see that?!`],
+        tactic: [`Oh, that's clever.`, `${win} saw that coming from a mile away.`],
+      }[m.k] || [`Did you see that?!`, `What a move!`];
+      end = m.k === 'streak' ? [`${m.len} wins, and ${win} ended it.`, `The king has fallen. Long live ${win}.`, `${win} ends the streak. Good game.`] : m.k === 'tour' && /^final$/i.test(m.stage) ? [`${win} wins the tournament!`, `And ${win} takes the trophy.`] : ends;
+    } else {
+      hook = [`${win} versus ${lose}. Keep your eyes on ${lose}.`, `Nobody tell ${lose} what happens next.`, `Everything is fine right now. Remember that.`, `I need you to watch this very carefully.`,
+        lost ? `Watch ${lose}'s ${lost}.` : null, lost ? `Say goodbye to the ${lost}.` : null, opening ? `${opening}. What could go wrong?` : null, moves <= 25 ? `This game lasts ${moves} moves. Watch why.` : null,
+        `This is ${lose}. ${lose} is about to have a very bad day.`, `Okay. Here we go.`];
+      if (n) mid = [lost ? `Oh no. The ${lost}.` : null, lost ? `Move ${n}. And the ${lost} is just gone.` : null, lost ? `That's the ${lost}! That's the ${lost}!` : null, lost ? `Wait. Where is the ${lost} going?` : null,
+        `Oh no. Oh no no no.`, `Move ${n}. Why would you do that?`, `Somebody stop ${lose}. Please.`, `And there it is.`, `You can't be serious.`, `What was that?!`];
+      end = ends;
+    }
+    const out = [L.vo_hook || pick(hook), mid ? L.vo_low || pick(mid) : null, L.vo_end || pick(end)];
+    try { localStorage.setItem('chess:clipvo:said', JSON.stringify([...said, ...seen].slice(0, 60))); } catch {}
+    return out;
   }
+
 
 
   // the post text: short and casual, the link, a few hashtags
