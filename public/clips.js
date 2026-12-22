@@ -567,13 +567,57 @@
       button(0, 44 * S, 112 * S, 44 * S, 'I\'m back', '#81b64c', '#45753c', 15 * S, t > EB - 0.18);
       ctx.restore();
     }
-    // what is under the board: the button, then the note the site shows while the moves are hidden
+    // the teacher: a stern figure from the chest up, arms folded, light on the glasses. (0, 0) is the chin; look is -1..1
+    // (where the eyes point), glare 0..1 lights the glasses up
+    function teacher(look, glare) {
+      const path = (d, fill, stroke, lw) => { const p = new Path2D(d); if (fill) { ctx.fillStyle = fill; ctx.fill(p); } if (stroke) { ctx.lineWidth = lw; ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = stroke; ctx.stroke(p); } };
+      const lin = (x0, y0, x1, y1, a, b) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = 50;
+      const coat = 'M-58 22 C-130 44 -196 62 -214 128 C-232 210 -240 330 -244 760 L250 760 C240 330 232 210 214 128 C196 62 130 44 58 22 Z';
+      path(coat, lin(-240, 0, 240, 0, '#3d4a66', '#1b2233')); ctx.shadowColor = 'transparent';
+      path('M-52 18 L0 118 L52 18 L40 -20 L-40 -20 Z', '#eef0f3');                                        // shirt
+      path('M-36 -44 L-36 24 C-20 52 20 52 36 24 L36 -44 Z', '#b9805f'); path('M-36 -22 C-14 14 20 14 36 -10 L36 -44 L-36 -44 Z', '#8f5d43');   // neck, in the chin's shadow
+      path('M-15 48 L15 48 L10 74 L24 250 L0 284 L-24 250 L-10 74 Z', lin(0, 48, 0, 280, '#c8313a', '#7d1a22'));                                  // tie
+      path('M-54 14 L-15 50 L-44 92 L-76 30 Z', '#fff'); path('M54 14 L15 50 L44 92 L76 30 Z', '#d5d9e0');  // collar
+      path('M-78 28 L-22 262 L-52 760 L-160 760 L-128 128 L-104 104 L-126 84 Z', '#2c374f'); path('M78 28 L22 262 L52 760 L160 760 L128 128 L104 104 L126 84 Z', '#232c41');   // lapels
+      // folded arms
+      path('M-226 236 C-214 210 -168 214 -120 236 L132 300 C158 310 158 356 128 362 L-150 372 C-212 372 -240 320 -226 236 Z', lin(-220, 220, 130, 370, '#46557a', '#2a3550'), '#151b29', 5);
+      path('M226 236 C214 206 168 206 124 236 L-104 304 C-134 316 -134 362 -100 366 L150 384 C214 384 240 320 226 236 Z', lin(-120, 300, 230, 240, '#394768', '#232c43'), '#151b29', 5);
+      path('M-104 304 L-78 296 L-72 368 L-100 366 C-134 362 -134 316 -104 304 Z', '#eef0f3');
+      path('M-112 312 C-140 304 -168 310 -170 330 C-172 356 -146 364 -110 360 Z', '#c98f6b'); path('M-164 326 L-132 326 M-166 340 L-132 340', null, '#8f5d43', 4);
+      // head
+      path('M-98 -128 C-112 -132 -118 -112 -112 -92 C-108 -76 -98 -70 -90 -76 Z', '#b9805f'); path('M98 -128 C112 -132 118 -112 112 -92 C108 -76 98 -70 90 -76 Z', '#9c6a4d');
+      path('M-96 -150 C-98 -80 -84 -36 -48 -8 C-22 10 22 10 48 -8 C84 -36 98 -80 96 -150 C92 -226 -92 -226 -96 -150 Z', lin(-90, -200, 100, 0, '#d9a27c', '#a87152'));
+      path('M-104 -118 C-122 -196 -92 -252 -26 -258 C48 -268 112 -232 106 -118 L92 -138 C92 -176 74 -192 46 -196 C6 -200 -34 -184 -66 -192 C-84 -182 -92 -160 -92 -136 Z', lin(-100, -250, 100, -120, '#4a4a52', '#1f1f25'));   // grey-black hair, parted
+      path('M-60 -240 C-30 -252 10 -252 34 -246', null, 'rgba(255,255,255,.18)', 7);
+      path('M-52 -28 C-28 -8 28 -8 52 -28 C34 6 -34 6 -52 -28 Z', 'rgba(60,30,20,.16)');                    // jaw shade
+      path('M-4 -112 C-12 -88 -16 -74 -8 -68 C0 -64 8 -66 12 -72', null, '#8f5d43', 5);                    // nose
+      path('M-34 -34 C-16 -44 16 -44 34 -30', null, '#6d3a2b', 7); path('M-44 -26 L-34 -34 M46 -20 L34 -30', null, '#8f5d43', 4);   // a flat, unimpressed mouth
+      path('M-70 -70 C-62 -58 -54 -52 -50 -40 M70 -68 C62 -56 56 -50 54 -38', null, 'rgba(110,65,45,.55)', 4);
+      // eyes under heavy brows, and the glasses
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.ellipse(s * 42, -114, 21, 12, 0, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+        ctx.beginPath(); ctx.arc(s * 42 + look * 10, -113, 9, 0, Math.PI * 2); ctx.fillStyle = '#1c1310'; ctx.fill();
+        path(s < 0 ? 'M-68 -130 L-16 -116 L-16 -128 L-68 -142 Z' : 'M68 -130 L16 -116 L16 -128 L68 -142 Z', '#b27a59');
+        rrect(ctx, s * 42 - 35, -138, 70, 50, 14); ctx.fillStyle = `rgba(214,232,255,${0.1 + 0.88 * glare})`; ctx.fill(); ctx.lineWidth = 7; ctx.strokeStyle = '#15161b'; ctx.stroke();
+        path(s < 0 ? 'M-64 -98 L-40 -130 M-50 -96 L-30 -122' : 'M20 -98 L44 -130 M34 -96 L54 -122', null, `rgba(255,255,255,${0.45 * (1 - glare)})`, 5);
+      }
+      path('M-8 -120 C-4 -126 4 -126 8 -120 M-77 -122 L-98 -128 M77 -122 L98 -128', null, '#15161b', 7);
+      path('M-84 -158 C-62 -162 -36 -154 -12 -138 L-14 -150 C-36 -168 -62 -176 -82 -172 Z M84 -158 C62 -162 36 -154 12 -138 L14 -150 C36 -168 62 -176 82 -172 Z', '#1c1c22');   // brows
+      ctx.restore();
+    }
+    // under the board: the button, then the note the site shows while the moves are hidden; the teacher stomps in beside it
     function pauseUnder(t) {
-      if (t < EP) button(W / 2, 1640, 640, 122, 'Emergency pause', '#454441', '#2a2926', 50, t > EP - 0.18, true);
-      else if (t < EB) { rrect(ctx, 124, 1590, 832, 96, 12); ctx.fillStyle = '#262421'; ctx.fill(); ctx.font = FONT(36, 600); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#a09f9d'; ctx.fillText('Moves are hidden during the pause', W / 2, 1640); }
-      const inA = ease((t - ALERT) / 0.5), outA = ease((t - (EB - 1.1)) / 0.6), x = W + 220 - 390 * inA + 420 * outA;   // the teacher walks in from the side, and off again
-      if (t > ALERT && outA < 1) { ctx.save(); ctx.translate(x, 1395 + Math.abs(Math.sin(t * 7)) * -14 * (inA < 1 || outA > 0 ? 1 : 0.25)); ctx.font = FONT(330, 400); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.shadowColor = '#000'; ctx.shadowBlur = 40; ctx.fillText('🧑‍🏫', 0, 0); ctx.restore(); }
-      if (t < EP + 0.05) finger(W / 2 + 90, 1650, (t - (EP - 0.75)) / 0.45);
+      const a = t - ALERT, out = ease((t - (EB - 1.1)) / 0.7), away = ease((t - EP - 1.4) / 0.3) * (1 - ease((t - EP - 4.2) / 0.3));
+      if (a > 0 && out < 1) {
+        const walk = Math.min(3, a / 0.28), step = Math.floor(walk), x = W + 260 - 455 * ((step + ease(walk - step)) / 3) + 520 * out;   // three heavy steps
+        const bob = a < 0.84 ? Math.abs(Math.sin(walk * Math.PI)) * -26 : Math.sin(t * 1.8) * 3, glare = Math.max(0, 1 - Math.abs(a - 1.15) / 0.3, 1 - Math.abs(t - EP - 5.4) / 0.35);
+        ctx.save(); ctx.translate(x, 1440 + bob); ctx.rotate(-0.03 * (1 - away)); ctx.scale(0.88, 0.88); teacher(-1 + 2 * away, glare); ctx.restore();
+      }
+      const bx = 385;
+      if (t < EP) button(bx, 1640, 590, 118, 'Emergency pause', '#454441', '#2a2926', 48, t > EP - 0.18, true);
+      else if (t < EB) { rrect(ctx, 90, 1594, 590, 92, 12); ctx.fillStyle = '#262421'; ctx.fill(); ctx.font = FONT(32, 600); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#a09f9d'; ctx.fillText('Moves are hidden during the pause', bx, 1641, 560); }
+      if (t < EP + 0.05) finger(bx + 90, 1650, (t - (EP - 0.75)) / 0.45);
       if (t > EP && t < EB + 0.05) finger(W / 2 + 40, 1165, (t - (EB - 0.7)) / 0.4);
     }
     function countdown(n, f) {                                        // the puzzle's 5…1, a ring that empties each second
