@@ -1,6 +1,6 @@
 // Tournament deadlines and strikes (tourDeadlines in lib/app.js): a day per match; "I'll play" or opening the match
 // keeps a player safe; at the deadline the safe player wins and the other gets a strike, neither: both get a strike
-// (knockout: the higher seed goes through; group: a 0-0 draw); a game on the board is left alone; 3 strikes in 30
+// and nobody wins it automatically: the match waits for the organizer (or is played late); a game on the board is left alone; 3 strikes in 30
 // days keep a player out of new tournaments for a week. Run: node scripts/test-tour-deadline.js
 delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_KEY; process.env.ADMIN_KEY = 'k';
 const handler = require('../lib/app'), store = require('../lib/store');
@@ -36,12 +36,16 @@ const tc = { base: 300, inc: 0 }, sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s
   t = await get(id);
   const r1 = all(t).find((f) => f.id === m1.id), r2 = all(t).find((f) => f.id === m2.id);
   ok('the safe player wins, by the deadline', r1.res === 'a' && r1.by === 'noshow', r1);
-  const seedHi = (f) => (t.players.find((p) => p.name === f.a).elo >= t.players.find((p) => p.name === f.b).elo ? 'a' : 'b');
-  ok('neither safe: the higher seed goes through', r2.res === seedHi(r2) && r2.by === 'noshow', r2);
+  ok('neither safe: nobody wins it automatically, it waits for the organizer', !r2.res && !!r2.held, r2);
   const strikes = async (n) => ((await store.get('user:' + n)).strikes || []).length;
   ok('the player who never came gets a strike, the safe one none', (await strikes(m1.b)) === 1 && (await strikes(m1.a)) === 0, null);
   ok('neither came: both get a strike', (await strikes(m2.a)) === 1 && (await strikes(m2.b)) === 1, null);
   ok('the chat says what happened', /didn't play by the deadline/.test((await call('tour_get', { id }, O)).chat.map((x) => x.t).join(' ')), null);
+  await sweep();
+  ok('a held match is not struck again on the next check', (await strikes(m2.a)) === 1 && (await strikes(m2.b)) === 1, null);
+  ok('the chat says nobody wins it automatically', /Nobody wins it automatically/.test((await call('tour_get', { id }, O)).chat.map((x) => x.t).join(' ')), null);
+  ok('the lobby drops the overdue deadline for a held match', !((await call('me', {}, U[m2.a])).tourNext || []).some((x) => x.fx === m2.id && x.due), null);
+  await call('tour_award', { id, fx: m2.id, res: 'a' }, O); await sweep(); t = await get(id);
   const fin = all(t).find((f) => f.a && f.b && !f.res);
   ok('the final opens with its own fresh day', fin && fin.due > Date.now() + 86000e3, fin);
 
@@ -63,9 +67,9 @@ const tc = { base: 300, inc: 0 }, sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s
   ok('group matches: a day per two rounds', all(t).every((f) => !f.res || f.by === 'bye'), null);
   await age(id, (t) => { t.started = Date.now() - 10 * 86400e3; });
   await sweep(); t = await get(id);
-  ok('all overdue group matches are settled', all(t).filter((f) => f.a && f.b).every((f) => f.res), all(t));
+  ok('overdue group matches nobody played are held, not decided', all(t).filter((f) => f.a && f.b).every((f) => !f.res && f.held), all(t));
   const nn = all(t).find((f) => (f.a === 'gg' && f.b === 'hh') || (f.a === 'hh' && f.b === 'gg'));
-  ok('nobody came: a 0-0 draw', nn.res === 'draw' && nn.score.join() === '0,0', nn);
+  ok('nobody came: no automatic draw', !nn.res, nn);
 
   console.log('strikes');
   ok('aa has 2 strikes now', (await strikes('aa')) >= 2, await strikes('aa'));

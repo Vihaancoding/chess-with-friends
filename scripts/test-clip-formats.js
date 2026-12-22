@@ -1,0 +1,88 @@
+// Clip formats (public/clips.js): highlight, cold open, puzzle, game chat and SHUT UP. Each is made as a real video of
+// 30 seconds or less. FMT=chat makes only that one; FMT_OUT=dir saves the videos.
+// Run: node scripts/test-clip-formats.js          (needs Playwright)
+const fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+process.env.PORT = process.env.TEST_PORT || String(4150 + Math.floor(Math.random() * 9));
+process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k';
+process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; delete process.env.ANTHROPIC_API_KEY;
+const PORT = process.env.PORT, OUT = process.env.FMT_OUT || '', ONLY = process.env.FMT ? process.env.FMT.split(',') : null;
+delete process.env.ELEVENLABS_API_KEY;
+// a fake AI (set before the server starts: loading the chess engine puts back the fetch it found)
+const real = global.fetch; let asked = '';
+global.fetch = async (u, o) => (/api\.anthropic\.com/.test(String(u)) ? (asked = JSON.parse(o.body).messages[0].content, { ok: true, json: async () => ({ content: [{ text: JSON.stringify({ chat: [['them', 'easy win today'], ['me', 'look again'], ['them', 'oh.'], ['me', 'yep']], hook: 'he spoke too soon', cta: 'annoy your friends here', post: 'should have stayed quiet', vo_hook: 'Read this.', vo_end: 'Ouch.' }) }] }) }) : real(u, o));
+const origLog = console.log; console.log = () => {};
+require('../server.js');
+console.log = origLog;
+const app = require('../lib/app');
+const fx = require('./fixtures/damage-games.json');
+let failed = 0, passed = 0;
+const ok = (name, cond, got) => { if (cond) { passed++; console.log('  ✓', name); } else { failed++; console.log('  ✗', name, '\n      got:', JSON.stringify(got)); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const api = async (route, body, who) => { const r = await fetch(`http://localhost:${PORT}/api?r=${route}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-name': who.name, 'x-token': who.token } : {}) }, body: JSON.stringify(body || {}) }); return { status: r.status, ...(await r.json()) }; };
+const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
+(async () => {
+  await sleep(300);
+  const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
+  const P = {}; for (const n of ['ann', 'bob']) P[n] = await su(n);
+  await api('admin_claim', { key: 'k' }, P.ann);
+  const g = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, P.ann); await api('join', { code: g.code }, P.bob);
+  for (const [i, u] of fx[0].ucis.entries()) await api('move', { code: g.code, from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) }, i % 2 ? P.bob : P.ann);
+  const g2 = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, P.ann); await api('join', { code: g2.code }, P.bob);
+  for (const [i, u] of fx[1].ucis.entries()) await api('move', { code: g2.code, from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) }, i % 2 ? P.bob : P.ann);
+  await sleep(50); await app.damageIdle();
+  const feed = await api('damage_feed', {}, P.ann);
+  ok('the game has a Damage Report card', !!feed.headline, feed);
+
+  const br = await chromium.launch(), ctx = await br.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true }), p = await ctx.newPage();
+  await p.route(/fonts\.g|jsdelivr/, (x) => x.abort());
+  await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:whatsnew', 'x'); localStorage.setItem('chess:help', '0'); }, P.ann);
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(`http://localhost:${PORT}/?admin=1`); await p.waitForSelector('#onlinelist');
+  await p.evaluate(() => (typeof enterAdmin === 'function' ? enterAdmin() : null));
+  await p.waitForFunction(() => document.querySelector('#clipPick option[value="0"]'), null, { timeout: 15000 });
+  await p.evaluate(() => loadScript('clips.js'));
+  const can = await p.evaluate(async (rows) => { self.T = []; for (const r of rows) { const game = (await api('game_get', { id: r.id })).game, card = Clips.alias(r); T.push({ card, game, can: Clips.formats(card, game) }); } return T.map((x) => ({ can: x.can, plies: x.game.hist.length, low: x.card.low && x.card.low.ply })); }, [feed.headline, ...(feed.strip || [])].filter(Boolean));
+  ok('the games can be made as chat and SHUT UP clips, and at least one as a cold open', can.every((x) => x.can.includes('chat') && x.can.includes('shutup')) && can.some((x) => x.can.includes('cold')), can);
+  const pz = await p.evaluate(() => {
+    const game = (ms, reason) => { let st = Chess.initial(); const hist = ms.map((u) => { const from = 'abcdefgh'.indexOf(u[0]) + (8 - +u[1]) * 8, to = 'abcdefgh'.indexOf(u[2]) + (8 - +u[3]) * 8, m = Chess.legalMoves(st).find((x) => x.from === from && x.to === to); st = Chess.apply(st, m); return { from, to }; }); return { hist, reason, result: 'w', players: { w: { name: 'x' }, b: { name: 'y' } } }; };
+    self.MATE = game(['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6', 'h5f7'], 'checkmate');
+    const hang = game(['e2e4', 'd7d5', 'e4d5', 'd8d5', 'b1c3', 'd5e5', 'g1e2', 'e5c3', 'b2c3', 'b8c6'], 'resignation'), guarded = game(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', 'a7a6', 'b5c6', 'd7c6'], 'resignation');
+    const card = (low) => ({ id: 'x', w: 'James', b: 'Emma', result: 'w', low });
+    return { mate: Clips.formats(card(null), MATE), hang: Clips.formats(card({ ply: 8, label: 'blunder' }), hang), guarded: Clips.formats(card({ ply: 6, label: 'blunder' }), guarded) };
+  });
+  ok('a puzzle only where the answer holds up: a mate or a free piece, not one that can be taken back', pz.mate.includes('puzzle') && pz.hang.includes('puzzle') && !pz.guarded.includes('puzzle'), pz);
+  await p.selectOption('#clipFmt', 'shutup');
+  ok('the chat box shows for the social formats', await p.isVisible('#clipChat'));
+  await p.selectOption('#clipFmt', 'mix');
+  ok('mixed hides it, and never picks a social format', !(await p.isVisible('#clipChat')) && await p.evaluate(() => { for (let i = 0; i < 200; i++) if (/chat|shutup|pause/.test(clipFormat(T[0].card, T[0].game))) return false; return true; }));
+
+  // the chat written by the AI (a fake one here), through the clip maker itself; with no key it says the chat is ready-made
+  ok('no AI key: the clip maker gets a reason', (await api('admin_clip_social', { fmt: 'chat', card: feed.headline }, P.ann)).why === 'nokey');
+  if (!ONLY || ONLY.includes('ai')) {
+    process.env.ANTHROPIC_API_KEY = 'test';
+    await p.selectOption('#clipFmt', 'chat'); await p.click('#clipMake'); await p.waitForFunction(() => /^Done/.test(document.querySelector('#clipMsg').textContent), null, { timeout: 90000 });
+    const m = await p.textContent('#clipMsg'), cap = await p.inputValue('#clipCap');
+    ok('the clip maker uses the AI chat and says so', /Game chat, chat by the AI/.test(m) && /should have stayed quiet/.test(cap) && /(me|them): \S+/.test(asked) && !/\b(ann|bob)\b/i.test(asked), { m, cap: cap.slice(0, 80), asked: asked.slice(0, 200) });
+    if (OUT) fs.writeFileSync(path.join(OUT, 'ai.mp4'), Buffer.from(await p.evaluate(async () => { const b = await (await fetch(document.querySelector('#clipDl').href)).blob(); return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(b); }); }), 'base64'));
+    delete process.env.ANTHROPIC_API_KEY;
+  }
+
+  for (const f of ONLY ? ONLY.filter((x) => x !== 'ai') : ['full', 'cold', 'puzzle', 'chat', 'shutup', 'pause']) {
+    const o = await p.evaluate(async (f) => {
+      try {
+        const x = f === 'puzzle' ? { card: { id: 'pz', w: 'James', b: 'Emma', result: 'w', reason: 'checkmate', headline: 'James mated Emma', line: 'Emma lost in four moves.' }, game: MATE } : T.find((y) => y.can.includes(f));
+        const o = await Clips.make({ card: x.card, game: x.game, url: location.origin, pieces: PIECE_HOME, format: f, feature: 'Tournaments', chat: f === 'chat' ? 'them: ez game\nme: check the board\nthem: oh no' : '' });
+        const b64 = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(o.blob); });
+        return { fmt: o.format, secs: o.seconds, size: o.blob.size, cap: Clips.caption(x.card, location.origin, null, o).split('\n')[0], vo: Clips.voiceLines(x.card, null, x.game, f), b64 };
+      } catch (e) { return { err: e.message + ' ' + String(e.stack).slice(0, 300) }; }
+    }, f);
+    if (OUT && o.b64) fs.writeFileSync(path.join(OUT, f + '.mp4'), Buffer.from(o.b64, 'base64'));
+    delete o.b64;
+    ok(`${f}: a real clip, 30 seconds or less${f === 'full' ? '' : ', with its own post text'}`, o.fmt === f && o.size > 50e3 && o.secs >= 7 && o.secs <= 30 && o.cap && o.vo[0] && o.vo[2], o);
+    if (OUT) console.log('     ', JSON.stringify(o));
+  }
+  ok('no page errors', !errs.length, errs);
+  await br.close();
+  console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
+})().catch((e) => { console.log('  ✗', e.stack); process.exit(1); });
