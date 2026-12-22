@@ -21,18 +21,28 @@
 
   // ---------- the admin page ----------
   const EVERY = { 0: 'off', 1: 'every day', 2: 'every 2 days', 3: 'every 3 days', 7: 'once a week' };
+  function replyText(r) {
+    const p = r.reply, n = p.now, many = (k) => `${k} ${k === 1 ? 'reply' : 'replies'}`;
+    if (n) return `${n.sent ? `Sent ${many(n.sent)}.` : n.why ? '' : 'No new comments to answer.'}${n.why ? ` ⚠️ ${n.why}` : n.left ? ` ${n.left} more to go: press it again in a bit.` : ''}`.trim();
+    if (p.why) return `⚠️ ${p.why}`;
+    return `Tells each person the real answer is in part 2. ${p.sent ? `${many(p.sent)} sent so far.` : p.on ? 'Runs with the posting timer, about every half hour.' : ''}`;
+  }
   async function panel(save) {
     const box = $('#autoBox'); if (!box) return;
-    const r = await api('admin_autopost', save || {}); if (!r.ok) { if ($('#apMsg')) $('#apMsg').textContent = r.error || 'Could not save.'; return; }
+    const r = await api('admin_autopost', save || {}, { timeout: 150e3 }); if (!r.ok) { if ($('#apMsg')) $('#apMsg').textContent = r.error || 'Could not save.'; return; }
     const ready = r.ig && r.key, when = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
     setHTML(box, `<b>${r.on ? '🟢 Posting by itself' : ready ? 'Ready, switched off' : 'Not set up yet'}</b>
       <table style="margin:8px 0"><tbody>${Object.entries(r.kinds).map(([k, n]) => `<tr><td style="padding:3px 14px 3px 0">${esc(n[0].toUpperCase() + n.slice(1))}${k === 'rate' ? ' <span class="muted">(part 2 the next day)</span>' : ''}</td><td><select data-ape="${k}" style="width:auto">${Object.entries(EVERY).map(([v, t]) => `<option value="${v}"${+v === r.plan[k].every ? ' selected' : ''}>${t}</option>`).join('')}</select> at <input type="time" data-apt="${k}" value="${esc(r.plan[k].at)}" style="width:auto"></td></tr>`).join('')}</tbody></table>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="primary" id="apOn"${ready || r.on ? '' : ' disabled'}>${r.on ? 'Stop posting' : 'Start posting'}</button><button type="button" id="apSave">Save the times</button></div>
       <div class="muted" id="apMsg" role="status" style="font-size:.85rem;font-weight:600;margin-top:6px">${save ? 'Saved.' : 'Times are your local time. A reel can go up to an hour or so late.'}</div>
+      <div style="margin-top:10px"><label style="display:inline-flex;gap:7px;align-items:center;cursor:pointer"><input type="checkbox" id="apReply"${r.reply.on ? ' checked' : ''}> Reply to comments on guess the rating (part 1)</label> <button type="button" class="small" id="apReplyNow"${r.ig ? '' : ' disabled'}>Reply now</button>
+      <div class="muted" id="apReplyMsg" role="status" style="font-size:.85rem;margin-top:3px">${esc(replyText(r))}</div></div>
       ${r.log.length ? `<ul style="margin:8px 0 0;padding-left:18px;font-size:.85rem;line-height:1.6">${r.log.slice(0, 8).map((l) => `<li>${l.ok ? '✅' : '⚠️'} ${esc(when(l.at))}: ${esc(r.kinds[l.kind] || l.kind)}${l.part ? ` part ${l.part}` : ''}${l.ok ? (l.link ? ` <a href="${esc(l.link)}" target="_blank" rel="noopener">see it</a>` : '') : `, ${esc(l.why || 'failed')}`}</li>`).join('')}</ul>` : ''}
       ${ready ? '' : `<details open style="margin-top:8px;font-size:.85rem"><summary>Set it up (once)</summary><ol style="margin:6px 0 0;padding-left:20px;line-height:1.55"><li>In Instagram, switch your account to Creator or Business (free).</li><li>On developers.facebook.com, make an app and add Instagram, with "API setup with Unified login" (it needs a business portfolio). Add your own account as an Instagram Tester, and accept the invite in Instagram.</li><li>Under Facebook Login for Business, Configurations, create one: system-user token, Instagram accounts, and only the permissions instagram_basic, instagram_manage_comments and instagram_content_publish. Then generate a token. If you pick 60 days, make a new one before it runs out.</li><li>In Render, open your site's Environment page and add it as INSTAGRAM_TOKEN. ${r.ig ? '✅ done' : ''}</li><li><button type="button" class="small" id="apKey">Copy a new posting key</button> and add it in two places as AUTOPOST_KEY: in Render, ${r.key ? '✅ done, ' : ''}and on GitHub in your repository's Settings, Secrets and variables, Actions, New repository secret.</li><li>On GitHub, open Actions, "Post reels", Run workflow with "test" ticked. It makes a reel without posting it. If it turns green, come back here and press Start posting.</li></ol><div class="muted">Never paste the token or the key anywhere else.</div></details>`}`);
     const plan = () => Object.fromEntries(Object.keys(r.kinds).map((k) => [k, { every: +box.querySelector(`[data-ape="${k}"]`).value, at: box.querySelector(`[data-apt="${k}"]`).value }])), tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     $('#apOn').onclick = () => panel({ plan: plan(), tz, on: !r.on }); $('#apSave').onclick = () => panel({ plan: plan(), tz, on: r.on });
+    $('#apReply').onchange = (e) => panel({ reply: e.target.checked });
+    $('#apReplyNow').onclick = (e) => { e.target.disabled = true; $('#apReplyMsg').textContent = 'Replying, a few seconds apart. This can take a minute…'; panel({ reply: 'now' }); };
     if ($('#apKey')) $('#apKey').onclick = (e) => { const b = e.target, k = Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, '0')).join(''); navigator.clipboard.writeText(k).then(() => { b.textContent = 'Copied: paste it in both places'; }).catch(() => prompt('Copy this key:', k)); };
   }
 })();

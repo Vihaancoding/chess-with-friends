@@ -1,16 +1,17 @@
 // Automatic Instagram posting, against a fake Instagram: what is due when, what the posting key can and can't do, and the timer's real
-// job (scripts/autopost.js) making and posting reels. ONLY=cliff,tip,crowd,rate,mix picks the reels; OUT=dir keeps them.
+// job (scripts/autopost.js) making and posting reels. ONLY=reply,cliff,tip,crowd,rate,mix picks the reels; OUT=dir keeps them.
 // Run: node scripts/test-autopost.js (needs Playwright and ffmpeg)
 const { execFile, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
-const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'cliff,tip,crowd,rate,mix,pause,crown').split(',');
+const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'reply,cliff,tip,crowd,rate,mix,pause,crown').split(',');
 process.env.PORT = process.env.TEST_PORT || String(4900 + Math.floor(Math.random() * 90)); process.env.SUPABASE_URL = ''; process.env.SUPABASE_SERVICE_KEY = ''; process.env.ADMIN_KEY = 'k'; delete process.env.INSTAGRAM_TOKEN; delete process.env.AUTOPOST_KEY; delete process.env.ANTHROPIC_API_KEY;
-process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; process.env.AUTOPOST_WAIT_MS = '50';
-const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [], account = '55';
+process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; process.env.AUTOPOST_WAIT_MS = '50'; process.env.REPLY_GAP_MS = '5';
+const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [], fake = null, account = '55';
 global.fetch = async (u, o) => {
   u = String(u); if (!/^https:\/\/(graph|rupload)\.facebook\.com\//.test(u)) return real(u, o);
   const p = new URL(u).pathname.replace(/^\/v[\d.]+/, ''), yes = (j) => ({ ok: true, json: async () => j }), no = (m) => ({ ok: false, status: 400, json: async () => ({ error: { message: m } }) }), f = o && o.body instanceof URLSearchParams ? Object.fromEntries(o.body) : {};
   if (breakAt && p.includes(breakAt)) return no('fake trouble');
   if (p === '/me/assigned_instagram_accounts') return yes({ data: account ? [{ id: account }] : [] });
+  if (fake) { const r = fake(p, new URL(u), o, f); if (r) return r.error ? { ok: false, status: 400, json: async () => r } : yes(r); }
   if (p === '/55/media' && !(o && o.method)) return yes({ data: posts.map((x, i) => ({ id: 'm' + i, caption: x.caption, permalink: 'https://www.instagram.com/reel/' + i })).reverse() });
   if (/\/comments$/.test(p)) return yes({ data: comments.map((text, i) => ({ text, username: 'u' + i, timestamp: new Date(1e12 + i).toISOString() })) });
   if (p === '/55/media') { box = { ...f }; polls = 0; return yes({ id: 'c1', uri: 'https://rupload.facebook.com/ig-api-upload/c1' }); }
@@ -26,6 +27,7 @@ const post = async (route, body, h) => { const r = await real(`${BASE}/api?r=${r
 const api = (route, body, who) => post(route, body, who ? { 'x-name': who.name, 'x-token': who.token } : {}), sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
 const FILE = path.join(os.tmpdir(), `autopost-test-${PORT}.json`);
 const run = (step, env = {}) => new Promise((done) => execFile('node', [path.join(__dirname, 'autopost.js'), step], { env: { ...process.env, SITE: BASE, AUTOPOST_KEY: K, JOB_FILE: FILE, POLL_MS: '200', CHROME_CHANNEL: '', QUIET: '1', ...env }, timeout: 100e3 }, (e, out, err) => done(out + err)));
+const local = (d) => d.toISOString().slice(0, 10);
 (async () => {
   // what is due
   const T = (s) => Date.parse(s + 'Z'), D = (o) => ({ ...START, on: true, plan: { pause: { every: 0, at: '01:00' }, crown: { every: 0, at: '01:00' }, cliff: { every: 1, at: '17:00' }, tip: { every: 0, at: '01:00' }, crowd: { every: 0, at: '01:00' }, mix: { every: 2, at: '15:00' }, rate: { every: 3, at: '13:00' } }, ...o }), kind = (d, t) => { const j = due(d, T(t)); return j ? j.kind + (j.part || '') : null; };
@@ -50,6 +52,32 @@ const run = (step, env = {}) => new Promise((done) => execFile('node', [path.joi
   const probe = (v) => { const f = path.join(os.tmpdir(), `ap-${PORT}.mp4`); fs.writeFileSync(f, v); return execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height', '-of', 'csv=p=0', f]).toString().replace(/\s+/g, ' ').trim(); };
   const last = () => posts[posts.length - 1] || {}, logs = async () => (await api('admin_autopost', {}, ann)).log;
 
+  if (ONLY.includes('reply')) {
+    const R = require('../lib/replies.js'), G = ['B', 'b!', 'it’s C', 'i think a', '1200', 'maybe 900?', 'a rook move', 'lol', '2024 was 1500', 'be nice', '99999', 'A or B'].map(R.guessIn);
+    ok('a guess is only repeated back when it is clear', JSON.stringify(G) === JSON.stringify(['B', 'B', 'C', 'A', '1200', '900', '', '', '', '', '', '']), G);
+    ok('every line sends them to part 2 and none has a number in it', [...R.LINES.SOON, ...R.LINES.UP].every((l) => /part 2/.test(l) && !/\d/.test(l.replace(/part 2/g, ''))));
+    const H = 3600e3, iso = (h) => new Date(Date.now() - h * H).toISOString(), P1 = 'A, B or C? comment your guess, i’ll post the answer in part 2', P2 = 'part 2, here’s the answer. were you close?', sent = []; let why = null;
+    const reels = [{ id: 'new', caption: P1, timestamp: iso(2) }, { id: 'two', caption: P2, timestamp: iso(24) }, { id: 'one', caption: P1, timestamp: iso(48) }, { id: 'mix', caption: 'move 5. that’s all i’ll say', timestamp: iso(3) }, { id: 'old', caption: P1, timestamp: iso(24 * 9) }];
+    const c = (id, text, username, h, by) => ({ id, text, username, timestamp: iso(h), ...(by ? { replies: { data: [{ username: by }] } } : {}) });
+    const said = { new: [c('n1', 'B', 'viewer1', 1), c('n2', 'my own', 'owner', 1), c('n3', 'c', 'viewer2', 1, 'owner'), c('n4', 'A', 'viewer3', 0.5, 'viewer1')], one: [c('o1', '1200?', 'viewer4', 30)], two: [c('t1', 'yes!', 'viewer5', 5)], mix: [c('m1', 'nice', 'viewer6', 2)], old: [c('x1', 'A', 'viewer7', 200)] };
+    fake = (p, u, o, f) => { const m = p.match(/^\/(\w+)\/(comments|replies)$/); if (p === '/55') return { username: 'owner' }; if (p === '/55/media' && !(o && o.method)) return { data: reels };
+      if (m && m[2] === 'comments') return { data: said[m[1]] }; if (m) { if (why && why(m[1])) return { error: why(m[1]) }; sent.push({ id: m[1], text: f.message }); return { id: 'r' + sent.length }; } return null; };
+    const now = () => api('admin_autopost', { reply: 'now' }, ann), who = () => sent.map((x) => x.id).join();
+    let r = await now(); ok('each new comment on part 1 gets one reply; not my own, not answered ones, not other or old reels', r.reply.now.sent === 3 && who() === 'o1,n1,n4', { r: r.reply, sent });
+    ok('it says part 2 is up only for the reel whose part 2 is up', R.LINES.UP.some((l) => sent[0].text.endsWith(l)) && sent.slice(1).every((x) => R.LINES.SOON.some((l) => x.text.endsWith(l))), sent);
+    r = await now(); ok('never twice', r.reply.now.sent === 0 && sent.length === 3, r.reply);
+    ok('no names or comments are stored', !/viewer|1200/.test(JSON.stringify(await store.get('autoreply'))), await store.get('autoreply'));
+    said.new.push(c('n5', 'a', 'v', 0.4), c('n6', 'b', 'v', 0.3), c('n7', 'c', 'v', 0.2)); why = (id) => (id === 'n5' ? { code: 100, message: 'gone' } : id === 'n7' ? { code: 4, message: 'too many' } : null);
+    r = await now(); ok('a deleted comment is skipped; at a limit it stops and says so', r.reply.now.sent === 1 && /too many/.test(r.reply.now.why) && who().endsWith('n6'), { r: r.reply, sent });
+    why = null; r = await now(); ok('what a limit held back goes out next time', r.reply.now.sent === 1 && who().endsWith('n6,n7'), { r: r.reply, sent });
+    for (let i = 0; i < 20; i++) said.new.push(c('b' + i, 'B', 'v' + i, 0.1)); const two = await Promise.all([now(), now()]), n = two.map((x) => x.reply.now.sent).sort((a, b) => a - b);
+    ok('a busy reel: 12 at a time, and two runs at once never overlap', n.join() === '0,12' && new Set(sent.map((x) => x.id)).size === sent.length, two.map((x) => x.reply.now));
+    const at0 = sent.length; await api('admin_autopost', { reply: false }, ann); await set('cliff'); const d = await store.get('autopost'); await store.set('autopost', { ...d, done: { cliff: local(new Date()) } }); await run('check'); await new Promise((q) => setTimeout(q, 300)); const off = sent.length;
+    await api('admin_autopost', { reply: true }, ann); const out = await run('check'); await new Promise((q) => setTimeout(q, 400)); ok('the timer replies on its own when it is ticked, and only then', off === at0 && sent.length === at0 + 8 && !/viewer|part 2/.test(out), { at0, off, n: sent.length, out });
+    ok('the answered list is shared by all servers', !!(await store.inServer('2', () => store.get('autoreply'))));
+    ok('only an admin can do it', (await api('admin_autopost', { reply: 'now' }, bob)).status === 403);
+    fake = null; await store.set('autopost', { on: false }); await store.set('autoreply', { v: 1, off: true });
+  }
   if (ONLY.includes('cliff')) {
     await set('cliff'); account = ''; let out = await go(); ok('a token without an account is explained, and nothing is posted', /no Instagram account/.test(out) && !posts.length, out); account = '55';
     out = await go({ TEST: 'cliff' }); ok('a test run makes the reel and posts nothing', /Test only: not posted/.test(out) && !posts.length, out);
