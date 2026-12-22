@@ -46,7 +46,7 @@ const run = (step, env = {}) => new Promise((done) => execFile('node', [path.joi
   const s = [await post('auto_next', {}, { 'x-reel-key': 'wrong'.repeat(6) }), await post('admin_overview', {}, { 'x-reel-key': K }), await post('admin_autopost', {}, { 'x-reel-key': K }), await api('auto_next', {}, ann), await api('admin_autopost', {}, bob), await api('auto_publish', {}, ann)].map((x) => x.status);
   ok('the key opens only the posting routes, and only the key does', s.every((x) => x === 403), s);
   ok('nothing is posted while it is off', /Nothing is due/.test(await run('check')));
-  const set = (k) => api('admin_autopost', { plan: plan(k), tz, on: true }, ann), go = async (env) => { const c = await run('check', env); return c + (!/^Due/m.test(c) ? '' : await run('make', { OUT: process.env.OUT || '', ...env })); };
+  const set = async (k) => { await store.set('clipdone', []); return api('admin_autopost', { plan: plan(k), tz, on: true }, ann); }, go = async (env) => { const c = await run('check', env); return c + (!/^Due/m.test(c) ? '' : await run('make', { OUT: process.env.OUT || '', ...env })); };
   const probe = (v) => { const f = path.join(os.tmpdir(), `ap-${PORT}.mp4`); fs.writeFileSync(f, v); return execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height', '-of', 'csv=p=0', f]).toString().replace(/\s+/g, ' ').trim(); };
   const last = () => posts[posts.length - 1] || {}, logs = async () => (await api('admin_autopost', {}, ann)).log;
 
