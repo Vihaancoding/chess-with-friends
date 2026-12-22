@@ -2,7 +2,7 @@
 // requested one, let the engine answer, and make the next "Day N" reel with the vote on screen. The game and the counting are in
 // lib/crowd.js, the video in public/clips.js ('crowd'). Uses the page's globals: $, api, esc, setHTML, Chess, Clips, CLIP, clipAdd…
 (function () {
-  const Z = (window.Crowd = { load, d: null, c: null }), box = () => $('#crowdBox');
+  const Z = (window.Crowd = { load, auto, d: null, c: null }), box = () => $('#crowdBox');
   const call = async (b) => { const r = await api('admin_crowd', b || {}); if (!r.ok) throw new Error(r.error || 'Could not reach the server.'); return r; };
   const say = (t) => { const m = $('#crMsg'); if (m) m.textContent = t || ''; };
   const pct = (n, t) => Math.round((100 * n) / Math.max(1, t));
@@ -54,7 +54,20 @@
       w.postMessage({ type: 'analyze', id: 1, states: [st], hist: [], order: [0], ms: 1200, scores: true });
     });
   }
-  async function reel() {
+  // automatic posting (public/autopost.js): post today's reel if it isn't up yet, else play the vote and post the next day. test: today's reel, no move played
+  async function auto(test, tell) {
+    Z.tell = tell; let d = (Z.d = await call());
+    if (d.none) d = Z.d = await call({ op: 'new' });
+    else if (!test && (await call({ op: 'posted' })).posted) {
+      if (d.over) Z.d = await call({ op: 'new' });
+      else {
+        const c = await call({ op: 'count', ig: true }); if (!c.votes.length) throw new Error('No votes in the comments yet.');
+        Z.d = await call({ op: 'play', at: d.hist.length, votes: c.votes, reply: await answer(d, c.votes[0], 'mid') });
+      }
+    }
+    return build();
+  }
+  async function build() {
     const d = Z.d;
     if (!self.Clips) await loadScript('clips.js');
     if (!self.Mp4Muxer) await loadScript('mp4-muxer.js').catch(() => {});
@@ -65,7 +78,11 @@
     const voice = clipVoiceTurn() ? await clipVoiceOf(Clips.voiceLines(card, null, game, 'crowd', 0), say) : null;
     const out = await Clips.make({ card, game, url: location.origin, pieces: PIECE_HOME, voice, format: 'crowd', ac: CLIP.ac, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%`) });
     if (out.sound) out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown';
-    clipAdd({ ...out, by: '', url: URL.createObjectURL(out.blob), name: `chess-comments-game-${d.no}-day-${d.day}.${out.ext}`, cap: Clips.caption(card, location.origin, null, out) });
+    return { ...out, d, cap: Clips.caption(card, location.origin, null, out) };
+  }
+  async function reel() {
+    const out = await build(), d = out.d;
+    clipAdd({ ...out, by: '', url: URL.createObjectURL(out.blob), name: `chess-comments-game-${d.no}-day-${d.day}.${out.ext}` });
     say(`The Day ${d.day} reel is in the list below. Post it with its caption${d.ig ? ' (the caption is how your comments are found tomorrow)' : ''}.`);
   }
 })();

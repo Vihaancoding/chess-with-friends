@@ -1,0 +1,40 @@
+# Posts reels to Instagram by itself: every half hour it asks the site whether a reel is due (the plan is on the admin page) and makes it.
+# Needs the repository secret AUTOPOST_KEY, the same value as on the site's host. Without it, it does nothing.
+name: Post reels
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Test (make a reel, don't post it)
+        type: boolean
+        default: true
+      kind:
+        description: Which reel to test
+        type: choice
+        options: [mix, cliff, crowd, rate]
+permissions:
+  contents: read
+concurrency:
+  group: autopost
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SITE: ${{ vars.SITE_URL || 'https://chess-with-friends-dj9o.onrender.com' }}
+      AUTOPOST_KEY: ${{ secrets.AUTOPOST_KEY }}
+      TEST: ${{ inputs.test && inputs.kind || '' }}
+      JOB_FILE: ${{ github.workspace }}/autopost-job.json
+      CHROME_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: node scripts/autopost.js check
+      - if: steps.check.outputs.due == 'yes'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-noto-color-emoji > /dev/null
+          npm install --no-save --no-audit --no-fund playwright-core
+      - if: steps.check.outputs.due == 'yes'
+        run: node scripts/autopost.js make

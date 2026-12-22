@@ -2288,6 +2288,7 @@ async function loadAdmin() {
   const [r, sv] = await Promise.all([api('admin_overview'), api('admin_servers')]);
   api('admin_features').then(paintFeats);
   if (!CLIP.rows.length) { loadClipPicks(); loadReelPz(); }
+  if (!self.Auto) loadScript('/autopost.js').then(() => Auto.panel()).catch(() => {});
   if (!self.Crowd) loadScript('/crowd.js').then(() => Crowd.load()).catch(() => {});
   paintAdBoost();                                                     // the Count faster button has its own panel: it never waits on the analysis panel
   api('admin_analysis').then((a) => {
@@ -2538,7 +2539,7 @@ function clipFormat(card, game) {
   const can = Clips.formats(card, game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
   if (want !== 'mix' && can.includes(want)) return want;
   // out of 100 (22 Dec 2026: the cold open got the most views); what this game can't be is left out
-  const pool = Object.entries({ cold: 46, cliff: 14, rate: 12, rival: 12, clone: 8, puzzle: 2, full: 6 }).filter(([f]) => can.includes(f));
+  const pool = Object.entries({ cold: 46, cliff: 14, rate: 12, rival: 12, clone: 8, puzzle: 2, full: 6 }).filter(([f]) => can.includes(f) && !(CLIP.skip || []).includes(f));
   let r = Math.random() * pool.reduce((s, x) => s + x[1], 0);
   for (const [f, w] of pool) if ((r -= w) < 0) return f;
   return 'full';
@@ -2554,13 +2555,14 @@ function clipVoiceTurn() {
 }
 // one clip from a Damage Report row: the game, fresh AI captions, the recording; the game is then marked as clipped
 const CLIP_WHY = { rate: 'needs a rated game', rival: 'needs two players with 3 or more games', cold: 'needs a blunder or a big moment', puzzle: 'has no clean puzzle in it', cliff: 'has no clean puzzle in it' };
-async function clipOne(row, say, only) {
+// again (automatic posting): { part } makes only that part; with { card, seed } it is part 2 of an earlier reel
+async function clipOne(row, say, only, again = {}) {
   if (!self.Clips) await loadScript('clips.js');
   if (!self.Mp4Muxer) await loadScript('mp4-muxer.js').catch(() => {});   // the fast way, that also works in a background tab
   if (!Clips.canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
   const g = await api('game_get', { id: row.mid ? row.g : row.id });
   if (!g.ok) throw new Error(g.error || 'Could not load that game.');
-  const card = Clips.alias(row.mid ? clipMomentCard(row, g.game) : row);   // made-up first names, not usernames, in a public video
+  const card = again.card || Clips.alias(row.mid ? clipMomentCard(row, g.game) : row);   // made-up first names, not usernames, in a public video
   const rv = await api('rivalry_public', { a: g.game.players.w.name, b: g.game.players.b.name }).catch(() => null);   // the pair's record: the rivalry story and the Rivalries card
   card.record = rv && rv.ok ? Clips.recordOf(rv, g.game.id, g.game.result) : null;
   const fmt = clipFormat(card, g.game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
@@ -2589,7 +2591,7 @@ async function clipOne(row, say, only) {
     if (!r.ok) throw new Error(r.error || 'Could not put the puzzle on the site.');
     num = r.n; loadReelPz();
   }
-  const made = [], talk = clipVoiceTurn(), parts = fmt === 'rate' ? [1, 2] : [0]; let seed; CLIP.voiceWhy = '';
+  const made = [], talk = clipVoiceTurn(), parts = fmt !== 'rate' ? [0] : again.part ? [again.part] : [1, 2]; let seed = again.seed; CLIP.voiceWhy = '';
   for (const part of parts) {
     const tell = (t) => say(part ? `Part ${part} of 2: ${t}` : t); let voice = null;
     if (talk) {
@@ -2602,7 +2604,7 @@ async function clipOne(row, say, only) {
     made.push({ ...out, by, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}${part ? '-part-' + part : ''}.${out.ext}`, cap: Clips.caption(card, location.origin, ai, out) });
   }
   api('admin_clip_games', { done: card.id }).catch(() => {});
-  return { ...made[0], part2: made[1] || null };
+  return { ...made[0], part2: made[1] || null, card, gid: g.game.id };
 }
 // the commentator's lines as sound: ElevenLabs if the site has a key for it, else the free open-source voice, made in this browser
 async function clipVoiceOf(lines, tell) {

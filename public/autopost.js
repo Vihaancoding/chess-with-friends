@@ -1,0 +1,37 @@
+// Automatic Instagram posting. Auto.make(job) makes the reel that is due: scripts/autopost.js opens the site in a browser on GitHub's timer
+// and calls it. Auto.panel() is the admin page's plan: which reels, how often, when, and what was posted. The server side is lib/autopost.js.
+// Uses the page's globals: $, api, esc, setHTML, loadScript, clipOne, CLIP, Crowd.
+(function () {
+  const A = (window.Auto = { make, panel });
+  async function rows(route) { const r = await api(route, { n: 20 }); return (r.ok && (r.games || r.moments)) || []; }
+  // -> { blob, cap, next }: next is what part 2 of a guess-the-rating reel needs tomorrow
+  async function make(job, say = () => {}) {
+    $('#clipVo').value = !job.quiet && Math.random() < 1 / 3 ? '1' : '0'; $('#clipFmt').value = job.kind === 'crowd' ? 'mix' : job.kind;
+    if (job.kind === 'crowd') { if (!self.Crowd) await loadScript('/crowd.js'); return Crowd.auto(job.test, say); }
+    if (job.part === 2) { const o = await clipOne({ id: job.id }, say, false, job); return { blob: o.blob, cap: o.cap }; }
+    CLIP.skip = ['rate', 'cliff'];                                          // the mix leaves out what has its own slot
+    const [games, big] = [await rows('admin_clip_games'), await rows('admin_clip_moments')], list = job.kind === 'mix' && Math.random() < 0.5 ? [...big, ...games] : [...games, ...big]; let why = '';
+    for (const row of list) {
+      try { const o = await clipOne(row, say, job.kind !== 'mix', { part: job.part }); return { blob: o.blob, cap: o.cap, next: job.part === 1 ? { id: o.gid, card: o.card, seed: o.seed } : null }; }
+      catch (e) { if (!e.skip) why = e.message; }
+    }
+    throw new Error(why || 'No new game fits this reel. Play some more games.');
+  }
+
+  // ---------- the admin page ----------
+  const EVERY = { 0: 'off', 1: 'every day', 2: 'every 2 days', 3: 'every 3 days', 7: 'once a week' };
+  async function panel(save) {
+    const box = $('#autoBox'); if (!box) return;
+    const r = await api('admin_autopost', save || {}); if (!r.ok) { if ($('#apMsg')) $('#apMsg').textContent = r.error || 'Could not save.'; return; }
+    const ready = r.ig && r.key, when = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    setHTML(box, `<b>${r.on ? '🟢 Posting by itself' : ready ? 'Ready, switched off' : 'Not set up yet'}</b>
+      <table style="margin:8px 0"><tbody>${Object.entries(r.kinds).map(([k, n]) => `<tr><td style="padding:3px 14px 3px 0">${esc(n[0].toUpperCase() + n.slice(1))}${k === 'rate' ? ' <span class="muted">(part 2 the next day)</span>' : ''}</td><td><select data-ape="${k}" style="width:auto">${Object.entries(EVERY).map(([v, t]) => `<option value="${v}"${+v === r.plan[k].every ? ' selected' : ''}>${t}</option>`).join('')}</select> at <input type="time" data-apt="${k}" value="${esc(r.plan[k].at)}" style="width:auto"></td></tr>`).join('')}</tbody></table>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="primary" id="apOn"${ready || r.on ? '' : ' disabled'}>${r.on ? 'Stop posting' : 'Start posting'}</button><button type="button" id="apSave">Save the times</button></div>
+      <div class="muted" id="apMsg" role="status" style="font-size:.85rem;font-weight:600;margin-top:6px">${save ? 'Saved.' : 'Times are your local time. A reel can go up to an hour or so late.'}</div>
+      ${r.log.length ? `<ul style="margin:8px 0 0;padding-left:18px;font-size:.85rem;line-height:1.6">${r.log.slice(0, 8).map((l) => `<li>${l.ok ? '✅' : '⚠️'} ${esc(when(l.at))}: ${esc(r.kinds[l.kind] || l.kind)}${l.part ? ` part ${l.part}` : ''}${l.ok ? (l.link ? ` <a href="${esc(l.link)}" target="_blank" rel="noopener">see it</a>` : '') : `, ${esc(l.why || 'failed')}`}</li>`).join('')}</ul>` : ''}
+      ${ready ? '' : `<details open style="margin-top:8px;font-size:.85rem"><summary>Set it up (once)</summary><ol style="margin:6px 0 0;padding-left:20px;line-height:1.55"><li>In Instagram, switch your account to Creator or Business (free).</li><li>On developers.facebook.com, make an app and add Instagram, with "API setup with Instagram login". Add your own account with the permissions instagram_business_basic, instagram_business_manage_comments and instagram_business_content_publish, and generate a token.</li><li>In Render, open your site's Environment page and add it as INSTAGRAM_TOKEN. ${r.ig ? '✅ done' : ''}</li><li><button type="button" class="small" id="apKey">Copy a new posting key</button> and add it in two places as AUTOPOST_KEY: in Render, ${r.key ? '✅ done, ' : ''}and on GitHub in your repository's Settings, Secrets and variables, Actions, New repository secret.</li><li>On GitHub, open Actions, "Post reels", Run workflow with "test" ticked. It makes a reel without posting it. If it turns green, come back here and press Start posting.</li></ol><div class="muted">Never paste the token or the key anywhere else.</div></details>`}`);
+    const plan = () => Object.fromEntries(Object.keys(r.kinds).map((k) => [k, { every: +box.querySelector(`[data-ape="${k}"]`).value, at: box.querySelector(`[data-apt="${k}"]`).value }])), tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    $('#apOn').onclick = () => panel({ plan: plan(), tz, on: !r.on }); $('#apSave').onclick = () => panel({ plan: plan(), tz, on: r.on });
+    if ($('#apKey')) $('#apKey').onclick = (e) => { const b = e.target, k = Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, '0')).join(''); navigator.clipboard.writeText(k).then(() => { b.textContent = 'Copied: paste it in both places'; }).catch(() => prompt('Copy this key:', k)); };
+  }
+})();
