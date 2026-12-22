@@ -970,8 +970,9 @@ function paintLobby(r, cached) {
   if (!cached) SLOW = r.slow || 1;
   applyOff(r.off || []);
   const bwNote = r.bw ? `Admins: this month the site has sent ${(r.bw.used / 1e9).toFixed(1)} GB of its ${(r.bw.limit / 1e9).toFixed(0)} GB free data${r.bw.level > 1 ? `, so pages now check in ${r.bw.level}x less often` : ''}. At the limit the host stops the site until next month.` : '';
-  $('#announce').textContent = [r.announce, bwNote].filter(Boolean).join(' · ');
-  $('#announce').classList.toggle('hidden', !r.announce && !bwNote);
+  const pauseNote = r.user.srvPaused ? 'This server is paused by an admin: tournaments and the World Championship are on hold, and no deadlines run out. You can still play games.' : '';
+  $('#announce').textContent = [pauseNote, r.announce, bwNote].filter(Boolean).join(' · ');
+  $('#announce').classList.toggle('hidden', !pauseNote && !r.announce && !bwNote);
   if (r.wc) setWcs(r.wc);
   if (r.gold && JSON.stringify(r.gold) !== JSON.stringify(GOLD)) { GOLD = r.gold; paintKing(); }
   renderLive(r.live, r.user.name); renderMyGames(r.mine || []); if (!cached) { loadPlace(); loadCycles(); }
@@ -2304,11 +2305,12 @@ async function loadAdmin() {
     if (sv.current !== user.srv) { finishAuth({ ...user, srv: sv.current, ns: sv.current === '1' ? '' : 'srv' + sv.current + ':' }); return location.reload(); }
     adServers = sv.servers;
     $('#adsrv').innerHTML = sv.servers.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.id === sv.current ? '<span class="badge gold">you are here</span>' : ''}</td>
-      <td>${x.code ? `<code class="srvcode">${esc(x.code)}</code>` : `<span class="muted">${x.id === '1' ? 'closed to new players' : 'off'}</span>`}</td>
+      <td>${x.paused ? '<span class="badge red">paused</span> ' : ''}${x.code ? `<code class="srvcode">${esc(x.code)}</code>` : `<span class="muted">${x.id === '1' ? 'closed to new players' : 'off'}</span>`}</td>
       <td class="r">${x.players}</td>
       <td><div class="acts">${x.id === sv.current ? '' : `<button class="small primary" data-act="srvswitch" data-id="${x.id}">Switch here</button>`}
       <button class="small" data-act="srvrename" data-id="${x.id}" data-v="${esc(x.name)}">Rename</button>
       <button class="small" data-act="srvowner" data-id="${x.id}" data-v="${esc(x.owner || '')}">${x.owner ? 'Owner: ' + esc(x.owner) : 'Set owner'}</button>
+      <button class="small${x.paused ? ' primary' : ''}" data-act="srvpause" data-id="${x.id}" data-v="${x.paused ? 0 : 1}">${x.paused ? 'Paused: resume' : 'Pause'}</button>
       <button class="small" data-act="srvdmg" data-id="${x.id}" data-off="${x.dmgOff ? 0 : 1}">Damage Report: ${x.dmgOff ? 'off (turn on)' : 'on (turn off)'}</button>
       ${x.code ? `<button class="small" data-act="srvlink" data-code="${esc(x.code)}">Copy invite link</button>` : ''}
       ${x.id === '1' ? '' : `<button class="small" data-act="srvcode" data-id="${x.id}">${x.code ? 'New code' : 'Turn on code'}</button>${x.code ? `<button class="small" data-act="srvoff" data-id="${x.id}">Turn off code</button>` : ''}`}</div></td></tr>`).join('');
@@ -2400,6 +2402,11 @@ $('#admin').addEventListener('click', async (e) => {
     const n = prompt('Owner of this server (a player on it). They can rename it, manage its code, mute its players, delete chat messages and run its tournaments. Leave empty for no owner.', b.dataset.v);
     if (n === null) return;
     const r = await api('admin_server_edit', { id: b.dataset.id, owner: n.trim() }); if (!r.ok) alert(r.error); return loadAdmin();
+  }
+  if (act === 'srvpause') {
+    const on = b.dataset.v === '1';
+    if (on && !confirm('Pause this server? Tournament deadlines, forfeits, scheduled starts and the World Championship stop until you resume. Games can still be played.')) return;
+    const r = await api('admin_server_edit', { id: b.dataset.id, pause: on }); if (!r.ok) alert(r.error); return loadAdmin();
   }
   if (act === 'srvdmg') { const r = await api('admin_dmg_server', { id: b.dataset.id, off: b.dataset.off === '1' }); if (!r.ok) alert(r.error); return loadAdmin(); }
   if (act === 'srvcode' || act === 'srvoff') {
@@ -2508,6 +2515,16 @@ function clipMomentCard(m, game) {
   return { id: m.mid, w: P.w.name, b: P.b.name, result: game.result, reason: game.reason, plies: (game.hist || []).length, label: m.cat, headline: m.head, line: m.text,
     moment: { k: m.k, cat: m.cat, head: m.head, big: m.big, unit: m.unit, ply: m.ply || 0, len: m.len, gap: m.gap, secs: m.secs, victim: loser, breaker: winner, tourName: m.tour ? m.tour.name : '', stage: m.tour ? m.tour.stage : '' } };
 }
+// the clip's format (the setting under the clip maker): mixed picks one this game can be made in, puzzles and cold
+// opens most often (they hook in the first second); a format the game can't be made in falls back to the mix
+function clipFormat(card, game) {
+  const can = Clips.formats(card, game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
+  if (want !== 'mix' && can.includes(want)) return want;
+  const r = Math.random();
+  if (can.includes('puzzle') && r < 0.4) return 'puzzle';
+  if (can.includes('cold') && r < 0.8) return 'cold';
+  return 'full';
+}
 // the commentator is on only some reels (the setting under the clip maker): every reel, 1 in 3, or none
 function clipVoiceTurn() {
   const m = $('#clipVo') ? $('#clipVo').value : '3';
@@ -2525,12 +2542,23 @@ async function clipOne(row, say) {
   const g = await api('game_get', { id: row.mid ? row.g : row.id });
   if (!g.ok) throw new Error(g.error || 'Could not load that game.');
   const card = Clips.alias(row.mid ? clipMomentCard(row, g.game) : row);   // made-up first names, not usernames, in a public video
-  say('Writing the captions…');
-  const ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
+  const fmt = clipFormat(card, g.game);
+  const staged = /^(chat|shutup|pause)$/.test(fmt), own = staged && fmt !== 'pause' && $('#clipChat') ? $('#clipChat').value.trim() : '';
+  let ai = null, by = '';
+  if (own) by = 'your own chat';
+  else if (staged) {                                                       // the AI writes the chat (or the class scene) for this game
+    say(fmt === 'pause' ? 'The AI is writing the scene…' : 'The AI is writing the chat…');
+    const r = await api('admin_clip_social', { fmt, card, moves: Clips.lastMoves(card, g.game) }).catch(() => null) || {};
+    ai = r.lines || null; const what = fmt === 'pause' ? 'text' : 'chat';
+    by = ai ? `${what} by the AI` : `ready-made ${what} (${r.why === 'nokey' ? 'no AI key on the server' : 'the AI did not answer'})`;
+  } else {
+    say('Writing the captions…');
+    ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
+  }
   let voice = null; CLIP.voiceWhy = '';
   if (clipVoiceTurn()) {
     say('Recording the commentator…');
-    const lines = Clips.voiceLines(card, ai);
+    const lines = Clips.voiceLines(card, ai, g.game, fmt);
     const vr = await api('admin_clip_voice', { lines }).catch(() => null);   // ElevenLabs, only if the site has a key for it
     if (vr && Array.isArray(vr.voice) && vr.voice.some(Boolean)) voice = vr.voice.map((b) => (b ? Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer : null));
     else {                                                                       // the free open-source voice, made in this browser
@@ -2540,11 +2568,11 @@ async function clipOne(row, say) {
     }
   }
   const rv = await api('rivalry_public', { a: g.game.players.w.name, b: g.game.players.b.name }).catch(() => null);   // the pair's record, for the Rivalries card
-  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
+  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, format: fmt, chat: own, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   // the fast way already checked its mix was not silent; a live recording is played back to check it
   if (out.sound) { if (out.live) say('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; }
   api('admin_clip_games', { done: card.id }).catch(() => {});
-  return { ...out, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}.${out.ext}`, cap: Clips.caption(card, location.origin, ai) };
+  return { ...out, by, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}.${out.ext}`, cap: Clips.caption(card, location.origin, ai, out) };
 }
 // the sound is turned on during the click itself: many browsers keep it off when it starts later (live recording uses it)
 function clipAudioOn() {
@@ -2559,7 +2587,9 @@ async function clipHeard(blob) {
     return n && Math.sqrt(e / n) > 1e-4 ? 'yes' : 'silent';
   } catch { return 'unknown'; }
 }
-const clipInfo = (o) => `${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
+const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', pause: 'Emergency pause' };
+if ($('#clipFmt')) $('#clipFmt').onchange = () => $('#clipChatBox').classList.toggle('hidden', !/^(chat|shutup)$/.test($('#clipFmt').value));
+const clipInfo = (o) => `${FMT_NAME[o.format] || 'Full game'}, ${o.by ? o.by + ', ' : ''}${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
 $('#clipMake').onclick = async () => {
   clipAudioOn();
   const row = CLIP.rows[+$('#clipPick').value];
@@ -7855,7 +7885,8 @@ function bracketHTML(t, run) {
     if (f.by === 'bye') return '<span>Bye: through to the next round</span>';
     if (f.res) return `<span>${f.by === 'awarded' ? 'Set by the organizer' : f.by === 'inactive' ? `${esc(f.res === 'a' ? f.b : f.a)} was inactive` : f.by === 'noshow' ? 'Not played by the deadline' : 'Final score'}</span>${f.room ? `<button class="small" data-twatch="${f.room}">Replay</button>` : ''}`;
     if (!f.a || !f.b) return '<span>Waiting for the winners</span>';
-    if (mine) return `<span>${f.id === next ? 'Your next game' : 'Your game'}</span>${fxActions(t, f, next)}`;
+    if (mine) return `<span>${f.held ? 'Missed the deadline: play it, or the organizer decides' : f.id === next ? 'Your next game' : 'Your game'}</span>${fxActions(t, f, next)}`;
+    if (f.held && !f.room) return '<span>Not played by the deadline: the organizer decides</span>';
     if (f.room) return '<span class="klive"><i></i>Live</span>' + `<button class="small" data-twatch="${f.room}">Watch</button>`;
     return '<span>Ready to play</span>';
   };
