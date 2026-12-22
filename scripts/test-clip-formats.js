@@ -68,10 +68,34 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
     delete process.env.ANTHROPIC_API_KEY;
   }
 
-  for (const f of ONLY ? ONLY.filter((x) => x !== 'ai') : ['full', 'cold', 'puzzle', 'chat', 'shutup', 'pause']) {
+  // the real record from the site, and the clip maker saying so when a game can't be the chosen format
+  const live = await p.evaluate(async () => { const out = []; for (const x of T) { const rv = await api('rivalry_public', { a: x.game.players.w.name, b: x.game.players.b.name }); out.push(Clips.recordOf(rv, x.game.id, x.game.result)); } return out; });
+  ok('the site\'s own rivalry data gives each game its place in the story', live.every((r) => r && r.after.me === r.before.me + 1) && live.map((r) => r.n).sort().join() === '1,2', live);
+  if (!ONLY || ONLY.includes('ui')) {
+    await p.selectOption('#clipFmt', 'rival'); await p.click('#clipMake'); await p.waitForFunction(() => /^Done/.test(document.querySelector('#clipMsg').textContent), null, { timeout: 90000 });
+    const m = await p.textContent('#clipMsg');
+    ok('too few games for a rivalry story: another format, and it says why', /can't be a Rivalry story clip \(needs two players with 3 or more games\)/.test(m) && !/^Done: Rivalry/.test(m), m);
+    await p.fill('#clipN', '1'); await p.click('#clipBatch'); await p.waitForFunction(() => /^Made|^No new/.test(document.querySelector('#clipMsg').textContent), null, { timeout: 60000 });
+    ok('a batch of one format skips the games that do not fit', /Made 0 of 1 clip \(no more new games fit this format/.test(await p.textContent('#clipMsg')), await p.textContent('#clipMsg'));
+  }
+
+  // the pair's record, as it stood at one game: rows newest first, White's side
+  const rec = await p.evaluate(() => {
+    const rv = { rival: { w: 4, l: 3, d: 1 }, encounters: ['win', 'loss', 'win', 'loss', 'loss', 'loss', 'draw', 'win'].map((result, i) => ({ id: 'g' + i, result })) };
+    rv.rival.w = 3; rv.rival.l = 4;
+    T.forEach((x) => { x.card.record = Clips.recordOf(rv, 'g2', 'w'); x.can = Clips.formats(x.card, x.game); });
+    return { r: Clips.recordOf(rv, 'g2', 'w'), none: Clips.recordOf(rv, 'nope', 'w'), can: T.map((x) => x.can), rated: T.map((x) => !!x.game.ratings) };
+  });
+  ok('the rivalry score is the one from that game, not today\'s', rec.r && rec.r.n === 6 && rec.r.before.me === 1 && rec.r.before.them === 3 && rec.r.after.me === 2 && rec.r.run.who === 'them' && rec.r.run.n === 3 && !rec.none, rec.r);
+  ok('guess the rating, rivalry and clone can be made', ['rate', 'rival', 'clone'].every((f) => rec.can.some((c) => c.includes(f))), rec);
+  await p.selectOption('#clipFmt', 'mix');
+  const mix = await p.evaluate(() => { const x = T.find((y) => y.can.includes('cold')), n = {}; for (let i = 0; i < 1000; i++) { const f = clipFormat(x.card, x.game); n[f] = (n[f] || 0) + 1; } return n; });
+  ok('mixed makes mostly cold opens', mix.cold > 400 && mix.rate > 50 && mix.rival > 40 && mix.clone > 20, mix);
+
+  for (const f of ONLY ? ONLY.filter((x) => !/^(ai|ui)$/.test(x)) : ['full', 'cold', 'puzzle', 'chat', 'shutup', 'pause', 'rate', 'rival', 'clone']) {
     const o = await p.evaluate(async (f) => {
       try {
-        const x = f === 'puzzle' ? { card: { id: 'pz', w: 'James', b: 'Emma', result: 'w', reason: 'checkmate', headline: 'James mated Emma', line: 'Emma lost in four moves.' }, game: MATE } : T.find((y) => y.can.includes(f));
+        const x = f === 'puzzle' ? { card: { id: 'pz', w: 'James', b: 'Emma', result: 'w', reason: 'checkmate', headline: 'James mated Emma', line: 'Emma lost in four moves.' }, game: MATE } : T.find((y) => y.can.includes(f) && (y.card.low || f === 'rival')) || T.find((y) => y.can.includes(f));
         const o = await Clips.make({ card: x.card, game: x.game, url: location.origin, pieces: PIECE_HOME, format: f, feature: 'Tournaments', chat: f === 'chat' ? 'them: ez game\nme: check the board\nthem: oh no' : '' });
         const b64 = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(o.blob); });
         return { fmt: o.format, secs: o.seconds, size: o.blob.size, cap: Clips.caption(x.card, location.origin, null, o).split('\n')[0], vo: Clips.voiceLines(x.card, null, x.game, f), b64 };

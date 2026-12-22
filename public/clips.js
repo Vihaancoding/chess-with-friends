@@ -119,12 +119,40 @@
   const SOCIAL = /^(chat|shutup)$/;
   // how the emergency pause really works (lib/app.js pause_emergency, unpause, pause_review): change these with it
   const RULES = ['the whole board disappears 👻', 'both clocks stop ⏸️', 'only you can unpause it', 'one per game. don’t waste it 👀', 'fake it and you get reported 💀'], ALERT = 2.3;
+  // 'rate' (guess the rating), 'rival' (the pair's story) and 'clone' (I cloned my friend) open on the action like the cold
+  // open, then rewind
+  const STORY = /^(rate|rival|clone)$/;
+  // the rating the player who made move k had before the game (rated games only; none while they were being placed)
+  function ratingAt(game, k) {
+    const r = game && game.ratings && game.ratings[k % 2 ? 'w' : 'b'];
+    return r && !r.place && r.before > 0 ? Math.round(r.before) : 0;
+  }
+  // the pair's record around one game, from rivalry_public (White's side): the score before it and after it, the results
+  // up to it, and who was on a run. null when the game is not in their list or had no winner
+  function recordOf(rv, id, result) {
+    const list = (rv && rv.encounters) || [], i = list.findIndex((g) => g.id && g.id === id), T = rv && rv.rival;
+    if (i < 0 || !T || (result !== 'w' && result !== 'b')) return null;
+    const won = result === 'w' ? 'win' : 'loss', count = (r, a) => a.filter((g) => g.result === r).length, later = list.slice(0, i);
+    const w = T.w - count('win', later), l = T.l - count('loss', later), d = T.d - count('draw', later);
+    const me = won === 'win' ? w : l, them = won === 'win' ? l : w, prev = list.slice(i + 1); let run = 0;
+    for (const g of prev) { if (g.result === 'draw' || g.result !== prev[0].result) break; run++; }
+    return { n: w + l + d, before: { me: me - 1, them }, after: { me, them }, d, run: run >= 3 ? { who: prev[0].result === won ? 'me' : 'them', n: run } : null,
+      last: list.slice(i, i + 8).reverse().map((g) => (g.result === 'draw' ? 'd' : g.result === won ? 'me' : 'them')) };
+  }
+  // the story in one line for the AI, under the made-up names
+  function storyOf(card) {
+    const r = card.record, win = card.result === 'b' ? card.b : card.w, lose = card.result === 'b' ? card.w : card.b;
+    if (!r) return '';
+    return `This was game ${r.n} between them. Before it: ${win} ${r.before.me} wins, ${lose} ${r.before.them} wins. After it: ${r.after.me}-${r.after.them}.${r.run ? ` ${r.run.who === 'me' ? win : lose} had won the last ${r.run.n} in a row.` : ''}`;
+  }
   function formats(card, game) {
     const all = positions((game && game.hist) || []), out = ['full'];
     if (hitOf(card, all.length - 1) >= 4) out.push('cold');
     if (puzzleOf(card, all, game)) out.push('puzzle');
     if (all.length > 4) out.push('chat', 'shutup');
-    if (all.length > 8) out.push('pause');
+    if (all.length > 8) out.push('pause', 'clone');
+    if (all.length > 8 && ratingAt(game, hitOf(card, all.length - 1) || all.length - 1)) out.push('rate');
+    if (all.length > 8 && card.record && card.record.n >= 3) out.push('rival');
     return out;
   }
   // the chat in a social clip: the admin's own lines ("me: …", "them: …", anything else is the spectator), or a script.
@@ -157,15 +185,16 @@
     const plies = all.length - 1, mo = card.moment || null;
     // the format: 'full' (the moves around the key moment, then the end), 'cold' (opens on the blunder or the moment, then "how did we get
     // here?"), 'puzzle' (the position as a challenge: a countdown, then the answer), 'chat' / 'shutup' (the game chat)
-    const fmt = formats(card, game).includes(format) ? format : 'full', pz = fmt === 'puzzle' ? puzzleOf(card, all, game) : null, soc = SOCIAL.test(fmt), su = fmt === 'shutup', ep = fmt === 'pause';
+    const fmt = formats(card, game).includes(format) ? format : 'full', pz = fmt === 'puzzle' ? puzzleOf(card, all, game) : null, soc = SOCIAL.test(fmt), su = fmt === 'shutup', ep = fmt === 'pause', st = STORY.test(fmt), rec = card.record || null;
     const hitPly = hitOf(card, plies);                                // a highlight stops on its big moment instead of a blunder
-    const low = soc || ep ? (su || ep ? { ply: -1, label: '' } : null) : pz ? { ply: pz.key, label: '' } : mo ? (hitPly > 0 ? { ply: hitPly, label: mo.cat } : null) : hitPly ? card.low : null;
-    const good = mo && /brilliant|tactic/.test(mo.k), gold = !!(mo || pz);
+    const low = soc || ep ? (su || ep ? { ply: -1, label: '' } : null) : pz ? { ply: pz.key, label: '' } : mo ? (hitPly > 0 ? { ply: hitPly, label: mo.cat } : null) : hitPly ? card.low : st ? { ply: plies, label: '' } : null;
+    const plain = st && !mo && !hitPly;                              // no blunder and no big moment: the finish is the action
+    const good = mo && /brilliant|tactic/.test(mo.k), gold = !!(mo || pz || plain);
     const flip = pz ? pz.key % 2 === 0 : winC === 'b';               // the winner (the solver) sits at the bottom, like it's their recording
     const seed = hue(card.id || winner + loser) + turn(), pick = (a) => a[seed % a.length];
     const L = ai || {};
     const feats = FEATURES.filter((f) => f.id !== 'rival' || (rival && rival.w + rival.l + rival.d > 1));
-    const feat = soc || ep ? null : feature ? feats.find((f) => f.id === feature || f.title === feature) || null : seed % 2 === 0 ? feats[Math.floor(seed / 2) % feats.length] : null;   // every other clip shows off another part of the site
+    const feat = soc || ep || st ? null : feature ? feats.find((f) => f.id === feature || f.title === feature) || null : seed % 2 === 0 ? feats[Math.floor(seed / 2) % feats.length] : null;   // every other clip shows off another part of the site
     const lowN = low ? Math.ceil(low.ply / 2) : 0;
     const why = String(card.reason || game.reason || '').toLowerCase();
     const how = /mate/.test(why) ? 'mate' : /resign/.test(why) ? 'resign' : /time|flag/.test(why) ? 'time' : /aband|left/.test(why) ? 'left' : '';
@@ -180,7 +209,7 @@
     // the timeline: steps (ply k starts sliding in at t, over sl seconds; sl 0 is a cut) and pauses (ply k held with the
     // blunder or moment effects for len seconds)
     const steps = [], pauses = [];
-    let k0 = 0, T2 = 0, coldEnd = 0, skipAt = -1, skipN = 0, QT = 0, RV = 0, slam = -9, msgs = [], EP = 0, EB = 0;
+    let k0 = 0, T2 = 0, coldEnd = 0, skipAt = -1, skipN = 0, QT = 0, RV = 0, slam = -9, msgs = [], EP = 0, EB = 0, UI = 0, UE = 0, SC = 0;
     const CUT = 4;                                                    // more moves left than this: cut to the end
     if (soc) {                                                        // the chat fills up while the moves play; SHUT UP opens on the slam, then rewinds
       const A = su ? 1.3 : 0, GAP = 1.15; coldEnd = A;
@@ -199,6 +228,20 @@
       k0 = low.ply - 1; QT = 1.6; RV = QT + 5;
       steps.push({ k: low.ply, t: RV, sl: SLIDE }); pauses.push({ k: low.ply, at: RV + SLIDE + 0.05, len: 2.6 });
       T2 = RV + SLIDE + 2.9;
+    } else if (st) {                                                  // frozen on the action, back a few moves (by way of the clone page), then up to it again
+      const FAST = PER * (fmt === 'rate' ? 0.75 : 0.5), fs = Math.min(SLIDE, FAST * 0.6), kb = Math.max(0, low.ply - (fmt === 'clone' ? 5 : 8));
+      k0 = low.ply; coldEnd = 2.2; pauses.push({ k: low.ply, at: 0, len: coldEnd }); steps.push({ k: kb, t: coldEnd, sl: 0 });
+      let t = coldEnd + 1;
+      if (fmt === 'clone') { UI = coldEnd; UE = UI + 6.6; t = UE + 0.9; }
+      for (let k = kb + 1; k <= low.ply; k++, t += FAST) steps.push({ k, t, sl: fs });
+      t = t - FAST + fs;
+      if (fmt === 'rate') { QT = t + 0.35; RV = QT + 3; pauses.push({ k: low.ply, at: RV, len: 2.4 }); T2 = RV + 2.6; }
+      else {
+        pauses.push({ k: low.ply, at: t + 0.05, len: PAUSE }); t += PAUSE + 0.05;
+        const rem = plies - low.ply;
+        if (rem > CUT) { skipAt = t; skipN = Math.ceil(rem / 2); steps.push({ k: plies, t, sl: 0 }); t += 1.4; } else for (let k = low.ply + 1; k <= plies; k++, t += PER) steps.push({ k, t, sl: SLIDE });
+        SC = t + 0.2; T2 = SC + 2.4;                                  // the score ticks over (rival), the last caption
+      }
     } else if (fmt === 'cold') {
       const FAST = PER / 2, fs = Math.min(SLIDE, FAST * 0.6), kb = Math.max(0, low.ply - 8);
       k0 = low.ply; coldEnd = PAUSE + 0.6; pauses.push({ k: low.ply, at: 0, len: coldEnd });
@@ -219,12 +262,12 @@
     }
     const lastP = pauses[pauses.length - 1], kEnd = steps.length ? steps[steps.length - 1].k : k0;
     const lowAt = ep ? EP : su ? slam : lastP ? lastP.at : 0, lowEnd = ep ? EB : su ? slam + 2.4 : lastP ? lastP.at + lastP.len : 0;
-    const T3 = T2 + (pz || soc || ep ? 0 : 2.6), TF = T3 + (feat ? (feat.id === 'tour' ? 2.9 : 2.2) : 0), TOTAL = TF + (pz || soc || ep ? 2.8 : 2);
+    const T3 = T2 + (pz || soc || ep || st ? 0 : 2.6), TF = T3 + (feat ? (feat.id === 'tour' ? 2.9 : 2.2) : 0), TOTAL = TF + (pz || soc || ep || st ? 2.8 : 2);
     // the commentator's lines (MP3 bytes from the server), when there are any: at the start, the blunder, the end
     const vb = await Promise.all((voice || []).map((b) => (b ? new OfflineAudioContext(1, 1, 48000).decodeAudioData(b.slice(0)).catch(() => null) : null)));
     const landAt = (k) => { for (let i = steps.length - 1; i >= 0; i--) if (steps[i].k === k) return steps[i].t + steps[i].sl; return -9; };
     const endAt = steps.length ? steps[steps.length - 1].t + steps[steps.length - 1].sl : 0;
-    const vAt = [fmt === 'cold' || su ? coldEnd + 0.2 : 0.25, low ? lowAt + 0.15 : null, pz || soc || ep ? TF + 0.2 : endAt + 0.2];
+    const vAt = [fmt === 'cold' || fmt === 'rival' || su ? coldEnd + 0.2 : 0.25, low ? lowAt + 0.15 : null, pz || soc || ep || st ? TF + 0.2 : endAt + 0.2];
     const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, '');
 
     // the captions, in the voice of someone posting their friend's game
@@ -254,6 +297,19 @@
     const socCta = withFan(L.cta) || (su ? pick(['shut your friends up here 👇', 'mute your loudest friend 👇']) : pick(['trash talk your friends here 👇', 'play and chat with friends 👇']));
     const epHook = L.hook || pick(['POV: chess in the back of class 🏫', 'playing chess in class goes wrong 💀', 'me vs my friend during maths 🏫']), epAlert = L.alert || pick(['TEACHER 😱', 'teacher walking over 😱', 'don’t look at my screen 😱']);
     const epBack = L.back || pick(['ok coast is clear 😌', 'teacher’s gone. where were we 😌', 'and we’re back 😭']), epCta = L.cta || pick(['built for school emergencies 👇', 'play your friends here 👇', 'you’ll need this one day 👇']);
+    // guess the rating, the rivalry, the clone
+    const guess = fmt === 'rate' ? ratingAt(game, low.ply) : 0, good2 = gold && !(mo && !good && mo.k === 'comeback');
+    const opts = guess ? (() => { const g = Math.round(guess / 50) * 50, at0 = seed % 3, gap = 250 + (seed % 3) * 50; return [0, 1, 2].map((i) => Math.max(50, g + (i - (g - at0 * gap < 100 ? 0 : at0)) * gap)); })() : [], right = guess ? opts.indexOf(Math.round(guess / 50) * 50) : -1;
+    const sideName = low && low.ply % 2 ? 'white' : 'black';
+    const rec0 = rec && fmt === 'rival' ? rec : null, sc = (o) => `${o.me}-${o.them}`;
+    const rvHook = !rec0 ? '' : rec0.before.me === rec0.before.them ? pick([`${sc(rec0.before)}. this one breaks the tie 😳`, `all square at ${sc(rec0.before)}. then this 😳`])
+      : rec0.run && rec0.run.who === 'them' ? `${winner} lost ${rec0.run.n} in a row to ${loser}. then this 😤` : rec0.after.me === rec0.after.them ? `${winner} needed this one to catch up 😤`
+      : rec0.run ? `${loser} had lost ${rec0.run.n} straight to ${winner} 😭` : pick([`game ${rec0.n} between these two 😳`, `they’ve played ${rec0.n} times. this one hurt 💀`]);
+    const rvEnd = !rec0 ? '' : rec0.after.me === rec0.after.them ? `${sc(rec0.after)}. all square 🔥` : rec0.before.me === rec0.before.them ? `${winner} takes the lead 👑` : pick([`${sc(rec0.after)}. run it back 😤`, `and it’s ${sc(rec0.after)} 👀`]);
+    const stHook = L.hook || (fmt === 'rate' ? (good2 ? pick([`what rating finds this? 👇`, `guess the rating 👇`]) : pick(['what rating plays this? 😭', 'guess the rating 💀', 'be honest. what rating is this? 😭']))
+      : fmt === 'rival' ? rvHook : pick([`i cloned ${loser}’s chess brain 🧠`, `i trained against a clone of ${loser} 💀`, `${loser} doesn’t know i cloned them 🤫`]));
+    const stEnd = L.end || (fmt === 'rival' ? rvEnd : pick([`${loser} still has no idea 🤫`, 'the clone was harder 😭', 'studied. 📚']));
+    const stCta = L.cta || (fmt === 'rate' ? pick(['what’s yours? find out here 👇', 'did you guess it? 👇']) : fmt === 'rival' ? pick(['start your own rivalry 👇', 'who’s your rival? 👇']) : pick(['clone your friends here 👇', 'clone your rival here 👇']));
     const pzCta = pick(['think you’d find it in a real game? 👇', 'try it on your friends 👇', 'now do it in a real game 👇']);
     const verdict = L.verdict || (mo ? pick(['the site saw it all 👇', 'the receipts 👇', 'it’s on record 👇']) : null) || pick(['the site’s verdict 👇', 'even the site roasted it 💀', 'the Damage Report said 👇', 'the site had something to say 💀']);
 
@@ -620,6 +676,67 @@
       if (t < EP + 0.05) finger(bx + 90, 1650, (t - (EP - 0.75)) / 0.45);
       if (t > EP && t < EB + 0.05) finger(W / 2 + 40, 1165, (t - (EB - 0.7)) / 0.4);
     }
+    // under the board in guess the rating: three answers, a countdown on them, then the real rating
+    function ratePanel(t) {
+      const w = 290, g = 22, x0 = (W - 3 * w - 2 * g) / 2, y = 1590, a = ease((t - coldEnd) / 0.3), shown = t >= RV;
+      if (a <= 0) return;
+      ctx.save(); ctx.globalAlpha = a;
+      opts.forEach((o, i) => {
+        const x = x0 + i * (w + g), win = shown && i === right;
+        if (shown && !win) ctx.globalAlpha = 0.35; else ctx.globalAlpha = a;
+        const z = win ? 0.9 + 0.1 * pop((t - RV) / 0.3) : 1;
+        ctx.save(); ctx.translate(x + w / 2, y + 65); ctx.scale(z, z);
+        rrect(ctx, -w / 2, -57, w, 130, 20); ctx.fillStyle = win ? '#45753c' : '#2a2926'; ctx.fill(); rrect(ctx, -w / 2, -65, w, 130, 20); ctx.fillStyle = win ? '#81b64c' : '#454441'; ctx.fill();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = FONT(40, 900); ctx.fillStyle = win ? '#fff' : '#f7c631'; ctx.fillText('ABC'[i], -w / 2 + 30, 3);
+        ctx.textAlign = 'center'; ctx.font = FONT(62, 900); ctx.fillStyle = '#fff'; ctx.fillText(String(o), 24, 4); ctx.restore();
+      });
+      ctx.globalAlpha = 1;
+      if (t >= QT && !shown) { rrect(ctx, x0, y + 160, 3 * w + 2 * g, 14, 7); ctx.fillStyle = '#262522'; ctx.fill(); rrect(ctx, x0, y + 160, Math.max(14, (3 * w + 2 * g) * (1 - (t - QT) / (RV - QT))), 14, 7); ctx.fillStyle = '#f7c631'; ctx.fill(); }
+      ctx.restore();
+    }
+    // the rivalry's score under the board (the Rivalries look): names, the score, the last results; it ticks over at SC
+    function rivalPanel(t) {
+      const after = t >= SC, s = after ? rec.after : rec.before, x = 70, w = W - 140, y = 1572, h = 232, z = after ? pop((t - SC) / 0.35) : 1;
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 40; rrect(ctx, x, y, w, h, 24); ctx.fillStyle = '#262522'; ctx.fill(); ctx.shadowColor = 'transparent';
+      ctx.textBaseline = 'middle'; ctx.font = FONT(46, 800); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(winner, x + 40, y + 82, 260); ctx.textAlign = 'right'; ctx.fillText(loser, x + w - 40, y + 82, 260);
+      ctx.textAlign = 'center'; ctx.font = FONT(88, 900); ctx.fillStyle = '#5a5855'; ctx.fillText('–', W / 2, y + 82); ctx.fillStyle = s.them >= s.me ? '#fff' : '#77756f'; ctx.textAlign = 'left'; ctx.fillText(String(s.them), W / 2 + 44, y + 86);
+      ctx.save(); ctx.translate(W / 2 - 44, y + 86); ctx.scale(z, z); ctx.textAlign = 'right'; ctx.fillStyle = after ? '#81b64c' : s.me >= s.them ? '#fff' : '#77756f'; ctx.fillText(String(s.me), 0, 0); ctx.restore();
+      const L8 = after ? rec.last : rec.last.slice(0, -1), dw = 50, x1 = W / 2 - (rec.last.length * dw) / 2 + dw / 2;   // green: the winner here won it, red: they lost it
+      rec.last.forEach((r, i) => { const on = i < L8.length; ctx.beginPath(); ctx.arc(x1 + i * dw, y + 178, 17, 0, Math.PI * 2); ctx.fillStyle = !on ? '#3a3936' : r === 'me' ? '#81b64c' : r === 'them' ? '#fa412d' : '#8b8987'; ctx.fill(); });
+      ctx.restore();
+    }
+    // the clone page (index.html #cloneOnly, main.css .cl*): type a name, Analyze, the games being read, the profile, Play.
+    // The profile's numbers are staged, like the names
+    function clonePage(t) {
+      const S = 2.6, w = 376, x = (W / S - w) / 2, y = 205, u = t - UI, P = 16, iw = w - 2 * P, X = x + P;
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.scale(S, S); ctx.translate(0, 30 * (1 - ease(u / 0.25)));
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 60; rrect(ctx, x, y, w, 432, 12); ctx.fillStyle = '#262522'; ctx.fill(); ctx.shadowColor = 'transparent';
+      const txt = (s, tx, ty, px, wt, col, al = 'left') => { ctx.font = FONT(px, wt); ctx.fillStyle = col; ctx.textAlign = al; ctx.textBaseline = 'middle'; ctx.fillText(s, tx, ty); };
+      spaced('1.2px'); txt('WHOSE STYLE?', X, y + 26, 12.5, 700, '#a09f9d'); spaced('0px');
+      const typed = loser.slice(0, Math.max(0, Math.floor((u - 0.35) / 0.09)));
+      rrect(ctx, X, y + 42, iw - 104, 46, 8); ctx.fillStyle = '#1f1e1b'; ctx.fill(); txt(typed, X + 14, y + 66, 17, 600, '#fff');
+      if (u < 1.6 && Math.floor(u * 3) % 2 === 0) { ctx.font = FONT(17, 600); ctx.fillStyle = '#fff'; ctx.fillRect(X + 15 + ctx.measureText(typed).width, y + 55, 1.6, 21); }
+      button(X + iw - 46, y + 65, 92, 44, 'Analyze', '#81b64c', '#45753c', 15, u > 1.55 && u < 1.75);
+      ctx.save();
+      if (u > 1.7) {
+        const f = clamp01((u - 1.7) / 1.5), n = Math.max(1, Math.round(40 * f));
+        txt(f < 1 ? `Studying ${loser}'s games… ${n} of 40` : 'Built from 40 games', X, y + 112, 15, 600, '#a09f9d');
+        if (f < 1) { rrect(ctx, X, y + 128, iw, 9, 4.5); ctx.fillStyle = '#1f1e1b'; ctx.fill(); rrect(ctx, X, y + 128, Math.max(9, iw * f), 9, 4.5); ctx.fillStyle = '#81b64c'; ctx.fill(); }
+        else {
+          const v = u - 3.2, tags = [['Attacker', 'Early queen'], ['Plays fast', 'Favourite tactic: fork']];
+          tags.forEach((row, j) => { let tx = X; row.forEach((s, i) => { const q = pop((v - (j * 2 + i) * 0.1) / 0.25); ctx.font = FONT(14.5, 700); const tw = ctx.measureText(s).width + 24; if (v > (j * 2 + i) * 0.1) { ctx.save(); ctx.translate(tx + tw / 2, y + 146 + j * 36); ctx.scale(q, q); rrect(ctx, -tw / 2, -14, tw, 28, 14); ctx.fillStyle = '#3a3150'; ctx.fill(); txt(s, 0, 0.6, 14.5, 700, '#e4d8fb', 'center'); ctx.restore(); } tx += tw + 7; }); });
+          [['Aggression', 62 + (seed % 27)], ['Tactical', 45 + (seed % 31)], ['Risk-taking', 58 + (seed % 35)]].forEach(([s, val], i) => {
+            const e = ease((v - 0.3 - i * 0.12) / 0.5), yy = y + 222 + i * 32; txt(s, X, yy, 14.5, 700, '#a09f9d');
+            rrect(ctx, X + 112, yy - 5, iw - 156, 10, 5); ctx.fillStyle = '#1f1e1b'; ctx.fill(); if (e > 0) { rrect(ctx, X + 112, yy - 5, Math.max(10, (iw - 156) * e * val / 100), 10, 5); ctx.fillStyle = '#a57fd8'; ctx.fill(); }
+            txt(String(Math.round(val * e)), X + iw, yy, 14.5, 700, '#fff', 'right');
+          });
+          ctx.globalAlpha = clamp01((v - 0.7) / 0.2); button(X + iw / 2, y + 350, iw, 60, `Play ${loser}'s clone`, '#81b64c', '#45753c', 21.6, u > 6.2); txt('Clone games are practice: not rated.', X, y + 406, 13.5, 600, '#a09f9d'); ctx.globalAlpha = 1;
+        }
+      }
+      ctx.restore(); ctx.restore();
+      finger(S * (X + iw - 40), S * (y + 72), u < 1.95 ? (u - 1.1) / 0.35 : 0); finger(W / 2 + 60, S * (y + 358), (u - 5.6) / 0.4);
+    }
     function countdown(n, f) {                                        // the puzzle's 5…1, a ring that empties each second
       const sc = 1 + 0.25 * (1 - ease(Math.min(1, f / 0.25)));
       ctx.save(); ctx.translate(W / 2, 155); ctx.scale(sc * 0.62, sc * 0.62);   // above the caption, so no piece is covered
@@ -667,9 +784,9 @@
       // the blunder: a quick zoom into the square with a shake, easing back out before play goes on
       ctx.save();
       const hid = ep && t >= EP && t < EB;
-      if (ep) { ctx.translate(W * 0.1, 90); ctx.scale(0.8, 0.8); }
+      if (ep || st) { ctx.translate(W * 0.1, 90); ctx.scale(0.8, 0.8); }
       if (soc) { ctx.translate(W * 0.25, 22); ctx.scale(0.5, 0.5); }  // a smaller board, the chat under it
-      ctx.beginPath(); ctx.rect(0, BY - 130, W, BOARD + (soc || (ep && t < EB) ? 230 : 340)); ctx.clip();   // the zoom stays under the caption
+      ctx.beginPath(); ctx.rect(st ? -W : 0, BY - 130, st ? 3 * W : W, BOARD + (soc || (ep && t < EB) || (st && fmt !== 'clone') ? 230 : 340)); ctx.clip();   // the zoom stays under the caption
       if (r.lowT >= 0 && pos.last) {
         const [x, y] = sqXY(pos.last.to), cx = x + SQ / 2, cy = y + SQ / 2;
         const z = 1 + 0.22 * ease(r.lowT / 0.25) * (1 - ease((r.lowT - (PAUSE - 0.35)) / 0.35));
@@ -684,14 +801,15 @@
       }
       bar(top, BY - 96, r.k, !over && turn === top);
       bar(bot, BY + BOARD + 20, r.k, !over && turn === bot);
-      if (!soc && !(ep && t < EB)) moveList(r.k);
+      if (!soc && !(ep && t < EB) && !(st && fmt !== 'clone')) moveList(r.k);
       if (hid) pausedBoard(t); else drawBoard(pos, prev, r.s);
       if (low && !gold && r.k === low.ply && r.lowT >= 0) arrow(pos.last.from, pos.last.to, clamp01((r.lowT - 0.15) / 0.15));
-      if (low && (!mo || good) && r.k === low.ply && pos.last) badge(pos.last.to, pz ? (pz.kind === 'mate' ? '#' : '!!') : good ? '!!' : '??', pz || good ? '#26c2a3' : BLUNDER, r.lowT >= 0 ? pop(r.lowT / 0.3) : 1);
+      if (low && !plain && (!mo || good) && r.k === low.ply && pos.last) badge(pos.last.to, pz ? (pz.kind === 'mate' ? '#' : '!!') : good ? '!!' : '??', pz || good ? '#26c2a3' : BLUNDER, r.lowT >= 0 ? pop(r.lowT / 0.3) : 1);
       if (over && how === 'mate') badge(pos.board.indexOf(winC === 'w' ? 'bK' : 'wK'), '#', RED);   // the mated king
       ctx.restore();
       if (r.lowT >= 0) {                                              // the blunder: a white flash, then a red pulse round the edges
-        if (r.lowT < 0.18) { ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - r.lowT / 0.18)})`; ctx.fillRect(0, 0, W, H); }
+        if (r.lowT < 0.18 && t > 0.5) {                               // (not on the first frame: it is the thumbnail)
+          ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - r.lowT / 0.18)})`; ctx.fillRect(0, 0, W, H); }
         const rv = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.7);
         const rc = gold ? '255,190,0' : '200,0,0';                     // a highlight glows gold, a blunder pulses red
         rv.addColorStop(0, `rgba(${rc},0)`); rv.addColorStop(1, `rgba(${rc},${0.35 + 0.15 * Math.sin(r.lowT * 12)})`); ctx.fillStyle = rv; ctx.fillRect(0, 0, W, H);
@@ -699,8 +817,10 @@
       if (soc) chatPanel(t);
       if (ep && !done) pauseUnder(t);
       if (low && !soc && !ep) burst(t - lowAt - 0.2, gold ? ['🔥', '👑', '😱', '🔥'] : ['💀', '😭', '💀', '🤡']);
-      if (fmt === 'cold') burst(t - 0.15, mo ? ['🔥', '👑', '😱', '🔥'] : ['💀', '😭', '💀', '🤡']);
-      if (!soc && kEnd === plies && (how === 'mate' || how === 'resign')) burst(t - endAt - 0.1, ['💀', '🔥', '👑', '💀'], 12);
+      if (fmt === 'cold' || st) burst(t - 0.15, gold ? ['🔥', '👑', '😱', '🔥'] : ['💀', '😭', '💀', '🤡']);
+      if (!soc && !(st && low.ply === plies) && fmt !== 'rate' && kEnd === plies && (how === 'mate' || how === 'resign')) burst(t - endAt - 0.1, ['💀', '🔥', '👑', '💀'], 12);
+
+      if (fmt === 'rate') ratePanel(t); else if (fmt === 'rival') rivalPanel(t); else if (UE && t >= UI && t < UE) clonePage(t);
 
       // the captions
       // (the opening captions start already popped in: the first frame is often the thumbnail)
@@ -714,6 +834,16 @@
         else if (t < EP + 1.2) meme(ctx, 'emergency pause 🚨', 300, { ...o, sizes: [84, 76], age: t - EP });
         else if (t < EB) { const n = Math.min(RULES.length - 1, i), age = t - EP - 1.2 - n * 1.35; ctx.save(); ctx.globalAlpha = clamp01(age / 0.1); ctx.font = FONT(40, 900); spaced('4px'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f7c631'; ctx.fillText(`RULE ${n + 1} OF ${RULES.length}`, W / 2, 150); spaced('0px'); ctx.restore(); meme(ctx, RULES[n], 310, { ...o, age }); }
         else meme(ctx, epBack, 300, { ...o, age: t - EB });
+      } else if (!done && st) {
+        const o = { sizes: [92, 80, 70, 60], maxLines: 2 }, say = (s, from, y = 300) => meme(ctx, s, y, { ...o, age: t - from });
+        if (t < coldEnd) say(stHook, -0.25);
+        else if (fmt === 'rate') { if (t < RV) say(t < QT ? `watch ${sideName}. what rating? 🤔` : 'A, B or C? 👇', t < QT ? coldEnd : QT); else say(`${guess}! did you get it? ${good2 ? '🔥' : '💀'}`, RV); }
+        else if (fmt === 'clone' && t < UE) { const u = t - UI; if (u < 1.7) say('type your friend’s name', UI, 330); else if (u < 3.2) say('it reads their last 40 games 👀', UI + 1.7, 330); else say('and now you can play their clone 😭', UI + 3.2, 330); }
+        else if (fmt === 'clone' && t < lowAt) say(`then i played the real ${loser} 😈`, UE);
+        else if (fmt === 'rival' && t < lowAt) say(`game ${rec.n}. how it happened ⏪`, coldEnd);
+        else if (t >= SC) say(stEnd, SC);
+        else if (r.lowT >= 0) say(again, lowAt);
+        else if (skipAt >= 0 && t >= skipAt) say(`${skipN} move${skipN === 1 ? '' : 's'} later…`, skipAt);
       } else if (!done && fmt === 'puzzle') {
         if (t < RV) { meme(ctx, pzHook, 400, { sizes: [96, 84, 72, 60], maxLines: 2, age: t + 0.25 }); if (t >= QT) countdown(Math.ceil(RV - t), (t - QT) % 1); }
         else if (r.lowT >= 0) meme(ctx, pzAns, 370, { sizes: [104, 92, 80, 68], age: r.lowT });
@@ -748,7 +878,7 @@
       } else {
         const a = ease((t - TF) / 0.25);
         if (soc) { ctx.fillStyle = `rgba(0,0,0,${0.7 * a})`; ctx.fillRect(0, 0, W, H); }
-        meme(ctx, soc ? socCta : ep ? epCta : pz ? pzCta : cta, 310, { sizes: [88, 78, 68], alpha: a, age: t - TF });
+        meme(ctx, soc ? socCta : ep ? epCta : st ? stCta : pz ? pzCta : cta, 310, { sizes: [88, 78, 68], alpha: a, age: t - TF });
         ctx.save(); ctx.globalAlpha = a;
         ctx.font = FONT(50, 800); const tw = Math.min(900, ctx.measureText(host).width + 80);
         rrect(ctx, (W - tw) / 2, 450, tw, 96, 48); ctx.fillStyle = '#fff'; ctx.fill();
@@ -762,6 +892,9 @@
     const cues = [];
     for (const m of msgs) cues.push([m.t, 0.8, 1300]);                // a pop for each chat message
     if (ep) { cues.push([EP, 1.2, 900], [EB, 1.2, 900]); for (let i = 0; i < 3; i++) cues.push([ALERT + i * 0.28, 1, 380]); RULES.forEach((_, i) => cues.push([EP + 1.2 + i * 1.35, 0.8, 1600])); }   // taps, footsteps, a pop per rule
+    if (fmt === 'rate') for (let i = 0; i < 3; i++) cues.push([QT + i, 0.8, 2200]);
+    if (fmt === 'rival') cues.push([SC, 1.2, 1600]);
+    if (UE) { for (let i = 0; i < loser.length; i++) cues.push([UI + 0.35 + (i + 1) * 0.09, 0.45, 2600]); cues.push([UI + 1.55, 1.1, 900], [UI + 3.2, 0.9, 1600], [UI + 6.2, 1.2, 900]); }   // typing, taps
     if (pz) for (let i = 0; i < 5; i++) cues.push([QT + i, 0.7, 2200]);   // the countdown ticks
     for (const st of steps) {
       if (!st.sl) continue;
@@ -883,10 +1016,10 @@
     } catch { ac = null; }
     const type = pickType(!!ac), withSound = !!ac && /opus|mp4a/.test(type);
     const stream = new MediaStream([...cv.captureStream(FPS).getVideoTracks(), ...(withSound ? dest.stream.getAudioTracks() : [])]);
-    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 }), chunks = [];
-    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-    const stopped = new Promise((ok) => { rec.onstop = ok; });
-    frame(0); rec.start(500);
+    const mrec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 }), chunks = [];
+    mrec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    const stopped = new Promise((ok) => { mrec.onstop = ok; });
+    frame(0); mrec.start(500);
     if (withSound) try { sound(ac, dest, ac.currentTime); } catch {}
     const t0 = performance.now();
     await new Promise((ok) => {
@@ -899,7 +1032,7 @@
       };
       requestAnimationFrame(tick);
     });
-    rec.stop(); await stopped;
+    mrec.stop(); await stopped;
     stream.getTracks().forEach((x) => x.stop());
     if (ac && ac !== liveAc) ac.close().catch(() => {});
     const mime = type.split(';')[0];
@@ -1036,8 +1169,12 @@
     }[how];
     let hook, mid = null, end;
     const pz = fmt === 'puzzle' && all ? puzzleOf(card, all, game) : null;
-    if (SOCIAL.test(fmt || '') || fmt === 'pause') {                 // the staged clips
-      const o = fmt === 'pause' ? [pick(['Playing chess in class. What could go wrong?', 'So we were playing in class.', 'Everyone has done this in class.']), pick(['Emergency pause!', 'Pause it! Pause it!']), pick(['And nobody saw a thing.', 'Back to the game. Link below.'])]
+    if (SOCIAL.test(fmt || '') || fmt === 'pause' || STORY.test(fmt || '')) {                 // the staged clips
+      const rc = card.record;
+      const o = fmt === 'rate' ? [pick(['What rating is this? Be honest.', 'Guess the rating. Go.', 'Watch this, then guess the rating.']), pick(['And there it is.', 'Did you get it?', 'Be honest, were you close?']), pick(['Find out yours. Link below.', 'Now go get your own rating.'])]
+        : fmt === 'rival' ? [pick([rc ? `Game ${rc.n} between these two.` : null, 'These two have history.', 'They keep playing each other. It never ends well.']), pick(['There it is!', 'Oh, that one is going to hurt.', 'And that is the game.']), pick(['Who is your rival? Link below.', 'See you in the next one, I guess.'])]
+        : fmt === 'clone' ? [pick([`So I cloned ${lose}.`, `I made a clone of ${lose}. Yes, really.`]), pick([`${lose} did exactly what the clone does.`, 'I have seen this one before.', 'Seen it. Punished it.']), pick(['Clone your friends. Link below.', `Nobody tell ${lose}.`])]
+        : fmt === 'pause' ? [pick(['Playing chess in class. What could go wrong?', 'So we were playing in class.', 'Everyone has done this in class.']), pick(['Emergency pause!', 'Pause it! Pause it!']), pick(['And nobody saw a thing.', 'Back to the game. Link below.'])]
         : fmt === 'shutup' ? [pick(['Every friend group has one of these.', 'And they were only here to watch.', 'Some people just cannot watch quietly.']), pick(['Shut up!', 'SHUT UP!']), pick(['Yes, that is a real button.', 'You can really do that. Link below.'])]
         : [pick(['Read the chat.', 'Watch the chat, not the board.', 'Never talk before you win.']), null, pick(['Go bother your friends. Link below.', 'Play your friends, and talk the whole time.'])];
       if (L.vo_hook) o[0] = L.vo_hook; if (L.vo_end) o[2] = L.vo_end;
@@ -1092,10 +1229,10 @@
     const mtop = m ? ({ streak: `${win} ended a ${m.len} game win streak 👑`, upset: `${m.gap} rating points and it didn't matter 💀`, tour: `${m.stage || 'tournament'} game of ${m.tourName} 🏆`, scramble: `won with ${m.secs} seconds left 🥶` }[m.k] || `${win} cooked 🔥`) : null;
     const pk = out && out.format === 'puzzle' ? out.puzzle : null;
     const ptop = pk === 'mate' ? 'mate in 1. did you get it? 🧠' : pk === 'punish' ? 'spot the punishment 🧠 answer at the end' : pk ? 'can you find the move? 🧠 answer at the end' : null;
-    const stop = out && out.format === 'shutup' ? 'yes the shut up button is real 😭' : out && out.format === 'chat' ? 'the chat is half the game 😭' : out && out.format === 'pause' ? 'every school chess game needs this button 😭' : null;
+    const stop = out && out.format === 'shutup' ? 'yes the shut up button is real 😭' : out && out.format === 'chat' ? 'the chat is half the game 😭' : out && out.format === 'rate' ? 'what did you guess? A, B or C 👇' : out && out.format === 'rival' ? (card.record ? `game ${card.record.n} and they still can’t stop playing 😭` : 'a proper rivalry 😤') : out && out.format === 'clone' ? 'you can clone your friends and practise on them 😭' : out && out.format === 'pause' ? 'every school chess game needs this button 😭' : null;
     const top = (stop && ai && ai.post) || stop || ptop || (ai && ai.post ? ai.post : mtop || (n ? `wait for move ${n} 💀` : `${lose} was not ready 💀`));
     return `${top}\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
   }
 
-  self.Clips = { make, caption, canRecord, positions, voiceLines, alias, formats, lastMoves };
+  self.Clips = { make, caption, canRecord, positions, voiceLines, alias, formats, lastMoves, recordOf, storyOf };
 })();
