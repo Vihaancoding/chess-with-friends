@@ -7,10 +7,9 @@ process.env.PORT = process.env.TEST_PORT || String(4150 + Math.floor(Math.random
 process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k';
 process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; delete process.env.ANTHROPIC_API_KEY;
 const PORT = process.env.PORT, OUT = process.env.FMT_OUT || '', ONLY = process.env.FMT ? process.env.FMT.split(',') : null;
-delete process.env.ELEVENLABS_API_KEY;
 // a fake AI (set before the server starts: loading the chess engine puts back the fetch it found)
 const real = global.fetch; let asked = '';
-global.fetch = async (u, o) => (/api\.anthropic\.com/.test(String(u)) ? (asked = JSON.parse(o.body).messages[0].content, { ok: true, json: async () => ({ content: [{ text: JSON.stringify({ chat: [['them', 'easy win today'], ['me', 'look again'], ['them', 'oh.'], ['me', 'yep']], hook: 'he spoke too soon', cta: 'annoy your friends here', post: 'should have stayed quiet', vo_hook: 'Read this.', vo_end: 'Ouch.' }) }] }) }) : real(u, o));
+global.fetch = async (u, o) => (/api\.anthropic\.com/.test(String(u)) ? (asked = JSON.parse(o.body).messages[0].content, { ok: true, json: async () => ({ content: [{ text: JSON.stringify({ chat: [['them', 'easy win today'], ['me', 'look again'], ['them', 'oh.'], ['me', 'yep']], hook: 'he spoke too soon', cta: 'annoy your friends here', post: 'should have stayed quiet' }) }] }) }) : real(u, o));
 const origLog = console.log; console.log = () => {};
 require('../server.js');
 console.log = origLog;
@@ -101,15 +100,15 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   for (const f of ONLY ? ONLY.filter((x) => !/^(ai|ui|parts)$/.test(x)) : ['full', 'cold', 'puzzle', 'chat', 'shutup', 'pause', 'rate', 'rival', 'clone', 'cliff']) {
     const o = await p.evaluate(async (f) => {
       try {
-        const x = f === 'puzzle' || f === 'cliff' ? { card: { id: 'pz', w: 'James', b: 'Emma', result: 'w', reason: 'checkmate', headline: 'James mated Emma', line: 'Emma lost in four moves.' }, game: MATE } : T.find((y) => y.can.includes(f) && (y.card.low || f === 'rival')) || T.find((y) => y.can.includes(f));
+        const x = f === 'cliff' ? { card: { id: 'pz', w: 'White', b: 'Black', result: null, reason: '', puzzle: (await api('admin_reel_puzzle', { make: true })).puzzle }, game: { hist: [], players: {} } } : f === 'puzzle' ? { card: { id: 'pz', w: 'James', b: 'Emma', result: 'w', reason: 'checkmate', headline: 'James mated Emma', line: 'Emma lost in four moves.' }, game: MATE } : T.find((y) => y.can.includes(f) && (y.card.low || f === 'rival')) || T.find((y) => y.can.includes(f));
         const o = await Clips.make({ card: x.card, game: x.game, url: location.origin, pieces: PIECE_HOME, format: f, num: 12, feature: 'Tournaments', chat: f === 'chat' ? 'them: ez game\nme: check the board\nthem: oh no' : '' });
         const b64 = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(o.blob); });
-        return { fmt: o.format, secs: o.seconds, size: o.blob.size, cap: Clips.caption(x.card, location.origin, null, o).split('\n')[0], vo: Clips.voiceLines(x.card, null, x.game, f), b64 };
+        return { fmt: o.format, secs: o.seconds, size: o.blob.size, cap: Clips.caption(x.card, location.origin, null, o).split('\n')[0], b64 };
       } catch (e) { return { err: e.message + ' ' + String(e.stack).slice(0, 300) }; }
     }, f);
     if (OUT && o.b64) fs.writeFileSync(path.join(OUT, f + '.mp4'), Buffer.from(o.b64, 'base64'));
     delete o.b64;
-    ok(`${f}: a real clip, 30 seconds or less${f === 'full' ? '' : ', with its own post text'}`, o.fmt === f && o.size > 50e3 && o.secs >= 7 && o.secs <= 30 && o.cap && o.vo[0] && o.vo[2], o);
+    ok(`${f}: a real clip, 30 seconds or less${f === 'full' ? '' : ', with its own post text'}`, o.fmt === f && o.size > 50e3 && o.secs >= 7 && o.secs <= 30 && o.cap, o);
     if (OUT) console.log('     ', JSON.stringify(o));
   }
   ok('no page errors', !errs.length, errs);

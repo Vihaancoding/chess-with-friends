@@ -1,4 +1,5 @@
-// The puzzle behind a cliffhanger reel: numbered by an admin, solved at /puzzle with no account, then a guest game.
+// The puzzle behind a cliffhanger reel: a real Lichess puzzle numbered by an admin, solved at /p<n> on the site's own puzzle page
+// by a visitor, a member and someone with a guest game. Links from the first reels (puzzles from games) still work.
 // Run: node scripts/test-reel-puzzle.js (needs Playwright; SHOTS=dir saves screenshots)
 const { chromium } = require('playwright');
 process.env.PORT = String(4700 + Math.floor(Math.random() * 90)); process.env.SUPABASE_URL = ''; process.env.SUPABASE_SERVICE_KEY = ''; process.env.ADMIN_KEY = 'k';
@@ -13,41 +14,61 @@ const shot = (p, n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.
   await sleep(300);
   const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
   const ann = await su('annzz'), bob = await su('bobzz'); await api('admin_claim', { key: 'k' }, ann);
-  const play = async (ucis) => { const c = await api('create', { color: 'w', tc: null }, ann); await api('join', { code: c.code }, bob); for (const [i, u] of ucis.entries()) await api('move', { code: c.code, from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) }, i % 2 ? bob : ann); for (let i = 0; i < 40; i++) { const g = await api('games', { name: 'annzz' }, ann); const l = (g.games || []).map((x) => x.id).filter(Boolean); if (l.length && l[0] !== play.last) { play.last = l[0]; return l[0]; } await sleep(50); } };
-  const mate = await play(['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6', 'h5f7']), mate2 = await play(['f2f3', 'e7e5', 'g2g4', 'd8h4']);
+  const store = require('../lib/store'), PZ = require('../lib/puzzles'), Chess = require('../public/chess.js');
   ok('nothing published yet: the page says so', (await api('reel_puzzle')).none === true);
-  ok('only an admin can publish', (await api('admin_reel_puzzle', { id: mate, ply: 7, kind: 'mate' }, bob)).status === 403);
-  const a = await api('admin_reel_puzzle', { id: mate, ply: 7, kind: 'mate' }, ann), again = await api('admin_reel_puzzle', { id: mate, ply: 7, kind: 'mate' }, ann), b = await api('admin_reel_puzzle', { id: mate2, ply: 4, kind: 'mate' }, ann);
-  ok('puzzles are numbered, and the same one keeps its number', a.n === 1 && again.n === 1 && b.n === 2, { a, again, b });
-  ok('a move that is not mate is refused as one', (await api('admin_reel_puzzle', { id: mate, ply: 5, kind: 'mate' }, ann)).status === 400);
+  ok('only an admin can publish', (await api('admin_reel_puzzle', { make: true }, bob)).status === 403);
+  // number 1 is an old one, from a game: Scholar's mate
+  let st0 = Chess.initial(); for (const u of ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6']) st0 = Chess.apply(st0, Chess.findUci(st0, u));
+  await store.set('reelpz', { v: 1, pin: 0, list: [{ n: 1, g: 'x', ply: 7, kind: 'mate', piece: null, st: st0, last: { from: sq('g8'), to: sq('f6') }, key: { from: sq('h5'), to: sq('f7'), promo: null }, at: 1, o: 0, t: 0, r: 0, s: 0, p: 0 }] });
+  const made = []; for (let i = 0; i < 12; i++) made.push(await api('admin_reel_puzzle', { make: true }, ann));
+  const list = (await store.get('reelpz')).list, row = (n) => PZ.load().byId.get ? PZ.load().byId.get(list.find((x) => x.n === n).id) : PZ.load().byId[list.find((x) => x.n === n).id];
+  ok('each is a different real Lichess puzzle with the next number', made.every((x, i) => x.n === i + 2) && new Set(list.map((x) => x.id)).size === 13 && made.every((x) => row(x.n) && row(x.n).fen === x.puzzle.fen && x.puzzle.steps <= 3 && x.puzzle.rating >= 900 && x.puzzle.rating <= 1800), made[0]);
+  ok('some are checkmates, some are best moves', made.some((x) => x.puzzle.mateIn) && made.some((x) => !x.puzzle.mateIn), made.map((x) => x.puzzle.mateIn));
   const pub = await api('reel_puzzle');
-  ok('the link opens the newest, without the answer or any names', pub.n === 2 && !/key|annzz|bobzz/i.test(JSON.stringify(pub)), pub);
+  ok('the link opens the newest, without the answer', pub.n === 13 && !/"mv"|"key"|"line"/.test(JSON.stringify(pub)) && !JSON.stringify(pub).includes(row(13).mv[1]), pub);
   await api('admin_reel_puzzle', { pin: 1 }, ann);
   const pinned = await api('reel_puzzle');
   ok('or the one the admin chose, without giving away the later ones', pinned.n === 1 && !pinned.others.length && (await api('reel_puzzle', { n: 2 })).n === 2, pinned);
+  await api('admin_reel_puzzle', { pin: 0 }, ann);
+  const N = made.find((x) => x.puzzle.steps > 1).n, mv = row(N).mv, M = made.find((x) => x.n !== N && x.n !== 13).n;
 
-  const br = await chromium.launch(), ctx = await br.newContext({ viewport: { width: 1280, height: 860 } }), p = await ctx.newPage();
-  p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); });
-  await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort()); await ctx.addInitScript(() => localStorage.setItem('chess:help', '0'));
-  const tap = async (f, t) => { await p.click(`#rpBoard [data-sq="${sq(f)}"]`); await p.click(`#rpBoard [data-sq="${sq(t)}"]`); };
-  const side = () => p.textContent('#rpSide').then((t) => t.replace(/\s+/g, ' '));
-  await p.goto(BASE + '/puzzle'); await p.waitForSelector('#rpBoard .sq');
-  ok('a visitor with no account gets the puzzle', /Puzzle #1.*White to move\..*Checkmate in one move/.test(await side()), await side());
+  const br = await chromium.launch(), open = async (who) => { const c = await br.newContext({ viewport: { width: 1280, height: 860 } }), q = await c.newPage(); q.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await q.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort()); await c.addInitScript((w) => { localStorage.setItem('chess:help', '0'); localStorage.setItem('chess:whatsnew', 'x'); if (w) localStorage.setItem('chess:user', JSON.stringify(w)); }, who || null); return q; };
+  const p = await open();
+  const ready = (q) => q.waitForFunction(() => window.Puzzles && Puzzles.P && !Puzzles.P.busy, null, { timeout: 15000 });
+  const tap = async (q, u) => { await q.click(`#pzBoard [data-sq="${sq(u)}"]`); await q.click(`#pzBoard [data-sq="${sq(u.slice(2))}"]`); if (u[4]) await q.click(`[data-promo="${u[4].toUpperCase()}"]`).catch(() => {}); };
+  const side = (q) => q.textContent('#pzPlay').then((t) => t.replace(/\s+/g, ' '));
+  const solve = async (q, m) => { for (let i = 1; i < m.length; i += 2) { await ready(q); await tap(q, m[i]); if (i + 2 < m.length) await q.waitForFunction((s) => Puzzles.P.step > s || Puzzles.P.done, i, { timeout: 8000 }); } };
+  await p.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await ready(p);
+  ok('a visitor with no account gets the site\'s own puzzle page, menu and all', await p.isVisible('.side .nav') && await p.isVisible('#pzBoard') && await p.isVisible('#vbox') && !(await p.isVisible('.side .userbox')) && new RegExp(`Puzzle #${N}(?!\\d)`).test(await side(p)), await side(p));
   await shot(p, 'rp1');
-  await tap('c4', 'b5'); await p.waitForFunction(() => /Not that one/.test(document.querySelector('#rpSide').textContent));
-  ok('a wrong move goes back, with a hint on offer', await p.isVisible('#rpHint') && await p.isVisible(`#rpBoard [data-sq="${sq('c4')}"] .piece`), await side());
-  await p.click('#rpHint'); await p.waitForSelector('#rpBoard .pzhintsq'); ok('the hint shows the piece', await p.getAttribute('#rpBoard .pzhintsq', 'data-sq') === String(sq('h5')));
-  await sleep(100); await tap('h5', 'f7'); await p.waitForSelector('#rpForm');
-  ok('solved: the answer, then a friend to play', /You got it.*Qxf7#, checkmate.*Would your friend have seen it/.test(await side()), await side());
-  await shot(p, 'rp2');
-  await p.click('#rpForm button'); ok('a name is needed', /Pick a name/.test(await p.textContent('#rpErr')) || (await sleep(400), /Pick a name/.test(await p.textContent('#rpErr'))));
+  await p.click('.side .nav button:visible >> nth=2'); ok('the menu asks them to make an account', /Make a free account/.test(await p.textContent('#sheet'))); await shot(p, 'rp1b'); await p.click('#sheet [data-sx]');
+  const wrong = await p.evaluate((good) => { const m = Chess.legalMoves(Puzzles.P.st).find((x) => Chess.sqName(x.from) + Chess.sqName(x.to) !== good.slice(0, 4) && !x.promo && Chess.status(Chess.apply(Puzzles.P.st, x)).reason !== 'checkmate'); return Chess.sqName(m.from) + Chess.sqName(m.to); }, mv[1]);
+  await tap(p, wrong); await p.waitForSelector('#pzPrompt .bad'); await ready(p); ok('a wrong move goes back, try again', !(await p.evaluate(() => Puzzles.P.done)), await side(p));
+  await p.click('[data-pzhint]'); await p.waitForSelector('#pzBoard .pzhintsq'); ok('the hint shows the piece', await p.getAttribute('#pzBoard .pzhintsq', 'data-sq') === String(sq(mv[1])));
+  await solve(p, mv); await p.waitForSelector('#rpForm');
+  ok('solved: a friend to play, a sign-up line and the site\'s own review', /Would your friend have seen it.*Sign up free/.test(await side(p)) && (await p.textContent('#pzReview')).length > 40 && !(await p.$('#pzEngine')), await side(p));
+  await sleep(1200); await shot(p, 'rp2'); await p.screenshot({ path: (process.env.SHOTS || '/tmp') + '/rp2-full.png', fullPage: true });
+  await p.click('[data-pznext]'); await p.waitForFunction((n) => Puzzles.P && Puzzles.P.meta.reel.n !== n, N); await ready(p);
+  ok('"Next puzzle" opens another reel\'s puzzle', /\/p\d+$/.test(p.url()) && !p.url().endsWith('/p' + N), p.url());
+  await p.goto(BASE + '/p1', { waitUntil: 'domcontentloaded' }); await ready(p); await tap(p, 'h5f7'); await p.waitForSelector('#rpForm');
+  ok('a link from the first reels still works', /Qxf7#/.test(await side(p)), await side(p));
+  await p.click('#rpForm button'); await sleep(500); ok('a name is needed', /Pick a name/.test(await p.textContent('#rpErr')));
   await p.fill('#rpName', 'Zed'); await p.click('#rpForm button'); await p.waitForSelector('#gLinkTxt', { timeout: 8000 });
   ok('one name later they have a board and a link to send', await p.isVisible('#board') && /\?play=/.test(await p.textContent('#gLinkTxt')));
-  await shot(p, 'rp3'); await sleep(200);
-  const st = (await api('admin_reel_puzzle', {}, ann)).list.find((x) => x.n === 1);
-  ok('the admin sees opened, tried, solved and games started', st.o >= 2 && st.t === 1 && st.s === 1 && st.r === 0 && st.p === 1, st);
-  await p.goto(BASE + '/p2'); await p.waitForSelector('#rpBoard .sq'); await sleep(200);
-  ok('a guest with a game open can still solve another one', /Puzzle #2.*Black to move/.test(await side()), await side());
-  await tap('d8', 'h4'); await p.waitForSelector('.rpgo'); ok('and is sent back to that game', /First try.*Back to your game/.test(await side()), await side());
+  await shot(p, 'rp3'); await sleep(300);
+  const L = (await api('admin_reel_puzzle', {}, ann)).list, a = L.find((x) => x.n === N), b = L.find((x) => x.n === 1);
+  ok('the admin sees opened, tried, solved and games started', a.t === 1 && a.s === 1 && a.r === 0 && b.t === 1 && b.r === 1 && b.p === 1, { a, b });
+  await p.goto(`${BASE}/p${M}`, { waitUntil: 'domcontentloaded' }); await solve(p, row(M).mv); await p.waitForSelector('.rpgo'); ok('a guest with a game open is sent back to it', /Back to your game/.test(await side(p)));
+  await p.goto(`${BASE}/p999`, { waitUntil: 'domcontentloaded' }); await ready(p); ok('a number that does not exist opens another, and says so', /#999 is not here any more/.test(await side(p)));
+  await p.click('#vbox [data-vjoin="up"]'); ok('"Sign up free" opens the sign-up form', await p.isVisible('#nameIn') && !(await p.isVisible('.side')));
+
+  // someone with an account: the same page inside their own site
+  const q = await open(bob); await q.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await ready(q);
+  ok('a member gets it with their own menu', await q.isVisible('.side .userbox') && !(await q.$('#vbox')) && new RegExp(`Puzzle #${N}(?!\\d)`).test(await side(q)));
+  await q.click('[data-pzsol]'); await q.waitForSelector('#rpShare', { timeout: 20000 });
+  ok('giving up shows the solution, then today\'s puzzle for the streak', /Solve today's puzzle/.test(await side(q)) && !(await q.$('#rpForm')), await side(q)); await shot(q, 'rp4');
+  await q.click("[data-pznext]"); await q.waitForFunction(() => Puzzles.P && !Puzzles.P.meta.reel, null, { timeout: 15000 });
+  ok('"Next puzzle" goes on with the site\'s puzzles', !/\/p\d/.test(q.url()), q.url());
+  await ready(q); await q.click('[data-pzback]').catch(() => {}); await q.waitForSelector('#pzHome:not(.hidden) *', { timeout: 10000 }); ok('and back to the puzzles page', await q.isVisible('#pzDaily'));
   await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log('  ✗', e.stack); process.exit(1); });

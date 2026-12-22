@@ -42,6 +42,13 @@
     return out;
   }
 
+  // a Lichess puzzle's two positions (before and after the opponent's move), padded so that White's moves stay the odd ones
+  function puzzlePositions(z) {
+    const st0 = z.pos || Chess.fromFEN(z.fen), first = { board: st0.board.slice(), last: null, san: '' }, m = z.setup && Chess.findUci(st0, z.setup);
+    const st = Chess.apply(st0, m), after = { san: Chess.notate(st0, m), st, board: st.board.slice(), last: { from: m.from, to: m.to }, cap: !!st0.board[m.to], chk: Chess.inCheck(st, st.turn) };
+    return z.side === 'w' ? [first, first, after] : [first, after];
+  }
+
   function lines(ctx, text, maxW) {
     const words = String(text).split(/\s+/), out = [];
     let cur = '';
@@ -147,9 +154,10 @@
   }
   function formats(card, game) {
     if (card.crowd) return ['crowd'];                                 // comments vs the computer (public/crowd.js) is only ever that
+    if (card.puzzle) return ['cliff'];                                // a real Lichess puzzle, not a game
     const all = positions((game && game.hist) || []), out = ['full'];
     if (hitOf(card, all.length - 1) >= 4) out.push('cold');
-    if (puzzleOf(card, all, game)) out.push('puzzle', 'cliff');
+    if (puzzleOf(card, all, game)) out.push('puzzle');
     if (all.length > 4) out.push('chat', 'shutup');
     if (all.length > 8) out.push('pause', 'clone');
     if (all.length > 8 && ratingAt(game, hitOf(card, all.length - 1) || all.length - 1)) out.push('rate');
@@ -176,18 +184,17 @@
     const all = positions((game && game.hist) || []), end = hitOf(card, all.length - 1) || all.length - 1, winC = card.result === 'b' ? 'b' : 'w';
     return all.slice(Math.max(1, end - 7), end + 1).map((p, i) => { const k = Math.max(1, end - 7) + i; return `${(k % 2 ? 'w' : 'b') === winC ? 'me' : 'them'}: ${p.san}`; });
   }
-  const puzzleFor = (card, game) => puzzleOf(card, positions((game && game.hist) || []), game);
-  async function make({ card, game, url, pieces: pieceBase, lines: ai, rival, feature, voice, format, part = 0, seed: seed0, num = 0, chat, ac: liveAc, onProgress }) {
+  async function make({ card, game, url, pieces: pieceBase, lines: ai, rival, feature, format, part = 0, seed: seed0, num = 0, chat, ac: liveAc, onProgress }) {
     if (!canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
     const pieces = await loadPieces(pieceBase || '/piece/cburnett/');
-    const all = positions(game.hist || []);
+    const all = card.puzzle ? puzzlePositions(card.puzzle) : positions(game.hist || []);
     const winC = card.result === 'w' || card.result === 'b' ? card.result : (game.result === 'b' ? 'b' : 'w');
     const nm = { w: card.w || (game.players.w && game.players.w.name) || 'White', b: card.b || (game.players.b && game.players.b.name) || 'Black' };
     const rt = { w: card.rw, b: card.rb }, winner = nm[winC], loser = nm[winC === 'w' ? 'b' : 'w'];
     const plies = all.length - 1, mo = card.moment || null;
     // the format: 'full' (the moves around the key moment, then the end), 'cold' (opens on the blunder or the moment, then "how did we get
     // here?"), 'puzzle' (the position as a challenge: a countdown, then the answer), 'chat' / 'shutup' (the game chat)
-    const fmt = formats(card, game).includes(format) ? format : 'full', cliff = fmt === 'cliff', pz = fmt === 'puzzle' || cliff ? puzzleOf(card, all, game) : null, soc = SOCIAL.test(fmt), su = fmt === 'shutup', ep = fmt === 'pause', st = STORY.test(fmt), rec = card.record || null, cr = fmt === 'crowd' ? card.crowd : null;
+    const fmt = formats(card, game).includes(format) ? format : 'full', cliff = fmt === 'cliff', pz = cliff ? { key: all.length, kind: card.puzzle.mateIn ? 'mate' : 'find' } : fmt === 'puzzle' ? puzzleOf(card, all, game) : null, soc = SOCIAL.test(fmt), su = fmt === 'shutup', ep = fmt === 'pause', st = STORY.test(fmt), rec = card.record || null, cr = fmt === 'crowd' ? card.crowd : null;
     const hitPly = hitOf(card, plies);                                // a highlight stops on its big moment instead of a blunder
     const low = cr ? null : soc || ep ? (su || ep ? { ply: -1, label: '' } : null) : pz ? { ply: pz.key, label: '' } : mo ? (hitPly > 0 ? { ply: hitPly, label: mo.cat } : null) : hitPly ? card.low : st ? { ply: plies, label: '' } : null;
     const plain = st && !mo && !hitPly;                              // no blunder and no big moment: the finish is the action
@@ -230,7 +237,7 @@
       k0 = Math.min(cr.k, plies); T2 = 3.2;
       if (cr.votes.length) { VW = 2.9; steps.push({ k: k0 + 1, t: VW + 0.9, sl: 0.35 }); T2 = VW + 3; if (plies > k0 + 1) { VR = VW + 3.2; steps.push({ k: k0 + 2, t: VR, sl: 0.35 }); T2 = VR + 1.7; } }
     } else if (cliff) {                                               // the question, the countdown, and it stops right before the answer
-      k0 = low.ply - 1; QT = 1.6; RV = QT + 5; T2 = RV;
+      k0 = low.ply - 2; steps.push({ k: k0 + 1, t: 0.45, sl: 0.3 }); QT = 1.6; RV = QT + 5; T2 = RV;   // the opponent's move first
     } else if (fmt === 'puzzle') {
       k0 = low.ply - 1; QT = 1.6; RV = QT + 5;
       steps.push({ k: low.ply, t: RV, sl: SLIDE }); pauses.push({ k: low.ply, at: RV + SLIDE + 0.05, len: 2.6 });
@@ -270,11 +277,8 @@
     const lastP = pauses[pauses.length - 1], kEnd = steps.length ? steps[steps.length - 1].k : k0;
     const lowAt = cliff ? RV : ep ? EP : su ? slam : lastP ? lastP.at : 0, lowEnd = cliff ? RV + 0.8 : ep ? EB : su ? slam + 2.4 : lastP ? lastP.at + lastP.len : 0;
     const T3 = T2 + (cr || pz || soc || ep || st ? 0 : 2.6), TF = T3 + (feat ? (feat.id === 'tour' ? 2.9 : 2.2) : 0), TOTAL = TF + (cr ? 3.6 : cliff ? 3.4 : pz || soc || ep || st ? 2.8 : 2);
-    // the commentator's lines (MP3 bytes from the server), when there are any: at the start, the blunder, the end
-    const vb = await Promise.all((voice || []).map((b) => (b ? new OfflineAudioContext(1, 1, 48000).decodeAudioData(b.slice(0)).catch(() => null) : null)));
     const landAt = (k) => { for (let i = steps.length - 1; i >= 0; i--) if (steps[i].k === k) return steps[i].t + steps[i].sl; return -9; };
     const endAt = steps.length ? steps[steps.length - 1].t + steps[steps.length - 1].sl : 0;
-    const vAt = [fmt === 'cold' || fmt === 'rival' || su ? coldEnd + 0.2 : 0.25, low && part !== 1 && !cliff ? lowAt + 0.15 : null, cr || pz || soc || ep || st ? TF + 0.2 : endAt + 0.2];
     const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, '');
 
     // the captions, in the voice of someone posting their friend's game
@@ -291,8 +295,8 @@
     const wait = L.wait || pick(['wait for it…', 'here it comes', 'watch this 👀']), cta = L.cta || pick(['play your friends here 👇', 'your turn. link 👇', 'try it with your friends 👇']);
     const endCap = L.end || (MO ? pick(MO.end) : how === 'mate' ? pick(['checkmate. gg', 'and that’s mate 💀']) : how === 'resign' ? `${loser} resigned 🏳️` : how === 'time' ? `${loser} flagged 💀` : how === 'left' ? `${loser} just left 💀` : 'gg');
     const roast = card.line || `${winner} beat ${loser}.`;
-    const side = pz ? (pz.key % 2 ? 'white' : 'black') : '', ans = pz ? all[pz.key].san : '';
-    const pzHook = pz ? (pz.kind === 'mate' ? pick([`${side} to move. mate in 1 🧠`, `mate in 1. can you see it? 🧠`, `find the checkmate 🧠 ${side} to move`])
+    const side = pz ? (pz.key % 2 ? 'white' : 'black') : '', ans = pz && !cliff ? all[pz.key].san : '';
+    const pzHook = cliff ? (card.puzzle.mateIn ? pick([`${side} to move. mate in ${card.puzzle.mateIn} 🧠`, `mate in ${card.puzzle.mateIn}. can you see it? 🧠`, `find the checkmate 🧠 ${side} to move`]) : pick([`${side} to move. find the best move 🧠`, `one move wins this. ${side} to move 🧠`])) : pz ? (pz.kind === 'mate' ? pick([`${side} to move. mate in 1 🧠`, `mate in 1. can you see it? 🧠`, `find the checkmate 🧠 ${side} to move`])
       : pz.kind === 'punish' ? pick([`${side} to move and win the ${pz.piece} 🧠`, `${loser} just blundered. punish it 🧠`]) : pick([`${side} to move. find the best move 🧠`])) : '';
     const pzAns = pz ? (pz.kind === 'mate' ? `${ans}. checkmate 💀` : `${ans}! did you get it?`) : '';
     const rewind = pick(['how did we get here? ⏪', 'ok but how did we get here ⏪', 'rewind ⏪']), again = pick(['yep. that 💀', 'one more time 😭', 'again. 💀']);
@@ -823,8 +827,8 @@
         ctx.translate(cx, cy); ctx.scale(z, z); ctx.translate(-cx, -cy);
       }
       bar(top, BY - 96, r.k, !over && turn === top);
-      bar(bot, BY + BOARD + 20, r.k, !over && turn === bot);
-      if (!cr && !soc && !(ep && t < EB) && !(st && fmt !== 'clone')) moveList(r.k);
+      bar(bot, BY + BOARD + 20, r.k, (!over || cliff) && turn === bot);
+      if (!cr && !soc && !(ep && t < EB) && !(st && fmt !== 'clone') && !cliff) moveList(r.k);
       if (hid) pausedBoard(t); else drawBoard(pos, prev, r.s);
       if (crT && r.k === k0) for (const v of cr.votes.slice().reverse()) { const top = v === crT; if (t < VW || top) arrow(v.from, v.to, (0.35 + (0.5 * v.n) / crT.n) * ease((t + 0.25) / 0.6), top && t >= VW ? '#81b64c' : '#f7a531'); }   // the asked-for moves, drawn on the board
       if (low && !gold && r.k === low.ply && r.lowT >= 0) arrow(pos.last.from, pos.last.to, clamp01((r.lowT - 0.15) / 0.15));
@@ -887,7 +891,7 @@
         else if (r.lowT >= 0) say(again, lowAt);
         else if (skipAt >= 0 && t >= skipAt) say(`${skipN} move${skipN === 1 ? '' : 's'} later…`, skipAt);
       } else if (!done && pz) {
-        if (cliff) { ctx.save(); ctx.font = FONT(40, 900); spaced('4px'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f7c631'; ctx.fillText(`PUZZLE #${num}`, 44, 150); spaced('0px'); ctx.restore(); }
+        if (cliff) { ctx.save(); ctx.font = FONT(40, 900); spaced('4px'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f7c631'; ctx.fillText(`PUZZLE #${num}`, 44, card.puzzle.rating ? 134 : 150); spaced('0px'); if (card.puzzle.rating) { ctx.font = FONT(34, 700); ctx.fillStyle = '#d9d8d6'; ctx.fillText(`rated ${card.puzzle.rating}`, 44, 184); } ctx.restore(); }
         if (t < RV) { meme(ctx, pzHook, 400, { sizes: [96, 84, 72, 60], maxLines: 2, age: t + 0.25 }); if (t >= QT) countdown(Math.ceil(RV - t), (t - QT) % 1); }
         else if (r.lowT >= 0) meme(ctx, pzAns, 370, { sizes: [104, 92, 80, 68], age: r.lowT });
       } else if (!done) {
@@ -964,10 +968,6 @@
         g.gain.setValueAtTime(0.6, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6);
         o.connect(g); g.connect(dest); o.start(t0); o.stop(t0 + 0.65);
       }
-      for (const [i, b] of vb.entries()) {                            // the commentator
-        if (!b || vAt[i] == null) continue;
-        const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = b; g.gain.value = 1.1; src.connect(g); g.connect(dest); src.start(base + vAt[i]);
-      }
       music(ac, dest, base);
     }
     // the beat: trap, phonk or lofi, a new key, tempo and chords each clip. It builds up (a closing filter) before the
@@ -975,14 +975,8 @@
     function music(ac, dest, base) {
       const bus = ac.createGain(), lp = ac.createBiquadFilter(), comp = ac.createDynamicsCompressor();
       lp.type = 'lowpass'; lp.frequency.value = 18000; bus.gain.value = 0.9;
-      const duck = ac.createGain();                                   // the music dips under the commentator
-      bus.connect(duck); duck.connect(lp); lp.connect(comp); comp.connect(dest);
+      bus.connect(lp); lp.connect(comp); comp.connect(dest);
       const T = (x) => base + x;
-      for (const [i, b] of vb.entries()) {
-        if (!b || vAt[i] == null) continue;
-        const a = T(vAt[i]), e = a + b.duration;
-        duck.gain.setValueAtTime(1, Math.max(0, a - 0.08)); duck.gain.linearRampToValueAtTime(0.3, a); duck.gain.setValueAtTime(0.3, e); duck.gain.linearRampToValueAtTime(1, e + 0.25);
-      }
       if (low) {
         const drop = lowEnd + SLIDE;
         lp.frequency.setValueAtTime(18000, T(Math.max(0, lowAt - 2 * BEAT)));
@@ -1044,7 +1038,7 @@
       }
       if (low) { const d = T(lowEnd + SLIDE); kick(d, 1.2); sub(root, d, 1.2, 0.9); hiss(d, 0.25, 0.6, 'highpass', 4000); }   // the drop
     }
-    const extra = { format: fmt, num, part, seed, answer: right >= 0 ? 'ABC'[right] : null, options: opts, puzzle: pz ? pz.kind : null, voice: vb.filter(Boolean).length, seconds: Math.round(TOTAL), canvas: cv, frame, marks: { lowAt, T2, T3, TF }, feat: feat && feat.title };
+    const extra = { format: fmt, num, part, seed, answer: right >= 0 ? 'ABC'[right] : null, options: opts, puzzle: pz ? pz.kind : null, seconds: Math.round(TOTAL), canvas: cv, frame, marks: { lowAt, T2, T3, TF }, feat: feat && feat.title };
     const fast = await encode({ TOTAL, frame, cv, sound, onProgress }).catch(() => null);
     if (fast && !fast.retryLive) return { ...fast, ...extra };
     if (fast) extra.note = fast.retryLive + ', so it was recorded live';
@@ -1180,95 +1174,7 @@
       ...(card.moment ? { moment: { ...card.moment, head: scrub(card.moment.head), victim: scrub(card.moment.victim), breaker: scrub(card.moment.breaker) } } : {}) };
   }
 
-  // what the commentator says (the AI's lines, or these), like a friend reacting to the clip out loud: at the start, on
-  // the blunder or the big moment (null if none), at the end. Built from what really happens in the game (the piece that
-  // was lost, the moves, the opening, the clock), and never a line from the last clips (kept in this browser).
   const PIECE = { Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
-  function voiceLines(card, ai, game, fmt, part) {
-    if (card.crowd) { const c = card.crowd, v = c.votes[0]; return [v ? `Day ${c.day}. You voted, and the winner is on its way.` : 'My comments versus the computer. Day one.', null, card.result || card.reason ? 'And that is the end of the game. New one tomorrow.' : 'Your move. Write it in the comments.']; }
-    const L = ai || {}, lose = card.result === 'b' ? card.w : card.b, win = card.result === 'b' ? card.b : card.w;
-    const why = String(card.reason || (game && game.reason) || '').toLowerCase(), m = card.moment;
-    const how = /mate/.test(why) ? 'mate' : /resign/.test(why) ? 'resign' : /time|flag/.test(why) ? 'time' : /aband|left/.test(why) ? 'left' : '';
-    const all = game && game.hist ? positions(game.hist) : null, plies = all ? all.length - 1 : card.plies || 0, moves = Math.ceil(plies / 2);
-    const lowPly = card.low && card.low.ply ? card.low.ply : 0, n = lowPly ? Math.ceil(lowPly / 2) : 0;
-    // the piece the blunder lost: what the reply (or the move after) took
-    let lost = '';
-    if (all && lowPly) for (const k of [lowPly + 1, lowPly + 3]) {
-      const p = all[k], prev = all[k - 1];
-      if (p && p.cap && p.last) { const t = String(prev.board[p.last.to] || '')[1]; if (t && t !== 'P') { lost = PIECE[t]; break; } }
-    }
-    const opening = game && game.opening ? String(game.opening).split(':')[0] : '';
-    const seen = (() => { try { return JSON.parse(localStorage.getItem('chess:clipvo:said') || '[]'); } catch { return []; } })();
-    const said = [];
-    const pick = (pool) => {
-      const ok = pool.filter(Boolean), fresh = ok.filter((x) => !seen.includes(x) && !said.includes(x));
-      const out = (fresh.length ? fresh : ok)[Math.floor(Math.random() * (fresh.length || ok.length))];
-      said.push(out); return out;
-    };
-    const ends = {
-      mate: [`And that's checkmate.`, `Checkmate. ${lose} never saw it coming.`, `Checkmate. That's the whole video.`, `And it's mate. In ${moves} moves.`, `Checkmate. Rest in peace, ${lose}.`, `That's mate. Somebody check on ${lose}.`],
-      resign: [`${lose} resigned. Fair enough, honestly.`, `And ${lose} has seen enough.`, `${lose} just quit. Can't blame them.`, `Resigned. That was the right call.`, `${lose} saw the future and resigned.`],
-      time: [`And the clock runs out.`, `Out of time. Unlucky, ${lose}.`, `The clock hit zero. Brutal.`, `${lose} flagged. It's over.`],
-      left: [`And ${lose} just left the game.`, `${lose} closed the tab. Legend.`],
-      '': [`Game over. ${win} wins.`, `And that's that. ${win} wins it.`, `${win} takes it. Good game.`],
-    }[how];
-    let hook, mid = null, end;
-    const pz = /^(puzzle|cliff)$/.test(fmt || '') && all ? puzzleOf(card, all, game) : null;
-    if (SOCIAL.test(fmt || '') || fmt === 'pause' || STORY.test(fmt || '')) {                 // the staged clips
-      const rc = card.record;
-      const o = fmt === 'rate' ? [pick(['What rating is this? Be honest.', 'Guess the rating. Go.', 'Watch this, then guess the rating.']), pick(['And there it is.', 'Did you get it?', 'Be honest, were you close?']), pick(['Find out yours. Link below.', 'Now go get your own rating.'])]
-        : fmt === 'rival' ? [pick([rc ? `Game ${rc.n} between these two.` : null, 'These two have history.', 'They keep playing each other. It never ends well.']), pick(['There it is!', 'Oh, that one is going to hurt.', 'And that is the game.']), pick(['Who is your rival? Link below.', 'See you in the next one, I guess.'])]
-        : fmt === 'clone' ? [pick([`So I cloned ${lose}.`, `I made a clone of ${lose}. Yes, really.`]), pick([`${lose} did exactly what the clone does.`, 'I have seen this one before.', 'Seen it. Punished it.']), pick(['Clone your friends. Link below.', `Nobody tell ${lose}.`])]
-        : fmt === 'pause' ? [pick(['Playing chess in class. What could go wrong?', 'So we were playing in class.', 'Everyone has done this in class.']), pick(['Emergency pause!', 'Pause it! Pause it!']), pick(['And nobody saw a thing.', 'Back to the game. Link below.'])]
-        : fmt === 'shutup' ? [pick(['Every friend group has one of these.', 'And they were only here to watch.', 'Some people just cannot watch quietly.']), pick(['Shut up!', 'SHUT UP!']), pick(['Yes, that is a real button.', 'You can really do that. Link below.'])]
-        : [pick(['Read the chat.', 'Watch the chat, not the board.', 'Never talk before you win.']), null, pick(['Go bother your friends. Link below.', 'Play your friends, and talk the whole time.'])];
-      if (L.vo_hook) o[0] = L.vo_hook; if (L.vo_end) o[2] = L.vo_end;
-      if (part === 1) { o[1] = null; o[2] = pick(['Comment your guess. The answer is in part two.', 'A, B or C? Tell me in the comments.', 'Lock it in. Answer in part two.']); }
-      if (part === 2) { o[0] = pick(['Okay. Time for the answer.', 'Part two. Let\'s see who got it.', 'You guessed. Let\'s find out.']); }
-      try { localStorage.setItem('chess:clipvo:said', JSON.stringify([...said, ...seen].slice(0, 60))); } catch {}
-      return o;
-    }
-    if (pz) {                                                       // the puzzle: the challenge, the answer, the link
-      hook = pz.kind === 'mate' ? ['Mate in one. You have five seconds.', 'Find the checkmate. Five seconds. Go.', 'One move. Checkmate. Can you see it?']
-        : pz.kind === 'punish' ? [`${lose} just made a mistake. Can you punish it?`, `There's a ${pz.piece} to win here. Find it.`] : ['Only one move wins here. Find it.', 'Find the best move. Five seconds.'];
-      mid = ['There it is. Did you get it?', 'That\'s the move. Be honest, did you see it?', 'And there it is.', 'Did you find it in time?'];
-      end = ['Think you can do that in a real game? Link below.', 'Try it on your friends. Link below.', 'Now go do it in a real game.'];
-      if (fmt === 'cliff') { mid = [null]; end = ['Not telling you. Solve it yourself, link in the caption.', 'Want the answer? Go find it. Link in the caption.', 'Your turn. The puzzle is in the caption.']; }
-      const o = [pick(hook), fmt === 'cliff' ? null : pick(mid), pick(end)];
-      try { localStorage.setItem('chess:clipvo:said', JSON.stringify([...said, ...seen].slice(0, 60))); } catch {}
-      return o;
-    }
-    if (m) {                                                        // a highlight: the moment, with its numbers
-      hook = {
-        streak: [`${lose} has won ${m.len} games in a row.`, `${m.len} wins in a row. Nobody could stop ${lose}.`, `This is ${lose}. ${m.len} straight wins.`, `${lose} is on a ${m.len} game win streak. For now.`],
-        upset: [`${lose} is rated ${m.gap} points higher. This should be easy.`, `On paper, ${win} has no chance here.`, `${m.gap} rating points between these two.`],
-        tour: [`This is the ${m.stage || 'tournament'}.`, `${m.stage || 'Tournament'} game. No pressure.`, `Everything comes down to this game.`],
-        scramble: [`Keep an eye on the clock.`, `Look at the clock. Then look at the board.`],
-      }[m.k] || [`Watch what ${win} does here.`, `Pay attention to ${win}.`];
-      mid = {
-        streak: [`And the streak is over!`, `No way. ${m.len} wins, gone.`, `${win} actually did it!`, `That's the end of the streak!`],
-        upset: [`No way. ${win} actually did it.`, `Ratings mean nothing!`, `The underdog wins!`],
-        tour: [`For the trophy!`, `${win} came to win this one.`, `Oh, that's huge!`],
-        scramble: [`${m.secs} seconds left, and still won!`, `With no time left! Unreal!`],
-        brilliant: [`Oh, that is beautiful.`, `What a move by ${win}!`, `Did you see that?!`],
-        tactic: [`Oh, that's clever.`, `${win} saw that coming from a mile away.`],
-      }[m.k] || [`Did you see that?!`, `What a move!`];
-      end = m.k === 'streak' ? [`${m.len} wins, and ${win} ended it.`, `The king has fallen. Long live ${win}.`, `${win} ends the streak. Good game.`] : m.k === 'tour' && /^final$/i.test(m.stage) ? [`${win} wins the tournament!`, `And ${win} takes the trophy.`] : ends;
-    } else {
-      hook = [`${win} versus ${lose}. Keep your eyes on ${lose}.`, `Nobody tell ${lose} what happens next.`, `Everything is fine right now. Remember that.`, `I need you to watch this very carefully.`,
-        lost ? `Watch ${lose}'s ${lost}.` : null, lost ? `Say goodbye to the ${lost}.` : null, opening ? `${opening}. What could go wrong?` : null, moves <= 25 ? `This game lasts ${moves} moves. Watch why.` : null,
-        `This is ${lose}. ${lose} is about to have a very bad day.`, `Okay. Here we go.`];
-      if (n) mid = [lost ? `Oh no. The ${lost}.` : null, lost ? `Move ${n}. And the ${lost} is just gone.` : null, lost ? `That's the ${lost}! That's the ${lost}!` : null, lost ? `Wait. Where is the ${lost} going?` : null,
-        `Oh no. Oh no no no.`, `Move ${n}. Why would you do that?`, `Somebody stop ${lose}. Please.`, `And there it is.`, `You can't be serious.`, `What was that?!`];
-      end = ends;
-    }
-    const out = [L.vo_hook || pick(hook), mid ? L.vo_low || pick(mid) : null, L.vo_end || pick(end)];
-    try { localStorage.setItem('chess:clipvo:said', JSON.stringify([...said, ...seen].slice(0, 60))); } catch {}
-    return out;
-  }
-
-
-
   // the post text: short and casual, the link, a few hashtags
   function caption(card, url, ai, out) {
     const lose = card.result === 'b' ? card.w : card.b;
@@ -1284,5 +1190,5 @@
     return `${top}\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
   }
 
-  self.Clips = { make, caption, canRecord, positions, voiceLines, alias, formats, lastMoves, puzzleFor, recordOf, storyOf };
+  self.Clips = { make, caption, canRecord, positions, alias, formats, lastMoves, recordOf, storyOf };
 })();

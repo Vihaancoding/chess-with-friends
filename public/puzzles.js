@@ -19,10 +19,11 @@
 
   // ---------------------------------------------------------------- entering
   Z.enter = async function (opts = {}) {
+    if (opts.reel != null) { if (!Z.reel) await loadScript('/reelpuzzle.js'); if (user) DailyPz.load(); return Z.reel(opts.reel, opts.guest); }   // the puzzle from a reel
     stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); if (window.Lounge) Lounge.stop();
     view = 'puzzles'; gameCode = null; history.replaceState(null, '', '/?puzzles'); show('puzzles');
     document.title = 'Puzzles · Chess';
-    if (!$('#pzHome')) {
+    if (!$('#pzHome') || !$('#pzHome').childElementCount) {
       el().innerHTML = '<div id="pzHome"><div class="pzempty muted">Loading the puzzle trainer…</div></div><div id="pzPlay" class="hidden"></div>';
     }
     $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden');
@@ -227,11 +228,11 @@
       </div>`;
     Z.paintSession(); Z.mountBoard();
   };
-  Z.paintSession = function () {
+  Z.paintSession = function () { if (Z.run && Z.run.mode === 'reel') { if ($('#pzSession')) $('#pzSession').innerHTML = ''; return; }
     const s = Z.session, box = $('#pzSession'); if (!box) return;
     box.innerHTML = `<span><b>${s.solved}</b> solved of ${s.tried}</span>${s.streak > 1 ? `<span class="pzstreak">${s.streak} in a row</span>` : ''}${Z.run && Z.run.adaptive ? '<span class="pzpill">Adaptive</span>' : ''}`;
   };
-  const startState = (P) => { let st = Chess.fromFEN(P.fen); const m = Chess.findUci(st, P.setup); return m ? Chess.apply(st, m) : st; };
+  const startState = (P) => { const st = P.pos || Chess.fromFEN(P.fen), m = P.setup && Chess.findUci(st, P.setup); return m ? Chess.apply(st, m) : st; };
 
   Z.next = async function () {
     const run = Z.run; if (!run) return;
@@ -255,7 +256,7 @@
   };
   // one puzzle on the board
   Z.begin = function (pz, meta) {
-    const st0 = Chess.fromFEN(pz.fen);
+    const st0 = pz.pos || Chess.fromFEN(pz.fen);
     const P = Z.P = { ...pz, st: st0, step: 1, last: null, busy: true, status: 'ready', hintLevel: 0, hintSq: [], wrongSq: null, finished: false, flip: pz.side === 'b', epoch: ++Z.epoch, t0: Date.now(), meta: meta || {}, wrongs: 0, usedHelp: false, review: null };
     if (Z.session.ids[Z.session.ids.length - 1] !== pz.id) Z.session.ids.push(pz.id);
     $('#pzBoard').classList.remove('dim'); $('#pzResult').innerHTML = ''; $('#pzPromo').classList.add('hidden');
@@ -265,6 +266,7 @@
     const epoch = P.epoch;
     setTimeout(() => {
       if (Z.P !== P || P.epoch !== epoch) return;
+      if (!pz.setup) { P.last = P.lastBefore = pz.last || null; P.busy = false; Z.paintBoard(); Z.paintPrompt(); Z.paintButtons(); return; }
       const m = Chess.findUci(P.st, pz.setup); if (!m) return;
       P.st = Chess.apply(P.st, m); P.last = { from: m.from, to: m.to }; P.lastBefore = P.last;
       Z.paintBoard({ animate: [m.from, m.to] }); P.busy = false; Z.paintPrompt(); Z.paintButtons();
@@ -280,8 +282,8 @@
     const P = Z.P, box = $('#pzPrompt'); if (!P || !box) return;
     const n = Math.floor((P.step - 1) / 2) + 1;
     let h;
-    if (P.status === 'solved') h = `<div class="pzmsg good"><b>${P.clean ? 'Solved' : 'Completed'}.</b> ${P.clean ? 'Clean, no mistakes or hints.' : 'Done, though it will not count as a clean solve.'}</div>`;
-    else if (P.status === 'failed') h = '<div class="pzmsg bad"><b>Solution shown.</b> This one counts as missed. ' + (P.meta.daily ? 'Now play it yourself with "Retry this puzzle" and today still counts for your streak.' : 'Study it, then retry it any time.') + '</div>';
+    if (P.status === 'solved') h = `<div class="pzmsg good"><b>${P.clean ? 'Solved' : 'Completed'}.</b> ${P.clean ? 'Clean, no mistakes or hints.' : P.meta.reel ? 'You got there in the end.' : 'Done, though it will not count as a clean solve.'}</div>`;
+    else if (P.status === 'failed') h = '<div class="pzmsg bad"><b>Solution shown.</b> ' + (P.meta.reel ? 'Now play it yourself with "Retry this puzzle".' : 'This one counts as missed. ') + (P.meta.reel ? '' : P.meta.daily ? 'Now play it yourself with "Retry this puzzle" and today still counts for your streak.' : 'Study it, then retry it any time.') + '</div>';
     else if (P.status === 'wrong') h = '<div class="pzmsg bad"><b>Not that one.</b> Try something else, or use a hint.</div>';
     else if (P.status === 'right') h = '<div class="pzmsg good"><b>Correct.</b> Keep going.</div>';
     else h = `<div class="pzmsg"><b>Your move.</b> <span class="muted">${P.steps > 1 ? `Find the best continuation (move ${n} of ${P.steps}).` : 'Find the best move.'}</span></div>`;
@@ -291,7 +293,7 @@
     const P = Z.P, box = $('#pzBtns'); if (!P || !box) return;
     const dis = P.busy ? 'disabled' : '';
     if (P.finished) box.innerHTML = '<button class="primary" data-pznext>Next puzzle</button><button data-pzreset>Retry this puzzle</button>';
-    else box.innerHTML = `<button data-pzhint ${dis}>${P.hintLevel >= 1 ? 'Show the move' : 'Hint'}</button><button data-pzreset ${dis}>Restart</button><button data-pzsol ${dis}>Show solution</button><button data-pzskip ${dis}>Skip</button>`;
+    else box.innerHTML = `<button data-pzhint ${dis}>${P.hintLevel >= 1 ? 'Show the move' : 'Hint'}</button><button data-pzreset ${dis}>Restart</button><button data-pzsol ${dis}>Show solution</button>${P.meta.last ? '' : `<button data-pzskip ${dis}>Skip</button>`}`;
   };
 
   // ---------------------------------------------------------------- the board
@@ -332,7 +334,7 @@
     P.busy = true; P.hintSq = []; P.wrongSq = null;
     P.st = Chess.apply(prev, m); P.last = { from: m.from, to: m.to };
     Z.paintBoard({ animate: [m.from, m.to] }); Z.paintButtons();
-    const r = await api('puzzle_move', { id: P.id, step, move: uci });
+    const r = await (P.meta.reel ? Z.reelMove(P, step, uci) : api('puzzle_move', { id: P.id, step, move: uci }));
     if (Z.P !== P || P.epoch !== epoch) return;                       // restarted or moved on while waiting
     if (!r.ok) { P.st = prev; P.last = null; P.busy = false; P.status = 'ready'; Z.paintBoard(); Z.paintPrompt(); setText($('#pzPrompt .pzmsg') || document.createElement('div'), ''); $('#pzPrompt').insertAdjacentHTML('beforeend', `<div class="pzmsg bad" role="alert">${esc(r.error || 'The move could not be checked. Try again.')}</div>`); Z.paintButtons(); return; }
     if (!r.correct) {                                                  // put the position back exactly as it was
@@ -341,6 +343,7 @@
       Z.paintBoard(); flash('✗', false); Z.paintPrompt(); Z.paintButtons(); setTimeout(() => { if (Z.P === P && P.wrongSq === m.to) { P.wrongSq = null; Z.paintBoard(); } }, 700);
       return;
     }
+    if (r.done && P.meta.reel) r.clean = !P.wrongs && !P.usedHelp && !P.seen;
     if (r.done) return Z.solved(r, P);
     P.status = 'right'; P.step = r.next; flash('✓', true); Z.paintPrompt(); Z.paintPlayers();
     await sleep(380);
@@ -353,6 +356,7 @@
     P.finished = true; P.busy = false; P.status = 'solved'; P.clean = !!r.clean; P.step = P.steps * 2 + 1; P.hintSq = [];
     if (r.counted) { Z.session.tried++; if (r.clean) { Z.session.solved++; Z.session.streak++; } else Z.session.streak = 0; }
     Z.paintSession(); Z.paintBoard(); flash('✓', true); Z.paintPrompt(); Z.paintPlayers(); Z.paintButtons();
+    if (P.meta.reel) return Z.reelDone(r, P, true);
     Z.showResult({ solved: true, clean: r.clean, counted: r.counted, delta: r.delta, rating: r.rating, puzzleRating: r.puzzleRating, themes: r.themes });
     if (r.daily) { $('#pzResult').insertAdjacentHTML('afterbegin', DailyPz.won(r.daily)); DailyPz.load(true); }
     if (Z.meta) Z.meta.rating = r.rating;
@@ -362,7 +366,7 @@
   // ---------------------------------------------------------------- buttons
   Z.hint = async function () {
     const P = Z.P; if (!P || P.busy || P.finished) return;
-    const r = await api('puzzle_hint', { id: P.id, step: P.step, level: P.hintLevel >= 1 ? 2 : 1 });
+    const level = P.hintLevel >= 1 ? 2 : 1, r = await (P.meta.reel ? api('reel_puzzle_show', { n: P.meta.reel.n, step: P.step, hint: level }) : api('puzzle_hint', { id: P.id, step: P.step, level }));
     if (!r.ok || Z.P !== P) return;
     const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
     P.hintLevel = r.level; P.usedHelp = true; P.hintSq = [sq(r.hint.from)].concat(r.hint.to ? [sq(r.hint.to)] : []);
@@ -374,24 +378,24 @@
     const P = Z.P; if (!P) return;
     const epoch = ++Z.epoch;                                           // answers still on their way are ignored
     P.epoch = epoch; P.st = startState(P); P.step = 1; P.hintSq = []; P.wrongSq = null; P.hintLevel = 0; P.busy = false; P.finished = false; P.status = 'ready';
-    const m = Chess.findUci(Chess.fromFEN(P.fen), P.setup); P.last = m ? { from: m.from, to: m.to } : null;
+    const m = P.setup && Chess.findUci(Chess.fromFEN(P.fen), P.setup); P.last = m ? { from: m.from, to: m.to } : P.meta.reel ? P.meta.reel.puzzle.last || null : null; P.lastBefore = P.last;
     $('#pzPromo').classList.add('hidden'); $('#pzResult').innerHTML = '';
     Z.paintBoard(); Z.paintPlayers(); Z.paintPrompt(); Z.paintButtons();
   };
   Z.solution = async function () {
     const P = Z.P; if (!P || P.busy || P.finished) return;
     P.busy = true; Z.paintButtons();
-    const r = await api('puzzle_solution', { id: P.id });
+    const r = await (P.meta.reel ? api('reel_puzzle_show', { n: P.meta.reel.n }) : api('puzzle_solution', { id: P.id }));
     if (Z.P !== P) return;
     if (!r.ok) { P.busy = false; Z.paintButtons(); return; }
     if (r.counted) { Z.session.tried++; Z.session.streak = 0; Z.paintSession(); }
     P.status = 'failed'; P.finished = true; P.review = r.facts; Z.paintPrompt(); Z.paintButtons();
-    Z.showResult({ solved: false, counted: r.counted, delta: r.delta, rating: r.rating, themes: r.facts.themes });
-    if (Z.meta) Z.meta.rating = r.rating;
+    if (P.meta.reel) Z.reelDone(r, P, false); else Z.showResult({ solved: false, counted: r.counted, delta: r.delta, rating: r.rating, themes: r.facts.themes });
+    if (Z.meta && !P.meta.reel) Z.meta.rating = r.rating;
     // play the line out on the board from the start
     const epoch = ++Z.epoch; P.epoch = epoch;
     P.st = startState(P); P.step = 1; P.hintSq = []; Z.paintBoard();
-    for (const mv of r.facts.line.slice(1)) {
+    for (const mv of r.facts ? r.facts.line.slice(1) : r.line.map((uci) => ({ uci }))) {
       await sleep(750); if (Z.P !== P || P.epoch !== epoch) return;
       const m = Chess.findUci(P.st, mv.uci); if (!m) break;
       P.st = Chess.apply(P.st, m); P.last = { from: m.from, to: m.to }; Z.paintBoard({ animate: [m.from, m.to] });
@@ -432,7 +436,7 @@
     Z.words(P, f); Z.engine(P, f);
   };
   Z.words = async function (P, f) {
-    const r = await api('puzzle_explain', { id: P.id });
+    const r = P.words ? { ok: true, text: P.words, src: 'template' } : await api('puzzle_explain', { id: P.id });
     const box = $('#pzWords'); if (!box || Z.P !== P) return;
     if (!r.ok) { box.innerHTML = '<div class="pzsect-h"><span>The idea</span></div><div class="muted pzsm">The explanation could not be loaded.</div>'; return; }
     box.innerHTML = `<div class="pzsect-h"><span>The idea</span><span id="pzWordsSrc" class="pzchipv ${r.src === 'ai' ? 'ai' : ''}" title="${r.src === 'ai' ? 'Written by AI from the verified facts above; any move it names must be one from the solution' : 'Built in from the verified facts'}">${r.src === 'ai' ? 'AI, from the facts' : 'built in'}</span></div><p class="pzexplain">${esc(r.text)}</p>`;
@@ -521,7 +525,8 @@
     if ((b = q('[data-pzrelax]'))) { try { Z.loadFilter(JSON.parse(b.dataset.pzrelax)); } catch {} return; }
     if ((b = q('[data-pzrelaxgo]'))) { try { const f = JSON.parse(b.dataset.pzrelaxgo); if (Z.run) { Z.run.filter = f; Z.run.mode = 'ai'; Z.next(); } else { Z.ai = { ...(Z.ai || {}), filter: f, empty: false }; Z.start('ai'); } } catch {} return; }
     if ((b = q('[data-pzretry]'))) { return Z.retry(b.dataset.pzretry); }
-    if (q('[data-pzback]')) { Z.epoch = (Z.epoch || 0) + 1; Z.P = null; Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); DailyPz.load(); Z.paintMode(); return; }
+    if (q('[data-pzback]') && !Z.meta) return Z.enter();
+    if (q('[data-pzback]')) { history.replaceState(null, '', '/?puzzles'); Z.epoch = (Z.epoch || 0) + 1; Z.P = null; Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); DailyPz.load(); Z.paintMode(); return; }
     if (q('[data-pznext]')) return Z.next();
     if (q('[data-pzretrynext]')) return Z.next();
     if (q('[data-pzskip]')) return Z.next();
@@ -542,5 +547,5 @@
   };
   // the next puzzle after a retry: back to the setup instead of a filter that does not exist
   const next0 = Z.next;
-  Z.next = async function () { if (Z.run && Z.run.mode === 'daily') { Z.run = { mode: 'mixed', filter: { relative: Z.mixRel }, adaptive: false }; } if (Z.run && Z.run.mode === 'retry') { Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); return; } return next0(); };
+  Z.next = async function () { if (Z.run && Z.run.mode === 'reel') return Z.reelNext(); if (Z.run && Z.run.mode === 'daily') { Z.run = { mode: 'mixed', filter: { relative: Z.mixRel }, adaptive: false }; } if (Z.run && Z.run.mode === 'retry') { Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); return; } return next0(); };
 })();

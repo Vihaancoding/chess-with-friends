@@ -1807,17 +1807,8 @@
   .gpanel form { display: grid; gap: 10px; margin-top: 14px; }
   .grow { display: flex; gap: 14px; align-items: center; margin-top: 18px; flex-wrap: wrap; } .grow .big { flex: 1 1 220px; padding: 15px 0; }
   /* a reel's puzzle (/p12, the link in its caption): the board and what to do beside it, one under the other when narrow */
-  #guest.rpwide { max-width: 1040px; padding-top: 5vh; }
-  .rp { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: center; }
-  .rpboard { width: 100%; max-width: min(620px, 84vh); justify-self: end; }
-  .rpgoal { font-size: 1.1rem; font-weight: 700; margin: 0 0 12px; } .rpnote { color: var(--muted); font-size: .88rem; }
-  .rpmsg { min-height: 1.4em; font-weight: 600; color: var(--muted); } .rpmsg.bad { color: var(--bad); }
-  .rprow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .rprow button { flex: 1 1 auto; padding: 11px 14px; }
-  .rpothers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 22px; font-size: .88rem; font-weight: 600; } .rpothers span { flex-basis: 100%; }
   .rpcta { background: var(--panel); border-radius: 12px; padding: 18px; } .rpcta h2 { margin: 0 0 6px; font-size: 1.25rem; font-weight: 800; } .rpcta p { margin: 0 0 12px; line-height: 1.45; }
   .rpcta form { display: grid; gap: 10px; } .rpcta .big { padding: 15px 0; font-size: 1.1rem; } .rpcta .rpgo { display: block; text-align: center; background: var(--green); color: #fff; }
-  .rpwhy { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: .88rem; font-weight: 600; line-height: 1.6; }
-  @media (max-width: 820px) { #guest.rpwide { padding: 12px 12px 32px; } .rp { grid-template-columns: minmax(0, 1fr); gap: 16px; } .rpboard { justify-self: center; max-width: 520px; } }
   .gbtn { display: inline-block; padding: 12px 18px; background: var(--btn); border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 700; }
   .gtable { width: 100%; border-collapse: collapse; margin: 12px 0; } .gtable th { text-align: left; color: var(--muted); font-size: .78rem; font-weight: 700; padding: 4px 10px; }
   .gtable td { padding: 10px; background: var(--row); font-size: 1rem; } .gtable td:first-child { width: 28px; color: var(--muted); } .gtable tr + tr td { border-top: 2px solid var(--panel); }
@@ -1882,3 +1873,9 @@
   .dlywon.mile { background: #e8731c4d; } .dlywon.mile > span { font-size: 3rem; }
   #pzDaily { margin: 22px 0 0; }
   #navPuzzles.dlydue::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #e8731c; margin-left: auto; flex: none; }
+
+  /* a reel's puzzle for someone with no account: the site's menu, with sign up where the profile is (public/reelpuzzle.js) */
+  body.visitor .userbox, body:not(.visitor) #vbox { display: none; } #vbox { margin-top: auto; padding: 14px 18px; border-top: 1px solid var(--line); display: grid; gap: 8px; } #vbox button { width: 100%; min-height: 40px; }
+  .rpcta + .pzresult .pzsect:first-child { border: 0; margin-top: 0; padding-top: 0; } .rpcta { margin-bottom: 14px; } .rpcta > button { width: 100%; min-height: 46px; margin-top: 8px; } .rpcta input { width: 100%; padding: 13px 14px; font-size: 1.02rem; } .rpcta form .primary { min-height: 52px; font-size: 1.05rem; }
+  .rpjoin { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-weight: 600; font-size: .92rem; line-height: 1.5; color: var(--muted); } .rpjoin b { color: var(--text); }
+  @media (max-width: 820px) { body.visitor .side .nav { display: none; } #vbox { display: flex; margin: 0 0 0 auto; padding: 0; border: 0; } #vbox button { width: auto; } }

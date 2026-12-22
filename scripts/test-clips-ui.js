@@ -7,11 +7,6 @@ process.env.PORT = String(4130 + Math.floor(Math.random() * 9));
 process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k';
 process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; delete process.env.ANTHROPIC_API_KEY;
 const PORT = process.env.PORT, SHOTS = process.env.SHOTS || '';
-// a fake ElevenLabs: the commentator's lines come back as a short WAV (a tone), and are counted
-process.env.ELEVENLABS_API_KEY = 'el-test'; process.env.CLIP_VOICE_ID = 'gant';
-const tts = [], realFetch = global.fetch; let elOn = true;
-const wav = () => { const n = 22050, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(22050, 24); b.writeUInt32LE(44100, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 8) * 12000), 44 + i * 2); return b; };
-global.fetch = async (u, o) => { if (/api\.elevenlabs\.io/.test(String(u))) { if (!elOn) return { ok: false, status: 401, text: async () => 'no key' }; tts.push({ u: String(u), key: o.headers['xi-api-key'], text: JSON.parse(o.body).text }); const b = wav(); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; } return realFetch(u, o); };
 const origLog = console.log; console.log = () => {};
 require('../server.js');
 console.log = origLog;
@@ -37,18 +32,12 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
 
   const br = await chromium.launch(), ctx = await br.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true }), p = await ctx.newPage();
   await p.route(/fonts\.g|jsdelivr/, (x) => x.abort());
-  // a fake Kokoro (the free voice): a short tone for each line, and what it was asked for
-  const KOKORO = 'export class KokoroTTS { static async from_pretrained(m, o) { self.__kok = { m, o, n: 0, voice: null }; return new KokoroTTS(); } async generate(text, o) { self.__kok.n++; self.__kok.voice = o.voice; const a = new Float32Array(12000); for (let i = 0; i < a.length; i++) a[i] = Math.sin(i / 6) * 0.3; return { audio: a, sampling_rate: 24000 }; } }';
-  await p.route(/kokoro-js@1\.2\.1\/dist\/kokoro\.web\.js/, (x) => x.fulfill({ contentType: 'text/javascript', body: KOKORO, headers: { 'access-control-allow-origin': '*' } }));
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:whatsnew', 'x'); localStorage.setItem('chess:help', '0'); }, P.ann);
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`http://localhost:${PORT}/?admin=1`); await p.waitForSelector('#onlinelist');
   await p.evaluate(() => (typeof enterAdmin === 'function' ? enterAdmin() : null));
   await p.waitForFunction(() => document.querySelector('#clipPick option[value="0"]'), null, { timeout: 15000 });
   ok('the clip maker offers the game', /ann vs bob|bob vs ann/.test(await p.textContent('#clipPick')), await p.textContent('#clipPick'));
-  const turns = await p.evaluate(() => { localStorage.removeItem('chess:clipvo'); return [1, 2, 3, 4].map(() => clipVoiceTurn()); });
-  ok('by default the commentator is on 1 reel in 3', JSON.stringify(turns) === '[true,false,false,true]', turns);
-  await p.selectOption('#clipVo', '1');
   await p.selectOption('#clipFmt', 'full');
   const t0 = Date.now();
   await p.click('#clipMake');
@@ -60,20 +49,16 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   ok('it is named after the game, ready to download', /^chess-clip-.+\.(mp4|webm)$/.test(info.name), info.name);
   ok('the caption has the link and hashtags', info.cap.includes(`http://localhost:${PORT}`) && /#chess/.test(info.cap), info.cap);
   ok('the caption ends with the search keywords', /\n\.\n\.\n\.\nplay chess with friends online, .*chess for beginners, unblocked chess, .*study hall games$/.test(info.cap), info.cap);
-  ok('the commentator is voiced by ElevenLabs (the set voice and key)', tts.length >= 2 && tts.every((x) => /text-to-speech\/gant\?/.test(x.u) && x.key === 'el-test' && x.text), tts);
   const al = await p.evaluate(() => Clips.alias({ w: 'ann', b: 'bob', result: 'w', headline: 'ann crushed bob', line: 'bob blundered', low: { ply: 9, label: 'bob hung the queen' } }));
   ok('players get made-up first names, also inside the card text', /^[A-Z][a-z]+$/.test(al.w) && /^[A-Z][a-z]+$/.test(al.b) && al.w !== al.b && !/\b(ann|bob)\b/i.test(JSON.stringify(al)) && al.headline === `${al.w} crushed ${al.b}`, al);
-  ok('no username in the caption or the commentator lines', !/\b(ann|bob)\b/i.test(info.cap + tts.map((x) => x.text).join(' ')), { cap: info.cap, tts: tts.map((x) => x.text) });
-  const said = await p.evaluate(async (card) => { const g = (await api('game_get', { id: card.id })).game; localStorage.removeItem('chess:clipvo:said'); return [1, 2, 3, 4].map(() => Clips.voiceLines(Clips.alias(card), null, g)); }, feed.headline);
-  const flat = said.flat().filter(Boolean);
-  ok('the commentator never repeats a line across clips, and talks about the game', new Set(flat).size === flat.length && said.every((x) => x[0] && x[2]) && !/\b(chat|cooked|bro)\b/i.test(flat.join(' ')), said);
-  ok('the page says it has sound, checked by playing the file back', /🔊 music \+ voice \(sound checked\)/.test(info.msg), info.msg);
+  ok('no username in the caption', !/\b(ann|bob)\b/i.test(info.cap), info.cap);
+  ok('the commentator is gone', !(await p.$('#clipVo')) && !/commentator/i.test(await p.textContent('#admin')));
+  ok('the page says it has sound, checked by playing the file back', /🔊 music \(sound checked\)/.test(info.msg), info.msg);
   ok('an MP4 made frame by frame, with the move sounds', info.mp4 && info.soun && /\.mp4$/.test(info.name), info);
   ok('it plays for the whole clip', info.dur > 10 && info.dur <= 30, info.dur);
   ok('it is made faster than real time', secs < info.dur + 8, { secs, dur: info.dur });
   ok('no page errors', !errs.length, errs);
   // the batch: asks for 2, only 1 game is left (the other was just clipped), then none
-  elOn = false; delete process.env.ELEVENLABS_API_KEY;          // no ElevenLabs key: the free open-source voice is used
   await p.fill('#clipN', '2'); await p.click('#clipBatch');
   const other = await ctx.newPage(); await other.goto('about:blank'); await other.bringToFront();   // the clip page goes to the background
   const hidden = await p.evaluate(() => document.visibilityState);
@@ -81,8 +66,6 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   const b1 = await p.evaluate(() => ({ msg: document.querySelector('#clipMsg').textContent, n: document.querySelectorAll('#clipList .clipItem').length, dl: [...document.querySelectorAll('#clipList [data-clipdl]')].map((a) => a.download), all: !document.querySelector('#clipAll').classList.contains('hidden') }));
   await p.bringToFront();
   ok('the batch makes the games not clipped yet (from a background tab: ' + hidden + ')', b1.n === 1 && /Made 1 of 2/.test(b1.msg) && b1.all, b1);
-  const kok = await p.evaluate(() => ({ kok: self.__kok || null, cv: typeof ClipVoice, why: typeof CLIP !== 'undefined' ? CLIP.voiceWhy : '?', list: document.querySelector('#clipList').textContent }));
-  ok('without a key, the free voice (Kokoro) is the commentator', kok.kok && kok.kok.n >= 2 && kok.kok.voice === 'am_fenrir' && /\+ voice/.test(kok.list), kok);
   ok('it never repeats the game clipped before', b1.dl.length === 1 && b1.dl[0] !== info.name, b1);
   await p.click('#clipBatch');
   await p.waitForFunction(() => /No new games/.test(document.querySelector('#clipMsg').textContent), null, { timeout: 15000 }).catch(() => {});
