@@ -2,7 +2,7 @@
 // job (scripts/autopost.js) making and posting reels. ONLY=cliff,tip,crowd,rate,mix,auto picks the reels; OUT=dir keeps them.
 // Run: node scripts/test-autopost.js (needs Playwright and ffmpeg)
 const { execFile, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
-const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'cliff,tip,crowd,rate,mix,pause,crown,auto').split(',');
+const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'cliff,tip,crowd,rate,mix,pause,crown,auto,now').split(',');
 process.env.PORT = process.env.TEST_PORT || String(4900 + Math.floor(Math.random() * 90)); process.env.SUPABASE_URL = ''; process.env.SUPABASE_SERVICE_KEY = ''; process.env.ADMIN_KEY = 'k'; delete process.env.INSTAGRAM_TOKEN; delete process.env.AUTOPOST_KEY; delete process.env.ANTHROPIC_API_KEY;
 process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; process.env.AUTOPOST_WAIT_MS = '50';
 const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [], account = '55';
@@ -94,6 +94,21 @@ const run = (step, env = {}) => new Promise((done) => execFile('node', [path.joi
     const r = await api('admin_autopost', { plan: plan('tip'), tz, on: true, auto: 3 }, ann); ok('auto is saved', r.auto === 3 && r.pick === null, r);
     await run('check'); let d = await store.get('autopost'); const today = new Date().toISOString().slice(0, 10); ok('the timer picks today\'s times', d.pick && d.pick.day === today && Array.isArray(d.pick.at) && d.pick.at.length <= 3 && (!d.pick.at.length || d.pick.learning), d.pick);
     await store.set('autopost', { ...d, claim: null, done: {}, tries: {}, last: 0, pick: { day: today, at: [at] } }); const n = posts.length, out = await go(); ok('and posts one reel then', /Posted\./.test(out) && posts.length === n + 1 && /Nothing is due/.test(await run('check')), out);
+  }
+  if (ONLY.includes('now')) {
+    await api('admin_autopost', { plan: plan('cliff'), tz, on: false }, ann); const N = (b, who = ann) => api('admin_post_now', b, who), n = posts.length;
+    ok('Post now is for admins, not players or the posting key', [await N({ op: 'start' }, bob), await post('admin_post_now', { op: 'start' }, { 'x-reel-key': K })].every((x) => x.status === 403));
+    await store.set('autopost', { ...(await store.get('autopost')), claim: { kind: 'mix', at: Date.now() } }); ok('it waits while the timer is posting', (await N({ op: 'start' })).status === 409);
+    await store.set('autopost', { ...(await store.get('autopost')), claim: null }); const s = await N({ op: 'start' }); await N({ op: 'part', id: s.id, i: 0, data: 'AAAA' });
+    ok('it takes the reel that waited longest, and half a video is not posted', s.job.kind === 'cliff' && (await N({ op: 'go', id: s.id, size: 9e6 })).status === 400 && (await N({ op: 'fail', id: s.id, why: 'x' })).status === 200 && !(await store.get('autopost')).claim && posts.length === n, s);
+    let pw; try { pw = require('playwright'); } catch { pw = require('playwright-core'); } const br = await pw.chromium.launch({}), c = await br.newContext({ viewport: { width: 1400, height: 1000 } }), p = await c.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (x) => x.accept());
+    await c.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:whatsnew', 'x'); localStorage.setItem('chess:help', '0'); }, ann);
+    await p.goto(BASE + '/?admin=1'); await p.waitForSelector('#onlinelist', { state: 'attached' }); await p.evaluate(() => enterAdmin()); await p.waitForSelector('#apNow');
+    if (process.env.SHOT) await (await p.$('#autoBox')).screenshot({ path: process.env.SHOT });
+    const press = async (k) => { await p.selectOption('#apKind', k); await p.click('#apNow'); await p.waitForFunction(() => /^(Posted|Not posted|Something)/.test($('#apMsg').textContent), null, { timeout: 90e3 }); return p.textContent('#apMsg'); };
+    let msg = await press('cliff'); const d = await store.get('autopost'); ok('Post now makes a reel in the browser and posts it, also when the timer is off', /^Posted/.test(msg) && posts.length === n + 1 && /puzzle #/.test(last().caption) && /h264,1080,1920 aac/.test(probe(last().video)) && +last().h.file_size === last().video.length && !d.claim && !!d.done.cliff && d.log[0].ok, { msg, v: last().video && probe(last().video) });
+    msg = await press('crowd'); const again = await press('crowd'); ok('comments vs the computer: once a day', /^Posted/.test(msg) && /already up today/.test(again) && posts.length === n + 2, { msg, again });
+    breakAt = 'ig-api-upload'; msg = await press('tip'); breakAt = ''; ok('when Instagram says no, it says so and lets go', /^Something.*fake trouble.*Check Instagram/.test(msg) && !(await store.get('autopost')).claim && posts.length === n + 2 && !errs.length, { msg, errs }); await br.close();
   }
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log('  ✗', e.stack); process.exit(1); });
