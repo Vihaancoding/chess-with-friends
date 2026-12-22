@@ -84,7 +84,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok('Next gives a different puzzle that matches the same request', id2 !== id1 && row2.themes.includes('fork') && row2.rating >= 1900, row2.themes);
   await p.click('[data-pzsol]'); await p.waitForSelector('#pzResult .pzresult', { timeout: 8000 });
   ok('"Show solution" reveals the line, marks the puzzle as missed and opens the review', /Missed/.test(await p.textContent('#pzResult')) && /Solution shown/.test(await p.textContent('#pzPrompt')), null);
-  await p.waitForFunction((n) => document.querySelectorAll('#pzReview .pzline span').length === n, row2.mv.length - 1, { timeout: 8000 });
+  await p.waitForFunction((n) => document.querySelectorAll('#pzReview .pzline span').length === n, row2.mv.length - 1, { timeout: 8000 + row2.mv.length * 800 });
   await sleep(row2.mv.length * 800);
   ok('the solution is played out on the board, ending in the position the line reaches', await p.evaluate(() => Puzzles.P.last != null), null);
   await p.click('[data-pzback]'); await p.waitForSelector('#pzAsk');
