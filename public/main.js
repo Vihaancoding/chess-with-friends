@@ -70,7 +70,7 @@ function applyOff(list) {
   if (list) {
     const next = new Set(list), back = [...OFF].filter((x) => !next.has(x));
     if ([...next].join() !== [...OFF].join()) { OFF = next; try { localStorage.setItem('chess:off', JSON.stringify(list)); } catch {} }
-    if (back.length && view === 'lobby') setTimeout(() => back.forEach((x) => ({ dmg: () => loadDamage(true), fair: () => loadFair(true), stats: loadSiteStats, streaks: () => { loadStreaks(true); loadHunt(true); }, poll: loadSitePoll }[x] || (() => {}))()), 0);   // switched back on: load it now
+    if (back.length && view === 'lobby') setTimeout(() => back.forEach((x) => ({ dmg: () => loadDamage(true), fair: () => loadFair(true), stats: loadSiteStats, streaks: () => { loadStreaks(true); loadHunt(true); }, poll: loadSitePoll, daily: loadDaily }[x] || (() => {}))()), 0);   // switched back on: load it now
   }
   ['dmg', 'fair', 'stats', 'streaks', 'poll', 'pics'].forEach((id) => document.documentElement.classList.toggle('off-' + id, OFF.has(id)));   // CSS in index.html hides them
 }
@@ -570,6 +570,7 @@ async function boot() {
 async function start() {
   ensureSessionSubs();
   const params = new URLSearchParams(location.search);
+  if (params.has('daily')) return enterPuzzles({ daily: true });
   if (params.has('puzzles')) return enterPuzzles();
   if (params.has('records')) return enterRecords();
   if (params.has('wc')) return enterWc();
@@ -867,7 +868,7 @@ function enterLobby() {
   history.replaceState(null, '', '/');
   show('lobby'); $('#err').textContent = ''; drawPreview(); paintBotResume(); paintLocalResume(); paintNotify(); resendResults();
   if (!lobbyPainted) { const k = meKept(); if (k) try { paintLobby(k, true); } catch {} }
-  lobbyTick = 0; pollLobby(true); ensureSessionSubs(); paintRtDot(); loungeBadge(); loadStreaks(); loadHunt(); loadSitePoll(); loadSiteStats(); maybeWhatsNew();
+  lobbyTick = 0; pollLobby(true); ensureSessionSubs(); paintRtDot(); loungeBadge(); loadStreaks(); loadHunt(); loadSitePoll(); loadSiteStats(); loadDaily(); maybeWhatsNew();
   // with live updates on, polling is only a safety net
   lobbyTimer = setInterval(() => {
     if (document.hidden) return;
@@ -1377,7 +1378,7 @@ $('#mygamelist').addEventListener('click', async (e) => {
 });
 // ----- customize the home screen: show/hide and reorder the main page's cards (saved on this device) -----
 const HOME_CARDS = {
-  left: [['previewwrap', 'Board preview'], ['cyclecard', 'Competitive cycle'], ['rvwatch', 'Rivalries to watch'], ['tourcard', 'Tournaments'], ['livecard', 'Live games'], ['onlinecard', 'Players'], ['chatcard', 'Lobby chat']],
+  left: [['dailycard', 'Daily puzzle'], ['previewwrap', 'Board preview'], ['cyclecard', 'Competitive cycle'], ['rvwatch', 'Rivalries to watch'], ['tourcard', 'Tournaments'], ['livecard', 'Live games'], ['onlinecard', 'Players'], ['chatcard', 'Lobby chat']],
   right: [['mygames', 'Your games'], ['srvstats', 'Server stats']],
   bottom: [['lbcard', 'Leaderboard'], ['shcard', 'Streak hunt'], ['strkcard', 'Win streaks']],
 };
@@ -4304,7 +4305,9 @@ $('#lNext').onclick = () => {
   else enterLearn(LS.cid);
 };
 $('#navLearn').onclick = () => enterLearn();
-let puzzlesP = null;
+let puzzlesP = null, dailyP = null;
+const dailyJs = () => dailyP || (dailyP = loadScript('/daily.js').catch((e) => { dailyP = null; throw e; }));
+const loadDaily = () => offFeat('daily') ? ($('#dailycard').classList.add('hidden'), $('#navPuzzles').classList.remove('dlydue')) : dailyJs().then(() => DailyPz.load()).catch(() => {});   // the daily puzzle's streak card (public/daily.js)
 // A page whose script loads the first time it's opened: open it once loaded, unless the player went to another screen
 // meanwhile (a slow connection must not pull them back). If it can't load, say so rather than doing nothing.
 async function lazyOpen(load, open) {
@@ -4316,7 +4319,7 @@ async function lazyOpen(load, open) {
   }
   if (s === showSeq) return open();
 }
-const enterPuzzles = (opts) => lazyOpen(() => puzzlesP || (puzzlesP = loadScript('/boardkit.js').then(() => loadScript('/puzzles.js')).catch((e) => { puzzlesP = null; throw e; })), () => Puzzles.enter(opts));
+const enterPuzzles = (opts) => lazyOpen(() => puzzlesP || (puzzlesP = dailyJs().then(() => loadScript('/boardkit.js')).then(() => loadScript('/puzzles.js')).catch((e) => { puzzlesP = null; throw e; })), () => Puzzles.enter(opts));
 $('#navPuzzles').onclick = () => enterPuzzles();
 // ----- server records: the Hall of Fame and the announcements (public/records.js, loaded when first needed) -----
 let recordsP = null;

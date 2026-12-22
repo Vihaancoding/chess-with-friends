@@ -34,7 +34,8 @@
       Z.meta = m;
     }
     Z.buildHome();
-    Z.loadStats();
+    if (opts.daily) return Z.daily();
+    Z.loadStats(); DailyPz.load();
     if (opts.mode) Z.setMode(opts.mode);
   };
   Z.loadStats = async function () {
@@ -49,6 +50,7 @@
     $('#pzHome').innerHTML = `
       <header class="pzhead"><div class="pzkicker">Puzzle trainer</div><h1>Train exactly what you want.</h1>
         <p>${m.total.toLocaleString()} authentic puzzles from Lichess, filtered by theme and difficulty, with your progress tracked.</p></header>
+      <div class="panel hidden" id="pzDaily" role="region" aria-label="Daily puzzle"></div>
       <div class="pzgrid">
         <div class="pzmain">
           <section class="pzask" aria-label="Describe what to practise">
@@ -68,6 +70,7 @@
         <aside class="pzside" id="pzStats" aria-label="Your training"></aside>
       </div>
       <footer class="pzcredit">Puzzles from the <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noopener">Lichess puzzle database</a> (CC0). Solutions are checked by the server; analysis uses Stockfish in your browser.</footer>`;
+    DailyPz.paint();
     Z.setMode(Z.mode === 'ai' ? 'custom' : Z.mode);
     Z.paintStats();
   };
@@ -190,6 +193,15 @@
     Z.buildPlay();
     await Z.next();
   };
+  // today's puzzle (public/daily.js has the streak); afterwards "Next puzzle" goes on with mixed ones
+  Z.daily = async function () {
+    Z.run = { mode: 'daily', filter: null, adaptive: false }; Z.session = { solved: 0, tried: 0, streak: 0, ids: [] };
+    Z.buildPlay(); const epoch = ++Z.epoch; Z.paintLoading();
+    const r = await api('puzzle_daily', { tz: DailyPz.tz, start: true });
+    if (Z.epoch !== epoch || view !== 'puzzles' || !$('#pzPrompt')) return;
+    if (!r.ok || r.off) { $('#pzPrompt').innerHTML = `<div class="pzmsg bad">${esc(r.error || 'The daily puzzle is switched off.')}</div>`; $('#pzBtns').innerHTML = '<button data-pzretrynext>Other puzzles</button>'; return; }
+    Z.begin(r.puzzle, { described: ['Daily puzzle'], daily: true });
+  };
   Z.loadFilter = function (f) {   // a looser filter from "Try:" suggestions becomes the custom setup
     const S = Z.sel; S.themes = (f.themes || []).slice(); S.match = f.match === 'any' ? 'any' : 'all'; S.relative = '';
     S.band = 'custom'; S.min = f.min || 0; S.max = f.max >= 4000 ? 3500 : f.max || 3500; S.adaptive = false;
@@ -269,7 +281,7 @@
     const n = Math.floor((P.step - 1) / 2) + 1;
     let h;
     if (P.status === 'solved') h = `<div class="pzmsg good"><b>${P.clean ? 'Solved' : 'Completed'}.</b> ${P.clean ? 'Clean, no mistakes or hints.' : 'Done, though it will not count as a clean solve.'}</div>`;
-    else if (P.status === 'failed') h = '<div class="pzmsg bad"><b>Solution shown.</b> This one counts as missed. Study it, then retry it any time.</div>';
+    else if (P.status === 'failed') h = '<div class="pzmsg bad"><b>Solution shown.</b> This one counts as missed. ' + (P.meta.daily ? 'Now play it yourself with "Retry this puzzle" and today still counts for your streak.' : 'Study it, then retry it any time.') + '</div>';
     else if (P.status === 'wrong') h = '<div class="pzmsg bad"><b>Not that one.</b> Try something else, or use a hint.</div>';
     else if (P.status === 'right') h = '<div class="pzmsg good"><b>Correct.</b> Keep going.</div>';
     else h = `<div class="pzmsg"><b>Your move.</b> <span class="muted">${P.steps > 1 ? `Find the best continuation (move ${n} of ${P.steps}).` : 'Find the best move.'}</span></div>`;
@@ -342,6 +354,7 @@
     if (r.counted) { Z.session.tried++; if (r.clean) { Z.session.solved++; Z.session.streak++; } else Z.session.streak = 0; }
     Z.paintSession(); Z.paintBoard(); flash('✓', true); Z.paintPrompt(); Z.paintPlayers(); Z.paintButtons();
     Z.showResult({ solved: true, clean: r.clean, counted: r.counted, delta: r.delta, rating: r.rating, puzzleRating: r.puzzleRating, themes: r.themes });
+    if (r.daily) { $('#pzResult').insertAdjacentHTML('afterbegin', DailyPz.won(r.daily)); DailyPz.load(true); }
     if (Z.meta) Z.meta.rating = r.rating;
     Z.review(P);
   };
@@ -508,7 +521,7 @@
     if ((b = q('[data-pzrelax]'))) { try { Z.loadFilter(JSON.parse(b.dataset.pzrelax)); } catch {} return; }
     if ((b = q('[data-pzrelaxgo]'))) { try { const f = JSON.parse(b.dataset.pzrelaxgo); if (Z.run) { Z.run.filter = f; Z.run.mode = 'ai'; Z.next(); } else { Z.ai = { ...(Z.ai || {}), filter: f, empty: false }; Z.start('ai'); } } catch {} return; }
     if ((b = q('[data-pzretry]'))) { return Z.retry(b.dataset.pzretry); }
-    if (q('[data-pzback]')) { Z.epoch = (Z.epoch || 0) + 1; Z.P = null; Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); Z.paintMode(); return; }
+    if (q('[data-pzback]')) { Z.epoch = (Z.epoch || 0) + 1; Z.P = null; Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); DailyPz.load(); Z.paintMode(); return; }
     if (q('[data-pznext]')) return Z.next();
     if (q('[data-pzretrynext]')) return Z.next();
     if (q('[data-pzskip]')) return Z.next();
@@ -529,5 +542,5 @@
   };
   // the next puzzle after a retry: back to the setup instead of a filter that does not exist
   const next0 = Z.next;
-  Z.next = async function () { if (Z.run && Z.run.mode === 'retry') { Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); return; } return next0(); };
+  Z.next = async function () { if (Z.run && Z.run.mode === 'daily') { Z.run = { mode: 'mixed', filter: { relative: Z.mixRel }, adaptive: false }; } if (Z.run && Z.run.mode === 'retry') { Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); return; } return next0(); };
 })();
