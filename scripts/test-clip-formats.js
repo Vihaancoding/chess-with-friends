@@ -71,6 +71,12 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   // the real record from the site, and the clip maker saying so when a game can't be the chosen format
   const live = await p.evaluate(async () => { const out = []; for (const x of T) { const rv = await api('rivalry_public', { a: x.game.players.w.name, b: x.game.players.b.name }); out.push(Clips.recordOf(rv, x.game.id, x.game.result)); } return out; });
   ok('the site\'s own rivalry data gives each game its place in the story', live.every((r) => r && r.after.me === r.before.me + 1) && live.map((r) => r.n).sort().join() === '1,2', live);
+  if (!ONLY || ONLY.includes('parts')) {
+    await p.selectOption('#clipFmt', 'rate'); await p.click('#clipMake'); await p.waitForFunction(() => /^Done|not/.test(document.querySelector('#clipMsg').textContent), null, { timeout: 100000 });
+    const two = await p.evaluate(async () => ({ m: $('#clipMsg').textContent, cap1: $('#clipCap').value.split('\n')[0], n1: $('#clipDl').download, list: [...document.querySelectorAll('#clipList .clipItem')].map((x) => ({ n: x.querySelector('a').download, cap: x.querySelector('textarea').value.split('\n')[0] })) }));
+    ok('guess the rating makes two videos: part 1 asks, part 2 has the answer', /Guess the rating part 1/.test(two.m) && /answer in part 2/.test(two.cap1) && /part-1/.test(two.n1) && two.list.length === 1 && /part-2/.test(two.list[0].n) && /^part 2/.test(two.list[0].cap), two);
+    if (OUT) for (const [n, sel] of [['part1', '#clipDl'], ['part2', '#clipList a']]) fs.writeFileSync(path.join(OUT, n + '.mp4'), Buffer.from(await p.evaluate(async (q) => { const b = await (await fetch(document.querySelector(q).href)).blob(); return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(b); }); }, sel), 'base64'));
+  }
   if (!ONLY || ONLY.includes('ui')) {
     await p.selectOption('#clipFmt', 'rival'); await p.click('#clipMake'); await p.waitForFunction(() => /^Done/.test(document.querySelector('#clipMsg').textContent), null, { timeout: 90000 });
     const m = await p.textContent('#clipMsg');
@@ -92,7 +98,7 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   const mix = await p.evaluate(() => { const x = T.find((y) => y.can.includes('cold')), n = {}; for (let i = 0; i < 1000; i++) { const f = clipFormat(x.card, x.game); n[f] = (n[f] || 0) + 1; } return n; });
   ok('mixed makes mostly cold opens', mix.cold > 400 && mix.rate > 50 && mix.rival > 40 && mix.clone > 20, mix);
 
-  for (const f of ONLY ? ONLY.filter((x) => !/^(ai|ui)$/.test(x)) : ['full', 'cold', 'puzzle', 'chat', 'shutup', 'pause', 'rate', 'rival', 'clone']) {
+  for (const f of ONLY ? ONLY.filter((x) => !/^(ai|ui|parts)$/.test(x)) : ['full', 'cold', 'puzzle', 'chat', 'shutup', 'pause', 'rate', 'rival', 'clone']) {
     const o = await p.evaluate(async (f) => {
       try {
         const x = f === 'puzzle' ? { card: { id: 'pz', w: 'James', b: 'Emma', result: 'w', reason: 'checkmate', headline: 'James mated Emma', line: 'Emma lost in four moves.' }, game: MATE } : T.find((y) => y.can.includes(f) && (y.card.low || f === 'rival')) || T.find((y) => y.can.includes(f));
