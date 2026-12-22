@@ -2547,14 +2547,14 @@ const NO_GAME = (f) => f === 'cliff' || f === 'tip';                            
 function clipFormat(card, game) {
   const can = Clips.formats(card, game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
   if (NO_GAME(want) || (want !== 'mix' && can.includes(want))) return want;
-  // out of 100 (22 Dec 2026: the cold open got the most views); what this game can't be is left out
-  const pool = Object.entries({ cold: 46, cliff: 12, tip: 10, rate: 10, rival: 10, clone: 6, puzzle: 2, full: 4 }).filter(([f]) => (NO_GAME(f) ? want === 'mix' : can.includes(f)) && !(CLIP.skip || []).includes(f));
+  // out of 100 (22 Dec 2026: the teacher got the most views, then the cold open; brag clips the most shares); what this game can't be is left out
+  const pool = Object.entries({ cold: 24, pause: 20, crown: 12, rival: 8, watch: 8, cliff: 9, rate: 8, tip: 5, clone: 3, puzzle: 1, full: 2 }).filter(([f]) => (NO_GAME(f) ? want === 'mix' : can.includes(f)) && !(CLIP.skip || []).includes(f));
   let r = Math.random() * pool.reduce((s, x) => s + x[1], 0);
   for (const [f, w] of pool) if ((r -= w) < 0) return f;
   return 'full';
 }
 // one clip from a Damage Report row: the game, fresh AI captions, the recording; the game is then marked as clipped
-const CLIP_WHY = { rate: 'needs a rated game', rival: 'needs two players with 3 or more games', cold: 'needs a blunder or a big moment', puzzle: 'has no clean puzzle in it' };
+const CLIP_WHY = { rate: 'needs a rated game', crown: 'needs a longer game with a winner', rival: 'needs two players with 3 or more games', cold: 'needs a blunder or a big moment', puzzle: 'has no clean puzzle in it' };
 // again (automatic posting): { part } makes only that part; with { card, seed } it is part 2 of an earlier reel
 async function clipOne(row, say, only, again = {}) {
   if (!self.Clips) await loadScript('clips.js');
@@ -2569,18 +2569,18 @@ async function clipOne(row, say, only, again = {}) {
   const fmt = clipFormat(card, g.game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
   if (only && want !== 'mix' && fmt !== want) { const e = new Error('not this one'); e.skip = true; throw e; }   // a batch of one format: on to the next game
   if (NO_GAME(fmt)) return clipNoGame(fmt, say);                                // the mix's turn for a puzzle or a tip: the game stays unused
-  const staged = /^(chat|shutup|pause)$/.test(fmt), own = staged && fmt !== 'pause' && $('#clipChat') ? $('#clipChat').value.trim() : '';
-  const story = /^(rate|rival|clone)$/.test(fmt);
+  const staged = /^(chat|shutup|watch|pause)$/.test(fmt), own = staged && fmt !== 'pause' && $('#clipChat') ? $('#clipChat').value.trim() : '';
+  const story = /^(rate|rival|clone|crown)$/.test(fmt), scene = fmt === 'pause' ? Clips.sceneOf(card, g.game) : '';   // which story in class
   let ai = null, by = want !== 'mix' && fmt !== want ? `this game can't be a ${FMT_NAME[want] || want} clip (${CLIP_WHY[want] || 'too short'})` : '';
   if (own) by = 'your own chat';
   else if (staged) {                                                       // the AI writes the chat (or the class scene) for this game
     say(fmt === 'pause' ? 'The AI is writing the scene…' : 'The AI is writing the chat…');
-    const r = await api('admin_clip_social', { fmt, card, moves: Clips.lastMoves(card, g.game) }).catch(() => null) || {};
+    const r = await api('admin_clip_social', { fmt, card, story: Clips.storyOf(card, fmt, scene), moves: Clips.lastMoves(card, g.game) }).catch(() => null) || {};
     ai = r.lines || null; const what = fmt === 'pause' ? 'text' : 'chat';
-    by = ai ? `${what} by the AI` : `ready-made ${what} (${r.why === 'nokey' ? 'no AI key on the server' : 'the AI did not answer'})`;
+    by = (by ? by + ', ' : '') + (ai ? `${what} by the AI` : `ready-made ${what} (${r.why === 'nokey' ? 'no AI key on the server' : 'the AI did not answer'})`);
   } else if (story) {
     say('Writing the captions…');
-    ai = (await api('admin_clip_social', { fmt, card, story: fmt === 'rival' ? Clips.storyOf(card) : '', moves: Clips.lastMoves(card, g.game) }).catch(() => null) || {}).lines || null;
+    ai = (await api('admin_clip_social', { fmt, card, story: Clips.storyOf(card, fmt), moves: Clips.lastMoves(card, g.game) }).catch(() => null) || {}).lines || null;
   } else {
     say('Writing the captions…');
     ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
@@ -2589,7 +2589,7 @@ async function clipOne(row, say, only, again = {}) {
   const made = [], parts = fmt !== 'rate' ? [0] : again.part ? [again.part] : [1, 2]; let seed = again.seed;
   for (const part of parts) {
     const tell = (t) => say(part ? `Part ${part} of 2: ${t}` : t);
-    const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, format: fmt, part, seed, chat: own, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => tell(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
+    const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, format: fmt, part, seed, chat: own, story: scene, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => tell(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
     seed = out.seed;                                                          // both parts: the same three answers
     // the fast way already checked its mix was not silent; a live recording is played back to check it
     if (out.sound) { if (out.live) tell('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; }
@@ -2629,8 +2629,8 @@ async function clipHeard(blob) {
     return n && Math.sqrt(e / n) > 1e-4 ? 'yes' : 'silent';
   } catch { return 'unknown'; }
 }
-const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', pause: 'Emergency pause', rate: 'Guess the rating', rival: 'Rivalry story', clone: 'Clone', cliff: 'Puzzle cliffhanger', tip: 'Chess tip', crowd: 'Comments vs the computer' };
-if ($('#clipFmt')) $('#clipFmt').onchange = () => $('#clipChatBox').classList.toggle('hidden', !/^(chat|shutup)$/.test($('#clipFmt').value));
+const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', watch: 'Friends watching live', pause: 'Teacher in class', crown: 'I took the crown', rate: 'Guess the rating', rival: 'Rivalry story', clone: 'Clone', cliff: 'Puzzle cliffhanger', tip: 'Chess tip', crowd: 'Comments vs the computer' };
+if ($('#clipFmt')) $('#clipFmt').onchange = () => $('#clipChatBox').classList.toggle('hidden', !/^(chat|shutup|watch)$/.test($('#clipFmt').value));
 const clipInfo = (o) => `${FMT_NAME[o.format] || 'Full game'}${o.part ? ` part ${o.part}` : ''}, ${o.by ? o.by + ', ' : ''}${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
 $('#clipMake').onclick = async () => {
   clipAudioOn();
