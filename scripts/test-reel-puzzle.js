@@ -41,12 +41,15 @@ const shot = (p, n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.
   await p.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await ready(p);
   ok('a visitor with no account gets the site\'s own puzzle page, menu and all', await p.isVisible('.side .nav') && await p.isVisible('#pzBoard') && await p.isVisible('#vbox') && !(await p.isVisible('.side .userbox')) && new RegExp(`Puzzle #${N}(?!\\d)`).test(await side(p)), await side(p));
   await shot(p, 'rp1');
-  await p.click('.side .nav button:visible >> nth=2'); ok('the menu asks them to make an account', /Make a free account/.test(await p.textContent('#sheet'))); await shot(p, 'rp1b'); await p.click('#sheet [data-sx]');
+const tabs = await p.$$eval('.side .nav button', (b) => b.filter((x) => x.offsetParent && !/^nav(Puzzles|Learn)$/.test(x.id)).map((x) => x.id)), said = [];
+  for (const t of tabs) { await p.click('#' + t); await p.waitForFunction((id) => window.Gate && Gate.id === id, t); said.push(await p.textContent('#gateH')); await shot(p, 'gate-' + t); }
+  ok('every other tab opens to its outline, saying it needs a server', tabs.length >= 10 && said.every((x) => /needs? a server$/.test(x)) && new Set(said).size === tabs.length && await p.isVisible('.gsk') && !(await p.isVisible('#puzzles')), said);
+  await p.click('[data-gate="back"]'); ok('and back to the puzzle as it was', await p.isVisible('#pzBoard') && !(await p.$('.gon')));
   const wrong = await p.evaluate((good) => { const m = Chess.legalMoves(Puzzles.P.st).find((x) => Chess.sqName(x.from) + Chess.sqName(x.to) !== good.slice(0, 4) && !x.promo && Chess.status(Chess.apply(Puzzles.P.st, x)).reason !== 'checkmate'); return Chess.sqName(m.from) + Chess.sqName(m.to); }, mv[1]);
   await tap(p, wrong); await p.waitForSelector('#pzPrompt .bad'); await ready(p); ok('a wrong move goes back, try again', !(await p.evaluate(() => Puzzles.P.done)), await side(p));
   await p.click('[data-pzhint]'); await p.waitForSelector('#pzBoard .pzhintsq'); ok('the hint shows the piece', await p.getAttribute('#pzBoard .pzhintsq', 'data-sq') === String(sq(mv[1])));
   await solve(p, mv); await p.waitForSelector('#rpForm');
-  ok('solved: a friend to play, a sign-up line and the site\'s own review', /Would your friend have seen it.*Sign up free/.test(await side(p)) && (await p.textContent('#pzReview')).length > 40 && !(await p.$('#pzEngine')), await side(p));
+  ok('solved: a friend to play, a sign-up line and the site\'s own review', /Would your friend have seen it.*keep a streak.*Sign up/.test(await side(p)) && (await p.textContent('#pzReview')).length > 40 && !(await p.$('#pzEngine')), await side(p));
   await sleep(1200); await shot(p, 'rp2'); await p.screenshot({ path: (process.env.SHOTS || '/tmp') + '/rp2-full.png', fullPage: true });
   await p.click('[data-pznext]'); await p.waitForFunction((n) => Puzzles.P && Puzzles.P.meta.reel.n !== n, N); await ready(p);
   ok('"Next puzzle" opens another reel\'s puzzle', /\/p\d+$/.test(p.url()) && !p.url().endsWith('/p' + N), p.url());
@@ -60,7 +63,18 @@ const shot = (p, n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.
   ok('the admin sees opened, tried, solved and games started', a.t === 1 && a.s === 1 && a.r === 0 && b.t === 1 && b.r === 1 && b.p === 1, { a, b });
   await p.goto(`${BASE}/p${M}`, { waitUntil: 'domcontentloaded' }); await solve(p, row(M).mv); await p.waitForSelector('.rpgo'); ok('a guest with a game open is sent back to it', /Back to your game/.test(await side(p)));
   await p.goto(`${BASE}/p999`, { waitUntil: 'domcontentloaded' }); await ready(p); ok('a number that does not exist opens another, and says so', /#999 is not here any more/.test(await side(p)));
-  await p.click('#vbox [data-vjoin="up"]'); ok('"Sign up free" opens the sign-up form', await p.isVisible('#nameIn') && !(await p.isVisible('.side')));
+  await p.click('#navTour'); await p.fill('#gateCode', 'abc123'); await p.click('#gateForm button'); ok('a server code goes into the sign-up form', await p.isVisible('#srvIn') && await p.inputValue('#srvIn') === 'ABC123');
+  await p.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await ready(p); await p.click('#navRivals'); await p.click('[data-gate="server"]'); ok('asking for a server opens that form', await p.isVisible('#reqSrv') && /Request a server/.test(await p.textContent('#reqTitle')));
+  await p.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await ready(p);
+  await p.click('#vbox [data-vjoin="up"]'); ok('"Sign up" opens the sign-up form', await p.isVisible('#nameIn') && !(await p.isVisible('.side')));
+
+  // a tip reel's lesson, with no account
+  const l = await open(); await l.goto(BASE + '/learn-fork', { waitUntil: 'domcontentloaded' }); await l.waitForSelector('#lboard .sq');
+  ok('a tip reel opens its lesson for a visitor, menu and all', /The knight fork/.test(await l.textContent('#ltitle')) && await l.isVisible('.side .nav') && await l.isVisible('#vbox')); await shot(l, 'ln1');
+  for (const u of ['d5c7', 'c7a8']) { await l.waitForFunction(() => LS && !LS.busy); await l.click(`#lboard [data-sq="${sq(u)}"]`); await l.click(`#lboard [data-sq="${sq(u.slice(2))}"]`); }
+  await l.waitForSelector('.lmgo'); ok('they can finish it, then a friend or a puzzle', /Lesson complete/.test(await l.textContent('#lmsgs'))); await shot(l, 'ln2');
+  await l.click('#navLearn'); ok('the lesson list is open to them', await l.isVisible('#lessonList .lrow')); await l.click('#navTour'); await l.waitForSelector('#gateH'); await l.click('[data-gate="back"]'); ok('and back from a tab that needs a server', await l.isVisible('#lessonList .lrow'));
+  await l.click('#navPuzzles'); await ready(l); ok('puzzles open from there', await l.isVisible('#pzBoard') && /\/p\d+$/.test(l.url()));
 
   // someone with an account: the same page inside their own site
   const q = await open(bob); await q.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await ready(q);
@@ -70,5 +84,6 @@ const shot = (p, n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.
   await q.click("[data-pznext]"); await q.waitForFunction(() => Puzzles.P && !Puzzles.P.meta.reel, null, { timeout: 15000 });
   ok('"Next puzzle" goes on with the site\'s puzzles', !/\/p\d/.test(q.url()), q.url());
   await ready(q); await q.click('[data-pzback]').catch(() => {}); await q.waitForSelector('#pzHome:not(.hidden) *', { timeout: 10000 }); ok('and back to the puzzles page', await q.isVisible('#pzDaily'));
+  await q.goto(BASE + '/learn-pin', { waitUntil: 'domcontentloaded' }); await q.waitForSelector('#lboard .sq'); ok('a member gets the lesson in their own site', /The pin/.test(await q.textContent('#ltitle')) && await q.isVisible('.side .userbox'));
   await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log('  ✗', e.stack); process.exit(1); });

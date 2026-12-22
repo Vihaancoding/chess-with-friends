@@ -1,31 +1,21 @@
 // The puzzle from a reel (/p12, the link in its caption; /puzzle opens the newest) on the site's own puzzle page: same board, panel and review
-// as any other puzzle (public/puzzles.js), plus what comes after it. Works with no account: the menu is there too, and asks to sign up.
+// as any other puzzle (public/puzzles.js), plus what comes after it. Works with no account: the menu is there too, and its other tabs say they need a server (public/gate.js).
 // Loaded by Puzzles.enter({ reel }). The puzzles and the counts are in lib/reelpuz.js; the server checks every move, so the answer is never in the page.
-// Uses the page's globals: $, api, esc, show, showAuth, openSheet, closeSheet, user, view, Guest, guestJs, DailyPz.
+// Uses the page's globals: $, api, esc, show, showAuth, user, view, loadScript, Guest, guestJs, DailyPz.
 (function () {
   const Z = window.Puzzles;
   let open = null, guest = false;                                               // the open puzzle's answer from reel_puzzle; an unfinished guest game in this browser
   const done = () => { try { return JSON.parse(localStorage.getItem('chess:reelpz') || '[]'); } catch { return []; } };
   const goal = (r) => (r.mateIn ? `Checkmate in ${r.mateIn}` : r.piece ? `Win the ${r.piece}` : 'Find the best move');
 
-  // ---------- someone with no account: the site's menu, with sign up where the profile is ----------
-  function visitor() {
-    if (user || $('#vbox')) return;
-    const b = document.createElement('div'); b.id = 'vbox'; b.innerHTML = '<button type="button" class="primary" data-vjoin="up">Sign up free</button><button type="button" data-vjoin="in">Log in</button>';
-    $('.side .userbox').after(b);
-  }
-  function join(m) { closeSheet(); if (Z.P) Z.P = null; Z.epoch = (Z.epoch || 0) + 1; document.body.classList.remove('visitor'); view = 'welcome'; document.title = 'Chess With Friends'; history.replaceState(null, '', '/'); show('welcome'); showAuth(m); }
-  const ask = (what) => openSheet(what, `<p style="margin:0 0 14px;font-weight:600;line-height:1.5">Make a free account to open this. It takes a name, an email and a password, and you get a new puzzle every day with a streak to keep.</p><div class="row" style="gap:8px"><button type="button" class="primary" data-vjoin="up">Sign up free</button><button type="button" data-vjoin="in">Log in</button></div>`);
-  document.addEventListener('click', (e) => {                                    // before the menu's own handlers: they need an account
-    if (!document.body.classList.contains('visitor')) return;
-    const j = e.target.closest('[data-vjoin]'); if (j) { e.stopPropagation(); return join(j.dataset.vjoin); }
-    const n = e.target.closest('.side .nav button'); if (n) { e.stopPropagation(); e.preventDefault(); ask(n.textContent.trim()); }
-  }, true);
+  // back from one of the menu's other tabs: the puzzle as it was left
+  function resume() { if (!Z.P || !open || !Z.P.meta.reel) return Z.reel(open ? open.n : 0); view = 'puzzles'; show('puzzles'); history.replaceState(null, '', `/p${open.n}`); }
 
   // ---------- opening one ----------
   Z.reel = async function (n, hasGame) {
     if (hasGame !== undefined) guest = !!hasGame;
-    stopLobby(); stopGame(); stopAdmin(); view = 'puzzles'; gameCode = null; show('puzzles'); document.title = 'Puzzle · Chess With Friends'; visitor();
+    if (!user) { if (!window.Gate) await loadScript('/gate.js'); Gate.close(); Gate.puzzle = resume; }
+    stopLobby(); stopGame(); stopAdmin(); view = 'puzzles'; gameCode = null; show('puzzles'); document.title = 'Puzzle · Chess With Friends'; if (!user) Gate.shell();
     if (!$('#pzHome')) $('#puzzles').innerHTML = '<div id="pzHome" class="hidden"></div><div id="pzPlay"></div>';
     Z.run = { mode: 'reel', filter: null, adaptive: false }; Z.session = { solved: 0, tried: 0, streak: 0, ids: [] };
     Z.buildPlay(); $('#pzSession').innerHTML = ''; const back = $('#pzPlay [data-pzback]'); if (user) back.textContent = '← All puzzles'; else back.classList.add('hidden');
@@ -41,7 +31,7 @@
   // "Next puzzle": a member goes on with the trainer's puzzles, a visitor with the other reels' ones
   Z.reelNext = function () {
     if (user) { Z.run = { mode: 'mixed', filter: { relative: Z.mixRel }, adaptive: false }; history.replaceState(null, '', '/?puzzles'); Z.paintSession(); return Z.next(); }
-    const n = nextOf(); return n ? Z.reel(n) : ask('More puzzles');
+    const n = nextOf(); return n ? Z.reel(n) : enterLearn();
   };
   Z.reelMove = (P, step, move) => api('reel_puzzle_try', { n: P.meta.reel.n, step, move, fresh: !P.wrongs && !P.usedHelp && !P.seen && !done().includes(P.meta.reel.n) });
 
@@ -54,7 +44,7 @@
       : guest ? `<p>Your game with your friend is still open.</p><a class="gbtn rpgo" href="/">Back to your game</a>${share}`
       : `${P.meta.reel.guest ? `<p>Pick a name and you get a link. Send it to a friend, they tap it, and you are playing. No account needed.</p>
         <form id="rpForm" novalidate><label class="gsr" for="rpName">Your name</label><input id="rpName" maxlength="16" placeholder="Your name" autocomplete="nickname" spellcheck="false"><button class="primary" type="submit">Play a friend</button><div id="rpErr" class="pzmsg bad" role="alert"></div></form>` : ''}
-        ${share}<div class="rpjoin"><b>🔥 A new puzzle every day.</b> Make a free account and keep a streak. <button type="button" class="pzlink" data-vjoin="up">Sign up free</button></div>`;
+        ${share}<div class="rpjoin"><b>🔥 A new puzzle every day.</b> Join a server with your friends and keep a streak. <button type="button" class="pzlink" data-vjoin="up">Sign up</button></div>`;
     $('#pzResult').innerHTML = `<section class="pzcard rpcta"><h2>${solved ? 'Would your friend have seen it?' : 'Think your friend would have seen it?'}</h2>${solved && r.pct != null ? `<p>${r.pct}% of people solve it without a mistake.</p>` : ''}${cta}</section>
       <section class="pzcard pzresult"><div id="pzReview"></div></section>`;
     if (r.facts) { P.words = r.text; Z.review(P, r.facts); if (!user && $('#pzEngine')) $('#pzEngine').remove(); }      // the engine is a big download: not for someone just passing by

@@ -40,7 +40,7 @@ const COACH_ARCHIVED = true;
 // Rooms (private rooms for friends) are archived the same way: no sidebar link, no Rooms card, room links open the main page.
 const ROOMS_ARCHIVED = (() => { try { return localStorage.getItem('chess:rooms') !== '1'; } catch { return true; } })();   // tests (or an admin) can switch it back on in one browser
 let showSeq = 0;                           // counts screen changes (see lazyOpen)
-const show = (id) => { showSeq++; if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'owner', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'wcpage', 'mm', 'tune', 'reels', 'analysis', 'study', 'guest'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
+const show = (id) => { showSeq++; if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'owner', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'wcpage', 'mm', 'tune', 'reels', 'analysis', 'study', 'guest', 'gate'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
 
 let user = null;       // { name, token, elo, ... }
 let view = 'welcome';
@@ -545,6 +545,10 @@ async function boot() {
     document.body.classList.add('visitor');
     return enterPuzzles({ reel: reelPath(), guest: saved && saved.guest });
   }
+  if (lessonPath() !== null && !(saved && saved.token && !saved.guest)) {            // a tip reel's lesson (/learn-fork): the lessons need no account either
+    try { await loadScript('/gate.js'); Gate.shell(); } catch {}
+    return enterLearn(null, lessonPath());
+  }
   const play = new URLSearchParams(location.search).get('play');                  // a guest invite link: ?play=<invite>
   if (saved && saved.guest) { try { await guestJs(); return Guest.resume(saved); } catch { $('#werr').textContent = 'Could not load. Check your connection, then reload the page.'; return show('welcome'); } }
   if (play && !(saved && saved.token)) { try { await guestJs(); return Guest.invite(play); } catch { $('#werr').textContent = 'Could not load. Check your connection, then reload the page.'; return show('welcome'); } }
@@ -567,6 +571,7 @@ async function boot() {
   if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); $('#authPanel').classList.remove('hidden'); }
   show('welcome');
 }
+const lessonPath = () => { const m = /^\/learn-([a-z]+)$/.exec(location.pathname); return m ? m[1] : new URLSearchParams(location.search).has('learn') ? '' : null; };   // the lesson a tip reel links to; '' is the list, null: neither
 const reelPath = () => { const m = /^\/(?:puzzle|p(\d{1,6}))$/.exec(location.pathname); return m ? +(m[1] || new URLSearchParams(location.search).get('n')) || 0 : null; };   // null: not a reel puzzle's address
 async function start() {
   ensureSessionSubs();
@@ -579,7 +584,7 @@ async function start() {
   if (params.has('anon')) return enterAnon();
   if (params.has('analysis')) return enterAnalysis();
   if (params.has('study')) return enterStudy();
-  if (params.has('learn')) return enterLearn();
+  if (lessonPath() !== null) return enterLearn(null, lessonPath());
   if (!COACH_ARCHIVED && params.get('coach') === 'game') { const b = botLoad('chess:coachgame'); if (b) return enterBot(b); }
   if (!COACH_ARCHIVED && params.has('coach')) return enterCoach();
   if (params.has('tour')) return enterTours(params.get('tour'));
@@ -2538,11 +2543,12 @@ function clipMomentCard(m, game) {
 }
 // the clip's format (the setting under the clip maker): mixed picks one this game can be made in, puzzles and cold
 // opens most often (they hook in the first second); a format the game can't be made in falls back to the mix
+const NO_GAME = (f) => f === 'cliff' || f === 'tip';                                // made from a Lichess puzzle or a lesson: they need no game
 function clipFormat(card, game) {
   const can = Clips.formats(card, game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
-  if (want === 'cliff' || (want !== 'mix' && can.includes(want))) return want;
+  if (NO_GAME(want) || (want !== 'mix' && can.includes(want))) return want;
   // out of 100 (22 Dec 2026: the cold open got the most views); what this game can't be is left out
-  const pool = Object.entries({ cold: 46, cliff: 14, rate: 12, rival: 12, clone: 8, puzzle: 2, full: 6 }).filter(([f]) => (can.includes(f) || f === 'cliff') && !(CLIP.skip || []).includes(f));
+  const pool = Object.entries({ cold: 46, cliff: 12, tip: 10, rate: 10, rival: 10, clone: 6, puzzle: 2, full: 4 }).filter(([f]) => (NO_GAME(f) ? want === 'mix' : can.includes(f)) && !(CLIP.skip || []).includes(f));
   let r = Math.random() * pool.reduce((s, x) => s + x[1], 0);
   for (const [f, w] of pool) if ((r -= w) < 0) return f;
   return 'full';
@@ -2554,7 +2560,7 @@ async function clipOne(row, say, only, again = {}) {
   if (!self.Clips) await loadScript('clips.js');
   if (!self.Mp4Muxer) await loadScript('mp4-muxer.js').catch(() => {});   // the fast way, that also works in a background tab
   if (!Clips.canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
-  if (!row) return clipPuzzle(say);
+  if (!row) return clipNoGame($('#clipFmt').value, say);
   const g = await api('game_get', { id: row.mid ? row.g : row.id });
   if (!g.ok) throw new Error(g.error || 'Could not load that game.');
   const card = again.card || Clips.alias(row.mid ? clipMomentCard(row, g.game) : row);   // made-up first names, not usernames, in a public video
@@ -2562,7 +2568,7 @@ async function clipOne(row, say, only, again = {}) {
   card.record = rv && rv.ok ? Clips.recordOf(rv, g.game.id, g.game.result) : null;
   const fmt = clipFormat(card, g.game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
   if (only && want !== 'mix' && fmt !== want) { const e = new Error('not this one'); e.skip = true; throw e; }   // a batch of one format: on to the next game
-  if (fmt === 'cliff') return clipPuzzle(say);                                  // the mix's turn for a puzzle: the game stays unused
+  if (NO_GAME(fmt)) return clipNoGame(fmt, say);                                // the mix's turn for a puzzle or a tip: the game stays unused
   const staged = /^(chat|shutup|pause)$/.test(fmt), own = staged && fmt !== 'pause' && $('#clipChat') ? $('#clipChat').value.trim() : '';
   const story = /^(rate|rival|clone)$/.test(fmt);
   let ai = null, by = want !== 'mix' && fmt !== want ? `this game can't be a ${FMT_NAME[want] || want} clip (${CLIP_WHY[want] || 'too short'})` : '';
@@ -2593,13 +2599,22 @@ async function clipOne(row, say, only, again = {}) {
   return { ...made[0], part2: made[1] || null, card, gid: g.game.id };
 }
 // a puzzle cliffhanger: a real Lichess puzzle, numbered on the site (lib/reelpuz.js) and solved at /p<number>. No game is used
-async function clipPuzzle(say) {
-  say('Picking a puzzle…');
-  const r = await api('admin_reel_puzzle', { make: true }); if (!r.ok) throw new Error(r.error || 'Could not put the puzzle on the site.');
-  loadReelPz(); const card = { id: 'puzzle-' + r.n, w: 'White', b: 'Black', result: null, reason: '', puzzle: r.puzzle };
-  const out = await Clips.make({ card, game: { hist: [], players: {} }, url: location.origin, pieces: PIECE_HOME, format: 'cliff', num: r.n, ac: CLIP.ac, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
+// or a chess tip: the next one in public/tips.js, linking to its lesson (/learn-<name>)
+async function clipNoGame(fmt, say) {
+  let card, num = 0, name;
+  if (fmt === 'tip') {
+    if (!window.COURSES) await loadScript('lessons.js'); if (!window.ChessTips) await loadScript('tips.js');
+    const r = await api('admin_reel_puzzle', { tip: true }); if (!r.ok) throw new Error(r.error || 'Could not pick a tip.');
+    const x = ChessTips.tip(COURSES, r.tip); card = { id: 'tip-' + x.n, tip: x }; name = `chess-tip-${x.n}-${x.slug}`;
+  } else {
+    say('Picking a puzzle…');
+    const r = await api('admin_reel_puzzle', { make: true }); if (!r.ok) throw new Error(r.error || 'Could not put the puzzle on the site.');
+    loadReelPz(); num = r.n; card = { id: 'puzzle-' + num, puzzle: r.puzzle }; name = `chess-puzzle-${num}`;
+  }
+  Object.assign(card, { w: 'White', b: 'Black', result: null, reason: '' });
+  const out = await Clips.make({ card, game: { hist: [], players: {} }, url: location.origin, pieces: PIECE_HOME, format: fmt, num, ac: CLIP.ac, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   if (out.sound) out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown';
-  return { ...out, by: '', url: URL.createObjectURL(out.blob), name: `chess-puzzle-${r.n}.${out.ext}`, cap: Clips.caption(card, location.origin, null, out), part2: null, card };
+  return { ...out, by: '', url: URL.createObjectURL(out.blob), name: `${name}.${out.ext}`, cap: Clips.caption(card, location.origin, null, out), part2: null, card };
 }
 // the sound is turned on during the click itself: many browsers keep it off when it starts later (live recording uses it)
 function clipAudioOn() {
@@ -2614,13 +2629,13 @@ async function clipHeard(blob) {
     return n && Math.sqrt(e / n) > 1e-4 ? 'yes' : 'silent';
   } catch { return 'unknown'; }
 }
-const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', pause: 'Emergency pause', rate: 'Guess the rating', rival: 'Rivalry story', clone: 'Clone', cliff: 'Puzzle cliffhanger', crowd: 'Comments vs the computer' };
+const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', pause: 'Emergency pause', rate: 'Guess the rating', rival: 'Rivalry story', clone: 'Clone', cliff: 'Puzzle cliffhanger', tip: 'Chess tip', crowd: 'Comments vs the computer' };
 if ($('#clipFmt')) $('#clipFmt').onchange = () => $('#clipChatBox').classList.toggle('hidden', !/^(chat|shutup)$/.test($('#clipFmt').value));
 const clipInfo = (o) => `${FMT_NAME[o.format] || 'Full game'}${o.part ? ` part ${o.part}` : ''}, ${o.by ? o.by + ', ' : ''}${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
 $('#clipMake').onclick = async () => {
   clipAudioOn();
-  const row = $('#clipFmt').value === 'cliff' ? null : CLIP.rows[+$('#clipPick').value];
-  if ((!row && $('#clipFmt').value !== 'cliff') || CLIP.busy) return;
+  const row = NO_GAME($('#clipFmt').value) ? null : CLIP.rows[+$('#clipPick').value];
+  if ((!row && !NO_GAME($('#clipFmt').value)) || CLIP.busy) return;
   const msg = $('#clipMsg'), btn = $('#clipMake');
   CLIP.busy = true; btn.disabled = true; $('#clipBatch').disabled = true; msg.textContent = 'Getting the game…';
   try {
@@ -2654,7 +2669,7 @@ $('#clipBatch').onclick = async () => {
     msg.textContent = 'Finding the best games…';
     const moments = $('#clipKind') && $('#clipKind').value === 'moments';
     const one = $('#clipFmt').value !== 'mix', ask = one ? 20 : n;     // one format: more games to look through, as not every game fits it
-    const r = $('#clipFmt').value === 'cliff' ? { ok: true, games: Array(n).fill(null) } : moments ? await api('admin_clip_moments', { n: ask }) : await api('admin_clip_games', { n: ask });
+    const r = NO_GAME($('#clipFmt').value) ? { ok: true, games: Array(n).fill(null) } : moments ? await api('admin_clip_moments', { n: ask }) : await api('admin_clip_games', { n: ask });
     if (!r.ok) throw new Error(r.error || 'Could not get the games.');
     if (moments && r.moments) r.games = r.moments;
     if (!r.games.length) throw new Error(moments ? 'No new big moments to clip: no streak breaks, upsets or tournament games left. Play some more!' : r.off ? 'The Damage Report is switched off (Features).' : 'No new games to clip: every good game is done. Play some more!');
@@ -4138,7 +4153,7 @@ let LS = null, learnCourse = 'openings';
 const learnDone = () => { try { return JSON.parse(localStorage.getItem('chess:learn')) || {}; } catch { return {}; } };
 function markLessonDone(id) { const d = learnDone(); d[id] = Date.now(); try { localStorage.setItem('chess:learn', JSON.stringify(d)); } catch {} }
 const uciOf = (m) => Chess.sqName(m.from) + Chess.sqName(m.to) + (m.promo ? m.promo.toLowerCase() : '');
-async function enterLearn(courseId) {
+async function enterLearn(courseId, slug) {   // slug: straight to that lesson (/learn-fork)
   stopLobby(); stopGame(); stopAdmin();
   view = 'learn'; gameCode = null; LS = null;
   history.replaceState(null, '', '/?learn');
@@ -4150,6 +4165,7 @@ async function enterLearn(courseId) {
     $('#lessonList').innerHTML = '<div class="lrow"><span class="sk" style="width:30px;height:30px;border-radius:50%"></span><span><span class="sk" style="width:180px"></span></span><span></span></div>';
     try { await loadScript('lessons.js'); } catch { $('#lessonList').innerHTML = '<div class="muted empty">Could not load the lessons. Check your connection.</div>'; return; }
   }
+  if (slug) for (const [cid, c] of Object.entries(COURSES)) { const i = c.lessons.findIndex((l) => l.id.replace(/^\w+-/, '') === slug); if (i >= 0) { learnCourse = cid; paintCourses(); return openLesson(cid, i); } }
   paintCourses();
 }
 function paintCourses() {
@@ -4171,6 +4187,7 @@ function openLesson(cid, idx, L0) {   // cid 'ask': an opening trainer from Ask 
   $('#lcrumb').textContent = cid === 'ask' ? `Coach · opening trainer${L.trainer.memory ? ' · from memory' : ''}` : `${COURSES[cid].title} · lesson ${idx + 1} of ${COURSES[cid].lessons.length}`;
   $('#ltitle').textContent = L.title;
   $('#lBack').textContent = cid === 'ask' ? 'Back to coach' : 'Back to course';
+  if (cid !== 'ask') history.replaceState(null, '', '/learn-' + L.id.replace(/^\w+-/, ''));
   startPart(0);
 }
 function startPart(pi) {
@@ -4269,6 +4286,7 @@ function nextLessonStep() {
   }
   markLessonDone(LS.L.id);
   lsay('Lesson complete! ' + (LS.L.outro || ''), 'done');
+  if (document.body.classList.contains('visitor')) $('#lmsgs').insertAdjacentHTML('beforeend', `<div class="lm lmgo">${offFeat('guest') ? '' : 'Try it on a friend: <a class="pzlink" href="/">play one now, no account needed</a>. '}Or do a real puzzle: <button type="button" class="pzlink" data-vpz>open one</button></div>`), $('#lmsgs').scrollTop = 1e6;
   const more = LS.idx + 1 < COURSES[LS.cid].lessons.length;
   $('#lNext').textContent = more ? 'Next lesson' : 'Back to course'; $('#lNext').classList.remove('hidden'); $('#lNext').dataset.go = more ? 'lesson' : 'home';
   paintLesson();
