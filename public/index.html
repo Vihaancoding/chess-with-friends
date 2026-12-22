@@ -456,6 +456,13 @@
 <div id="admin" class="hidden">
   <h1 class="ptitle">Admin panel</h1>
   <div class="statrow" id="adstats"></div>
+  <div class="panel" id="adVis">
+    <div class="vhead"><h2 class="ph">Visitors</h2><input id="adVisQ" maxlength="16" placeholder="Find a player" aria-label="Find a player" autocomplete="off"><select id="adVisDays" aria-label="Period"></select></div>
+    <div class="muted" style="font-size:.85rem;font-weight:600">Everyone who opened the site, on every server, and whether they have an account. Kept for 30 days.</div>
+    <div class="statrow" id="adVisStats"></div>
+    <div id="adVisTabs" role="group" aria-label="Show"></div>
+    <div id="adVisList"><div class="muted">Loading…</div></div>
+  </div>
   <div class="panel hidden" id="adCyc"><h2 class="ph">Competitive cycles</h2><div class="muted">Loading…</div></div>
   <div class="panel" id="adPoll"><h2 class="ph">Site poll</h2><div class="muted">Loading…</div></div>
   <div class="panel"><div id="adBoost"></div><div id="adBoostAcc"></div></div>

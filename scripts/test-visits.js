@@ -1,0 +1,72 @@
+// The visitor log and the admin page's Visitors panel: who opened the site, when, and whether they have an account.
+// Run: node scripts/test-visits.js (~15 s, needs Playwright)
+process.env.PORT = String(4960 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k';
+const PORT = process.env.PORT, origLog = console.log; console.log = () => {};
+require('../server.js'); console.log = origLog;
+const V = require('../lib/visits'), store = require('../lib/store');
+let failed = 0, passed = 0;
+const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { failed++; console.log('  ✗', n, '\n      got:', JSON.stringify(g)); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+const api = async (route, body, who, ua = UA) => { const r = await fetch(`http://localhost:${PORT}/api?r=${route}`, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': ua, ...(who ? { 'x-name': who.name, 'x-token': who.token } : {}) }, body: JSON.stringify(body || {}) }); return { ...(await r.json()), http: r.status }; };
+const vid = (c) => c.repeat(16), MIN = 60e3;
+
+(async () => {
+  { // the rules
+    const t = 1e12, a = V.apply([], { v: vid('a'), d: 'x' }, t), b = V.apply(a, { v: vid('a'), d: 'x' }, t + 2 * MIN);
+    ok('checking in again extends the visit', b.length === 1 && b[0].z - b[0].a === 2 * MIN, b);
+    const c = V.apply(b, { v: vid('a'), n: 'ann', s: '1', d: 'x' }, t + 3 * MIN);
+    ok('signing in names the same visit', c.length === 1 && c[0].n === 'ann', c);
+    ok('signing out starts a new one', V.apply(c, { v: vid('a'), d: 'x' }, t + 4 * MIN).length === 2, null);
+    ok('so does coming back after 30 minutes', V.apply(c, { v: vid('a'), n: 'ann', d: 'x' }, t + 40 * MIN).length === 2, null);
+    const full = Array.from({ length: V.DAY_MAX }, (_, i) => ({ v: 'z' + i, a: t, z: t }));
+    ok('a full day drops new signed-out visits but still logs players', V.apply(full, { v: vid('b') }, t) === full && V.apply(full, { v: vid('b'), n: 'bob' }, t).length === V.DAY_MAX + 1, null);
+    const day = 86400e3, mid = V.people([{ v: vid('a'), n: 'ann', a: day - 5 * MIN, z: day - MIN }, { v: vid('a'), n: 'ann', a: day + MIN, z: day + 5 * MIN }], new Map([['ann', { created: 1 }]]), day * 2, MIN);
+    ok('a visit over midnight counts once', mid.length === 1 && mid[0].n === 1 && mid[0].ms === 10 * MIN, mid);
+    ok('devices are named', V.device(UA) === 'Chrome on Windows' && V.device('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605 Version/18.0 Mobile/15E148 Safari/604.1') === 'Safari on iPhone', V.device(UA));
+  }
+  const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
+  const A = await su('ann'), B = await su('bob');
+  await api('admin_claim', { key: 'k' }, A);
+  await api('visit', { v: vid('a') }, A);
+  await api('visit', { v: vid('b') }, B);
+  await api('visit', { v: vid('b') });                                      // bob's browser, signed out
+  await api('visit', { v: vid('c'), from: 'www.google.com' });              // nobody we know
+  await api('visit', { v: vid('d') }, null, 'Googlebot/2.1');               // a crawler
+  await api('visit', { v: '<b>' });                                         // not an id
+  await api('visit', { v: vid('e') }, { name: 'ann', token: 'wrong' });     // a wrong sign-in is not ann
+  const gs = await api('guest_start', { name: 'gus', color: 'w' });
+  await api('visit', { v: vid('f') }, gs);
+  const r = await api('admin_visits', { days: 1 }, A), get = (id) => (r.rows || []).find((x) => x.id === id) || {};
+  ok('a player is an account holder, online now', get('n:bob').kind === 'account' && get('n:bob').on && get('n:bob').joined > 0, r);
+  ok('their browser signed out is linked to them', get('v:' + vid('b')).kind === 'signedout' && get('v:' + vid('b')).was === 'bob', get('v:' + vid('b')));
+  ok('a stranger has no account, and where they came from shows', get('v:' + vid('c')).kind === 'none' && get('v:' + vid('c')).from === 'google.com', get('v:' + vid('c')));
+  ok('a guest is a guest', get('n:gus').kind === 'guest', [gs, get('n:gus')]);
+  ok('a wrong token is not that player', get('v:' + vid('e')).kind === 'none' && get('n:ann').n === 1, get('v:' + vid('e')));
+  ok('crawlers and bad ids are left out', r.total === 6, r.total);
+  ok('no network addresses are stored', !/127\.0\.0\.1|::1/.test(JSON.stringify(await store.get(V.dayKey(Date.now())))), null);
+  ok('only admins can read it', (await api('admin_visits', {}, B)).http === 403 && (await api('admin_visits', {})).http === 401, null);
+
+  const { chromium } = require('playwright'), br = await chromium.launch(), errs = [];
+  const open = async (who) => { const cx = await br.newContext({ viewport: { width: 1366, height: 900 }, deviceScaleFactor: process.env.SHOT ? 2 : 1 }), p = await cx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
+    await p.addInitScript((u) => { Object.defineProperty(navigator, 'webdriver', { get: () => false }); if (u) localStorage.setItem('chess:user', JSON.stringify(u)); }, who || null); await p.goto(`http://localhost:${PORT}/`); return p; };
+  await open(null); await sleep(2200);
+  const r2 = await api('admin_visits', { days: 7 }, A);
+  ok('opening the page signed out is logged by itself', r2.total === 7 && r2.stats.none === 3, r2.stats);
+  const p = await open(A); await p.waitForFunction(() => user && !document.querySelector('#navAdmin').classList.contains('hidden'));
+  await p.evaluate(() => enterAdmin()); await p.waitForSelector('#adVisList tbody tr');
+  const txt = () => p.textContent('#adVisList');
+  ok('the panel lists them', /bob/.test(await txt()) && /Same browser as bob/.test(await txt()) && /No account/.test(await txt()), await txt());
+  await p.click('[data-vkind="account"]');
+  ok('the Accounts filter shows only account holders', (await p.$$('#adVisList tbody tr')).length === 2, await txt());
+  await p.click('[data-vopen="n:bob"]'); ok('Times opens the visit times', (await p.$$('#adVisList .vtimes')).length === 1, null);
+  if (process.env.SHOT) { await p.click('[data-vkind="all"]'); await p.evaluate(() => document.querySelector('#adVis').scrollIntoView()); await sleep(400); await p.screenshot({ path: process.env.SHOT }); }
+  await p.fill('#adVisQ', 'zzz'); ok('search with no match says so', /Nobody matches/.test(await txt()), await txt());
+  await p.fill('#adVisQ', ''); await p.selectOption('#adVisDays', '30'); await sleep(500); ok('the period can change', (await p.evaluate(() => Visits.data.days)) === 30, null);
+  await api('admin_delete', { name: 'bob' }, A);
+  const r3 = await api('admin_visits', { days: 1 }, A);
+  ok('deleting an account removes its visits', !r3.rows.some((x) => x.name === 'bob' || x.was === 'bob'), r3.rows);
+  ok('no page errors', !errs.length, errs);
+  await br.close();
+  console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
