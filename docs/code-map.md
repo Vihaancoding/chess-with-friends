@@ -193,7 +193,7 @@ flowchart LR
 | `api/fairplay.js` | 29 | The fair-play check, in its own function so that Stockfish never runs where moves and chat are served. |
 | `api/index.js` | 2 |  |
 | `server.js` | 86 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
-| `lib/app.js` | 6791 | API handler shared by local server.js and the Vercel function (api/index.js). |
+| `lib/app.js` | 6799 | API handler shared by local server.js and the Vercel function (api/index.js). |
 | `lib/browserjobs.js` | 126 | Engine work done in players' browsers instead of on the server (LITE hosts run no engine): the fair-play analysis of a finished |
 | `lib/bw.js` | 32 | Monthly data meter, for a host whose free plan stops the site once a month's data passes a cap (Render free). |
 | `lib/cdn.js` | 34 | Static files from jsDelivr instead of this server, to keep the host's outbound bandwidth down (the free plan has a |
@@ -235,7 +235,7 @@ flowchart LR
 | `public/boardkit.js` | 190 | Board kit: the play board from live games (public/index.html's #board), packaged for the Analysis and Study boards. |
 | `public/bot.js` | 266 | Chess bot: alpha-beta search over the shared engine (chess.js) for the computer opponents, and the analysis engine |
 | `public/chess.js` | 197 | Chess engine shared by server (authoritative) and browser (move hints). |
-| `public/clips.js` | 684 | Clip maker (admin page): turns a Damage Report card and its game into a short portrait video (1080x1920) for |
+| `public/clips.js` | 689 | Clip maker (admin page): turns a Damage Report card and its game into a short portrait video (1080x1920) for |
 | `public/clipvoice.js` | 61 | The free commentator for the clip maker: Kokoro, an open-source voice model (Apache 2.0), run in this browser. |
 | `public/coachask.js` | 256 | "Ask the coach": answers questions like "teach me the Caro-Kann" or "what is a pin?" with a short explanation and |
 | `public/engine.js` | 533 | Analysis engine: game review, live move grades, the evaluation bar, the coach's grading and the playstyle models. |
@@ -243,7 +243,7 @@ flowchart LR
 | `public/guest.js` | 258 | Guest-first play, the page's side (loaded on demand: the landing page's "Play a friend now", a friend's invite link, or a saved gu |
 | `public/lessons.js` | 303 | Interactive lessons. Every move here is checked by scripts/check-lessons.js (legality + engine). |
 | `public/lounge.js` | 327 | Rooms (lounges): private rooms for a group of friends. Loaded the first time someone opens "Rooms". |
-| `public/main.js` | 8215 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
+| `public/main.js` | 8216 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
 | `public/match.js` | 92 | Head-to-head matches: two players play game after game in the same room until the format decides who is better. |
 | `public/matchmaking.js` | 158 | ANONYMOUS MATCHMAKING: the page where you search for an anonymous opponent (loaded on demand by index.html). |
 | `public/mp4-muxer.js` | 1906 | mp4-muxer 5.2.2 by Vanilagy, MIT licence (https://github.com/Vanilagy/mp4-muxer). Used by the admin clip maker (clips.js) to write |
