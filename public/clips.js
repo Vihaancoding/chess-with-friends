@@ -89,7 +89,7 @@
   // parts of the site a clip can show off now and then (only what the site really has)
   const FEATURES = [
     { id: 'rival', icon: '⚔️', title: 'Rivalries', line: 'your head-to-head record with every friend', cap: 'it also keeps score vs each friend 👀' },
-    { icon: '🏆', title: 'Tournaments', line: 'run one for your friends, the site does the pairings', cap: 'you can run tournaments for your friends too' },
+    { id: 'tour', icon: '🏆', title: 'Tournaments', line: 'run one for your friends, the site does the pairings', cap: 'you can run tournaments for your friends too' },
     { icon: '🧩', title: 'Puzzles', line: 'type what you want to practise, like "knight forks"', cap: 'and puzzles where you just type what you want' },
     { icon: '🔥', title: 'Win streaks', line: 'see who is on a run right now', cap: 'there are streak boards too' },
     { icon: '🔗', title: 'Play with a link', line: 'send a link, your friend is in. free, no ads', cap: 'no ads, you just send your friend a link' },
@@ -204,7 +204,7 @@
     }
     const lastP = pauses[pauses.length - 1], kEnd = steps.length ? steps[steps.length - 1].k : k0;
     const lowAt = su ? slam : lastP ? lastP.at : 0, lowEnd = su ? slam + 2.4 : lastP ? lastP.at + lastP.len : 0;
-    const T3 = T2 + (pz || soc ? 0 : 2.6), TF = T3 + (feat ? 2.2 : 0), TOTAL = TF + (pz || soc ? 2.8 : 2);
+    const T3 = T2 + (pz || soc ? 0 : 2.6), TF = T3 + (feat ? (feat.id === 'tour' ? 2.9 : 2.2) : 0), TOTAL = TF + (pz || soc ? 2.8 : 2);
     // the commentator's lines (MP3 bytes from the server), when there are any: at the start, the blunder, the end
     const vb = await Promise.all((voice || []).map((b) => (b ? new OfflineAudioContext(1, 1, 48000).decodeAudioData(b.slice(0)).catch(() => null) : null)));
     const landAt = (k) => { for (let i = steps.length - 1; i >= 0; i--) if (steps[i].k === k) return steps[i].t + steps[i].sl; return -9; };
@@ -394,38 +394,125 @@
       ctx.restore();
     }
 
-    // the game chat, like the site's chat panel (main.css #gchat, .suact, .gm.su)
+    // a small label in a box (spectator, SHUT UP...), in CSS pixels; returns its width
+    function tag(x, cy, text, { px, pad, h, bg, fg, line, sp = 0.08, r = 4 }) {
+      ctx.font = FONT(px, 900); spaced(`${px * sp}px`); const w = ctx.measureText(text).width + pad * 2;
+      if (x != null) {
+        rrect(ctx, x, cy - h / 2, w, h, r); ctx.fillStyle = bg; ctx.fill(); if (line) { ctx.lineWidth = 1; ctx.strokeStyle = line; ctx.stroke(); }
+        ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, x + pad, cy + 0.6);
+      }
+      spaced('0px'); return w;
+    }
+    const SPEC = { px: 8.9, pad: 5, h: 14, bg: '#ffffff1a', fg: '#c3c2c1', sp: 0.04 }, SUACT = { px: 9.3, pad: 7, h: 16, bg: '#e6394633', fg: '#ffb3b9', line: '#e6394688' }, SUBADGE = { px: 9, pad: 6, h: 16, bg: '#e63946', fg: '#fff', sp: 0.1 };
+    // the game chat, drawn to the measurements of the site's own panel (main.css #gchat, #specbar, #gclog, #gcForm), in CSS
+    // pixels scaled up: tabs, who is watching, the messages (white's name cream, black's blue), the message box
     function chatPanel(t) {
-      const x = 60, y = 960, w = 960, h = 690, told = su && t >= slam + 0.3, tap = slam - 0.55;
-      rrect(ctx, x, y, w, h, 24); ctx.fillStyle = '#262522'; ctx.fill();
-      ctx.save(); rrect(ctx, x, y, w, h, 24); ctx.clip();
-      ctx.fillStyle = '#1f1e1b'; ctx.fillRect(x, y, w, 84);
-      ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = FONT(34, 900); ctx.fillStyle = '#fff'; ctx.fillText('CHAT', x + 32, y + 44);
-      ctx.beginPath(); ctx.arc(x + 156, y + 43, 9, 0, Math.PI * 2); ctx.fillStyle = '#81b64c'; ctx.fill();
-      const seen = msgs.filter((m) => t >= m.t), rows = told ? [...seen, { sys: true, t: slam + 0.3 }] : seen, RH = 96;
-      rows.slice(-6).forEach((m, i) => {
-        const cy = y + 140 + i * RH, a = clamp01((t - m.t) / 0.12), last = m === seen[seen.length - 1];
-        ctx.save(); ctx.globalAlpha = a; ctx.translate(0, 26 * (1 - ease((t - m.t) / 0.2)));
-        if (m.sys) {
-          ctx.fillStyle = '#e6394633'; ctx.fillRect(x + 20, cy - 40, w - 40, 80); ctx.fillStyle = '#e63946'; ctx.fillRect(x + 20, cy - 40, 7, 80);
-          ctx.font = FONT(36, 800); ctx.fillStyle = '#ffd6d9'; ctx.fillText(`🤐 ${winner} told ${fan} to SHUT UP.`, x + 46, cy, w - 90);
-        } else {
-          const n = whoIs[m.who], isFan = m.who === 'fan';
-          rrect(ctx, x + 28, cy - 28, 56, 56, 8); ctx.fillStyle = `hsl(${hue(n) % 360}, 45%, 45%)`; ctx.fill();
-          ctx.font = FONT(32, 800); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(n[0], x + 56, cy + 2); ctx.textAlign = 'left';
-          let tx = x + 102; ctx.font = FONT(38, 800); ctx.fillStyle = isFan ? '#9e9b98' : '#fff'; ctx.fillText(n, tx, cy); tx += ctx.measureText(n).width + 14;
-          const btn = su && isFan && last ? 190 : 0;
-          ctx.font = FONT(38, 600); ctx.fillStyle = '#e8e6e3'; ctx.fillText(m.text, tx, cy, x + w - 28 - tx - btn);
-          if (btn && !told) {                                         // the red SHUT UP button the players get next to a spectator
-            const bx = x + w - 204, p = t >= tap && t < slam ? 0.9 : 1 + 0.05 * Math.sin(t * 12);
-            ctx.save(); ctx.translate(bx + 90, cy); ctx.scale(p, p); rrect(ctx, -90, -32, 180, 64, 12); ctx.fillStyle = t >= tap ? '#e63946' : '#a32630'; ctx.fill();
-            ctx.font = FONT(30, 900); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText('SHUT UP', 0, 2); ctx.restore();
-            if (t > slam - 1) { ctx.font = FONT(84, 400); ctx.fillText('👆', bx + 60, cy + 66 + 40 * (1 - ease((t - slam + 1) / 0.4))); }
-          }
+      const S = 960 / 360, told = su && t >= slam + 0.3, pressed = su && t >= slam - 0.55, hasFan = msgs.some((m) => m.who === 'fan');
+      const top = hasFan ? 88 : 51, H0 = top + 170 + 63;
+      ctx.save(); ctx.translate(60, 940); ctx.scale(S, S);
+      rrect(ctx, 0, 0, 360, H0, 10); ctx.fillStyle = '#262522'; ctx.fill(); ctx.clip();
+      ctx.fillStyle = '#1f1e1b'; ctx.fillRect(0, 0, 360, 51); ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(0, 50, 360, 1);
+      rrect(ctx, 14, 9, 155, 33.5, 8); ctx.fillStyle = '#161512'; ctx.fill(); rrect(ctx, 103, 11, 64, 29.5, 6); ctx.fillStyle = '#1f1e1b'; ctx.fill();
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.font = FONT(11.8, 800); spaced('1.2px');
+      ctx.fillStyle = MUTED; ctx.fillText('CAMERA', 59, 26.3); ctx.fillStyle = '#fff'; ctx.fillText('CHAT', 135.5, 26.3); spaced('0px');
+      rrect(ctx, 239, 12.5, 111, 32, 8); ctx.fillStyle = '#2a2926'; ctx.fill(); rrect(ctx, 239, 10, 111, 31.5, 8); ctx.fillStyle = '#454441'; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = FONT(12.8, 700); ctx.fillText('Start voice', 306, 26.3);
+      ctx.save(); ctx.translate(249.5, 18.5); ctx.scale(0.625, 0.625); ctx.lineWidth = 2; ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = '#fff';
+      ctx.stroke(new Path2D('M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3')); ctx.restore();
+      if (hasFan) {                                                   // the bar with who is watching
+        ctx.textAlign = 'left'; ctx.font = FONT(13.4, 400); ctx.fillStyle = '#a09f9d'; ctx.fillText('Watching', 8, 69.5);
+        ctx.font = FONT(13.4, 700); const nw = ctx.measureText(fan).width, bw = tag(null, 0, 'SHUT UP', told ? SUBADGE : SUACT);
+        const rw = told ? 6 + tag(null, 0, 'Let them talk', SUACT) : 0;
+        rrect(ctx, 75, 58, nw + bw + 22 + rw, 22.5, 11.2); ctx.fillStyle = told ? '#e6394622' : '#ffffff0d'; ctx.fill();
+        ctx.font = FONT(13.4, 700); ctx.fillStyle = '#fff'; ctx.fillText(fan, 85, 69.8);
+        tag(85 + nw + 8, 69.3, 'SHUT UP', told ? SUBADGE : SUACT);
+        if (told) tag(85 + nw + 8 + bw + 6, 69.3, 'Let them talk', { ...SUACT, bg: '#ffffff14', fg: '#ddd', line: 'rgba(255,255,255,.07)' });
+      }
+      // each message flows like text: name, badges, words, the button, wrapping at the panel's edge
+      const seen = msgs.filter((m) => t >= m.t), rows = told ? [...seen, { sys: true, t: slam + 0.3 }] : seen, LH = 21, X0 = 12, XR = 348;
+      let y = 0, tap = null; const draw = [];
+      rows.forEach((m) => {
+        const y0 = y + 2, a = clamp01((t - m.t) / 0.12);
+        if (m.sys) { draw.push([a, () => {
+          ctx.fillStyle = '#e6394614'; rrect(ctx, X0, y0, XR - X0, 25, 4); ctx.fill(); ctx.fillStyle = '#e63946'; ctx.fillRect(X0, y0, 3, 25);
+          ctx.textAlign = 'left'; ctx.font = FONT(12, 400); ctx.fillStyle = '#fff'; ctx.fillText('🤐', X0 + 6, y0 + 13);
+          ctx.font = 'italic ' + FONT(13.1, 800); ctx.fillStyle = '#a09f9d'; ctx.fillText(`${winner} told ${fan} to SHUT UP.`, X0 + 25, y0 + 13.3);
+        }]); y = y0 + 27; return; }
+        const n = whoIs[m.who], isFan = m.who === 'fan', side = m.who === 'me' ? winC : m.who === 'them' ? (winC === 'w' ? 'b' : 'w') : '';
+        let x = X0, ly = y0 + LH / 2;
+        const put = (w, gap, fn) => { if (x > X0 && x + w > XR) { x = X0; ly += LH; } const px = x, py = ly; draw.push([a, () => fn(px, py)]); x += w + gap; return [px, py]; };
+        const text = (str, wt, col, gap) => { ctx.font = FONT(14.4, wt); put(ctx.measureText(str).width, gap, (px, py) => { ctx.font = FONT(14.4, wt); ctx.textAlign = 'left'; ctx.fillStyle = col; ctx.fillText(str, px, py + 0.4); }); };
+        text(n, 700, side === 'w' ? '#e9e6d3' : side === 'b' ? '#8fc1ff' : '#fff', 4);
+        if (isFan && told) put(tag(null, 0, 'SHUT UP', SUBADGE), 4, (px, py) => tag(px, py, 'SHUT UP', SUBADGE));
+        if (isFan) put(tag(null, 0, 'SPECTATOR', SPEC), 4, (px, py) => tag(px, py, 'SPECTATOR', SPEC));
+        for (const w of m.text.split(' ')) text(w, 400, '#fff', 3.75);
+        if (isFan && !told) {
+          const last = m === seen[seen.length - 1], st = last && pressed ? { ...SUACT, bg: '#e63946', fg: '#fff' } : SUACT; x += 6;
+          const at0 = put(tag(null, 0, 'SHUT UP', SUACT), 0, (px, py) => tag(px, py, 'SHUT UP', st)); if (last) tap = at0;
         }
-        ctx.restore();
+        y = ly + LH / 2 + 2;
       });
+      const scroll = Math.max(0, y + 8 - 162);                         // the log keeps its end in view
+      ctx.save(); ctx.beginPath(); ctx.rect(0, top, 360, 170); ctx.clip(); ctx.translate(0, top + 8 - scroll); ctx.textBaseline = 'middle';
+      for (const [a, fn] of draw) { ctx.globalAlpha = a; fn(); }
       ctx.restore();
+      const fy = top + 170; ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(0, fy, 360, 1);
+      rrect(ctx, 8, fy + 9, 230, 45, 8); ctx.fillStyle = '#1f1e1b'; ctx.fill();
+      ctx.save(); ctx.beginPath(); ctx.rect(24, fy, 199, 60); ctx.clip(); ctx.textAlign = 'left'; ctx.font = FONT(15, 400); ctx.fillStyle = '#757575'; ctx.fillText('Message everyone in this game…', 24, fy + 32); ctx.restore();
+      for (const [bx, bw, col, sh, label] of [[244, 46, '#454441', '#2a2926', 'GIF'], [296, 56, '#81b64c', '#45753c', 'Send']]) {
+        rrect(ctx, bx, fy + 15, bw, 38, 8); ctx.fillStyle = sh; ctx.fill(); rrect(ctx, bx, fy + 13, bw, 37.5, 8); ctx.fillStyle = col; ctx.fill();
+        ctx.textAlign = 'center'; ctx.font = FONT(13.4, 800); ctx.fillStyle = '#fff'; ctx.fillText(label, bx + bw / 2, fy + 32);
+      }
+      ctx.restore();
+      if (tap && t > slam - 1.1 && t < slam) {                         // the finger on the button
+        ctx.font = FONT(96, 400); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff';
+        ctx.fillText('👆', 60 + (tap[0] + 34) * S, 940 + (top + 8 - scroll + tap[1] + 5) * S + 60 * (1 - ease((t - slam + 1.1) / 0.4)));
+      }
+    }
+    // the tournament page's knockout bracket (main.css .kb, .km, .kchamp), in CSS pixels scaled up: the final gets decided,
+    // the champion lights up, and it scrolls sideways like the page does (age = seconds on screen)
+    const others = FIRST.filter((n) => n !== nm.w && n !== nm.b), o1 = others[seed % others.length], o2 = others[(seed + 5) % others.length];
+    function bracketCard(a, age, y0) {
+      const S = 2.3, PW = 612, PH = 372, VIEW = 1020, fin = age > 1.1, champ = age > 1.45, G = '#81b64c', K = '#4a4845';
+      const pan = (PW * S - VIEW) * ease(clamp01((age - 0.6) / 1));
+      ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 40;
+      rrect(ctx, (W - VIEW) / 2, y0, VIEW, PH * S, 10 * S); ctx.fillStyle = '#262522'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.clip();
+      ctx.translate((W - VIEW) / 2, y0); ctx.scale(S, S); ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left'; ctx.font = FONT(17.6, 800); ctx.fillStyle = '#fff'; ctx.fillText('Knockout', 18, 31);
+      ctx.textAlign = 'right'; ctx.font = FONT(12.8, 700); ctx.fillStyle = '#a09f9d'; ctx.fillText(`${fin ? 3 : 2} / 3 played`, VIEW / S - 18, 31);
+      ctx.beginPath(); ctx.rect(18, 48, VIEW / S - 36, PH); ctx.clip(); ctx.translate(-pan / S, 0);
+      const head = (cx, name, small) => { ctx.textAlign = 'center'; ctx.font = FONT(12.5, 700); spaced('1px'); ctx.fillStyle = '#fff'; ctx.fillText(name, cx, 68); ctx.font = FONT(10.9, 700); spaced('.4px'); ctx.fillStyle = '#a09f9d'; ctx.fillText(small, cx, 88); spaced('0px'); };
+      const line = (col, pts) => { ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.lineJoin = 'miter'; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
+      const match = (x, y, w, border, ps, foot) => {
+        rrect(ctx, x + 1, y + 1, w - 2, 109, 9); ctx.fillStyle = '#1f1e1b'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = border; ctx.stroke();
+        ps.forEach(([sd, name, sc], i) => {
+          const cy = y + 20.5 + i * 38, won = sc === 1, lost = sc === 0;
+          ctx.save(); if (lost) ctx.globalAlpha *= 0.5;
+          rrect(ctx, x + 12, cy - 9, 22, 18, 5); ctx.fillStyle = '#3a3936'; ctx.fill(); ctx.textAlign = 'center'; ctx.font = FONT(10.9, 700); ctx.fillStyle = '#a09f9d'; ctx.fillText(String(sd), x + 23, cy + 0.6);
+          ctx.textAlign = 'left'; ctx.font = FONT(14.7, 700); ctx.fillStyle = won ? G : '#fff'; ctx.fillText(name, x + 42, cy + 0.8);
+          if (name === winner) { const nw = ctx.measureText(name).width; tag(x + 42 + nw + 5, cy + 1, 'YOU', { ...SPEC, px: 9.9, h: 15 }); }
+          if (won) { rrect(ctx, x + w - 36, cy - 12, 24, 24, 6); ctx.fillStyle = '#45753c'; ctx.fill(); }
+          if (sc != null) { ctx.textAlign = 'center'; ctx.font = FONT(14.7, 800); ctx.fillStyle = '#fff'; ctx.fillText(String(sc), x + w - 24, cy + 0.8); }
+          ctx.restore();
+          ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(x + 2, y + 39 + i * 38, w - 4, 1);
+        });
+        ctx.textAlign = 'left'; ctx.font = FONT(11.5, 700); ctx.fillStyle = '#a09f9d'; ctx.fillText(foot, x + 12, y + 94);
+      };
+      const small = '1 game (Armageddon if drawn)', A = 20, B = 246, C = 472;
+      head(A + 95, 'SEMI-FINALS', small); head(B + 95, 'FINAL', small); head(C + 60, 'CHAMPION', '');
+      match(A, 109, 190, '#3a3936', [[1, winner, 1], [4, o1, 0]], 'Final score');
+      match(A, 236, 190, '#3a3936', [[2, o2, 0], [3, loser, 1]], 'Final score');
+      match(B, 172.5, 190, '#f7c631', [[1, winner, fin ? 1 : null], [3, loser, fin ? 0 : null]], fin ? 'Final score' : 'Live');
+      line(G, [[A + 190, 164.5], [A + 208, 164.5], [A + 208, 291.5], [A + 190, 291.5]]); line(K, [[A + 209, 228], [B, 228]]);
+      line(fin ? G : K, [[B + 190, 228], [B + 208, 228]]); line(K, [[B + 208, 228], [C, 228]]);
+      const cs = champ ? pop((age - 1.45) / 0.3) * 0.12 + 0.88 : 1;   // the champion's card
+      ctx.save(); ctx.translate(C + 60, 228); ctx.scale(cs, cs); rrect(ctx, -59, -63.5, 118, 127, 11);
+      if (champ) { const g = ctx.createLinearGradient(-40, -63, 40, 63); g.addColorStop(0, '#4a3f1c'); g.addColorStop(1, '#1f1e1b'); ctx.fillStyle = g; } else ctx.fillStyle = '#1f1e1b';
+      ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = champ ? '#f7c631' : K; if (!champ) ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = FONT(28.8, 400); ctx.save(); if (!champ) { ctx.globalAlpha *= 0.4; ctx.filter = 'grayscale(1)'; } ctx.fillText('🏆', 0, -23); ctx.restore();
+      ctx.fillStyle = champ ? '#f7c631' : '#fff'; ctx.font = FONT(17.6, 700); ctx.fillText(champ ? winner : '?', 0, 13, 100);
+      ctx.fillStyle = champ ? '#f7c631' : '#a09f9d'; ctx.font = FONT(champ ? 11.5 : 10, 700); spaced(champ ? '.9px' : '.4px'); ctx.fillText(champ ? 'THAT’S YOU!' : 'TO BE DECIDED', 0, 38); spaced('0px');
+      ctx.restore(); ctx.restore();
     }
     // the site's full-screen SHUT UP (main.css #suOverlay): age = seconds since the slam
     function suSlam(age) {
@@ -485,7 +572,7 @@
 
       // the blunder: a quick zoom into the square with a shake, easing back out before play goes on
       ctx.save();
-      if (soc) { ctx.translate(W * 0.25, 40); ctx.scale(0.5, 0.5); }  // a smaller board, the chat under it
+      if (soc) { ctx.translate(W * 0.25, 22); ctx.scale(0.5, 0.5); }  // a smaller board, the chat under it
       ctx.beginPath(); ctx.rect(0, BY - 130, W, BOARD + (soc ? 230 : 340)); ctx.clip();   // the zoom stays under the caption
       if (r.lowT >= 0 && pos.last) {
         const [x, y] = sqXY(pos.last.to), cx = x + SQ / 2, cy = y + SQ / 2;
@@ -544,6 +631,7 @@
         ctx.fillStyle = `rgba(0, 0, 0, ${0.55 * a})`; ctx.fillRect(0, 0, W, H);
         meme(ctx, feat.cap, 360, { sizes: [88, 78, 68, 58], alpha: a, age: t - T3 });
         if (feat.id === 'rival') rivalCard(a, y);
+        else if (feat.id === 'tour') bracketCard(a, t - T3, BY + BOARD / 2 - 428 + 80 * (1 - a));
         else {                                                        // the other features, as a panel in the site's colours
           ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 40;
           rrect(ctx, (W - w) / 2, y, w, h, 28); ctx.fillStyle = '#262522'; ctx.fill(); ctx.shadowColor = 'transparent';
