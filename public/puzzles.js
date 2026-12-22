@@ -21,7 +21,7 @@
   Z.enter = async function (opts = {}) {
     if (opts.reel != null) { if (!Z.reel) await loadScript('/reelpuzzle.js'); if (user) DailyPz.load(); return Z.reel(opts.reel, opts.guest); }   // the puzzle from a reel
     stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); if (window.Lounge) Lounge.stop();
-    view = 'puzzles'; gameCode = null; history.replaceState(null, '', '/?puzzles'); show('puzzles');
+    view = 'puzzles'; gameCode = null; setUrl('/?puzzles'); show('puzzles');
     document.title = 'Puzzles · Chess';
     if (!$('#pzHome') || !$('#pzHome').childElementCount) {
       el().innerHTML = '<div id="pzHome"><div class="pzempty muted">Loading the puzzle trainer…</div></div><div id="pzPlay" class="hidden"></div>';
@@ -526,7 +526,7 @@
     if ((b = q('[data-pzrelaxgo]'))) { try { const f = JSON.parse(b.dataset.pzrelaxgo); if (Z.run) { Z.run.filter = f; Z.run.mode = 'ai'; Z.next(); } else { Z.ai = { ...(Z.ai || {}), filter: f, empty: false }; Z.start('ai'); } } catch {} return; }
     if ((b = q('[data-pzretry]'))) { return Z.retry(b.dataset.pzretry); }
     if (q('[data-pzback]') && !Z.meta) return Z.enter();
-    if (q('[data-pzback]')) { history.replaceState(null, '', '/?puzzles'); Z.epoch = (Z.epoch || 0) + 1; Z.P = null; Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); DailyPz.load(); Z.paintMode(); return; }
+    if (q('[data-pzback]')) { setUrl('/?puzzles'); Z.epoch = (Z.epoch || 0) + 1; Z.P = null; Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); DailyPz.load(); Z.paintMode(); return; }
     if (q('[data-pznext]')) return Z.next();
     if (q('[data-pzretrynext]')) return Z.next();
     if (q('[data-pzskip]')) return Z.next();

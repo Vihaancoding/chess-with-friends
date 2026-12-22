@@ -30,7 +30,7 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   ok('← goes back (two plies: after 1... e5)', await p.evaluate(() => AnBoard.cur.san === 'e5'));
   await click('f1'); await click('c4');
   ok('a different move there becomes a variation, not an overwrite', /\(2\. Bc4\)/.test((await p.textContent('#anMoves')).replace(/\s+/g, ' ')) && /Nf3 \(2\. Bc4\)\s*2… Nc6/.test(await p.textContent('#anMoves')), await p.textContent('#anMoves'));
-  await p.fill('#anComment', 'the Italian'); await p.keyboard.press('Tab');
+  await p.fill('#abComment', 'the Italian'); await p.keyboard.press('Tab');
   await p.click('#anExport'); const pgn = await p.inputValue('#anPgn');
   ok('PGN export has the variation and the comment', /\(2\. Bc4 \{the Italian\}\)/.test(pgn) && /2\. Nf3/.test(pgn), pgn);
   await p.click('#anPromote'); await sleep(100);
@@ -44,13 +44,13 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   await p.waitForFunction(() => AnBoard.sum, null, { timeout: 90000 }).catch(() => {});
   const lab = await p.evaluate(() => Analysis.mainline(AnBoard.tree.root).map((n) => n.cls));
   ok('Review labels every move; the hung queen is a Blunder', lab.length === 6 && lab.every(Boolean) && lab[4] === 'blunder', lab);
-  ok('the summary shows accuracy for both players and label counts', /Accuracy/.test(await p.textContent('#anSummary')) && /Hu/.test(await p.textContent('#anSummary')) && (await p.$$('#anSummary .anlab:not(.acc)')).length === 10);
+  ok('the summary shows accuracy for both players and label counts', /Accuracy/.test(await p.textContent('#abSummary')) && /Hu/.test(await p.textContent('#abSummary')) && (await p.$$('#abSummary .anlab:not(.acc)')).length === 10);
   await p.evaluate(() => { const n = Analysis.mainline(AnBoard.tree.root)[4]; document.querySelector(`.anmv[data-id="${n.id}"]`).click(); }); await sleep(200);
   const ex = await p.textContent('#anExplain');
   ok('picking it shows the explanation card naming the hanging queen, the eval change and best move', /blunder/i.test(ex) && /queen on f7/.test(ex) && /Best was/.test(ex), ex);
   const arr = await p.evaluate(() => ({ n: (document.querySelector('#anBoard .bkarrows').innerHTML.match(/<polygon/g) || []).length, cls: AnBoard.cur.cls, best: AnBoard.cur.bestUci, uci: AnBoard.cur.uci }));
   ok('arrows: played move and best move', arr.n === 2, arr);
-  ok('the eval graph is drawn', await p.isVisible('#anGraph'));
+  ok('the eval graph is drawn', await p.isVisible('#abGraph'));
   await p.click('#anShowBest'); await sleep(200);
   ok('Show best line plays it as a temporary variation', await p.evaluate(() => !!AnBoard.temp && document.querySelectorAll('.anmv.temp').length > 0));
   await p.keyboard.press('Home'); await sleep(200);

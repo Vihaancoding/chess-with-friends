@@ -72,7 +72,7 @@
 
   AB.enter = function (opts = {}) {
     stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); if (window.Lounge) Lounge.stop();
-    view = 'analysis'; gameCode = null; history.replaceState(null, '', '/?analysis'); show('analysis');
+    view = 'analysis'; gameCode = null; setUrl('/?analysis'); show('analysis');
     document.title = 'Analysis · Chess';
     if (!$('#anBoard')) build();
     if (opts.pgn) loadPGN(opts.pgn); else if (!AB.tree) { const last = load('chess:anwork', null); if (last) { try { loadPGN(last); } catch { newTree(); } } else newTree(); }
@@ -81,8 +81,8 @@
     paintAll(); think();
   };
   AB.leave = function () { if (AB.live) AB.live.stop(); };
-  function newTree(fen) { AB.tree = A.createTree(fen); AB.cur = AB.tree.root; AB.sum = null; AB.temp = null; }
-  function loadPGN(text) { const t = A.parsePGN(text); AB.tree = t; AB.cur = t.root; AB.sum = null; AB.temp = null; }
+  function newTree(fen) { AB.tree = A.createTree(fen); AB.cur = AB.tree.root; AB.sum = null; AB.temp = null; if ($('#anPromo')) promoClose(); }
+  function loadPGN(text) { const t = A.parsePGN(text); AB.tree = t; AB.cur = t.root; AB.sum = null; AB.temp = null; if ($('#anPromo')) promoClose(); }
   const work = () => save('chess:anwork', A.toPGN(AB.tree));
 
   // ---------- layout ----------
@@ -98,7 +98,7 @@
           <button class="small" data-nav="next" title="Forward (→)">▶</button><button class="small" data-nav="last" title="End (End)">⏭</button>
           <button class="small" id="anFlip" title="Flip the board">⇅ Flip</button>
         </div>
-        <div id="anGraph" class="angraph hidden" title="Evaluation over the game: click to jump"></div>
+        <div id="abGraph" class="angraph hidden" title="Evaluation over the game: click to jump"></div>
       </div>
       <div class="anside">
         <div class="panel anpanel">
@@ -111,13 +111,13 @@
         <div class="panel anpanel">
           <div class="anhead"><b>Moves</b><span class="anvar"><button class="small" id="anPromote" title="Move this variation one step up">Promote</button><button class="small" id="anMain" title="Make this the main line">Main line</button><button class="small" id="anDel" title="Delete this move and everything after it">Delete from here</button></span></div>
           <div id="anMoves" class="anmoves" tabindex="0"></div>
-          <textarea id="anComment" rows="2" placeholder="Note on this move (saved in the PGN)"></textarea>
+          <textarea id="abComment" rows="2" placeholder="Note on this move (saved in the PGN)"></textarea>
         </div>
         <div class="panel anpanel" id="anRevCard">
           <div class="anhead"><b>Game Review</b><span><button class="small primary" id="anReview">Review</button><button class="small hidden" id="anCancel">Cancel</button></span></div>
-          <div id="anProg" class="anprog hidden"><i></i></div>
+          <div id="abProg" class="anprog hidden"><i></i></div>
           <div id="anExplain"></div>
-          <div id="anSummary"></div>
+          <div id="abSummary"></div>
         </div>
         <div class="panel anpanel">
           <div class="anhead"><b>Game</b><span><button class="small" id="anNew">New</button><button class="small" id="anSave">Save</button></span></div>
@@ -175,7 +175,8 @@
   function clearReview() { for (const n of A.mainline(AB.tree.root)) { n.cls = null; n.expl = ''; } }
 
   // ---------- navigation ----------
-  function go(n) { if (n && n !== AB.cur && kit) kit.reset(); if (n) AB.cur = n; dropTemp(); paintAll(); think(); }
+  function promoClose() { AB.promo = null; $('#anPromo').classList.add('hidden'); }
+  function go(n) { promoClose(); if (n && n !== AB.cur && kit) kit.reset(); if (n) AB.cur = n; dropTemp(); paintAll(); think(); }
   function nav(k) {
     const c = AB.cur;
     if (k === 'prev' && c.parent) go(c.parent);
@@ -266,7 +267,7 @@
     const box = $('#anMoves'), root = AB.tree.root;
     setHTML(box, (root.comment ? `<span class="ancm">${esc(root.comment)}</span>` : '') + (root.children.length ? linesHTML(root, true) : '<span class="muted">Make a move on the board, or load a PGN.</span>'));
     const cur = box.querySelector('.anmv.cur'); if (cur) { const b = box.getBoundingClientRect(), r = cur.getBoundingClientRect(); if (r.top < b.top || r.bottom > b.bottom) box.scrollTop += r.top - b.top - b.height / 2; }
-    const ta = $('#anComment'); if (document.activeElement !== ta) ta.value = AB.cur.comment || '';
+    const ta = $('#abComment'); if (document.activeElement !== ta) ta.value = AB.cur.comment || '';
     ta.disabled = false;
     const isVar = !!AB.cur.parent && !A.isMainline(AB.cur);
     $('#anPromote').disabled = !isVar; $('#anMain').disabled = !isVar; $('#anDel').disabled = !AB.cur.parent;
@@ -280,7 +281,7 @@
     if (!AB.rev || AB.rev.dead) AB.rev = new Eng();
     const job = AB.reviewing = { cancel: false };
     const pos = [AB.tree.root.st, ...moves.map((n) => n.st)].filter((st) => !Chess.status(st).over);
-    $('#anReview').classList.add('hidden'); $('#anCancel').classList.remove('hidden'); $('#anProg').classList.remove('hidden');
+    $('#anReview').classList.add('hidden'); $('#anCancel').classList.remove('hidden'); $('#abProg').classList.remove('hidden');
     let i = 0;
     for (const st of pos) {
       if (job.cancel) break;
@@ -290,12 +291,12 @@
       setProg(++i / pos.length);
     }
     AB.reviewing = null;
-    $('#anReview').classList.remove('hidden'); $('#anCancel').classList.add('hidden'); $('#anProg').classList.add('hidden');
+    $('#anReview').classList.remove('hidden'); $('#anCancel').classList.add('hidden'); $('#abProg').classList.add('hidden');
     if (job.cancel) return;
     AB.sum = A.reviewLine(moves, AB.res, (st) => !!(AB.openMap && AB.openMap.get(Opening.key(st))));
     work(); paintAll();
   }
-  function setProg(f, note) { const p = $('#anProg'); p.firstChild.style.width = Math.round(f * 100) + '%'; p.title = note || Math.round(f * 100) + '%'; }
+  function setProg(f, note) { const p = $('#abProg'); p.firstChild.style.width = Math.round(f * 100) + '%'; p.title = note || Math.round(f * 100) + '%'; }
   function paintReview() {
     const n = AB.cur, ex = $('#anExplain');
     if (n.parent && n.cls) {
@@ -303,8 +304,8 @@
       setHTML(ex, `<div class="anexp" style="--c:${k.c}"><div class="anexph"><span class="ansym">${esc(k.sym)}</span><b>${esc(n.san)} · ${k.label}</b></div>
         <div>${esc(n.expl || '')}</div>${n.bestPv && n.bestUci !== n.uci ? '<button class="small" id="anShowBest">Show best line</button>' : ''}</div>`);
     } else setHTML(ex, AB.sum ? '<div class="muted">Pick a move in the main line to see why it got its label.</div>' : '<div class="muted">Review labels every move of the main line (Brilliant … Blunder) and explains why. It runs on your device.</div>');
-    const s = AB.sum, sm = $('#anSummary');
-    if (!s) { setHTML(sm, ''); $('#anGraph').classList.add('hidden'); return; }
+    const s = AB.sum, sm = $('#abSummary');
+    if (!s) { setHTML(sm, ''); $('#abGraph').classList.add('hidden'); return; }
     const hd = AB.tree.headers, nm = (c) => esc(hd[c === 'w' ? 'White' : 'Black'] || (c === 'w' ? 'White' : 'Black'));
     const cell = (v) => `<span>${v}</span>`;
     setHTML(sm, `<div class="ansum"><span></span>${cell(nm('w'))}${cell(nm('b'))}
@@ -313,7 +314,7 @@
     paintGraph();
   }
   function paintGraph() {
-    const moves = A.mainline(AB.tree.root), g = $('#anGraph'); if (!moves.length) return;
+    const moves = A.mainline(AB.tree.root), g = $('#abGraph'); if (!moves.length) return;
     const pts = [0.5, ...moves.map((n) => { const e = n.evalAfter; return e ? (e.mate != null ? (e.mate > 0 ? 1 : 0) : A.winPct(e) / 100) : 0.5; })];
     const W = 100, H = 30, x = (i) => (i / Math.max(1, pts.length - 1)) * W, y = (v) => H - v * H;
     const path = pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)},${y(v).toFixed(2)}`).join('');
@@ -357,7 +358,7 @@
 
   // ---------- events ----------
   function wire() {
-    $('#anPromo').addEventListener('click', (e) => { const b = e.target.closest('[data-pp]'); if (!b) return; const ms = AB.promo; AB.promo = null; $('#anPromo').classList.add('hidden'); if (b.dataset.pp && ms) playMove(ms.find((m) => m.promo === b.dataset.pp)); else paintBoard(); });
+    $('#anPromo').addEventListener('click', (e) => { const b = e.target.closest('[data-pp]'); if (!b) return; const ms = AB.promo; promoClose(); if (b.dataset.pp && ms) playMove(ms.find((m) => m.promo === b.dataset.pp)); else paintBoard(); });
     el().querySelector('.annav').addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b) nav(b.dataset.nav); });
     $('#anFlip').onclick = () => { AB.flip = !AB.flip; paintBoard(); paintEval(); };
     $('#anMoves').addEventListener('click', (e) => { const m = e.target.closest('.anmv'); if (m) go(A.find(AB.tree.root, +m.dataset.id)); });
@@ -368,29 +369,32 @@
     $('#anOn').onchange = (e) => { SET.on = e.target.checked; save('chess:anset', SET); think(); paintArrows(); };
     $('#anSetBtn').onclick = () => { paintSettings(); $('#anSet').classList.toggle('hidden'); };
     $('#anSet').addEventListener('change', (e) => { const k = e.target.dataset.s; if (!k) return; SET[k] = +e.target.value; save('chess:anset', SET); if (k === 'hash' && AB.live) { AB.live.kill(); AB.live = null; } think(); });
-    $('#anComment').addEventListener('input', (e) => { AB.cur.comment = e.target.value.replace(/[{}]/g, ''); work(); });
-    $('#anComment').addEventListener('change', () => paintMoves());
+    $('#abComment').addEventListener('input', (e) => { AB.cur.comment = e.target.value.replace(/[{}]/g, ''); work(); });
+    $('#abComment').addEventListener('change', () => paintMoves());
     $('#anPromote').onclick = () => { A.promote(AB.cur); AB.temp = null; work(); paintAll(); };
     $('#anMain').onclick = () => { A.makeMain(AB.cur); AB.temp = null; AB.sum = null; clearReview(); work(); paintAll(); };
     $('#anDel').onclick = () => { const wasMain = A.isMainline(AB.cur); const p = A.deleteFrom(AB.cur); if (p) { if (AB.temp && !AB.temp.parent.children.includes(AB.temp)) AB.temp = null; if (wasMain) { AB.sum = null; clearReview(); } go(p); work(); } };
     $('#anReview').onclick = () => { $('#anErr').textContent = ''; review(); };
     $('#anCancel').onclick = () => { if (AB.reviewing) { AB.reviewing.cancel = true; if (AB.rev) AB.rev.stop(); } };
     $('#anExplain').addEventListener('click', (e) => { if (e.target.id === 'anShowBest') showBest(); });
-    $('#anGraph').addEventListener('click', (e) => { const r = e.currentTarget.getBoundingClientRect(), n = e.currentTarget._n || 1, i = Math.round(((e.clientX - r.left) / r.width) * (n - 1)); const ms = A.mainline(AB.tree.root); go(i ? ms[i - 1] : AB.tree.root); });
+    $('#abGraph').addEventListener('click', (e) => { const r = e.currentTarget.getBoundingClientRect(), n = e.currentTarget._n || 1, i = Math.round(((e.clientX - r.left) / r.width) * (n - 1)); const ms = A.mainline(AB.tree.root); go(i ? ms[i - 1] : AB.tree.root); });
     el().querySelector('.anhdr').addEventListener('input', (e) => { const k = e.target.dataset.h; if (k) { AB.tree.headers[k] = e.target.value; work(); if (AB.sum) paintReview(); } });
-    $('#anNew').onclick = () => { newTree(); AB.res.clear(); work(); paintAll(); think(); };
+    $('#anNew').onclick = () => { if (AB.tree.root.children.length && !confirm('Start a new board? Moves you have not saved are lost.')) return; $('#anPgn').value = ''; $('#anErr').textContent = ''; newTree(); AB.res.clear(); work(); paintAll(); think(); };
     $('#anSave').onclick = saveStudy;
-    $('#anImport').onclick = () => { const t = $('#anPgn').value.trim(); $('#anErr').textContent = ''; if (!t) { $('#anErr').textContent = 'Paste a PGN first.'; return; } try { loadPGN(t); work(); paintAll(); think(); $('#anErr').textContent = 'Loaded.'; } catch (e) { $('#anErr').textContent = e.message; } };
+    $('#anImport').onclick = () => { let t = $('#anPgn').value.trim(); $('#anErr').textContent = ''; const games = t.split(/\n(?=\s*\[Event\s+")/); t = games[0]; if (!t) { $('#anErr').textContent = 'Paste a PGN first.'; return; } try { loadPGN(t); work(); paintAll(); think(); $('#anErr').textContent = games.length > 1 ? `That PGN has ${games.length} games. The first one is loaded.` : 'Loaded.'; } catch (e) { $('#anErr').textContent = e.message; } };
     $('#anExport').onclick = () => { $('#anPgn').value = A.toPGN(AB.tree); $('#anPgn').select(); try { navigator.clipboard.writeText($('#anPgn').value).then(() => { $('#anErr').textContent = 'Copied to the clipboard.'; }, () => {}); } catch {} };
     $('#anDownload').onclick = () => { const b = new Blob([A.toPGN(AB.tree)], { type: 'application/x-chess-pgn' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'analysis.pgn'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
     $('#anSetFen').onclick = () => { $('#anErr').textContent = ''; try { const f = $('#anFen').value.trim(); A.fromFEN(f); newTree(f); work(); paintAll(); think(); } catch (e) { $('#anErr').textContent = e.message; } };
+    $('#anFen').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#anSetFen').click(); });
     $('#anSaved').addEventListener('click', (e) => {
       const l = e.target.closest('[data-load]'), u = e.target.closest('[data-unsave]'), list = load('chess:studies', []);
       if (l) { const s = list.find((x) => x.id === l.dataset.load); if (s) { loadPGN(s.pgn); AB.tree.sid = s.id; work(); paintAll(); think(); } }
       if (u) { save('chess:studies', list.filter((x) => x.id !== u.dataset.unsave)); paintSaved(); }
     });
     document.addEventListener('keydown', (e) => {
-      if (view !== 'analysis' || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return;
+      const f = document.activeElement || {};
+      if (view === 'analysis' && e.key === 'Escape' && AB.promo) { promoClose(); return paintBoard(); }
+      if (view !== 'analysis' || (/INPUT|TEXTAREA|SELECT/.test(f.tagName || '') && f.type !== 'checkbox')) return;
       const k = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last' }[e.key];
       if (k) { e.preventDefault(); nav(k); }
     });
