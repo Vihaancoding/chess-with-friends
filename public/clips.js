@@ -282,7 +282,7 @@
       if (scn === 'again') { A2 = Math.max(t, EB + 2); A3 = A2 + 2.1; says.push([A3 + 0.5, A3 + 2.9, 'phones. on my desk.']); T2 = A3 + 2.9; }   // the second visit, then the close-up
     } else if (cr) {                                                  // the vote fills up, the winner is played, the computer answers
       k0 = Math.min(cr.k, plies); T2 = 3.2;
-      if (cr.votes.length) { VW = 2.9; steps.push({ k: k0 + 1, t: VW + 0.9, sl: 0.35 }); T2 = VW + 3; if (plies > k0 + 1) { VR = VW + 3.2; steps.push({ k: k0 + 2, t: VR, sl: 0.35 }); T2 = VR + 1.7; } }
+      if (cr.votes.length || cr.day > 1) { VW = 2.9; steps.push({ k: k0 + 1, t: VW + 0.9, sl: 0.35 }); T2 = VW + 3; if (plies > k0 + 1) { VR = VW + 3.2; steps.push({ k: k0 + 2, t: VR, sl: 0.35 }); T2 = VR + 1.7; } }
     } else if (tip) {                                                 // the hook, the moves with what each one does, then the tip itself
       let t = 1.9; for (let k = 1; k <= plies; k++) { steps.push({ k, t, sl: 0.25 }); t += tip.say[k - 1] ? (k === plies ? 2.3 : 1.9) : 0.95; }
       QT = t; T2 = t + 2.8;
@@ -376,10 +376,10 @@
     const verdict = L.verdict || (mo ? pick(['it’s on the record now', 'the site saved it forever']) : null) || pick(['this is what the site said', 'the site was not kind', 'the report made it worse 😭']);
 
     // comments vs the computer: the captions, and the vote in an order that doesn't give the winner away
-    const crT = cr && cr.votes[0], crShare = crT ? Math.round((100 * crT.n) / cr.total) : 0, crRows = cr ? cr.votes.slice().sort((a, b) => (a.san < b.san ? -1 : 1)) : [];
+    const crT = cr && cr.votes[0], crQ = !!cr && !crT && cr.day > 1, crShare = crT ? Math.round((100 * crT.n) / cr.total) : 0, crRows = cr ? cr.votes.slice().sort((a, b) => (a.san < b.san ? -1 : 1)) : [];
     const crWon = card.result === 'w' ? 'the comments WON 👑' : card.result === 'b' ? 'checkmate. the computer wins 🤖' : 'it ends in a draw 🤝';
-    const crHook = !cr ? '' : !crT ? 'my comments vs the computer. day 1 🤖' : `day ${cr.day}: ${cr.total === 1 ? '1 of you' : cr.total + ' of you'} voted 🗳️`;
-    const crEnd = !cr ? '' : how || card.result ? crWon : crT ? `it played ${all[plies].san}. what now? 🤔` : 'you play white. first move? 🤔';
+    const crHook = !cr ? '' : crQ ? `day ${cr.day}: nobody picked a move 😭` : !crT ? 'my comments vs the computer. day 1' : `day ${cr.day}: ${cr.total === 1 ? '1 of you' : cr.total + ' of you'} voted`;
+    const crEnd = !cr ? '' : how || card.result ? crWon : crT || crQ ? `it played ${all[plies].san}. what now?` : 'you play white. first move?';
     // which move is on the board at time t, how far it has slid (0..1), and how far into the blunder (or moment) pause
     const at = (t) => {
       for (const p of pauses) if (t >= p.at && t < p.at + p.len) return { k: p.k, s: 1, lowT: t - p.at };
@@ -954,10 +954,10 @@
       // the captions
       // (the opening captions start already popped in: the first frame is often the thumbnail)
       if (cr) {
-        const o = { sizes: [84, 76, 66, 58], maxLines: 2, maxW: 900 }, one = (s) => { ctx.font = FONT(62, 900); return ctx.measureText(s).width <= 900 ? { ...o, sizes: [84, 76, 70, 66, 62], maxLines: 1 } : o; }, say = (s, from) => meme(ctx, s, 275, { ...one(s), age: t - from }), fin = !VR && crT;
-        if (!crT) say(t < T2 ? crHook : crEnd, t < T2 ? -0.25 : T2);
+        const o = { sizes: [84, 76, 66, 58], maxLines: 2, maxW: 900 }, one = (s) => { ctx.font = FONT(62, 900); return ctx.measureText(s).width <= 900 ? { ...o, sizes: [84, 76, 70, 66, 62], maxLines: 1 } : o; }, say = (s, from) => meme(ctx, s, 275, { ...one(s), age: t - from }), fin = !VR && (crT || crQ);
+        if (!crT && !crQ) say(t < T2 ? crHook : crEnd, t < T2 ? -0.25 : T2);
         else if (t < VW) say(crHook, -0.25);
-        else if (t < VW + 1.7) say(`${crT.san} wins with ${crShare}% 🔥`, VW);
+        else if (t < VW + 1.7) say(crQ ? `so the computer played ${all[k0 + 1].san} for you` : `${crT.san} wins with ${crShare}%`, VW);
         else if (fin) say(crEnd, VW + 1.7);
         else if (t < VR + 0.35) say('the computer is thinking… 🤖', VW + 1.7);
         else say(crEnd, VR + 0.35);
@@ -1297,7 +1297,7 @@
     const any = (a) => a[Math.floor(Math.random() * a.length)], f = out && out.format;
     const mtop = m ? ({ streak: any([`${m.len} wins in a row, then ${win} turned up`, `${win} ended a ${m.len} game win streak and won’t stop mentioning it`]), upset: `${m.gap} rating points between them and it didn’t matter at all`, tour: `the ${String(m.stage || 'big game').toLowerCase()} of ${m.tourName}. i was stressed just watching`, scramble: `won with ${m.secs} second${m.secs === 1 ? '' : 's'} left. never again` }[m.k] || `still thinking about this move from ${win}`) : null;
     const where = `${any(['we play here, it’s free and there’s no ads', 'if you want to play your own friends, it’s free', 'you just send your friend a link and play, it’s free'])}: ${url}`;
-    if (card.crowd) { const c = card.crowd; return `${card.result || card.reason ? `day ${c.day}: it’s over 👀 new game tomorrow` : c.votes.length ? `day ${c.day} ♟️ comment your move, the most requested one gets played` : 'my comments vs the computer 🤖 comment the first move'}\n\n(comments vs the computer: game ${c.no}, day ${c.day})\n\nplay your friends free, no ads: ${url}\n\n#chess #chesstok #chessgame #reels\n.\n.\n.\n${KEYWORDS}`; }
+    if (card.crowd) { const c = card.crowd; return `${card.result || card.reason ? `day ${c.day}. it’s over, new game tomorrow` : c.votes.length ? `day ${c.day}. comment your move, the most requested one gets played` : c.day > 1 ? `day ${c.day}. nobody picked a move so the computer did it for you. comment the next one` : 'my comments vs the computer. comment the first move'}\n\n(comments vs the computer: game ${c.no}, day ${c.day})\n\nplay your friends free, no ads: ${url}\n\n#chess #chesstok #chessgame #reels\n.\n.\n.\n${KEYWORDS}`; }
     if (card.tip) return `chess tip: ${card.tip.rule}\n\nlearn more on the chess website, you don’t need an account:\n\n${url}/learn-${card.tip.slug}\n\n#chess #chesstips #learnchess #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
     if (out && out.format === 'cliff') return `puzzle #${out.num}. have a go yourself, you don’t need an account:\n\n${url}/p${out.num}\n\n#chess #chesspuzzle #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
     const pk = f === 'puzzle' ? out.puzzle : null;

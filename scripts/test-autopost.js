@@ -2,17 +2,17 @@
 // job (scripts/autopost.js) making and posting reels. ONLY=reply,cliff,tip,crowd,rate,mix,auto picks the reels; OUT=dir keeps them.
 // Run: node scripts/test-autopost.js (needs Playwright and ffmpeg)
 const { execFile, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
-const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'reply,cliff,tip,crowd,rate,mix,pause,crown,auto').split(',');
+const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'reply,cliff,tip,crowd,rate,mix,pause,crown,auto,now').split(',');
 process.env.PORT = process.env.TEST_PORT || String(4900 + Math.floor(Math.random() * 90)); process.env.SUPABASE_URL = ''; process.env.SUPABASE_SERVICE_KEY = ''; process.env.ADMIN_KEY = 'k'; delete process.env.INSTAGRAM_TOKEN; delete process.env.AUTOPOST_KEY; delete process.env.ANTHROPIC_API_KEY;
 process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; process.env.AUTOPOST_WAIT_MS = '50'; process.env.REPLY_GAP_MS = '5';
-const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [], fake = null, account = '55';
+const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [], fake = null, hours = 1, account = '55';
 global.fetch = async (u, o) => {
   u = String(u); if (!/^https:\/\/(graph|rupload)\.facebook\.com\//.test(u)) return real(u, o);
   const p = new URL(u).pathname.replace(/^\/v[\d.]+/, ''), yes = (j) => ({ ok: true, json: async () => j }), no = (m) => ({ ok: false, status: 400, json: async () => ({ error: { message: m } }) }), f = o && o.body instanceof URLSearchParams ? Object.fromEntries(o.body) : {};
   if (breakAt && p.includes(breakAt)) return no('fake trouble');
   if (p === '/me/assigned_instagram_accounts') return yes({ data: account ? [{ id: account }] : [] });
   if (fake) { const r = fake(p, new URL(u), o, f); if (r) return r.error ? { ok: false, status: 400, json: async () => r } : yes(r); }
-  if (p === '/55/media' && !(o && o.method)) return yes({ data: posts.map((x, i) => ({ id: 'm' + i, caption: x.caption, permalink: 'https://www.instagram.com/reel/' + i })).reverse() });
+  if (p === '/55/media' && !(o && o.method)) return yes({ data: posts.map((x, i) => ({ id: 'm' + i, caption: x.caption, timestamp: new Date(Date.now() - (hours * 3600e3)).toISOString(), permalink: 'https://www.instagram.com/reel/' + i })).reverse() });
   if (/\/comments$/.test(p)) return yes({ data: comments.map((text, i) => ({ text, username: 'u' + i, timestamp: new Date(1e12 + i).toISOString() })) });
   if (p === '/55/media') { box = { ...f }; polls = 0; return yes({ id: 'c1', uri: 'https://rupload.facebook.com/ig-api-upload/c1' }); }
   if (/ig-api-upload\/c1/.test(p)) { box.video = o.body; box.h = o.headers; return yes({ success: true }); }
@@ -104,9 +104,18 @@ const local = (d) => d.toISOString().slice(0, 10);
   if (ONLY.includes('crowd')) {
     await set('crowd'); let out = await go(); ok('comments vs the computer starts with Day 1', /Posted/.test(out) && /game 1, day 1\)/.test(last().caption), out);
     const yesterday = async () => { const d = await store.get('autopost'); await store.set('autopost', { ...d, done: {}, tries: {}, claim: null }); }; await yesterday();
-    out = await go(); ok('no votes: nothing is posted, and the plan says why', /No votes in the comments yet/.test(out) && posts.filter((x) => /day 2\)/.test(x.caption)).length === 0 && /No votes/.test((await logs())[0].why), out);
+    out = await go(); ok('no votes and the reel is new: it waits, and the plan says why', /No votes in the comments yet/.test(out) && posts.filter((x) => /day 2\)/.test(x.caption)).length === 0 && /No votes/.test((await logs())[0].why), out);
+    comments = ['nice']; hours = 24; await yesterday(); out = await go(); let q = await api('admin_crowd', {}, ann);
+    ok('nobody picked a move all day: the computer picks, the reel says so, and the game goes on', /Posted/.test(out) && /^day 2\. nobody picked a move/.test(last().caption) && q.hist.length === 2 && q.days[0].votes.length === 0 && q.days[0].total === 0, { out, cap: last().caption, q: q.days });
+    if (process.env.OUT) fs.writeFileSync(path.join(process.env.OUT, 'quiet.mp4'), last().video);
+    await api('admin_crowd', { op: 'undo' }, ann); posts.pop();
     comments = ['e4', 'E4!', 'd4', 'nice']; await yesterday(); breakAt = 'ig-api-upload'; out = await go(); ok('Instagram fails: it says so, and it is not marked as posted', /fake trouble/.test(out) && /fake trouble/.test((await logs())[0].why), out);
     breakAt = ''; out = await go(); const d = await api('admin_crowd', {}, ann); ok('the next try posts Day 2 without playing the vote twice', /Posted/.test(out) && /game 1, day 2\)/.test(last().caption) && d.hist.length === 2 && d.days[0].votes[0].san === 'e4', { out, n: d.hist.length });
+    // the comments win: that reel goes up, and the next day starts game 2, all by itself
+    const m = (f, t) => ({ from: sq(f), to: sq(t) }), cd = await store.get('crowd'), hist = [m('e2', 'e4'), m('e7', 'e5'), m('d1', 'h5'), m('b8', 'c6'), m('f1', 'c4'), m('g8', 'f6')];
+    await store.set('crowd', { ...cd, hist, days: [2, 3, 4].map((day) => ({ ...cd.days[0], day, k: (day - 2) * 2 })) }); posts.push({ caption: 'x (comments vs the computer: game 1, day 4)' }); comments = ['Qxf7'];
+    await yesterday(); out = await go(); ok('the comments give checkmate: the last reel says it is over', /Posted/.test(out) && /^day 5\. it’s over/.test(last().caption), { out, cap: last().caption });
+    comments = []; await yesterday(); out = await go(); ok('and the next day a new game starts', /Posted/.test(out) && /game 2, day 1\)/.test(last().caption), { out, cap: last().caption });
   }
   if (ONLY.includes('tip')) {
     await set('tip'); const out = await go(); ok('a chess tip is made and posted, with its lesson', /Posted\./.test(out) && /learn more on the chess website/.test(last().caption) && /\/learn-fork/.test(last().caption), out);
@@ -128,6 +137,21 @@ const local = (d) => d.toISOString().slice(0, 10);
     const r = await api('admin_autopost', { plan: plan('tip'), tz, on: true, auto: 3 }, ann); ok('auto is saved', r.auto === 3 && r.pick === null, r);
     await run('check'); let d = await store.get('autopost'); const today = new Date().toISOString().slice(0, 10); ok('the timer picks today\'s times', d.pick && d.pick.day === today && Array.isArray(d.pick.at) && d.pick.at.length <= 3 && (!d.pick.at.length || d.pick.learning), d.pick);
     await store.set('autopost', { ...d, claim: null, done: {}, tries: {}, last: 0, pick: { day: today, at: [at] } }); const n = posts.length, out = await go(); ok('and posts one reel then', /Posted\./.test(out) && posts.length === n + 1 && /Nothing is due/.test(await run('check')), out);
+  }
+  if (ONLY.includes('now')) {
+    await api('admin_autopost', { plan: plan('cliff'), tz, on: false }, ann); const N = (b, who = ann) => api('admin_post_now', b, who), n = posts.length;
+    ok('Post now is for admins, not players or the posting key', [await N({ op: 'start' }, bob), await post('admin_post_now', { op: 'start' }, { 'x-reel-key': K })].every((x) => x.status === 403));
+    await store.set('autopost', { ...(await store.get('autopost')), claim: { kind: 'mix', at: Date.now() } }); ok('it waits while the timer is posting', (await N({ op: 'start' })).status === 409);
+    await store.set('autopost', { ...(await store.get('autopost')), claim: null }); const s = await N({ op: 'start' }); await N({ op: 'part', id: s.id, i: 0, data: 'AAAA' });
+    ok('it takes the reel that waited longest, and half a video is not posted', s.job.kind === 'cliff' && (await N({ op: 'go', id: s.id, size: 9e6 })).status === 400 && (await N({ op: 'fail', id: s.id, why: 'x' })).status === 200 && !(await store.get('autopost')).claim && posts.length === n, s);
+    let pw; try { pw = require('playwright'); } catch { pw = require('playwright-core'); } const br = await pw.chromium.launch({}), c = await br.newContext({ viewport: { width: 1400, height: 1000 } }), p = await c.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (x) => x.accept());
+    await c.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:whatsnew', 'x'); localStorage.setItem('chess:help', '0'); }, ann);
+    await p.goto(BASE + '/?admin=1'); await p.waitForSelector('#onlinelist', { state: 'attached' }); await p.evaluate(() => enterAdmin()); await p.waitForSelector('#apNow');
+    if (process.env.SHOT) await (await p.$('#autoBox')).screenshot({ path: process.env.SHOT });
+    const press = async (k) => { await p.selectOption('#apKind', k); await p.click('#apNow'); await p.waitForFunction(() => /^(Posted|Not posted|Something)/.test($('#apMsg').textContent), null, { timeout: 90e3 }); return p.textContent('#apMsg'); };
+    let msg = await press('cliff'); const d = await store.get('autopost'); ok('Post now makes a reel in the browser and posts it, also when the timer is off', /^Posted/.test(msg) && posts.length === n + 1 && /puzzle #/.test(last().caption) && /h264,1080,1920 aac/.test(probe(last().video)) && +last().h.file_size === last().video.length && !d.claim && !!d.done.cliff && d.log[0].ok, { msg, v: last().video && probe(last().video) });
+    msg = await press('crowd'); const again = await press('crowd'); ok('comments vs the computer: once a day', /^Posted/.test(msg) && /already up today/.test(again) && posts.length === n + 2, { msg, again });
+    breakAt = 'ig-api-upload'; msg = await press('tip'); breakAt = ''; ok('when Instagram says no, it says so and lets go', /^Something.*fake trouble.*Check Instagram/.test(msg) && !(await store.get('autopost')).claim && posts.length === n + 2 && !errs.length, { msg, errs }); await br.close();
   }
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log('  ✗', e.stack); process.exit(1); });

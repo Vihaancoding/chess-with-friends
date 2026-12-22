@@ -4,19 +4,46 @@
 (function () {
   const A = (window.Auto = { make, panel });
   async function rows(route) { const r = await api(route, { n: 20 }); return (r.ok && (r.games || r.moments)) || []; }
-  // -> { blob, cap, next }: next is what part 2 of a guess-the-rating reel needs tomorrow
+  // -> { blob, cap, sound, next }: next is what part 2 of a guess-the-rating reel needs tomorrow
   async function make(job, say = () => {}) {
     $('#clipFmt').value = job.kind === 'crowd' ? 'mix' : job.kind;
     if (job.kind === 'crowd') { if (!self.Crowd) await loadScript('/crowd.js'); return Crowd.auto(job.test, say); }
-    if (job.kind === 'cliff' || job.kind === 'tip') { if (!self.Clips) await loadScript('clips.js'); const o = await clipOne(null, say); return { blob: o.blob, cap: o.cap }; }
-    if (job.part === 2) { const o = await clipOne({ id: job.id }, say, false, job); return { blob: o.blob, cap: o.cap }; }
+    if (job.kind === 'cliff' || job.kind === 'tip') { if (!self.Clips) await loadScript('clips.js'); const o = await clipOne(null, say); return { blob: o.blob, cap: o.cap, sound: o.sound }; }
+    if (job.part === 2) { const o = await clipOne({ id: job.id }, say, false, job); return { blob: o.blob, cap: o.cap, sound: o.sound }; }
     CLIP.skip = ['rate', 'cliff', 'tip', ...(job.skip || [])];                                   // the mix leaves out what has its own slot
     const [games, big] = [await rows('admin_clip_games'), await rows('admin_clip_moments')], list = job.kind === 'mix' && Math.random() < 0.5 ? [...big, ...games] : [...games, ...big]; let why = '';
     for (const row of list) {
-      try { const o = await clipOne(row, say, job.kind !== 'mix', { part: job.part }); return { blob: o.blob, cap: o.cap, next: job.part === 1 ? { id: o.gid, card: o.card, seed: o.seed } : null }; }
+      try { const o = await clipOne(row, say, job.kind !== 'mix', { part: job.part }); return { blob: o.blob, cap: o.cap, sound: o.sound, next: job.part === 1 ? { id: o.gid, card: o.card, seed: o.seed } : null }; }
       catch (e) { if (!e.skip) why = e.message; }
     }
     throw new Error(why || 'No new game fits this reel. Play some more games.');
+  }
+
+  // Post now: make the reel in this browser, upload it in pieces, and wait until Instagram has it
+  async function now(kind) {
+    const say = (t) => { if ($('#apMsg')) $('#apMsg').textContent = t; }, step = async (o) => { const r = await api('admin_post_now', o); if (!r.ok) throw new Error(r.error || 'The site did not answer.'); return r; };
+    if (CLIP.busy) return say('Wait until the clip maker is done.');
+    const fmt = $('#clipFmt').value; let id = null, sent = false, job = {}, end = ''; clipAudioOn(); CLIP.busy = true; $('#apNow').disabled = true;
+    try {
+      say('Starting…'); ({ id, job } = await step({ op: 'start', kind }));
+      const o = await make(job, (t) => say(t + ' Keep this page open.'));
+      if (o.sound !== 'aac') throw new Error('This browser made the video without sound Instagram can use. Open the site in Chrome and press Post now there.');
+      const n = Math.ceil(o.blob.size / 1e6);
+      for (let i = 0; i < n; i++) {
+        say(`Uploading… ${Math.round((i / n) * 100)}%`);
+        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(o.blob.slice(i * 1e6, (i + 1) * 1e6)); });
+        await step({ op: 'part', id, i, data });
+      }
+      sent = true; await step({ op: 'go', id, size: o.blob.size, part: job.part, caption: o.cap, next: o.next }); say('Instagram is processing it…');
+      for (let i = 0; ; i++) {
+        await new Promise((ok) => setTimeout(ok, 3000)); const s = await api('admin_post_now', { op: 'state', id });
+        if (s.state === 'done') { end = 'Posted to Instagram.'; break; }
+        if (s.state === 'failed') throw new Error(s.error);
+        if (i > 200) throw new Error('This is taking too long.');
+      }
+    } catch (e) { end = sent ? `Something went wrong: ${e.message || e} Check Instagram before you try again.` : `Not posted: ${e.message || e}`; if (id && !sent) await api('admin_post_now', { op: 'fail', id, part: job.part, why: e.message }).catch(() => {}); }
+    finally { CLIP.busy = false; CLIP.skip = undefined; $('#clipFmt').value = fmt; }
+    await panel(); say(end); if ($('#apNow')) $('#apNow').disabled = false;
   }
 
   // ---------- the admin page ----------
@@ -37,6 +64,7 @@
       <div class="muted" style="font-size:.85rem">It tries different times of day, then uses the ones that get the most likes and comments. It takes turns between the reels that aren't off, each at most once a day.${r.on && r.auto && r.pick ? ` <b>${r.pick.at.length ? `Today: ${esc(r.pick.at.map((x) => new Date(`2000-01-01T${x}`).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })).join(', '))} (${r.pick.learning ? 'still trying out times' : 'your best times so far'}).` : 'Next reel: tomorrow.'}</b>` : ''}</div>
       <table style="margin:8px 0"><tbody>${Object.entries(r.kinds).map(([k, n]) => `<tr><td style="padding:3px 14px 3px 0">${esc(n[0].toUpperCase() + n.slice(1))}${k === 'rate' ? ' <span class="muted">(part 2 the next day)</span>' : ''}</td><td><select data-ape="${k}" style="width:auto">${Object.entries(EVERY).map(([v, t]) => `<option value="${v}"${+v === r.plan[k].every ? ' selected' : ''}>${t}</option>`).join('')}</select><span data-apat${r.auto ? ' hidden' : ''}> at <input type="time" data-apt="${k}" value="${esc(r.plan[k].at)}" style="width:auto"></span></td></tr>`).join('')}</tbody></table>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="primary" id="apOn"${ready || r.on ? '' : ' disabled'}>${r.on ? 'Stop posting' : 'Start posting'}</button><button type="button" id="apSave">Save the plan</button></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><select id="apKind" aria-label="Which reel to post now" style="width:auto"><option value="">Pick a reel for me</option>${Object.entries(r.kinds).map(([k, n]) => `<option value="${k}">${esc(n[0].toUpperCase() + n.slice(1))}</option>`).join('')}</select><button type="button" id="apNow"${r.ig && !CLIP.busy ? '' : ' disabled'}>Post now</button></div>
       <div class="muted" id="apMsg" role="status" style="font-size:.85rem;font-weight:600;margin-top:6px">${save ? 'Saved.' : 'Times are your local time. A reel can go up to an hour or so late.'}</div>
       <div style="margin-top:10px"><label class="checkline"><input type="checkbox" id="apReply" style="width:18px;height:18px;min-height:0;flex:none;accent-color:var(--green)"${r.reply.on ? ' checked' : ''}> Reply to comments on guess the rating (part 1)</label><button type="button" class="small" id="apReplyNow" style="margin-top:4px"${r.ig ? '' : ' disabled'}>Reply now</button>
       <div class="muted" id="apReplyMsg" role="status" style="font-size:.85rem;margin-top:3px">${esc(replyText(r))}</div></div>
@@ -45,6 +73,7 @@
     const plan = () => Object.fromEntries(Object.keys(r.kinds).map((k) => [k, { every: +box.querySelector(`[data-ape="${k}"]`).value, at: box.querySelector(`[data-apt="${k}"]`).value }])), tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const send = (on) => panel({ plan: plan(), tz, on, auto: $('#apAuto').checked ? +$('#apN').value : 0 });
     $('#apOn').onclick = () => send(!r.on); $('#apSave').onclick = () => send(r.on);
+    $('#apNow').onclick = () => { if (confirm('Make a reel and post it on your Instagram now? Everyone can see it.')) now($('#apKind').value); };
     $('#apAuto').onchange = (e) => { box.querySelector('[data-apauto]').hidden = !e.target.checked; box.querySelectorAll('[data-apat]').forEach((x) => { x.hidden = e.target.checked; }); };
     const reply = async (v) => {                                                                // only this part changes, so unsaved times stay as they are
       const x = await api('admin_autopost', { reply: v }, { timeout: 150e3 }), m = $('#apReplyMsg'); if (!m) return; $('#apReplyNow').disabled = false;
