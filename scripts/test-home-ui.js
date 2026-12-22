@@ -15,19 +15,19 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, A);
   await p.goto(`http://localhost:${PORT}/`); await sleep(1500);
   const top = (id) => p.evaluate((i) => document.getElementById(i).getBoundingClientRect().top, id);
-  ok('default order unchanged: preview above tournaments above live games above chat', (await top('previewwrap')) < (await top('tourcard')) && (await top('tourcard')) < (await top('livecard')) && (await top('livecard')) < (await top('chatcard')));
+  ok('default order: preview above tournaments above live games; beside them, players above chat', (await top('previewwrap')) < (await top('tourcard')) && (await top('tourcard')) < (await top('livecard')) && (await top('onlinecard')) < (await top('chatcard')) && await p.evaluate(() => document.getElementById('chatcard').getBoundingClientRect().left >= document.getElementById('livecard').getBoundingClientRect().right));
   await p.click('#homeEdit'); await sleep(200);
   ok('Customize opens the panel listing the cards', await p.isVisible('#homeModal') && /Lobby chat/.test(await p.textContent('#homeLists')) && /Leaderboard/.test(await p.textContent('#homeLists')));
   await p.uncheck('[data-hshow="livecard"]'); await sleep(100);
   ok('unticking a card hides it', !(await p.isVisible('#livecard')));
-  for (let i = 0; i < 3; i++) await p.click('[data-hmove="left:chatcard:-1"]'); await sleep(100);
-  ok('moving Lobby chat up puts it above Tournaments', (await top('chatcard')) < (await top('tourcard')));
+  for (let i = 0; i < 2; i++) await p.click('[data-hmove="right:chatcard:-1"]'); await sleep(100);
+  ok('moving Lobby chat up puts it above Players', (await top('chatcard')) < (await top('onlinecard')));
   await p.click('[data-hmove="bottom:strkcard:-1"]'); await p.click('[data-hmove="bottom:strkcard:-1"]'); await sleep(100);
   ok('bottom cards reorder too: Win streaks above Leaderboard', (await top('strkcard')) < (await top('lbcard')));
   await p.click('#homeDone'); await p.reload(); await sleep(1500);
-  ok('saved: after a reload the card stays hidden and the order stays', !(await p.isVisible('#livecard')) && (await top('chatcard')) < (await top('tourcard')) && (await top('strkcard')) < (await top('lbcard')));
+  ok('saved: after a reload the card stays hidden and the order stays', !(await p.isVisible('#livecard')) && (await top('chatcard')) < (await top('onlinecard')) && (await top('strkcard')) < (await top('lbcard')));
   await p.click('#homeEdit'); await p.click('#homeReset'); await p.click('#homeDone'); await sleep(200);
-  ok('Reset brings back the default', await p.isVisible('#livecard') && (await top('tourcard')) < (await top('chatcard')) && (await top('lbcard')) < (await top('strkcard')));
+  ok('Reset brings back the default', await p.isVisible('#livecard') && (await top('onlinecard')) < (await top('chatcard')) && (await top('lbcard')) < (await top('strkcard')));
   if (process.env.SHOT) { await p.click('#homeEdit'); await sleep(200); await p.screenshot({ path: process.env.SHOT }); }
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
