@@ -210,11 +210,11 @@ flowchart LR
 | `api/index.js` | 2 |  |
 | `server.js` | 86 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
 | `lib/app.js` | 6936 | API handler shared by local server.js and the Vercel function (api/index.js). |
-| `lib/autopost.js` | 110 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
+| `lib/autopost.js` | 111 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
 | `lib/browserjobs.js` | 126 | Engine work done in players' browsers instead of on the server (LITE hosts run no engine): the fair-play analysis of a finished |
 | `lib/bw.js` | 32 | Monthly data meter, for a host whose free plan stops the site once a month's data passes a cap (Render free). |
 | `lib/cdn.js` | 34 | Static files from jsDelivr instead of this server, to keep the host's outbound bandwidth down (the free plan has a |
-| `lib/clipai.js` | 165 | Captions for the admin clip maker (public/clips.js): the AI writes fresh on-screen lines for each clip, in the voice |
+| `lib/clipai.js` | 169 | Captions for the admin clip maker (public/clips.js): the AI writes fresh on-screen lines for each clip, in the voice |
 | `lib/crowd.js` | 110 | Comments vs the computer: one game where the comments on yesterday's reel choose the move. The admin page counts the moves people |
 | `lib/cycles.js` | 469 | Competitive match cycles. Pure functions: lib/app.js keeps the state document ("cycles", one per server), loads ratings, |
 | `lib/dailypuz.js` | 50 | The daily puzzle and its day streak. Pure: the server keeps the streak in the player's puzzle document ("pz:<name>".daily) and a s |
@@ -256,7 +256,7 @@ flowchart LR
 | `public/boardkit.js` | 190 | Board kit: the play board from live games (public/index.html's #board), packaged for the Analysis and Study boards. |
 | `public/bot.js` | 266 | Chess bot: alpha-beta search over the shared engine (chess.js) for the computer opponents, and the analysis engine |
 | `public/chess.js` | 197 | Chess engine shared by server (authoritative) and browser (move hints). |
-| `public/clips.js` | 1207 | Clip maker (admin page): turns a Damage Report card and its game into a short portrait video (1080x1920) for |
+| `public/clips.js` | 1291 | Clip maker (admin page): turns a Damage Report card and its game into a short portrait video (1080x1920) for |
 | `public/coachask.js` | 256 | "Ask the coach": answers questions like "teach me the Caro-Kann" or "what is a pin?" with a short explanation and |
 | `public/crowd.js` | 88 | Comments vs the computer (admin page, in the clip maker): count the moves people asked for under the last reel, play the most |
 | `public/daily.js` | 43 | The daily puzzle's streak card: on the home page (#dailycard) and at the top of the puzzle page (#pzDaily), and the message after  |
