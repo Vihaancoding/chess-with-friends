@@ -59,7 +59,7 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   ok('it has real content', info.size > 100e3, info.size);
   ok('it is named after the game, ready to download', /^chess-clip-.+\.(mp4|webm)$/.test(info.name), info.name);
   ok('the caption has the link and hashtags', info.cap.includes(`http://localhost:${PORT}`) && /#chess/.test(info.cap), info.cap);
-  ok('the caption ends with the search keywords', /\n\.\n\.\n\.\nplay chess with friends online, .*chess for beginners$/.test(info.cap), info.cap);
+  ok('the caption ends with the search keywords', /\n\.\n\.\n\.\nplay chess with friends online, .*chess for beginners, unblocked chess, .*study hall games$/.test(info.cap), info.cap);
   ok('the commentator is voiced by ElevenLabs (the set voice and key)', tts.length >= 2 && tts.every((x) => /text-to-speech\/gant\?/.test(x.u) && x.key === 'el-test' && x.text), tts);
   const al = await p.evaluate(() => Clips.alias({ w: 'ann', b: 'bob', result: 'w', headline: 'ann crushed bob', line: 'bob blundered', low: { ply: 9, label: 'bob hung the queen' } }));
   ok('players get made-up first names, also inside the card text', /^[A-Z][a-z]+$/.test(al.w) && /^[A-Z][a-z]+$/.test(al.b) && al.w !== al.b && !/\b(ann|bob)\b/i.test(JSON.stringify(al)) && al.headline === `${al.w} crushed ${al.b}`, al);

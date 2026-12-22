@@ -540,6 +540,11 @@ async function boot() {
     if (!localStorage.getItem('chess:user')) { const r = await api('signin_link', { code: sl }); if (r.ok) finishAuth(r); else $('#werr').textContent = r.error || ''; }
   }
   const saved = (() => { try { return JSON.parse(localStorage.getItem('chess:user')); } catch { return null; } })();
+  const pz = /^\/(?:puzzle|p(\d{1,6}))$/.exec(location.pathname);
+  if (pz) {                                                                    // the link in a reel's caption (/p12): its puzzle, for everyone (public/reelpuzzle.js)
+    try { await loadScript('/boardkit.js'); await loadScript('/reelpuzzle.js'); return await ReelPuzzle.open(pz[1] || new URLSearchParams(location.search).get('n'), saved); }
+    catch { $('#werr').textContent = 'Could not load. Check your connection, then reload the page.'; return show('welcome'); }
+  }
   const play = new URLSearchParams(location.search).get('play');                  // a guest invite link: ?play=<invite>
   if (saved && saved.guest) { try { await guestJs(); return Guest.resume(saved); } catch { $('#werr').textContent = 'Could not load. Check your connection, then reload the page.'; return show('welcome'); } }
   if (play && !(saved && saved.token)) { try { await guestJs(); return Guest.invite(play); } catch { $('#werr').textContent = 'Could not load. Check your connection, then reload the page.'; return show('welcome'); } }
@@ -2282,7 +2287,7 @@ async function loadAdmin() {
   (self.Visits ? Promise.resolve() : loadScript('/visits.js')).then(() => Visits.load()).catch(() => {});
   const [r, sv] = await Promise.all([api('admin_overview'), api('admin_servers')]);
   api('admin_features').then(paintFeats);
-  if (!CLIP.rows.length) loadClipPicks();
+  if (!CLIP.rows.length) { loadClipPicks(); loadReelPz(); }
   paintAdBoost();                                                     // the Count faster button has its own panel: it never waits on the analysis panel
   api('admin_analysis').then((a) => {
     if (a.ok) { MC.pend = a.stats.pending; MC.helpers = a.boost || []; paintAdBoost(); paintAdBoostAcc(); if (view === 'admin') paintAdAnalysis(a); }
@@ -2501,6 +2506,17 @@ const slMsg = (x) => `Hi ${x.name}! Chess With Friends has a new home so it stop
 async function slCopy(text, btn) { try { await navigator.clipboard.writeText(text); if (btn) { const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = t; }, 1500); } } catch { prompt('Copy this:', text); } }
 // ---------- clip maker (public/clips.js, loaded on first use): a Damage Report game as a portrait video ----------
 const CLIP = { rows: [], url: null, busy: false };
+// the puzzles behind the cliffhanger reels: the one link that opens the newest, and how each is doing
+async function loadReelPz(pin) {
+  if (pin !== undefined) await api('admin_reel_puzzle', { pin });
+  const r = await api('admin_reel_puzzle'), box = $('#reelPz'); if (!r.ok || !box) return;
+  box.classList.toggle('hidden', !r.list.length); if (!r.list.length) return;
+  setHTML(box, `<b>Each puzzle reel's caption has its own link.</b> One link for your profile, if you want it too: <code>${esc(location.origin)}/puzzle</code> <button type="button" class="small" id="rpzCopy">Copy</button>
+    <div style="margin-top:6px"><label>It opens <select id="rpzPin" style="width:auto"><option value="0">the newest puzzle</option>${r.list.map((p) => `<option value="${p.n}"${p.n === r.pin ? ' selected' : ''}>puzzle #${p.n}</option>`).join('')}</select></label> <span class="muted" style="font-size:.8rem;font-weight:600">Set it to the number in the video you posted last, so nobody sees a puzzle early.</span></div>
+    <table style="margin-top:8px;font-size:.85rem;width:100%"><thead><tr><th style="text-align:left">Puzzle</th><th>Opened</th><th>Tried</th><th>Solved</th><th>Started a game</th></tr></thead><tbody>${r.list.slice(0, 10).map((p) => `<tr style="text-align:center"><td style="text-align:left">#${p.n}</td><td>${p.o}</td><td>${p.t}</td><td>${p.s}</td><td>${p.p}</td></tr>`).join('')}</tbody></table>`);
+  $('#rpzPin').onchange = (e) => loadReelPz(+e.target.value);
+  $('#rpzCopy').onclick = (e) => navigator.clipboard.writeText(location.origin + '/puzzle').then(() => { e.target.textContent = 'Copied ✓'; }).catch(() => {});
+}
 async function loadClipPicks() {
   const r = await api('damage_feed');
   const sel = $('#clipPick');
@@ -2521,7 +2537,7 @@ function clipFormat(card, game) {
   const can = Clips.formats(card, game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
   if (want !== 'mix' && can.includes(want)) return want;
   // out of 100 (22 Dec 2026: the cold open got the most views); what this game can't be is left out
-  const pool = Object.entries({ cold: 50, rate: 14, rival: 12, clone: 8, puzzle: 8, full: 8 }).filter(([f]) => can.includes(f));
+  const pool = Object.entries({ cold: 46, cliff: 14, rate: 12, rival: 12, clone: 8, puzzle: 2, full: 6 }).filter(([f]) => can.includes(f));
   let r = Math.random() * pool.reduce((s, x) => s + x[1], 0);
   for (const [f, w] of pool) if ((r -= w) < 0) return f;
   return 'full';
@@ -2536,7 +2552,7 @@ function clipVoiceTurn() {
   return n % 3 === 1;                                    // the 1st, 4th, 7th… reel
 }
 // one clip from a Damage Report row: the game, fresh AI captions, the recording; the game is then marked as clipped
-const CLIP_WHY = { rate: 'needs a rated game', rival: 'needs two players with 3 or more games', cold: 'needs a blunder or a big moment', puzzle: 'has no clean puzzle in it' };
+const CLIP_WHY = { rate: 'needs a rated game', rival: 'needs two players with 3 or more games', cold: 'needs a blunder or a big moment', puzzle: 'has no clean puzzle in it', cliff: 'has no clean puzzle in it' };
 async function clipOne(row, say, only) {
   if (!self.Clips) await loadScript('clips.js');
   if (!self.Mp4Muxer) await loadScript('mp4-muxer.js').catch(() => {});   // the fast way, that also works in a background tab
@@ -2565,6 +2581,13 @@ async function clipOne(row, say, only) {
     ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
   }
   // guess the rating is two reels: part 1 ends on the question (the guesses go in the comments), part 2 has the answer
+  let num = 0;
+  if (fmt === 'cliff') {                                                       // the puzzle gets its number, and opens at /puzzle
+    say('Putting the puzzle on the site…');
+    const z = Clips.puzzleFor(card, g.game), r = await api('admin_reel_puzzle', { id: g.game.id, ply: z.key, kind: z.kind, piece: z.piece });
+    if (!r.ok) throw new Error(r.error || 'Could not put the puzzle on the site.');
+    num = r.n; loadReelPz();
+  }
   const made = [], talk = clipVoiceTurn(), parts = fmt === 'rate' ? [1, 2] : [0]; let seed; CLIP.voiceWhy = '';
   for (const part of parts) {
     const tell = (t) => say(part ? `Part ${part} of 2: ${t}` : t); let voice = null;
@@ -2579,7 +2602,7 @@ async function clipOne(row, say, only) {
         catch (e) { CLIP.voiceWhy = `Commentator: the free voice could not load (${e.message || e}).`; }
       }
     }
-    const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, format: fmt, part, seed, chat: own, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => tell(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
+    const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, format: fmt, part, seed, num, chat: own, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => tell(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
     seed = out.seed;                                                          // both parts: the same three answers
     // the fast way already checked its mix was not silent; a live recording is played back to check it
     if (out.sound) { if (out.live) tell('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; }
@@ -2601,7 +2624,7 @@ async function clipHeard(blob) {
     return n && Math.sqrt(e / n) > 1e-4 ? 'yes' : 'silent';
   } catch { return 'unknown'; }
 }
-const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', pause: 'Emergency pause', rate: 'Guess the rating', rival: 'Rivalry story', clone: 'Clone' };
+const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', pause: 'Emergency pause', rate: 'Guess the rating', rival: 'Rivalry story', clone: 'Clone', cliff: 'Puzzle cliffhanger' };
 if ($('#clipFmt')) $('#clipFmt').onchange = () => $('#clipChatBox').classList.toggle('hidden', !/^(chat|shutup)$/.test($('#clipFmt').value));
 const clipInfo = (o) => `${FMT_NAME[o.format] || 'Full game'}${o.part ? ` part ${o.part}` : ''}, ${o.by ? o.by + ', ' : ''}${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
 $('#clipMake').onclick = async () => {

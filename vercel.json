@@ -13,6 +13,14 @@
   },
   "rewrites": [
     {
+      "source": "/puzzle",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/p:n(\\d{1,6})",
+      "destination": "/index.html"
+    },
+    {
       "source": "/d/:id",
       "destination": "/api?r=damage_page&p=:id"
     }
