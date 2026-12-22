@@ -2564,23 +2564,29 @@ async function clipOne(row, say, only) {
     say('Writing the captions…');
     ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
   }
-  let voice = null; CLIP.voiceWhy = '';
-  if (clipVoiceTurn()) {
-    say('Recording the commentator…');
-    const lines = Clips.voiceLines(card, ai, g.game, fmt);
-    const vr = await api('admin_clip_voice', { lines }).catch(() => null);   // ElevenLabs, only if the site has a key for it
-    if (vr && Array.isArray(vr.voice) && vr.voice.some(Boolean)) voice = vr.voice.map((b) => (b ? Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer : null));
-    else {                                                                       // the free open-source voice, made in this browser
-      say('Recording the commentator (free voice: the first time it downloads about 90 MB)…');
-      try { if (!self.ClipVoice) await loadScript('clipvoice.js'); voice = await ClipVoice.say(lines); }
-      catch (e) { CLIP.voiceWhy = `Commentator: the free voice could not load (${e.message || e}).`; }
+  // guess the rating is two reels: part 1 ends on the question (the guesses go in the comments), part 2 has the answer
+  const made = [], talk = clipVoiceTurn(), parts = fmt === 'rate' ? [1, 2] : [0]; let seed; CLIP.voiceWhy = '';
+  for (const part of parts) {
+    const tell = (t) => say(part ? `Part ${part} of 2: ${t}` : t); let voice = null;
+    if (talk) {
+      tell('Recording the commentator…');
+      const lines = Clips.voiceLines(card, ai, g.game, fmt, part);
+      const vr = await api('admin_clip_voice', { lines }).catch(() => null);   // ElevenLabs, only if the site has a key for it
+      if (vr && Array.isArray(vr.voice) && vr.voice.some(Boolean)) voice = vr.voice.map((b) => (b ? Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer : null));
+      else {                                                                     // the free open-source voice, made in this browser
+        tell('Recording the commentator (free voice: the first time it downloads about 90 MB)…');
+        try { if (!self.ClipVoice) await loadScript('clipvoice.js'); voice = await ClipVoice.say(lines); }
+        catch (e) { CLIP.voiceWhy = `Commentator: the free voice could not load (${e.message || e}).`; }
+      }
     }
+    const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, format: fmt, part, seed, chat: own, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => tell(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
+    seed = out.seed;                                                          // both parts: the same three answers
+    // the fast way already checked its mix was not silent; a live recording is played back to check it
+    if (out.sound) { if (out.live) tell('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; }
+    made.push({ ...out, by, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}${part ? '-part-' + part : ''}.${out.ext}`, cap: Clips.caption(card, location.origin, ai, out) });
   }
-  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, format: fmt, chat: own, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
-  // the fast way already checked its mix was not silent; a live recording is played back to check it
-  if (out.sound) { if (out.live) say('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; }
   api('admin_clip_games', { done: card.id }).catch(() => {});
-  return { ...out, by, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}.${out.ext}`, cap: Clips.caption(card, location.origin, ai, out) };
+  return { ...made[0], part2: made[1] || null };
 }
 // the sound is turned on during the click itself: many browsers keep it off when it starts later (live recording uses it)
 function clipAudioOn() {
@@ -2597,7 +2603,7 @@ async function clipHeard(blob) {
 }
 const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', pause: 'Emergency pause', rate: 'Guess the rating', rival: 'Rivalry story', clone: 'Clone' };
 if ($('#clipFmt')) $('#clipFmt').onchange = () => $('#clipChatBox').classList.toggle('hidden', !/^(chat|shutup)$/.test($('#clipFmt').value));
-const clipInfo = (o) => `${FMT_NAME[o.format] || 'Full game'}, ${o.by ? o.by + ', ' : ''}${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
+const clipInfo = (o) => `${FMT_NAME[o.format] || 'Full game'}${o.part ? ` part ${o.part}` : ''}, ${o.by ? o.by + ', ' : ''}${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
 $('#clipMake').onclick = async () => {
   clipAudioOn();
   const row = CLIP.rows[+$('#clipPick').value];
@@ -2612,15 +2618,24 @@ $('#clipMake').onclick = async () => {
     const dl = $('#clipDl'); dl.href = out.url; dl.download = out.name;
     $('#clipCap').value = out.cap;
     $('#clipOut').classList.remove('hidden');
-    msg.textContent = `Done: ${clipInfo(out)}.${CLIP.voiceWhy ? ' ' + CLIP.voiceWhy : ''}`;
+    if (out.part2) clipAdd(out.part2);
+    msg.textContent = `Done: ${clipInfo(out)}.${out.part2 ? ' This is part 1. Part 2, with the answer, is in the list below: post it next.' : ''}${CLIP.voiceWhy ? ' ' + CLIP.voiceWhy : ''}`;
   } catch (e) { msg.textContent = e.message || 'Could not make the clip.'; }
   CLIP.busy = false; btn.disabled = false; $('#clipBatch').disabled = false;
 };
+// a finished clip in the list under the maker
+function clipAdd(o) {
+  const el = document.createElement('div');
+  el.className = 'clipItem'; el.style.cssText = 'display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start';
+  setHTML(el, `<video controls playsinline src="${o.url}" style="width:120px;border-radius:8px;background:#000"></video><div style="display:grid;gap:6px"><a data-clipdl href="${o.url}" download="${esc(o.name)}" style="text-align:center;padding:8px;border-radius:8px;background:#81b64c;color:#fff;font-weight:700;text-decoration:none">Download (${esc(clipInfo(o))})</a><textarea rows="4" style="width:100%">${esc(o.cap)}</textarea><button type="button" data-clipcopy>Copy the caption</button></div>`);
+  $('#clipList').prepend(el);
+  $('#clipAll').classList.remove('hidden');
+}
 // a batch: the site picks the best games not clipped yet and makes that many, one after another
 $('#clipBatch').onclick = async () => {
   clipAudioOn();
   if (CLIP.busy) return;
-  const n = Math.max(1, Math.min(20, Math.floor(+$('#clipN').value) || 5)), msg = $('#clipMsg'), list = $('#clipList');
+  const n = Math.max(1, Math.min(20, Math.floor(+$('#clipN').value) || 5)), msg = $('#clipMsg');
   CLIP.busy = true; $('#clipBatch').disabled = true; $('#clipMake').disabled = true;
   try {
     msg.textContent = 'Finding the best games…';
@@ -2637,11 +2652,8 @@ $('#clipBatch').onclick = async () => {
       try {
         const o = await clipOne(row, (t) => { msg.textContent = head + t; }, one);
         made++;
-        const el = document.createElement('div');
-        el.className = 'clipItem'; el.style.cssText = 'display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start';
-        setHTML(el, `<video controls playsinline src="${o.url}" style="width:120px;border-radius:8px;background:#000"></video><div style="display:grid;gap:6px"><a data-clipdl href="${o.url}" download="${esc(o.name)}" style="text-align:center;padding:8px;border-radius:8px;background:#81b64c;color:#fff;font-weight:700;text-decoration:none">Download (${esc(clipInfo(o))})</a><textarea rows="4" style="width:100%">${esc(o.cap)}</textarea><button type="button" data-clipcopy>Copy the caption</button></div>`);
-        list.prepend(el);
-        $('#clipAll').classList.remove('hidden');
+        if (o.part2) clipAdd(o.part2);
+        clipAdd(o);
       } catch (e) { if (e.skip) continue; msg.textContent = head + (e.message || 'failed'); await new Promise((ok) => setTimeout(ok, 1500)); }
     }
     msg.textContent = `Made ${made} of ${n} clip${n === 1 ? '' : 's'}${made < n && one ? ` (no more new games fit this format${CLIP_WHY[$('#clipFmt').value] ? ': it ' + CLIP_WHY[$('#clipFmt').value] : ''})` : made < n ? ` (only ${r.games.length} new game${r.games.length === 1 ? '' : 's'} left to clip)` : ''}. Download them below.`;
