@@ -1186,8 +1186,9 @@
     mrec.stop(); await stopped;
     stream.getTracks().forEach((x) => x.stop());
     if (ac && ac !== liveAc) ac.close().catch(() => {});
-    const mime = type.split(';')[0];
-    return { blob: new Blob(chunks, { type: mime }), type: mime, ext: mime === 'video/mp4' ? 'mp4' : 'webm', sound: withSound ? (/mp4a/.test(type) ? 'aac' : 'opus') : false, soundWhy: withSound ? '' : offWhy, live: true, ...extra };
+    const mime = type.split(';')[0], blob = new Blob(chunks, { type: mime });
+    if (blob.size < 5e4) throw new Error('This browser made an empty video. Open the site in Chrome or Edge and make it there.');   // Safari's recorder can do this
+    return { blob, type: mime, ext: mime === 'video/mp4' ? 'mp4' : 'webm', sound: withSound ? (/mp4a/.test(type) ? 'aac' : 'opus') : false, soundWhy: withSound ? '' : offWhy, live: true, ...extra };
   }
 
   // The fast way (Chrome, Edge, recent Safari and Firefox): draw each frame, encode it with WebCodecs and write the MP4
