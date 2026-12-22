@@ -651,23 +651,28 @@
       ...(card.moment ? { moment: { ...card.moment, head: scrub(card.moment.head), victim: scrub(card.moment.victim), breaker: scrub(card.moment.breaker) } } : {}) };
   }
 
-  // what the commentator barks (the AI's lines, or these): at the start, on the blunder (null if none), at the end
+  // what the commentator says (the AI's lines, or these): a hype streamer losing it over the clip. At the start, on the
+  // blunder or the big moment (null if none), at the end. Short, so they land over the moves.
   function voiceLines(card, ai) {
     const L = ai || {}, lose = card.result === 'b' ? card.w : card.b, win = card.result === 'b' ? card.b : card.w;
     const n = card.low && card.low.ply ? Math.ceil(card.low.ply / 2) : 0, r = (a) => a[Math.floor(Math.random() * a.length)];
-    const mate = /mate/i.test(card.reason || ''), m = card.moment;
+    const why = String(card.reason || '').toLowerCase(), mate = /mate/.test(why), resign = /resign/.test(why), flag = /time|flag/.test(why), m = card.moment;
+    const endLine = mate ? [`Checkmate! ${lose} is cooked!`, 'And that is MATE! Unreal!', `${win} just ended it! Checkmate!`]
+      : resign ? [`${lose} rage quit! Resigned!`, `And ${lose} just gave up! GG!`] : flag ? [`${lose} ran out of time! Brutal!`, 'The clock hit zero! GG!'] : [`GG! ${win} takes it!`, `${win} wins it! What a game!`];
     if (m) {                                                        // a highlight: hype the moment
-      const mid = { streak: [`${m.len} wins! Over! Dismissed!`, `${win} just ended the streak!`], upset: [`${m.gap} points higher! And he lost!`, 'Upset! Upset on my board!'],
-        tour: ['This is for the trophy, soldier!', 'Everything on the line! Move!'], scramble: [`${m.secs} seconds! And he still won!`, 'No time! No fear!'] }[m.k] || [`Look at that, ${win}!`, 'Now that is how it is done!'];
-      return [L.vo_hook || r(m.k === 'streak' ? [`${lose}! ${m.len} wins in a row! Not today!`, `Listen up! ${m.len} straight wins ends here!`] : m.k === 'tour' ? [`Attention! The ${m.stage || 'tournament'} starts now!`] : [`Eyes on the board! ${win} versus ${lose}!`]),
-        L.vo_low || r(mid), L.vo_end || r([`${win}! Outstanding! Dismissed!`, `That is a champion! Dismissed!`])];
+      const hook = { streak: [`Yo, ${lose} has won ${m.len} in a row. Watch this.`, `${m.len} game win streak on the line, chat.`], upset: [`${lose} is ${m.gap} points higher. This should be easy.`, `${m.gap} rating points of difference. Watch.`],
+        tour: [`This is the ${m.stage || 'tournament'}, chat. Everything on the line.`, `${m.stage || 'Tournament'} game. Let's go.`], scramble: [`Watch the clock, chat. ${m.secs} seconds.`, 'Okay, the clock is running out. Watch.'] }[m.k] || [`Chat, watch what ${win} does here.`, `Okay, ${win} versus ${lose}. Watch this.`];
+      const mid = { streak: ['NO WAY! The streak is GONE!', `${win} just ended the streak! Let's GO!`, `${m.len} games! DONE! Are you kidding me?!`], upset: [`NO WAY! ${win} actually did it!`, `${win} just beat a giant! Insane!`],
+        tour: ['Oh my god, for the trophy!', `${win} is going crazy right now!`], scramble: [`${m.secs} seconds and still won! INSANE!`, 'No time left and still won! Are you kidding me?!'] }[m.k] || [`NO WAY! ${win} found it!`, 'What did I just watch?!'];
+      return [L.vo_hook || r(hook), L.vo_low || r(mid), L.vo_end || r(m.k === 'streak' ? [`The king is dethroned! ${win}!`, `${m.len} game streak, deleted. GG.`] : [`${win} is HIM! GG!`, ...endLine])];
     }
     return [
-      L.vo_hook || r([`Listen up! ${lose}, this is your last warning!`, `Eyes on the board! ${win} versus ${lose}. Move!`, `${lose}! You are not ready for this!`]),
-      n ? L.vo_low || r(['What was that?! Drop and give me twenty!', 'Unacceptable! That is a blunder, soldier!', `Move ${n}?! Who taught you that?!`]) : null,
-      L.vo_end || (mate ? r(['Checkmate! Dismissed!', `Checkmate! ${lose}, get off my board!`]) : r(['Game over! Dismissed!', `It's over, ${lose}! Get out!`])),
+      L.vo_hook || r([`Okay chat, ${win} versus ${lose}. Watch this.`, `${lose} thinks this is a normal game, chat.`, `Chat, this one is crazy. Watch.`]),
+      n ? L.vo_low || r([`NO WAY! Move ${n}?! What was that?!`, `Bro just threw the whole game!`, `Why would you play that?! I'm crying!`, `${lose} is COOKED! Move ${n}!`]) : null,
+      L.vo_end || r(endLine),
     ];
   }
+
 
   // the post text: short and casual, the link, a few hashtags
   function caption(card, url, ai) {
