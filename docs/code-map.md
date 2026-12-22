@@ -256,7 +256,7 @@ flowchart LR
 | `public/boardkit.js` | 190 | Board kit: the play board from live games (public/index.html's #board), packaged for the Analysis and Study boards. |
 | `public/bot.js` | 266 | Chess bot: alpha-beta search over the shared engine (chess.js) for the computer opponents, and the analysis engine |
 | `public/chess.js` | 197 | Chess engine shared by server (authoritative) and browser (move hints). |
-| `public/clips.js` | 1212 | Clip maker (admin page): turns a Damage Report card and its game into a short portrait video (1080x1920) for |
+| `public/clips.js` | 1207 | Clip maker (admin page): turns a Damage Report card and its game into a short portrait video (1080x1920) for |
 | `public/coachask.js` | 256 | "Ask the coach": answers questions like "teach me the Caro-Kann" or "what is a pin?" with a short explanation and |
 | `public/crowd.js` | 88 | Comments vs the computer (admin page, in the clip maker): count the moves people asked for under the last reel, play the most |
 | `public/daily.js` | 43 | The daily puzzle's streak card: on the home page (#dailycard) and at the top of the puzzle page (#pzDaily), and the message after  |

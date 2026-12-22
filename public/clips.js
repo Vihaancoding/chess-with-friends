@@ -351,6 +351,13 @@
     const ctx = cv.getContext('2d');
     const sqXY = (i) => { const r = Math.floor(i / 8), c = i % 8, vr = flip ? 7 - r : r, vc = flip ? 7 - c : c; return [BX + vc * SQ, BY + vr * SQ]; };
 
+    // Instagram, TikTok and Shorts put their own text and buttons over a reel (the bottom 320 px and the right side), and the feed shows only the
+    // middle 4:5 of it (y 285 to 1635). So everything drawn on the background is scaled into what always shows; TOP and END are where this
+    // format's drawing starts and stops. Things that belong to the whole screen (washes, the emojis, the teacher) undo it with whole().
+    const [TOP, END] = tip ? [92, 1812] : pz ? [50, 1812] : soc ? [50, 1800] : ep ? [125, 1765] : cr ? [185, 1800] : fmt === 'rate' ? [115, 1735] : fmt === 'rival' ? [150, 1808] : fmt === 'clone' ? [195, 1665] : [190, 1812];
+    const SAFE0 = 292, SAFE1 = 1618, FS = Math.min(0.78, (SAFE1 - SAFE0) / (END - TOP)), FX = (W - W * FS) / 2, FY = (SAFE0 + SAFE1) / 2 - FS * (TOP + END) / 2;
+    const whole = (fn) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); fn(); ctx.restore(); }, wash = () => whole(() => ctx.fillRect(0, 0, W, H));
+
     function drawBoard(pos, prev, s) {
       for (let i = 0; i < 64; i++) {
         const [x, y] = sqXY(i), r = Math.floor(i / 8), c = i % 8;
@@ -396,20 +403,6 @@
       ctx.font = FONT(46, 700); ctx.textAlign = 'right';
       ctx.fillStyle = active && ms < 20e3 ? RED : c === 'w' ? '#262421' : active ? '#fff' : '#8b8987';
       ctx.fillText(clock(ms), bx + bw - 22, y + 42);
-    }
-    function moveList(k) {                                            // the move list under the board, like the game page
-      const y = BY + BOARD + 116, h = 76;
-      rrect(ctx, BX, y, BOARD, h, 10); ctx.fillStyle = '#262421'; ctx.fill();
-      const toks = [];
-      for (let i = Math.max(1, k - 12); i <= k; i++) { if (i % 2 || i === Math.max(1, k - 12)) toks.push({ t: `${Math.ceil(i / 2)}.${i % 2 ? '' : '..'}`, num: true }); toks.push({ t: all[i].san || '', cur: i === k }); }
-      ctx.font = FONT(38, 700); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-      let x = BX + BOARD - 20; const placed = [];
-      for (let i = toks.length - 1; i >= 0; i--) { const w = ctx.measureText(toks[i].t).width + (toks[i].num ? 10 : 30); if (x - w < BX + 20) break; x -= w; placed.unshift([toks[i], x, w]); }
-      for (const [tk, px, w] of placed) {
-        if (tk.cur) { rrect(ctx, px - 4, y + 12, w - 16, h - 24, 8); ctx.fillStyle = '#4b4847'; ctx.fill(); }
-        ctx.fillStyle = tk.num ? MUTED : INK; ctx.fillText(tk.t, px + (tk.cur ? 8 : 4), y + h / 2 + 2);
-      }
-      if (!k) { ctx.fillStyle = MUTED; ctx.fillText('…', BX + 24, y + h / 2); }
     }
     // the site's own cards, drawn from its CSS (main.css .dmgcd and the Rivalries list) at S times their size
     const ACC = { slight: '#8fa3b8', dominant: '#81b64c', brutal: '#ee6a3c', complete: '#fa412d', comeback: '#f7c631' };
@@ -691,7 +684,7 @@
       if (a > 0 && out < 1) {
         const walk = Math.min(3, a / 0.28), step = Math.floor(walk), x = W + 260 - 455 * ((step + ease(walk - step)) / 3) + 520 * out;   // three heavy steps
         const bob = a < 0.84 ? Math.abs(Math.sin(walk * Math.PI)) * -26 : Math.sin(t * 1.8) * 3, glare = Math.max(0, 1 - Math.abs(a - 1.15) / 0.3, 1 - Math.abs(t - EP - 5.4) / 0.35);
-        ctx.save(); ctx.translate(x, 1440 + bob); ctx.rotate(-0.03 * (1 - away)); ctx.scale(0.88, 0.88); teacher(-1 + 2 * away, glare); ctx.restore();
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.translate(x - 40, 1400 + bob); ctx.rotate(-0.03 * (1 - away)); ctx.scale(0.88, 0.88); teacher(-1 + 2 * away, glare); ctx.restore();
       }
       const bx = 385;
       if (t < EP) button(bx, 1640, 590, 118, 'Emergency pause', '#454441', '#2a2926', 48, t > EP - 0.18, true);
@@ -746,7 +739,7 @@
     // The profile's numbers are staged, like the names
     function clonePage(t) {
       const S = 2.6, w = 376, x = (W / S - w) / 2, y = 205, u = t - UI, P = 16, iw = w - 2 * P, X = x + P;
-      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; wash();
       ctx.save(); ctx.scale(S, S); ctx.translate(0, 30 * (1 - ease(u / 0.25)));
       ctx.shadowColor = '#000'; ctx.shadowBlur = 60; rrect(ctx, x, y, w, 432, 12); ctx.fillStyle = '#262522'; ctx.fill(); ctx.shadowColor = 'transparent';
       const txt = (s, tx, ty, px, wt, col, al = 'left') => { ctx.font = FONT(px, wt); ctx.fillStyle = col; ctx.textAlign = al; ctx.textBaseline = 'middle'; ctx.fillText(s, tx, ty); };
@@ -791,7 +784,7 @@
     }
     function burst(age, set, n = 14) {                                // emojis flying up
       if (age < 0 || age > 2.2) return;
-      ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (let i = 0; i < n; i++) {
         const d = rand(i + set.length) * 0.4, a = age - d; if (a < 0) continue;
         const x = 80 + rand(i * 3 + 1) * (W - 160), y = H + 60 - a * (700 + rand(i * 7) * 600), sz = 70 + rand(i * 5) * 70;
@@ -806,7 +799,7 @@
     const bgx = bgc.getContext('2d');
     let bgN = 0;
     function frame(t) {
-      if (bgN++ % 3 === 0) { bgx.filter = 'blur(18px)'; bgx.drawImage(cv, BX, BY, BOARD, BOARD, -60, -60, 480, 760); bgx.filter = 'none'; }   // the blur is slow: every third frame is plenty
+      if (bgN++ % 3 === 0) { bgx.filter = 'blur(18px)'; bgx.drawImage(cv, FX + BX * FS, FY + BY * FS, BOARD * FS, BOARD * FS, -60, -60, 480, 760); bgx.filter = 'none'; }   // the blur is slow: every third frame is plenty
       ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       ctx.globalAlpha = 0.85; ctx.drawImage(bgc, 0, 0, W, H); ctx.globalAlpha = 1;
@@ -815,6 +808,9 @@
       const done = t >= T2, r = done ? { k: kEnd, s: 1, lowT: -1 } : at(t);
       if (su && t < coldEnd) return suSlam(t + 0.12);                 // SHUT UP opens on the slam itself
       if (su && t >= slam && t < slam + 2.4) return suSlam(t - slam);
+      ctx.save(); ctx.translate(FX, FY); ctx.scale(FS, FS); scene(t, done, r); ctx.restore();
+    }
+    function scene(t, done, r) {
       const pos = all[r.k], prev = all[Math.max(0, r.k - 1)];
       const top = flip ? 'w' : 'b', bot = flip ? 'b' : 'w', turn = r.k % 2 ? 'b' : 'w', over = r.k === plies && r.s >= 1;
 
@@ -824,10 +820,10 @@
       if (cr) { ctx.translate(W * 0.14, 390 - 0.72 * (BY - 96)); ctx.scale(0.72, 0.72); }
       if (ep || st) { ctx.translate(W * 0.1, 90); ctx.scale(0.8, 0.8); }
       if (soc) { ctx.translate(W * 0.25, 22); ctx.scale(0.5, 0.5); }  // a smaller board, the chat under it
-      ctx.beginPath(); ctx.rect(st ? -W : 0, BY - 130, st ? 3 * W : W, BOARD + (cr ? 280 : soc || (ep && t < EB) || (st && fmt !== 'clone') ? 230 : 340)); ctx.clip();   // the zoom stays under the caption
+      ctx.beginPath(); ctx.rect(-W, BY - 190, 3 * W, BOARD + 340); ctx.clip();   // the zoom stays under the caption
       if (r.lowT >= 0 && pos.last) {
         const [x, y] = sqXY(pos.last.to), cx = x + SQ / 2, cy = y + SQ / 2;
-        const z = 1 + 0.22 * ease(r.lowT / 0.25) * (1 - ease((r.lowT - (PAUSE - 0.35)) / 0.35));
+        const z = 1 + 0.07 * ease(r.lowT / 0.25) * (1 - ease((r.lowT - (PAUSE - 0.35)) / 0.35));
         const sh = r.lowT < 0.35 ? Math.sin(r.lowT * 90) * 14 * (1 - r.lowT / 0.35) : 0;
         ctx.translate(cx + sh, cy); ctx.scale(z, z); ctx.translate(-cx, -cy);
       } else {                                                        // the camera: a slow drift, and a punch on captures and checks
@@ -839,7 +835,6 @@
       }
       bar(top, BY - 96, r.k, !over && turn === top);
       bar(bot, BY + BOARD + 20, r.k, (!over || cliff) && turn === bot);
-      if (!cr && !soc && !(ep && t < EB) && !(st && fmt !== 'clone') && !cliff) moveList(r.k);
       if (hid) pausedBoard(t); else drawBoard(pos, prev, r.s);
       if (crT && r.k === k0) for (const v of cr.votes.slice().reverse()) { const top = v === crT; if (t < VW || top) arrow(v.from, v.to, (0.35 + (0.5 * v.n) / crT.n) * ease((t + 0.25) / 0.6), top && t >= VW ? '#81b64c' : '#f7a531'); }   // the asked-for moves, drawn on the board
       if (tip && !done && tip.show && tip.show[r.k]) for (const u of tip.show[r.k]) { const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8, a = ease((t - landAt(r.k) - 0.15) / 0.25); if (a > 0) arrow(sq(u), sq(u.slice(2)), 0.85 * a, '#f7a531'); }   // what the move does
@@ -849,10 +844,10 @@
       ctx.restore();
       if (r.lowT >= 0) {                                              // the blunder: a white flash, then a red pulse round the edges
         if (r.lowT < 0.18 && t > 0.5) {                               // (not on the first frame: it is the thumbnail)
-          ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - r.lowT / 0.18)})`; ctx.fillRect(0, 0, W, H); }
+          ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - r.lowT / 0.18)})`; wash(); }
         const rv = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.7);
         const rc = gold ? '255,190,0' : '200,0,0';                     // a highlight glows gold, a blunder pulses red
-        rv.addColorStop(0, `rgba(${rc},0)`); rv.addColorStop(1, `rgba(${rc},${0.35 + 0.15 * Math.sin(r.lowT * 12)})`); ctx.fillStyle = rv; ctx.fillRect(0, 0, W, H);
+        rv.addColorStop(0, `rgba(${rc},0)`); rv.addColorStop(1, `rgba(${rc},${0.35 + 0.15 * Math.sin(r.lowT * 12)})`); ctx.fillStyle = rv; wash();
       }
       if (soc) chatPanel(t);
       if (ep && !done) pauseUnder(t);
@@ -920,12 +915,12 @@
         else if (over) meme(ctx, endCap, 370, { sizes: [110, 96, 84, 72], age: t - endAt });
         else if (low && t > lowEnd && t < lowEnd + 1.8) meme(ctx, after, 370, { sizes: [96, 84, 72], age: t - lowEnd });
       } else if (t < T3) {
-        ctx.fillStyle = `rgba(0, 0, 0, ${0.45 * ease((t - T2) / 0.3)})`; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.45 * ease((t - T2) / 0.3)})`; wash();
         dmgCard((t - T2) / 0.35);
         meme(ctx, verdict, 360, { sizes: [92, 82, 72], age: t - T2 - 0.3 });
       } else if (t < TF) {                                          // "btw the site also has…"
         const a = ease((t - T3) / 0.3), w = 820, h = 420, y = BY + BOARD / 2 - h / 2 + 80 * (1 - a);
-        ctx.fillStyle = `rgba(0, 0, 0, ${0.55 * a})`; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.55 * a})`; wash();
         meme(ctx, feat.cap, 360, { sizes: [88, 78, 68, 58], alpha: a, age: t - T3 });
         if (feat.id === 'rival') rivalCard(a, y);
         else if (feat.id === 'tour') bracketCard(a, t - T3, BY + BOARD / 2 - 428 + 80 * (1 - a));
@@ -940,8 +935,8 @@
         }
       } else {
         const a = ease((t - TF) / 0.25);
-        if (soc) { ctx.fillStyle = `rgba(0,0,0,${0.7 * a})`; ctx.fillRect(0, 0, W, H); }
-        meme(ctx, soc ? socCta : ep ? epCta : st ? stCta : pz ? pzCta : tip ? 'learn more on the chess website. link in the caption 🔗' : cta, part === 1 ? 290 : 310, { sizes: [88, 78, 68], alpha: a, age: t - TF });
+        if (soc) { ctx.fillStyle = `rgba(0,0,0,${0.7 * a})`; wash(); }
+        meme(ctx, soc ? socCta : ep ? epCta : st ? stCta : pz ? pzCta : tip ? 'learn more on the chess website. link in the caption 🔗' : cta, part === 1 || cliff || tip ? 285 : 310, { sizes: [88, 78, 68], alpha: a, age: t - TF });
         ctx.save(); ctx.globalAlpha = a;
         ctx.font = FONT(50, 800); const tw = Math.min(900, ctx.measureText(addr).width + 80);
         rrect(ctx, (W - tw) / 2, 450, tw, 96, 48); ctx.fillStyle = '#fff'; ctx.fill();
