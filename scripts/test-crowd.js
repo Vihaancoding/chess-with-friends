@@ -3,7 +3,7 @@
 const fs = require('fs'), { chromium } = require('playwright');
 process.env.PORT = String(4800 + Math.floor(Math.random() * 90)); process.env.SUPABASE_URL = ''; process.env.SUPABASE_SERVICE_KEY = ''; process.env.ADMIN_KEY = 'k'; delete process.env.INSTAGRAM_TOKEN;
 const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch; let failed = 0, passed = 0, IG = null; const asked = [];
-global.fetch = async (u, o) => { u = String(u); if (!u.startsWith('https://graph.instagram.com/')) return real(u, o); asked.push(u); const j = IG(new URL(u)); return { ok: !j.error, json: async () => j }; };
+global.fetch = async (u, o) => { u = String(u); if (!u.startsWith('https://graph.facebook.com/')) return real(u, o); asked.push(u); const j = IG(new URL(u)); return { ok: !j.error, json: async () => j }; };
 const log = console.log; console.log = () => {}; require('../server.js'); console.log = log;
 const Chess = require('../public/chess.js'), { moveIn, tally } = require('../lib/crowd.js');
 const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { failed++; console.log('  ✗', n, '\n      got:', JSON.stringify(g)); } };
@@ -45,11 +45,12 @@ const play = (...u) => { let st = Chess.initial(); for (const x of u) st = Chess
 
   // Instagram
   process.env.INSTAGRAM_TOKEN = 'secret-token'; const pages = { '': [[['Nf3', 'u1'], ['nf3', 'u2'], ['d4', 'u3']], 'P2'], P2: [[['Nf3!', 'u4'], ['d4', 'u1'], ['nice', 'u5']], ''] };
-  IG = (u) => /refresh/.test(u.pathname) ? { access_token: 'newer-token' } : /me\/media/.test(u.pathname) ? { data: [{ id: '9', caption: 'x (comments vs the computer: game 1, day 20)' }, { id: '7', caption: 'day 2 (comments vs the computer: game 1, day 2)', comments_count: 6 }] }
+  IG = (u) => /me\/assigned_instagram_accounts$/.test(u.pathname) ? { data: [{ id: '55' }] } : /\/55\/media$/.test(u.pathname) ? { data: [{ id: '9', caption: 'x (comments vs the computer: game 1, day 20)' }, { id: '7', caption: 'day 2 (comments vs the computer: game 1, day 2)', comments_count: 6 }] }
     : { data: pages[u.searchParams.get('after') || ''][0].map(([text, username], i) => ({ text, username, timestamp: new Date(1e12 + (u.searchParams.get('after') ? 1e6 : 0) + i).toISOString() })), paging: pages[u.searchParams.get('after') || ''][1] ? { next: 'x', cursors: { after: 'P2' } } : {} };
   let c = await api('admin_crowd', { op: 'count', ig: true }, ann);
-  ok('Instagram: the right reel, every page, one vote a person', c.read === 6 && c.total === 4 && c.votes[0].n === 2 && asked.some((x) => /\/7\/comments/.test(x)) && asked.some((x) => /newer-token/.test(x)), c);
+  ok('Instagram: the right reel, every page, one vote a person', c.read === 6 && c.total === 4 && c.votes[0].n === 2 && asked.some((x) => /\/7\/comments/.test(x)) && asked.every((x) => /access_token=secret-token/.test(x)), c);
   ok('the token and the usernames never reach the page', !/token|u1|u2/.test(JSON.stringify(c)));
+  IG = () => ({ data: [] }); c = await api('admin_crowd', { op: 'count', ig: true }, ann); ok('a token without an account is explained', c.status === 502 && /no Instagram account/.test(c.error), c);
   IG = () => ({ error: { message: 'Session has expired' } }); c = await api('admin_crowd', { op: 'count', ig: true }, ann);
   ok('an expired token is explained', c.status === 502 && /Session has expired\. Paste/.test(c.error), c);
   ok('an old tab can\'t play twice', (await api('admin_crowd', { op: 'play', at: 0, votes: [{ from: 52, to: 36, n: 3 }] }, ann)).status === 409);

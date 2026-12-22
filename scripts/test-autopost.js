@@ -2,17 +2,16 @@
 // job (scripts/autopost.js) making and posting reels. ONLY=cliff,tip,crowd,rate,mix picks the reels; OUT=dir keeps them.
 // Run: node scripts/test-autopost.js (needs Playwright and ffmpeg)
 const { execFile, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
-const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'cliff,tip,crowd,rate,mix').split(',');
+const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'cliff,tip,crowd,rate,mix,pause,crown').split(',');
 process.env.PORT = process.env.TEST_PORT || String(4900 + Math.floor(Math.random() * 90)); process.env.SUPABASE_URL = ''; process.env.SUPABASE_SERVICE_KEY = ''; process.env.ADMIN_KEY = 'k'; delete process.env.INSTAGRAM_TOKEN; delete process.env.AUTOPOST_KEY; delete process.env.ANTHROPIC_API_KEY;
 process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; process.env.AUTOPOST_WAIT_MS = '50';
-const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [];
+const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [], account = '55';
 global.fetch = async (u, o) => {
-  u = String(u); if (!/^https:\/\/(graph\.instagram|rupload\.facebook)\.com\//.test(u)) return real(u, o);
-  const p = new URL(u).pathname, yes = (j) => ({ ok: true, json: async () => j }), no = (m) => ({ ok: false, status: 400, json: async () => ({ error: { message: m } }) }), f = o && o.body instanceof URLSearchParams ? Object.fromEntries(o.body) : {};
+  u = String(u); if (!/^https:\/\/(graph|rupload)\.facebook\.com\//.test(u)) return real(u, o);
+  const p = new URL(u).pathname.replace(/^\/v[\d.]+/, ''), yes = (j) => ({ ok: true, json: async () => j }), no = (m) => ({ ok: false, status: 400, json: async () => ({ error: { message: m } }) }), f = o && o.body instanceof URLSearchParams ? Object.fromEntries(o.body) : {};
   if (breakAt && p.includes(breakAt)) return no('fake trouble');
-  if (/refresh/.test(p)) return no('too new');
-  if (p === '/me') return yes({ user_id: '55' });
-  if (p === '/me/media') return yes({ data: posts.map((x, i) => ({ id: 'm' + i, caption: x.caption, permalink: 'https://www.instagram.com/reel/' + i })).reverse() });
+  if (p === '/me/assigned_instagram_accounts') return yes({ data: account ? [{ id: account }] : [] });
+  if (p === '/55/media' && !(o && o.method)) return yes({ data: posts.map((x, i) => ({ id: 'm' + i, caption: x.caption, permalink: 'https://www.instagram.com/reel/' + i })).reverse() });
   if (/\/comments$/.test(p)) return yes({ data: comments.map((text, i) => ({ text, username: 'u' + i, timestamp: new Date(1e12 + i).toISOString() })) });
   if (p === '/55/media') { box = { ...f }; polls = 0; return yes({ id: 'c1', uri: 'https://rupload.facebook.com/ig-api-upload/c1' }); }
   if (/ig-api-upload\/c1/.test(p)) { box.video = o.body; box.h = o.headers; return yes({ success: true }); }
@@ -29,7 +28,7 @@ const FILE = path.join(os.tmpdir(), `autopost-test-${PORT}.json`);
 const run = (step, env = {}) => new Promise((done) => execFile('node', [path.join(__dirname, 'autopost.js'), step], { env: { ...process.env, SITE: BASE, AUTOPOST_KEY: K, JOB_FILE: FILE, POLL_MS: '200', CHROME_CHANNEL: '', QUIET: '1', ...env }, timeout: 100e3 }, (e, out, err) => done(out + err)));
 (async () => {
   // what is due
-  const T = (s) => Date.parse(s + 'Z'), D = (o) => ({ ...START, on: true, plan: { cliff: { every: 1, at: '17:00' }, tip: { every: 0, at: '01:00' }, crowd: { every: 0, at: '01:00' }, mix: { every: 2, at: '15:00' }, rate: { every: 3, at: '13:00' } }, ...o }), kind = (d, t) => { const j = due(d, T(t)); return j ? j.kind + (j.part || '') : null; };
+  const T = (s) => Date.parse(s + 'Z'), D = (o) => ({ ...START, on: true, plan: { pause: { every: 0, at: '01:00' }, crown: { every: 0, at: '01:00' }, cliff: { every: 1, at: '17:00' }, tip: { every: 0, at: '01:00' }, crowd: { every: 0, at: '01:00' }, mix: { every: 2, at: '15:00' }, rate: { every: 3, at: '13:00' } }, ...o }), kind = (d, t) => { const j = due(d, T(t)); return j ? j.kind + (j.part || '') : null; };
   const g = [kind(D(), '2026-12-22T12:59'), kind(D(), '2026-12-22T13:01'), kind(D({ done: { rate: '2026-12-22' } }), '2026-12-22T15:10'), kind(D({ done: { rate: '2026-12-22', mix: '2026-12-21' } }), '2026-12-22T17:10'), kind(D({ done: { rate: '2026-12-22', mix: '2026-12-22', cliff: '2026-12-22' } }), '2026-12-22T18:00'),
     kind(D({ on: false }), '2026-12-22T17:10'), kind(D({ claim: { kind: 'cliff', at: T('2026-12-22T17:00') } }), '2026-12-22T17:10'), kind(D({ part2: { day: '2026-12-21', id: 'x' }, done: { rate: '2026-12-21' } }), '2026-12-22T13:05'), kind(D({ tz: 'Asia/Kolkata' }), '2026-12-22T07:35'), kind(D({ tries: { rate: { d: '2026-12-22', n: 3 } } }), '2026-12-22T13:05')];
   ok('each reel at its time and rest days, in local time; part 2 the next day; three failures and it rests', JSON.stringify(g) === JSON.stringify([null, 'rate1', 'mix', 'cliff', null, null, null, 'rate2', 'rate1', null]), g);
@@ -40,19 +39,20 @@ const run = (step, env = {}) => new Promise((done) => execFile('node', [path.joi
   for (const u of [fx[0].ucis, fx[1].ucis, MATE]) { const c = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, ann); await api('join', { code: c.code }, bob); for (const [i, x] of u.entries()) await api('move', { code: c.code, from: sq(x.slice(0, 2)), to: sq(x.slice(2, 4)), promo: x[4] ? x[4].toUpperCase() : undefined }, i % 2 ? bob : ann); }
   await new Promise((r) => setTimeout(r, 50)); await app.damageIdle();
 
-  const tz = 'UTC', now = new Date(), m = Math.max(0, now.getUTCHours() * 60 + now.getUTCMinutes() - 5), at = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, plan = (k) => Object.fromEntries(['cliff', 'tip', 'crowd', 'mix', 'rate'].map((x) => [x, { every: x === k ? 1 : 0, at }]));
+  const tz = 'UTC', now = new Date(), m = Math.max(0, now.getUTCHours() * 60 + now.getUTCMinutes() - 5), at = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, plan = (k) => Object.fromEntries(['pause', 'crown', 'cliff', 'tip', 'crowd', 'mix', 'rate'].map((x) => [x, { every: x === k ? 1 : 0, at }]));
   ok('it can\'t be switched on before the setup', (await api('admin_autopost', { plan: plan('cliff'), tz, on: true }, ann)).status === 400);
   ok('no key set: any key is refused', (await post('auto_next', {}, { 'x-reel-key': '' + K })).status === 403);
   process.env.INSTAGRAM_TOKEN = 'secret-ig'; process.env.AUTOPOST_KEY = K;
   const s = [await post('auto_next', {}, { 'x-reel-key': 'wrong'.repeat(6) }), await post('admin_overview', {}, { 'x-reel-key': K }), await post('admin_autopost', {}, { 'x-reel-key': K }), await api('auto_next', {}, ann), await api('admin_autopost', {}, bob), await api('auto_publish', {}, ann)].map((x) => x.status);
   ok('the key opens only the posting routes, and only the key does', s.every((x) => x === 403), s);
   ok('nothing is posted while it is off', /Nothing is due/.test(await run('check')));
-  const set = (k) => api('admin_autopost', { plan: plan(k), tz, on: true }, ann), go = async (env) => { const c = await run('check', env); return c + (!/^Due/m.test(c) ? '' : await run('make', { OUT: process.env.OUT || '', ...env })); };
+  const set = async (k) => { await store.set('clipdone', []); return api('admin_autopost', { plan: plan(k), tz, on: true }, ann); }, go = async (env) => { const c = await run('check', env); return c + (!/^Due/m.test(c) ? '' : await run('make', { OUT: process.env.OUT || '', ...env })); };
   const probe = (v) => { const f = path.join(os.tmpdir(), `ap-${PORT}.mp4`); fs.writeFileSync(f, v); return execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height', '-of', 'csv=p=0', f]).toString().replace(/\s+/g, ' ').trim(); };
   const last = () => posts[posts.length - 1] || {}, logs = async () => (await api('admin_autopost', {}, ann)).log;
 
   if (ONLY.includes('cliff')) {
-    await set('cliff'); let out = await go({ TEST: 'cliff' }); ok('a test run makes the reel and posts nothing', /Test only: not posted/.test(out) && !posts.length, out);
+    await set('cliff'); account = ''; let out = await go(); ok('a token without an account is explained, and nothing is posted', /no Instagram account/.test(out) && !posts.length, out); account = '55';
+    out = await go({ TEST: 'cliff' }); ok('a test run makes the reel and posts nothing', /Test only: not posted/.test(out) && !posts.length, out);
     out = await go(); const x = last();
     ok('the puzzle cliffhanger is made and posted, with its link', /Posted\./.test(out) && posts.length === 1 && /puzzle #\d+/.test(x.caption) && /\/p\d+/.test(x.caption) && x.media_type === 'REELS', { out, cap: x.caption && x.caption.slice(0, 90) });
     ok('as a 9:16 H.264 + AAC file, uploaded whole', x.video && /h264,1080,1920 aac/.test(probe(x.video)) && +x.h.file_size === x.video.length, x.video && probe(x.video));
@@ -68,7 +68,10 @@ const run = (step, env = {}) => new Promise((done) => execFile('node', [path.joi
   }
   if (ONLY.includes('tip')) {
     await set('tip'); const out = await go(); ok('a chess tip is made and posted, with its lesson', /Posted\./.test(out) && /learn more on the chess website/.test(last().caption) && /\/learn-fork/.test(last().caption), out);
-    await store.set('autopost', { on: true, tz: 'UTC', plan: { cliff: { every: 1, at } } }); const a = await api('admin_autopost', {}, ann); ok('a plan from before tips existed has them off', a.plan.tip.every === 0 && a.plan.cliff.every === 1, a.plan);
+    await store.set('autopost', { on: true, tz: 'UTC', plan: { cliff: { every: 1, at } } }); const a = await api('admin_autopost', {}, ann); ok('a plan from before a kind of reel existed has it off', a.plan.tip.every === 0 && a.plan.pause.every === 0 && a.plan.crown.every === 0 && a.plan.cliff.every === 1, a.plan);
+  }
+  for (const k of ['pause', 'crown']) if (ONLY.includes(k)) {
+    await set(k); const out = await go(); ok(`${k}: made from a game and posted, no real names`, /Posted\./.test(out) && (k === 'crown' ? /wins in a row/ : /school|class/).test(last().caption) && !/annzz|bobzz/i.test(last().caption + out), { out, cap: last().caption });
   }
   if (ONLY.includes('rate')) {
     await set('rate'); let out = await go(); let d = await store.get('autopost'); ok('guess the rating posts part 1 and keeps part 2 for tomorrow', /Posted/.test(out) && /answer in part 2|comment your guess/.test(last().caption) && d.part2 && !/annzz|bobzz/.test(JSON.stringify(d.part2)), { out, p2: d.part2 });
