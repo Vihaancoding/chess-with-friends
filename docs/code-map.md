@@ -41,6 +41,7 @@ flowchart LR
     lib_reelpuz_js["reelpuz.js"]
     lib_reels_js["reels.js"]
     lib_reelstory_js["reelstory.js"]
+    lib_replies_js["replies.js"]
     lib_rivalry_js["rivalry.js"]
     lib_sfserver_js["sfserver.js"]
     lib_showdown_js["showdown.js"]
@@ -141,6 +142,7 @@ flowchart LR
   lib_app_js --> lib_reelpuz_js
   lib_app_js --> lib_crowd_js
   lib_app_js --> lib_autopost_js
+  lib_autopost_js --> lib_replies_js
   lib_browserjobs_js --> public_chess_js
   lib_browserjobs_js --> lib_sfserver_js
   lib_browserjobs_js --> lib_fairplay_js
@@ -210,12 +212,12 @@ flowchart LR
 | `api/index.js` | 2 |  |
 | `server.js` | 86 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
 | `lib/app.js` | 6959 | API handler shared by local server.js and the Vercel function (api/index.js). |
-| `lib/autopost.js` | 167 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
+| `lib/autopost.js` | 172 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
 | `lib/browserjobs.js` | 126 | Engine work done in players' browsers instead of on the server (LITE hosts run no engine): the fair-play analysis of a finished |
 | `lib/bw.js` | 32 | Monthly data meter, for a host whose free plan stops the site once a month's data passes a cap (Render free). |
 | `lib/cdn.js` | 34 | Static files from jsDelivr instead of this server, to keep the host's outbound bandwidth down (the free plan has a |
 | `lib/clipai.js` | 175 | Captions for the admin clip maker (public/clips.js): the AI writes fresh on-screen lines for each clip, in the voice |
-| `lib/crowd.js` | 104 | Comments vs the computer: one game where the comments on yesterday's reel choose the move. The admin page counts the moves people |
+| `lib/crowd.js` | 106 | Comments vs the computer: one game where the comments on yesterday's reel choose the move. The admin page counts the moves people |
 | `lib/cycles.js` | 469 | Competitive match cycles. Pure functions: lib/app.js keeps the state document ("cycles", one per server), loads ratings, |
 | `lib/dailypuz.js` | 50 | The daily puzzle and its day streak. Pure: the server keeps the streak in the player's puzzle document ("pz:<name>".daily) and a s |
 | `lib/damage.js` | 358 | The Damage Report: how brutal was this one game? Everything here is deterministic and runs on the server, from a |
@@ -240,6 +242,7 @@ flowchart LR
 | `lib/reelpuz.js` | 99 | Reel puzzles: the numbered puzzle behind each cliffhanger reel (public/clips.js 'cliff'), solved by anyone at /p<number> on the si |
 | `lib/reels.js` | 154 | REELS: the remarkable moments of finished games, for the vertical highlight feed. Pure functions. |
 | `lib/reelstory.js` | 124 | REELS commentary: what actually happened in the moment, in plain words. "THE ROOK SACRIFICE CHANGED EVERYTHING" says |
+| `lib/replies.js` | 68 | Replies to the comments on "guess the rating" part 1 reels: each one gets a short line that sends them to part 2 for the answer. |
 | `lib/rivalry.js` | 302 | Rivalries: head-to-head records, tiers, streaks, moments and seasons between two players. |
 | `lib/sfserver.js` | 178 | Stockfish 19 (lite, single thread, WebAssembly: the same files the browser uses, in public/stockfish/) running on the |
 | `lib/showdown.js` | 85 | STREAK SHOWDOWN: two players on the same active win streak (3+) settle it head to head. Pure: the server keeps the record |
@@ -252,13 +255,13 @@ flowchart LR
 | `lib/wc.js` | 154 | WORLD CHAMPIONSHIP: one title per server, contested every two weeks. Pure functions on the state document ("wc"); |
 | `public/analysis.js` | 366 | Analysis board core: SAN, the move tree (variations, comments, NAGs), PGN import/export, and the Game Review |
 | `public/anboard.js` | 408 | Analysis board: a free board with variations, comments, PGN/FEN, live Stockfish lines and a Game Review that labels |
-| `public/autopost.js` | 73 | Automatic Instagram posting. Auto.make(job) makes the reel that is due: scripts/autopost.js opens the site in a browser on GitHub' |
+| `public/autopost.js` | 87 | Automatic Instagram posting. Auto.make(job) makes the reel that is due: scripts/autopost.js opens the site in a browser on GitHub' |
 | `public/boardkit.js` | 190 | Board kit: the play board from live games (public/index.html's #board), packaged for the Analysis and Study boards. |
 | `public/bot.js` | 266 | Chess bot: alpha-beta search over the shared engine (chess.js) for the computer opponents, and the analysis engine |
 | `public/chess.js` | 197 | Chess engine shared by server (authoritative) and browser (move hints). |
 | `public/clips.js` | 1314 | Clip maker (admin page): turns a Damage Report card and its game into a short portrait video (1080x1920) for |
 | `public/coachask.js` | 256 | "Ask the coach": answers questions like "teach me the Caro-Kann" or "what is a pin?" with a short explanation and |
-| `public/crowd.js` | 88 | Comments vs the computer (admin page, in the clip maker): count the moves people asked for under the last reel, play the most |
+| `public/crowd.js` | 93 | Comments vs the computer (admin page, in the clip maker): count the moves people asked for under the last reel, play the most |
 | `public/daily.js` | 43 | The daily puzzle's streak card: on the home page (#dailycard) and at the top of the puzzle page (#pzDaily), and the message after  |
 | `public/engine.js` | 533 | Analysis engine: game review, live move grades, the evaluation bar, the coach's grading and the playstyle models. |
 | `public/excite.js` | 128 | LIVE TUNE-IN and REELS share this: how exciting is a game right now, and what just happened in it? |

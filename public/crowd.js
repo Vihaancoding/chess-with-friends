@@ -41,7 +41,9 @@
   // the computer's move: the engine's best, or on medium any move nearly as good, so the comments have a chance
   function answer(d, vote, lvl) {
     const m = Chess.legalMoves(d.st).find((x) => x.from === vote.from && x.to === vote.to && (x.promo || null) === (vote.promo || null)), st = Chess.apply(d.st, m);
-    if (Chess.status(st).over) return null;
+    return Chess.status(st).over ? null : think(st, lvl);
+  }
+  function think(st, lvl) {
     return new Promise((ok, no) => {
       const w = new Worker(botJs()), end = setTimeout(() => { w.terminate(); no(new Error('The computer took too long. Try again.')); }, 30000);
       w.onerror = (e) => { e.preventDefault(); clearTimeout(end); w.terminate(); no(new Error('The chess engine could not start in this browser.')); };
@@ -54,15 +56,18 @@
       w.postMessage({ type: 'analyze', id: 1, states: [st], hist: [], order: [0], ms: 1200, scores: true });
     });
   }
-  // automatic posting (public/autopost.js): post today's reel if it isn't up yet, else play the vote and post the next day. test: today's reel, no move played
+  // automatic posting (public/autopost.js): post today's reel if it isn't up yet, else play the vote and post the next day (a new game after the last one). test: today's reel, no move played
   async function auto(test, tell) {
     Z.tell = tell; let d = (Z.d = await call());
     if (d.none) d = Z.d = await call({ op: 'new' });
-    else if (!test && (await call({ op: 'posted' })).posted) {
+    else if (!test) {
+      const up = await call({ op: 'posted' }); if (!up.posted) return build();
       if (d.over) Z.d = await call({ op: 'new' });
       else {
-        const c = await call({ op: 'count', ig: true }); if (!c.votes.length) throw new Error('No votes in the comments yet.');
-        Z.d = await call({ op: 'play', at: d.hist.length, votes: c.votes, reply: await answer(d, c.votes[0], 'mid') });
+        const c = await call({ op: 'count', ig: true });
+        if (!c.votes.length && Date.now() - up.at < 12 * 3600e3) throw new Error('No votes in the comments yet. The reel is less than 12 hours old, so it waits.');
+        const quiet = c.votes.length ? null : await think(d.st, 'max');                            // nobody picked a move: the computer picks for them, and the reel says so
+        Z.d = await call({ op: 'play', at: d.hist.length, votes: c.votes, quiet, reply: await answer(d, quiet || c.votes[0], 'mid') });
       }
     }
     return build();

@@ -1,17 +1,18 @@
 // Automatic Instagram posting, against a fake Instagram: what is due when, what the posting key can and can't do, and the timer's real
-// job (scripts/autopost.js) making and posting reels. ONLY=cliff,tip,crowd,rate,mix,auto picks the reels; OUT=dir keeps them.
+// job (scripts/autopost.js) making and posting reels. ONLY=reply,cliff,tip,crowd,rate,mix,auto picks the reels; OUT=dir keeps them.
 // Run: node scripts/test-autopost.js (needs Playwright and ffmpeg)
 const { execFile, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
-const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'cliff,tip,crowd,rate,mix,pause,crown,auto,now').split(',');
+const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'reply,cliff,tip,crowd,rate,mix,pause,crown,auto,now').split(',');
 process.env.PORT = process.env.TEST_PORT || String(4900 + Math.floor(Math.random() * 90)); process.env.SUPABASE_URL = ''; process.env.SUPABASE_SERVICE_KEY = ''; process.env.ADMIN_KEY = 'k'; delete process.env.INSTAGRAM_TOKEN; delete process.env.AUTOPOST_KEY; delete process.env.ANTHROPIC_API_KEY;
-process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; process.env.AUTOPOST_WAIT_MS = '50';
-const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [], account = '55';
+process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; process.env.AUTOPOST_WAIT_MS = '50'; process.env.REPLY_GAP_MS = '5';
+const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [], fake = null, hours = 1, account = '55';
 global.fetch = async (u, o) => {
   u = String(u); if (!/^https:\/\/(graph|rupload)\.facebook\.com\//.test(u)) return real(u, o);
   const p = new URL(u).pathname.replace(/^\/v[\d.]+/, ''), yes = (j) => ({ ok: true, json: async () => j }), no = (m) => ({ ok: false, status: 400, json: async () => ({ error: { message: m } }) }), f = o && o.body instanceof URLSearchParams ? Object.fromEntries(o.body) : {};
   if (breakAt && p.includes(breakAt)) return no('fake trouble');
   if (p === '/me/assigned_instagram_accounts') return yes({ data: account ? [{ id: account }] : [] });
-  if (p === '/55/media' && !(o && o.method)) return yes({ data: posts.map((x, i) => ({ id: 'm' + i, caption: x.caption, permalink: 'https://www.instagram.com/reel/' + i })).reverse() });
+  if (fake) { const r = fake(p, new URL(u), o, f); if (r) return r.error ? { ok: false, status: 400, json: async () => r } : yes(r); }
+  if (p === '/55/media' && !(o && o.method)) return yes({ data: posts.map((x, i) => ({ id: 'm' + i, caption: x.caption, timestamp: new Date(Date.now() - (hours * 3600e3)).toISOString(), permalink: 'https://www.instagram.com/reel/' + i })).reverse() });
   if (/\/comments$/.test(p)) return yes({ data: comments.map((text, i) => ({ text, username: 'u' + i, timestamp: new Date(1e12 + i).toISOString() })) });
   if (p === '/55/media') { box = { ...f }; polls = 0; return yes({ id: 'c1', uri: 'https://rupload.facebook.com/ig-api-upload/c1' }); }
   if (/ig-api-upload\/c1/.test(p)) { box.video = o.body; box.h = o.headers; return yes({ success: true }); }
@@ -26,6 +27,7 @@ const post = async (route, body, h) => { const r = await real(`${BASE}/api?r=${r
 const api = (route, body, who) => post(route, body, who ? { 'x-name': who.name, 'x-token': who.token } : {}), sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
 const FILE = path.join(os.tmpdir(), `autopost-test-${PORT}.json`);
 const run = (step, env = {}) => new Promise((done) => execFile('node', [path.join(__dirname, 'autopost.js'), step], { env: { ...process.env, SITE: BASE, AUTOPOST_KEY: K, JOB_FILE: FILE, POLL_MS: '200', CHROME_CHANNEL: '', QUIET: '1', ...env }, timeout: 100e3 }, (e, out, err) => done(out + err)));
+const local = (d) => d.toISOString().slice(0, 10);
 (async () => {
   // what is due
   const T = (s) => Date.parse(s + 'Z'), D = (o) => ({ ...START, on: true, plan: { pause: { every: 0, at: '01:00' }, crown: { every: 0, at: '01:00' }, cliff: { every: 1, at: '17:00' }, tip: { every: 0, at: '01:00' }, crowd: { every: 0, at: '01:00' }, mix: { every: 2, at: '15:00' }, rate: { every: 3, at: '13:00' } }, ...o }), kind = (d, t) => { const j = due(d, T(t)); return j ? j.kind + (j.part || '') : null; };
@@ -58,6 +60,38 @@ const run = (step, env = {}) => new Promise((done) => execFile('node', [path.joi
   const probe = (v) => { const f = path.join(os.tmpdir(), `ap-${PORT}.mp4`); fs.writeFileSync(f, v); return execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height', '-of', 'csv=p=0', f]).toString().replace(/\s+/g, ' ').trim(); };
   const last = () => posts[posts.length - 1] || {}, logs = async () => (await api('admin_autopost', {}, ann)).log;
 
+  if (ONLY.includes('reply')) {
+    const R = require('../lib/replies.js'), G = ['B', 'b!', 'it’s C', 'i think a', '1200', 'maybe 900?', 'a rook move', 'lol', '2024 was 1500', 'be nice', '99999', 'A or B'].map(R.guessIn);
+    ok('a guess is only repeated back when it is clear', JSON.stringify(G) === JSON.stringify(['B', 'B', 'C', 'A', '1200', '900', '', '', '', '', '', '']), G);
+    ok('every line sends them to part 2 and none has a number in it', [...R.LINES.SOON, ...R.LINES.UP].every((l) => /part 2/.test(l) && !/\d/.test(l.replace(/part 2/g, ''))));
+    const H = 3600e3, iso = (h) => new Date(Date.now() - h * H).toISOString(), P1 = 'A, B or C? comment your guess, i’ll post the answer in part 2', P2 = 'part 2, here’s the answer. were you close?', sent = []; let why = null;
+    const reels = [{ id: 'new', caption: P1, timestamp: iso(2) }, { id: 'two', caption: P2, timestamp: iso(24) }, { id: 'one', caption: P1, timestamp: iso(48) }, { id: 'mix', caption: 'move 5. that’s all i’ll say', timestamp: iso(3) }, { id: 'old', caption: P1, timestamp: iso(24 * 9) }];
+    const c = (id, text, username, h, by) => ({ id, text, username, timestamp: iso(h), ...(by ? { replies: { data: [{ username: by }] } } : {}) });
+    const said = { new: [c('n1', 'B', 'viewer1', 1), c('n2', 'my own', 'owner', 1), c('n3', 'c', 'viewer2', 1, 'owner'), c('n4', 'A', 'viewer3', 0.5, 'viewer1')], one: [c('o1', '1200?', 'viewer4', 30)], two: [c('t1', 'yes!', 'viewer5', 5)], mix: [c('m1', 'nice', 'viewer6', 2)], old: [c('x1', 'A', 'viewer7', 200)] };
+    fake = (p, u, o, f) => { const m = p.match(/^\/(\w+)\/(comments|replies)$/); if (p === '/55') return { username: 'owner' }; if (p === '/55/media' && !(o && o.method)) return { data: reels };
+      if (m && m[2] === 'comments') return { data: said[m[1]] }; if (m) { if (why && why(m[1])) return { error: why(m[1]) }; sent.push({ id: m[1], text: f.message }); return { id: 'r' + sent.length }; } return null; };
+    const now = () => api('admin_autopost', { reply: 'now' }, ann), who = () => sent.map((x) => x.id).join();
+    let r = await now(); ok('each new comment on part 1 gets one reply; not my own, not answered ones, not other or old reels', r.reply.now.sent === 3 && who() === 'o1,n1,n4', { r: r.reply, sent });
+    ok('it says part 2 is up only for the reel whose part 2 is up', R.LINES.UP.some((l) => sent[0].text.endsWith(l)) && sent.slice(1).every((x) => R.LINES.SOON.some((l) => x.text.endsWith(l))), sent);
+    r = await now(); ok('never twice', r.reply.now.sent === 0 && sent.length === 3, r.reply);
+    ok('replies are counted per reel, to leave them out of the best times', JSON.stringify((await store.get('autoreply')).by) === JSON.stringify({ one: 1, new: 2 }), (await store.get('autoreply')).by);
+    ok('no names or comments are stored', !/viewer|1200/.test(JSON.stringify(await store.get('autoreply'))), await store.get('autoreply'));
+    said.new.push(c('n5', 'a', 'v', 0.4), c('n6', 'b', 'v', 0.3), c('n7', 'c', 'v', 0.2)); why = (id) => (id === 'n5' ? { code: 100, message: 'gone' } : id === 'n7' ? { code: 4, message: 'too many' } : null);
+    r = await now(); ok('a deleted comment is skipped; at a limit it stops and says so', r.reply.now.sent === 1 && /too many/.test(r.reply.now.why) && who().endsWith('n6'), { r: r.reply, sent });
+    why = null; r = await now(); ok('what a limit held back goes out next time', r.reply.now.sent === 1 && who().endsWith('n6,n7'), { r: r.reply, sent });
+    for (let i = 0; i < 20; i++) said.new.push(c('b' + i, 'B', 'v' + i, 0.1)); const two = await Promise.all([now(), now()]), n = two.map((x) => x.reply.now.sent).sort((a, b) => a - b);
+    ok('a busy reel: 12 at a time, and two runs at once never overlap', n.join() === '0,12' && new Set(sent.map((x) => x.id)).size === sent.length, two.map((x) => x.reply.now));
+    const at0 = sent.length; await api('admin_autopost', { reply: false }, ann); await set('cliff'); const d = await store.get('autopost'); await store.set('autopost', { ...d, done: { cliff: local(new Date()) } }); await run('check'); await new Promise((q) => setTimeout(q, 300)); const off = sent.length;
+    await api('admin_autopost', { reply: true }, ann); const out = await run('check'); await new Promise((q) => setTimeout(q, 400)); ok('the timer replies on its own when it is ticked, and only then', off === at0 && sent.length === at0 + 8 && !/viewer|part 2/.test(out), { at0, off, n: sent.length, out });
+    ok('the answered list is shared by all servers', !!(await store.inServer('2', () => store.get('autoreply'))));
+    ok('only an admin can do it', (await api('admin_autopost', { reply: 'now' }, bob)).status === 403);
+    // the best times: two older reels at each time; the 13:00 ones have many comments, but they are the site's own replies
+    const h = new Date().getUTCHours(), zone = h <= 12 ? `Etc/GMT+${h}` : `Etc/GMT-${24 - h}`, zero = Math.floor(Date.now() / H) * H;   // a time zone where the day has just begun
+    fake = (p, u, o) => (p === '/55/media' && !(o && o.method) ? { data: ['19', '17', '21', '13', '08'].flatMap((t) => [2, 3].map((d) => ({ id: t + d, timestamp: new Date(zero - d * 864e5 + (+t + 0.2) * H).toISOString(), like_count: t === '17' ? 50 : 5, comments_count: t === '13' ? 100 : 0 }))) } : null);
+    const best = async (by) => { await store.set('autoreply', { v: 1, off: true, by }); await store.set('autopost', { on: true, auto: 1, tz: zone, plan: plan('tip') }); await run('check'); return (await store.get('autopost')).pick; };
+    const b1 = await best({}), b2 = await best({ 132: 100, 133: 100 }); ok('our own replies do not make a time look good', b1.at.join() === '13:00' && b2.at.join() === '17:00', { b1, b2 });
+    fake = null; await store.set('autopost', { on: false }); await store.set('autoreply', { v: 1, off: true });
+  }
   if (ONLY.includes('cliff')) {
     await set('cliff'); account = ''; let out = await go(); ok('a token without an account is explained, and nothing is posted', /no Instagram account/.test(out) && !posts.length, out); account = '55';
     out = await go({ TEST: 'cliff' }); ok('a test run makes the reel and posts nothing', /Test only: not posted/.test(out) && !posts.length, out);
@@ -70,9 +104,18 @@ const run = (step, env = {}) => new Promise((done) => execFile('node', [path.joi
   if (ONLY.includes('crowd')) {
     await set('crowd'); let out = await go(); ok('comments vs the computer starts with Day 1', /Posted/.test(out) && /game 1, day 1\)/.test(last().caption), out);
     const yesterday = async () => { const d = await store.get('autopost'); await store.set('autopost', { ...d, done: {}, tries: {}, claim: null }); }; await yesterday();
-    out = await go(); ok('no votes: nothing is posted, and the plan says why', /No votes in the comments yet/.test(out) && posts.filter((x) => /day 2\)/.test(x.caption)).length === 0 && /No votes/.test((await logs())[0].why), out);
+    out = await go(); ok('no votes and the reel is new: it waits, and the plan says why', /No votes in the comments yet/.test(out) && posts.filter((x) => /day 2\)/.test(x.caption)).length === 0 && /No votes/.test((await logs())[0].why), out);
+    comments = ['nice']; hours = 24; await yesterday(); out = await go(); let q = await api('admin_crowd', {}, ann);
+    ok('nobody picked a move all day: the computer picks, the reel says so, and the game goes on', /Posted/.test(out) && /^day 2\. nobody picked a move/.test(last().caption) && q.hist.length === 2 && q.days[0].votes.length === 0 && q.days[0].total === 0, { out, cap: last().caption, q: q.days });
+    if (process.env.OUT) fs.writeFileSync(path.join(process.env.OUT, 'quiet.mp4'), last().video);
+    await api('admin_crowd', { op: 'undo' }, ann); posts.pop();
     comments = ['e4', 'E4!', 'd4', 'nice']; await yesterday(); breakAt = 'ig-api-upload'; out = await go(); ok('Instagram fails: it says so, and it is not marked as posted', /fake trouble/.test(out) && /fake trouble/.test((await logs())[0].why), out);
     breakAt = ''; out = await go(); const d = await api('admin_crowd', {}, ann); ok('the next try posts Day 2 without playing the vote twice', /Posted/.test(out) && /game 1, day 2\)/.test(last().caption) && d.hist.length === 2 && d.days[0].votes[0].san === 'e4', { out, n: d.hist.length });
+    // the comments win: that reel goes up, and the next day starts game 2, all by itself
+    const m = (f, t) => ({ from: sq(f), to: sq(t) }), cd = await store.get('crowd'), hist = [m('e2', 'e4'), m('e7', 'e5'), m('d1', 'h5'), m('b8', 'c6'), m('f1', 'c4'), m('g8', 'f6')];
+    await store.set('crowd', { ...cd, hist, days: [2, 3, 4].map((day) => ({ ...cd.days[0], day, k: (day - 2) * 2 })) }); posts.push({ caption: 'x (comments vs the computer: game 1, day 4)' }); comments = ['Qxf7'];
+    await yesterday(); out = await go(); ok('the comments give checkmate: the last reel says it is over', /Posted/.test(out) && /^day 5\. it’s over/.test(last().caption), { out, cap: last().caption });
+    comments = []; await yesterday(); out = await go(); ok('and the next day a new game starts', /Posted/.test(out) && /game 2, day 1\)/.test(last().caption), { out, cap: last().caption });
   }
   if (ONLY.includes('tip')) {
     await set('tip'); const out = await go(); ok('a chess tip is made and posted, with its lesson', /Posted\./.test(out) && /learn more on the chess website/.test(last().caption) && /\/learn-fork/.test(last().caption), out);
