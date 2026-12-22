@@ -60,7 +60,7 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   ok('the caption has the link and hashtags', info.cap.includes(`http://localhost:${PORT}`) && /#chess/.test(info.cap), info.cap);
   ok('the caption ends with the search keywords', /\n\.\n\.\n\.\nplay chess with friends online, .*chess for beginners$/.test(info.cap), info.cap);
   ok('the commentator is voiced by ElevenLabs (the set voice and key)', tts.length >= 2 && tts.every((x) => /text-to-speech\/gant\?/.test(x.u) && x.key === 'el-test' && x.text), tts);
-  ok('the page says it has sound', /🔊 music \+ voice/.test(info.msg), info.msg);
+  ok('the page says it has sound, checked by playing the file back', /🔊 music \+ voice \(sound checked\)/.test(info.msg), info.msg);
   ok('an MP4 made frame by frame, with the move sounds', info.mp4 && info.soun && /\.mp4$/.test(info.name), info);
   ok('it plays for the whole clip', info.dur > 10 && info.dur < 60, info.dur);
   ok('it is made faster than real time', secs < info.dur + 8, { secs, dur: info.dur });
