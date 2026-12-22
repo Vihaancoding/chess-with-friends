@@ -2458,7 +2458,7 @@ async function clipOne(row, say) {
   if (!self.Clips) await loadScript('clips.js');
   if (!self.Mp4Muxer) await loadScript('mp4-muxer.js').catch(() => {});   // the fast way, that also works in a background tab
   if (!Clips.canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
-  const card = row;
+  const card = Clips.alias(row);                                    // made-up first names, not usernames, in a public video
   const g = await api('game_get', { id: card.id });
   if (!g.ok) throw new Error(g.error || 'Could not load that game.');
   say('Writing the captions…');
@@ -2475,7 +2475,7 @@ async function clipOne(row, say) {
       catch (e) { CLIP.voiceWhy = `Commentator: the free voice could not load (${e.message || e}).`; }
     }
   }
-  const rv = await api('rivalry_public', { a: card.w, b: card.b }).catch(() => null);   // the pair's record, for the Rivalries card
+  const rv = await api('rivalry_public', { a: row.w, b: row.b }).catch(() => null);   // the pair's record, for the Rivalries card
   const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   // the fast way already checked its mix was not silent; a live recording is played back to check it
   if (out.sound) { if (out.live) say('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; }

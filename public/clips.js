@@ -625,6 +625,20 @@
     return { blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), type: 'video/mp4', ext: 'mp4', sound: au && au.heard !== 'silent' ? au.m : false, heard: au ? au.heard : '', soundWhy: !au ? why : au.heard === 'silent' ? `the ${au.m.toUpperCase()} track played back silent` : '', live: false };
   }
 
+  // made-up first names for the two players (no usernames in a public video), also inside the card's text; a new pair each clip
+  const FIRST = ['James', 'Jack', 'Colin', 'Liam', 'Noah', 'Oliver', 'Ethan', 'Mason', 'Lucas', 'Ryan', 'Dylan', 'Owen', 'Leo', 'Max', 'Sam', 'Ben',
+    'Tom', 'Harry', 'Charlie', 'George', 'Oscar', 'Finn', 'Jake', 'Luke', 'Adam', 'Nathan', 'Kyle', 'Connor', 'Aiden', 'Caleb', 'Logan', 'Tyler',
+    'Emma', 'Olivia', 'Ava', 'Mia', 'Sophie', 'Chloe', 'Grace', 'Lily', 'Ella', 'Zoe', 'Ruby', 'Isla', 'Maya', 'Leah', 'Hannah', 'Amy'];
+  function alias(card) {
+    const real = [card.w, card.b].map((n) => String(n || '').toLowerCase());
+    const pool = FIRST.filter((n) => !real.includes(n.toLowerCase()));
+    const w = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], b = pool[Math.floor(Math.random() * pool.length)];
+    const names = [[card.w, w], [card.b, b]].filter(([n]) => n).sort((x, y) => String(y[0]).length - String(x[0]).length);
+    const scrub = (s) => { let o = String(s || ''); for (const [n, a] of names) o = o.replace(new RegExp(String(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), a); return o; };
+    const keep = ['id', 'result', 'reason', 'plies', 'moves', 'tc', 'cat', 'kind', 'score', 'band', 'label', 'at'];   // nothing else leaves (other fields can carry names)
+    return { ...Object.fromEntries(keep.filter((k) => k in card).map((k) => [k, card[k]])), w, b, headline: scrub(card.headline), line: scrub(card.line), detail: scrub(card.detail), ...(card.low ? { low: { ply: card.low.ply, move: card.low.move, label: scrub(card.low.label) } } : {}) };
+  }
+
   // what the commentator barks (the AI's lines, or these): at the start, on the blunder (null if none), at the end
   function voiceLines(card, ai) {
     const L = ai || {}, lose = card.result === 'b' ? card.w : card.b, win = card.result === 'b' ? card.b : card.w;
@@ -645,5 +659,5 @@
     return `${top}\n\nplay your friends free, no ads: ${url}\n\n#chess #chessmemes #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
   }
 
-  self.Clips = { make, caption, canRecord, positions, voiceLines };
+  self.Clips = { make, caption, canRecord, positions, voiceLines, alias };
 })();
