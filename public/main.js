@@ -7837,7 +7837,8 @@ function bracketHTML(t, run) {
     if (f.by === 'bye') return '<span>Bye: through to the next round</span>';
     if (f.res) return `<span>${f.by === 'awarded' ? 'Set by the organizer' : f.by === 'inactive' ? `${esc(f.res === 'a' ? f.b : f.a)} was inactive` : f.by === 'noshow' ? 'Not played by the deadline' : 'Final score'}</span>${f.room ? `<button class="small" data-twatch="${f.room}">Replay</button>` : ''}`;
     if (!f.a || !f.b) return '<span>Waiting for the winners</span>';
-    if (mine) return `<span>${f.id === next ? 'Your next game' : 'Your game'}</span>${fxActions(t, f, next)}`;
+    if (mine) return `<span>${f.held ? 'Missed the deadline: play it, or the organizer decides' : f.id === next ? 'Your next game' : 'Your game'}</span>${fxActions(t, f, next)}`;
+    if (f.held && !f.room) return '<span>Not played by the deadline: the organizer decides</span>';
     if (f.room) return '<span class="klive"><i></i>Live</span>' + `<button class="small" data-twatch="${f.room}">Watch</button>`;
     return '<span>Ready to play</span>';
   };
