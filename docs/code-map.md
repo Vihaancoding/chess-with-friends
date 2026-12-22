@@ -210,12 +210,12 @@ flowchart LR
 | `api/index.js` | 2 |  |
 | `server.js` | 86 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
 | `lib/app.js` | 6936 | API handler shared by local server.js and the Vercel function (api/index.js). |
-| `lib/autopost.js` | 111 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
+| `lib/autopost.js` | 112 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
 | `lib/browserjobs.js` | 126 | Engine work done in players' browsers instead of on the server (LITE hosts run no engine): the fair-play analysis of a finished |
 | `lib/bw.js` | 32 | Monthly data meter, for a host whose free plan stops the site once a month's data passes a cap (Render free). |
 | `lib/cdn.js` | 34 | Static files from jsDelivr instead of this server, to keep the host's outbound bandwidth down (the free plan has a |
 | `lib/clipai.js` | 169 | Captions for the admin clip maker (public/clips.js): the AI writes fresh on-screen lines for each clip, in the voice |
-| `lib/crowd.js` | 110 | Comments vs the computer: one game where the comments on yesterday's reel choose the move. The admin page counts the moves people |
+| `lib/crowd.js` | 104 | Comments vs the computer: one game where the comments on yesterday's reel choose the move. The admin page counts the moves people |
 | `lib/cycles.js` | 469 | Competitive match cycles. Pure functions: lib/app.js keeps the state document ("cycles", one per server), loads ratings, |
 | `lib/dailypuz.js` | 50 | The daily puzzle and its day streak. Pure: the server keeps the streak in the player's puzzle document ("pz:<name>".daily) and a s |
 | `lib/damage.js` | 358 | The Damage Report: how brutal was this one game? Everything here is deterministic and runs on the server, from a |
