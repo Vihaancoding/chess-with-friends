@@ -2467,6 +2467,16 @@ function clipMomentCard(m, game) {
   return { id: m.mid, w: P.w.name, b: P.b.name, result: game.result, reason: game.reason, plies: (game.hist || []).length, label: m.cat, headline: m.head, line: m.text,
     moment: { k: m.k, cat: m.cat, head: m.head, big: m.big, unit: m.unit, ply: m.ply || 0, len: m.len, gap: m.gap, secs: m.secs, victim: loser, breaker: winner, tourName: m.tour ? m.tour.name : '', stage: m.tour ? m.tour.stage : '' } };
 }
+// the clip's format (the setting under the clip maker): mixed picks one this game can be made in, puzzles and cold
+// opens most often (they hook in the first second); a format the game can't be made in falls back to the mix
+function clipFormat(card, game) {
+  const can = Clips.formats(card, game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
+  if (want !== 'mix' && can.includes(want)) return want;
+  const r = Math.random();
+  if (can.includes('puzzle') && r < 0.4) return 'puzzle';
+  if (can.includes('cold') && r < 0.8) return 'cold';
+  return 'full';
+}
 // the commentator is on only some reels (the setting under the clip maker): every reel, 1 in 3, or none
 function clipVoiceTurn() {
   const m = $('#clipVo') ? $('#clipVo').value : '3';
@@ -2484,12 +2494,13 @@ async function clipOne(row, say) {
   const g = await api('game_get', { id: row.mid ? row.g : row.id });
   if (!g.ok) throw new Error(g.error || 'Could not load that game.');
   const card = Clips.alias(row.mid ? clipMomentCard(row, g.game) : row);   // made-up first names, not usernames, in a public video
+  const fmt = clipFormat(card, g.game);
   say('Writing the captions…');
   const ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
   let voice = null; CLIP.voiceWhy = '';
   if (clipVoiceTurn()) {
     say('Recording the commentator…');
-    const lines = Clips.voiceLines(card, ai);
+    const lines = Clips.voiceLines(card, ai, g.game, fmt);
     const vr = await api('admin_clip_voice', { lines }).catch(() => null);   // ElevenLabs, only if the site has a key for it
     if (vr && Array.isArray(vr.voice) && vr.voice.some(Boolean)) voice = vr.voice.map((b) => (b ? Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer : null));
     else {                                                                       // the free open-source voice, made in this browser
@@ -2499,11 +2510,11 @@ async function clipOne(row, say) {
     }
   }
   const rv = await api('rivalry_public', { a: g.game.players.w.name, b: g.game.players.b.name }).catch(() => null);   // the pair's record, for the Rivalries card
-  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
+  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, format: fmt, chat: $('#clipChat') ? $('#clipChat').value : '', ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   // the fast way already checked its mix was not silent; a live recording is played back to check it
   if (out.sound) { if (out.live) say('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; }
   api('admin_clip_games', { done: card.id }).catch(() => {});
-  return { ...out, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}.${out.ext}`, cap: Clips.caption(card, location.origin, ai) };
+  return { ...out, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}.${out.ext}`, cap: Clips.caption(card, location.origin, ai, out) };
 }
 // the sound is turned on during the click itself: many browsers keep it off when it starts later (live recording uses it)
 function clipAudioOn() {
@@ -2518,7 +2529,9 @@ async function clipHeard(blob) {
     return n && Math.sqrt(e / n) > 1e-4 ? 'yes' : 'silent';
   } catch { return 'unknown'; }
 }
-const clipInfo = (o) => `${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
+const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP' };
+if ($('#clipFmt')) $('#clipFmt').onchange = () => $('#clipChatBox').classList.toggle('hidden', !/^(chat|shutup)$/.test($('#clipFmt').value));
+const clipInfo = (o) => `${FMT_NAME[o.format] || 'Full game'}, ${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
 $('#clipMake').onclick = async () => {
   clipAudioOn();
   const row = CLIP.rows[+$('#clipPick').value];
