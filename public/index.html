@@ -512,7 +512,7 @@ Your account, games and ratings are all there. Bookmark the new site. After this
         <textarea id="clipCap" rows="8" style="width:100%"></textarea><button type="button" id="clipCopy">Copy the caption</button>
         <div class="muted" style="font-size:.8rem;font-weight:600">Post it as a YouTube Short, an Instagram Reel and a TikTok. Add a trending sound in the app. To post a week at once, queue them in Buffer (free).</div></div>
     </div>
-    <div class="muted" style="font-size:.8rem;font-weight:600;margin-top:8px">Commentator voice: in Render, Environment, add <b>ELEVENLABS_API_KEY</b> (your ElevenLabs API key) and <b>CLIP_VOICE_ID</b> (the voice's ID: add a voice such as "Gant" from the ElevenLabs Voice Library to My Voices, then copy its ID). Without them the clips have music and move sounds only.</div>
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span style="font-weight:600">Commentator:</span> <select id="clipVo"><option value="3" selected>on 1 reel in 3</option><option value="1">on every reel</option><option value="0">off</option></select> <span class="muted" style="font-size:.8rem;font-weight:600">A free open-source voice (Kokoro) made in this browser, no key needed. The first time, it downloads about 90 MB.</span></div>
     <button type="button" id="clipAll" class="hidden" style="margin-top:10px">Download all</button>
     <div id="clipList" style="display:grid;gap:10px;margin-top:10px"></div>
   </div>

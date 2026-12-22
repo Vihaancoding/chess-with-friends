@@ -542,11 +542,14 @@
   async function encode({ TOTAL, frame, cv, sound, onProgress }) {
     const vcfg = { codec: 'avc1.640028', width: W, height: H, bitrate: 8e6, framerate: FPS };
     if (!self.Mp4Muxer || !window.VideoEncoder || !window.VideoFrame || !(await VideoEncoder.isConfigSupported(vcfg)).supported) return null;
-    // the sound first, so a clip never comes out silent without saying so: mix it, then encode it as AAC (what every
-    // player and app plays); Opus only when AAC is missing and live recording can't do better
-    const RATE = 48000;
-    let au = null, why = '';
-    try {
+    // the sound is mixed and encoded on its own threads while the frames are drawn: AAC (what every player and app
+    // plays), Opus only when AAC is missing and live recording can't do better. A silent mix is reported, never hidden.
+    const RATE = 48000, acfg = (codec) => ({ codec, sampleRate: RATE, numberOfChannels: 1, bitrate: 128000 });
+    const can = async (codec) => !!(window.AudioEncoder && (await AudioEncoder.isConfigSupported(acfg(codec)).catch(() => ({}))).supported);
+    const aac = await can('mp4a.40.2');
+    if (!aac && pickType(true).includes('mp4a')) return null;          // live recording can make AAC here: use that
+    let why = '';
+    const audioP = (async () => {
       if (!window.AudioEncoder || !window.OfflineAudioContext) throw new Error('this browser cannot encode sound');
       const oac = new OfflineAudioContext(1, Math.ceil(TOTAL * RATE), RATE);
       sound(oac, oac.destination, 0);
@@ -554,11 +557,10 @@
       let e2 = 0; for (let i = 0; i < pcm.length; i += 64) e2 += pcm[i] * pcm[i];
       if (Math.sqrt(e2 / (pcm.length / 64)) < 1e-4) throw new Error('the sound mix came out silent');
       const tryCodec = async (codec, m) => {
-        const cfg = { codec, sampleRate: RATE, numberOfChannels: 1, bitrate: 128000 };
-        if (!(await AudioEncoder.isConfigSupported(cfg).catch(() => ({}))).supported) return null;
+        if (!(await can(codec))) return null;
         const chunks = []; let aerr = null;
         const ae = new AudioEncoder({ output: (c, meta) => chunks.push([c, meta]), error: (e) => { aerr = e; } });
-        ae.configure(cfg);
+        ae.configure(acfg(codec));
         for (let off = 0; off < pcm.length; off += 4800) {
           const n = Math.min(4800, pcm.length - off);
           const ad = new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: n, numberOfChannels: 1, timestamp: Math.round((off / RATE) * 1e6), data: pcm.slice(off, off + n) });
@@ -568,16 +570,13 @@
         if (aerr || !chunks.length) { why = `${m.toUpperCase()} failed: ${(aerr && aerr.message) || 'no output'}`; return null; }
         return { m, chunks };
       };
-      au = await tryCodec('mp4a.40.2', 'aac');
-      if (!au && pickType(true).includes('mp4a')) return null;       // live recording can make AAC here: use that
-      if (!au) au = await tryCodec('opus', 'opus');
+      const au = (aac && await tryCodec('mp4a.40.2', 'aac')) || await tryCodec('opus', 'opus');
       if (!au) throw new Error(why || 'no sound encoder');
-    } catch (e) { why = e.message || String(e); au = null; }
-    const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), fastStart: 'in-memory', firstTimestampBehavior: 'offset',
-      video: { codec: 'avc', width: W, height: H, frameRate: FPS }, ...(au ? { audio: { codec: au.m, sampleRate: RATE, numberOfChannels: 1 } } : {}) });
-    if (au) for (const [c, meta] of au.chunks) muxer.addAudioChunk(c, meta);
+      return au;
+    })().catch((e) => { why = e.message || String(e); return null; });
+    const vchunks = [];
     let err = null;
-    const ve = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { err = e; } });
+    const ve = new VideoEncoder({ output: (c, m) => vchunks.push([c, m]), error: (e) => { err = e; } });
     ve.configure(vcfg);
     const N = Math.ceil(TOTAL * FPS), dq = 'ondequeue' in ve;
     for (let i = 0; i <= N; i++) {
@@ -593,6 +592,11 @@
     }
     await ve.flush(); ve.close();
     if (err) throw err;
+    const au = await audioP;
+    const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), fastStart: 'in-memory', firstTimestampBehavior: 'offset',
+      video: { codec: 'avc', width: W, height: H, frameRate: FPS }, ...(au ? { audio: { codec: au.m, sampleRate: RATE, numberOfChannels: 1 } } : {}) });
+    for (const [c, m] of vchunks) muxer.addVideoChunk(c, m);
+    if (au) for (const [c, meta] of au.chunks) muxer.addAudioChunk(c, meta);
     muxer.finalize();
     return { blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), type: 'video/mp4', ext: 'mp4', sound: au ? au.m : false, soundWhy: au ? '' : why, live: false };
   }
