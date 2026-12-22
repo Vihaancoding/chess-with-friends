@@ -2476,12 +2476,28 @@ async function clipOne(row, say) {
     }
   }
   const rv = await api('rivalry_public', { a: card.w, b: card.b }).catch(() => null);   // the pair's record, for the Rivalries card
-  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
+  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
+  // the fast way already checked its mix was not silent; a live recording is played back to check it
+  if (out.sound) { if (out.live) say('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : 'yes'; }
   api('admin_clip_games', { done: card.id }).catch(() => {});
   return { ...out, url: URL.createObjectURL(out.blob), name: `chess-clip-${card.id}.${out.ext}`, cap: Clips.caption(card, location.origin, ai) };
 }
-const clipInfo = (o) => `${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}`;
+// the sound is turned on during the click itself: many browsers keep it off when it starts later (live recording uses it)
+function clipAudioOn() {
+  try { if (!CLIP.ac) CLIP.ac = new (window.AudioContext || window.webkitAudioContext)(); if (CLIP.ac.state !== 'running') CLIP.ac.resume().catch(() => {}); } catch { CLIP.ac = null; }
+}
+// plays the finished file's sound back in this browser: 'yes' (it has sound), 'silent', or 'unknown' (can't decode it)
+async function clipHeard(blob) {
+  try {
+    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const d = (await new C(1, 1, 48000).decodeAudioData(await blob.arrayBuffer())).getChannelData(0);
+    let e = 0, n = 0; for (let i = 0; i < d.length; i += 97) { e += d[i] * d[i]; n++; }
+    return n && Math.sqrt(e / n) > 1e-4 ? 'yes' : 'silent';
+  } catch { return 'unknown'; }
+}
+const clipInfo = (o) => `${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ' (this browser could not play it back to check)'}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}`;
 $('#clipMake').onclick = async () => {
+  clipAudioOn();
   const row = CLIP.rows[+$('#clipPick').value];
   if (!row || CLIP.busy) return;
   const msg = $('#clipMsg'), btn = $('#clipMake');
@@ -2500,6 +2516,7 @@ $('#clipMake').onclick = async () => {
 };
 // a batch: the site picks the best games not clipped yet and makes that many, one after another
 $('#clipBatch').onclick = async () => {
+  clipAudioOn();
   if (CLIP.busy) return;
   const n = Math.max(1, Math.min(20, Math.floor(+$('#clipN').value) || 5)), msg = $('#clipMsg'), list = $('#clipList');
   CLIP.busy = true; $('#clipBatch').disabled = true; $('#clipMake').disabled = true;

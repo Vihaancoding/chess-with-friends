@@ -96,7 +96,7 @@
   ];
   // the built-in lines rotate from clip to clip (a counter in this browser), so even without the AI they change
   const turn = () => { let n = 0; try { n = +(localStorage.getItem('chess:clipn') || 0) + 1; localStorage.setItem('chess:clipn', String(n)); } catch {} return n; };
-  async function make({ card, game, url, pieces: pieceBase, lines: ai, rival, feature, voice, onProgress }) {
+  async function make({ card, game, url, pieces: pieceBase, lines: ai, rival, feature, voice, ac: liveAc, onProgress }) {
     if (!canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
     const pieces = await loadPieces(pieceBase || '/piece/cburnett/');
     const all = positions(game.hist || []);
@@ -509,8 +509,14 @@
     if (fast) return { ...fast, ...extra };
 
     // the fallback (no WebCodecs): record the canvas live, so the tab has to stay in front
-    let ac = null, dest = null;
-    try { ac = new (window.AudioContext || window.webkitAudioContext)(); dest = ac.createMediaStreamDestination(); if (ac.state === 'suspended') ac.resume().catch(() => {}); } catch { ac = null; }
+    // the page turns the sound on when the button is clicked (liveAc): many browsers keep sound off when it starts later
+    let ac = liveAc || null, dest = null, offWhy = 'this browser cannot record sound';
+    try {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state !== 'running') await Promise.race([ac.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 800))]);
+      if (ac.state !== 'running') { offWhy = 'the browser kept the sound off: click Make again and stay on this tab'; ac = null; }
+      else dest = ac.createMediaStreamDestination();
+    } catch { ac = null; }
     const type = pickType(!!ac), withSound = !!ac && /opus|mp4a/.test(type);
     const stream = new MediaStream([...cv.captureStream(FPS).getVideoTracks(), ...(withSound ? dest.stream.getAudioTracks() : [])]);
     const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 }), chunks = [];
@@ -531,9 +537,9 @@
     });
     rec.stop(); await stopped;
     stream.getTracks().forEach((x) => x.stop());
-    if (ac) ac.close().catch(() => {});
+    if (ac && ac !== liveAc) ac.close().catch(() => {});
     const mime = type.split(';')[0];
-    return { blob: new Blob(chunks, { type: mime }), type: mime, ext: mime === 'video/mp4' ? 'mp4' : 'webm', sound: withSound ? (/mp4a/.test(type) ? 'aac' : 'opus') : false, soundWhy: withSound ? '' : 'this browser cannot record sound', live: true, ...extra };
+    return { blob: new Blob(chunks, { type: mime }), type: mime, ext: mime === 'video/mp4' ? 'mp4' : 'webm', sound: withSound ? (/mp4a/.test(type) ? 'aac' : 'opus') : false, soundWhy: withSound ? '' : offWhy, live: true, ...extra };
   }
 
   // The fast way (Chrome, Edge, recent Safari and Firefox): draw each frame, encode it with WebCodecs and write the MP4
