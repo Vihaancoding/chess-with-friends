@@ -5,14 +5,13 @@ const { execFile, execFileSync } = require('child_process'), fs = require('fs'),
 const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'cliff,tip,crowd,rate,mix').split(',');
 process.env.PORT = process.env.TEST_PORT || String(4900 + Math.floor(Math.random() * 90)); process.env.SUPABASE_URL = ''; process.env.SUPABASE_SERVICE_KEY = ''; process.env.ADMIN_KEY = 'k'; delete process.env.INSTAGRAM_TOKEN; delete process.env.AUTOPOST_KEY; delete process.env.ANTHROPIC_API_KEY;
 process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; process.env.AUTOPOST_WAIT_MS = '50';
-const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [];
+const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [], account = '55';
 global.fetch = async (u, o) => {
-  u = String(u); if (!/^https:\/\/(graph\.instagram|rupload\.facebook)\.com\//.test(u)) return real(u, o);
-  const p = new URL(u).pathname, yes = (j) => ({ ok: true, json: async () => j }), no = (m) => ({ ok: false, status: 400, json: async () => ({ error: { message: m } }) }), f = o && o.body instanceof URLSearchParams ? Object.fromEntries(o.body) : {};
+  u = String(u); if (!/^https:\/\/(graph|rupload)\.facebook\.com\//.test(u)) return real(u, o);
+  const p = new URL(u).pathname.replace(/^\/v[\d.]+/, ''), yes = (j) => ({ ok: true, json: async () => j }), no = (m) => ({ ok: false, status: 400, json: async () => ({ error: { message: m } }) }), f = o && o.body instanceof URLSearchParams ? Object.fromEntries(o.body) : {};
   if (breakAt && p.includes(breakAt)) return no('fake trouble');
-  if (/refresh/.test(p)) return no('too new');
-  if (p === '/me') return yes({ user_id: '55' });
-  if (p === '/me/media') return yes({ data: posts.map((x, i) => ({ id: 'm' + i, caption: x.caption, permalink: 'https://www.instagram.com/reel/' + i })).reverse() });
+  if (p === '/me/assigned_instagram_accounts') return yes({ data: account ? [{ id: account }] : [] });
+  if (p === '/55/media' && !(o && o.method)) return yes({ data: posts.map((x, i) => ({ id: 'm' + i, caption: x.caption, permalink: 'https://www.instagram.com/reel/' + i })).reverse() });
   if (/\/comments$/.test(p)) return yes({ data: comments.map((text, i) => ({ text, username: 'u' + i, timestamp: new Date(1e12 + i).toISOString() })) });
   if (p === '/55/media') { box = { ...f }; polls = 0; return yes({ id: 'c1', uri: 'https://rupload.facebook.com/ig-api-upload/c1' }); }
   if (/ig-api-upload\/c1/.test(p)) { box.video = o.body; box.h = o.headers; return yes({ success: true }); }
@@ -52,7 +51,8 @@ const run = (step, env = {}) => new Promise((done) => execFile('node', [path.joi
   const last = () => posts[posts.length - 1] || {}, logs = async () => (await api('admin_autopost', {}, ann)).log;
 
   if (ONLY.includes('cliff')) {
-    await set('cliff'); let out = await go({ TEST: 'cliff' }); ok('a test run makes the reel and posts nothing', /Test only: not posted/.test(out) && !posts.length, out);
+    await set('cliff'); account = ''; let out = await go(); ok('a token without an account is explained, and nothing is posted', /no Instagram account/.test(out) && !posts.length, out); account = '55';
+    out = await go({ TEST: 'cliff' }); ok('a test run makes the reel and posts nothing', /Test only: not posted/.test(out) && !posts.length, out);
     out = await go(); const x = last();
     ok('the puzzle cliffhanger is made and posted, with its link', /Posted\./.test(out) && posts.length === 1 && /puzzle #\d+/.test(x.caption) && /\/p\d+/.test(x.caption) && x.media_type === 'REELS', { out, cap: x.caption && x.caption.slice(0, 90) });
     ok('as a 9:16 H.264 + AAC file, uploaded whole', x.video && /h264,1080,1920 aac/.test(probe(x.video)) && +x.h.file_size === x.video.length, x.video && probe(x.video));
