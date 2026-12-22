@@ -1450,7 +1450,7 @@ const HOME_CARDS = {
   bottom: [['lbcard', 'Leaderboard'], ['shcard', 'Streak hunt'], ['strkcard', 'Win streaks']],
 };
 const HOME_COLS = { left: 'Left column', right: 'Under Play Chess', bottom: 'Tables below (tabs)' };
-const homeHide = () => HOME.hide || ['previewwrap'];                   // the board preview is only decoration: off until ticked
+const homeHide = () => HOME.hide || [];
 let homeTab = null;                                                    // which table below is open
 let HOME = (() => { try { return JSON.parse(localStorage.getItem('chess:home')) || {}; } catch { return {}; } })();
 const homeOrder = (col) => { const ids = HOME_CARDS[col].map((x) => x[0]), saved = ((HOME.order || {})[col] || []).filter((id) => ids.includes(id));

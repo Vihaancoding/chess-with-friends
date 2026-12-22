@@ -15,8 +15,8 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, A);
   await p.goto(`http://localhost:${PORT}/`); await sleep(1500);
   const top = (id) => p.evaluate((i) => document.getElementById(i).getBoundingClientRect().top, id);
-  ok('default order: tournaments above live games; beside them, players above chat', (await top('tourcard')) < (await top('livecard')) && (await top('onlinecard')) < (await top('chatcard')));
-  ok('the board preview is off until it is ticked', !(await p.isVisible('#previewwrap')));
+  ok('default order: preview above tournaments above live games; beside them, players above chat', (await top('previewwrap')) < (await top('tourcard')) && (await top('tourcard')) < (await top('livecard')) && (await top('onlinecard')) < (await top('chatcard')));
+  ok('the board preview shows', await p.isVisible('#previewwrap'));
   const tabs = () => p.$$eval('#homeTabs button', (l) => l.map((b) => b.dataset.hb).join());
   ok('one table at a time, on tabs', (await tabs()) === 'lbcard,shcard,strkcard' && await p.isVisible('#lbcard') && !(await p.isVisible('#strkcard')), await tabs());
   await p.click('#homeTabs [data-hb="strkcard"]'); ok('a tab opens its table', await p.isVisible('#strkcard') && !(await p.isVisible('#lbcard')));
