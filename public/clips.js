@@ -506,7 +506,8 @@
     }
     const extra = { voice: vb.filter(Boolean).length, seconds: Math.round(TOTAL), canvas: cv, frame, marks: { lowAt, T2, T3, TF }, feat: feat && feat.title };
     const fast = await encode({ TOTAL, frame, cv, sound, onProgress }).catch(() => null);
-    if (fast) return { ...fast, ...extra };
+    if (fast && !fast.retryLive) return { ...fast, ...extra };
+    if (fast) extra.note = fast.retryLive + ', so it was recorded live';
 
     // the fallback (no WebCodecs): record the canvas live, so the tab has to stay in front
     // the page turns the sound on when the button is clicked (liveAc): many browsers keep sound off when it starts later
@@ -545,6 +546,19 @@
   // The fast way (Chrome, Edge, recent Safari and Firefox): draw each frame, encode it with WebCodecs and write the MP4
   // with mp4-muxer (loaded by the page as self.Mp4Muxer). It does not run in real time, so it is quicker than the clip
   // and keeps going when the tab is in the background. null when the browser cannot: then the clip is recorded live.
+  // plays an encoded sound track back in this browser (packed alone into a small MP4, as in the clip):
+  // 'yes' when it has sound, 'silent', or 'unknown: …' when this browser can't decode it
+  async function playsBack(au) {
+    try {
+      const m = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), fastStart: 'in-memory', firstTimestampBehavior: 'offset', audio: { codec: au.m, sampleRate: 48000, numberOfChannels: 1 } });
+      for (const [c, meta] of au.chunks) m.addAudioChunk(c, meta);
+      m.finalize();
+      const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const d = (await new C(1, 1, 48000).decodeAudioData(m.target.buffer)).getChannelData(0);
+      let e = 0, n = 0; for (let i = 0; i < d.length; i += 97) { e += d[i] * d[i]; n++; }
+      return n && Math.sqrt(e / n) > 1e-4 ? 'yes' : 'silent';
+    } catch (e) { return 'unknown: ' + ((e && e.message) || e); }
+  }
   async function encode({ TOTAL, frame, cv, sound, onProgress }) {
     const vcfg = { codec: 'avc1.640028', width: W, height: H, bitrate: 8e6, framerate: FPS };
     if (!self.Mp4Muxer || !window.VideoEncoder || !window.VideoFrame || !(await VideoEncoder.isConfigSupported(vcfg)).supported) return null;
@@ -578,6 +592,7 @@
       };
       const au = (aac && await tryCodec('mp4a.40.2', 'aac')) || await tryCodec('opus', 'opus');
       if (!au) throw new Error(why || 'no sound encoder');
+      au.heard = await playsBack(au);
       return au;
     })().catch((e) => { why = e.message || String(e); return null; });
     const vchunks = [];
@@ -599,12 +614,15 @@
     await ve.flush(); ve.close();
     if (err) throw err;
     const au = await audioP;
+    // the sound track did not play back in this browser (Safari's own AAC can come out unplayable): record live
+    // instead, with the browser's recorder, if it can make AAC
+    if (au && au.heard !== 'yes' && pickType(true).includes('mp4a')) return { retryLive: `${au.m.toUpperCase()} check: ${au.heard}` };
     const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), fastStart: 'in-memory', firstTimestampBehavior: 'offset',
       video: { codec: 'avc', width: W, height: H, frameRate: FPS }, ...(au ? { audio: { codec: au.m, sampleRate: RATE, numberOfChannels: 1 } } : {}) });
     for (const [c, m] of vchunks) muxer.addVideoChunk(c, m);
     if (au) for (const [c, meta] of au.chunks) muxer.addAudioChunk(c, meta);
     muxer.finalize();
-    return { blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), type: 'video/mp4', ext: 'mp4', sound: au ? au.m : false, soundWhy: au ? '' : why, live: false };
+    return { blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), type: 'video/mp4', ext: 'mp4', sound: au && au.heard !== 'silent' ? au.m : false, heard: au ? au.heard : '', soundWhy: !au ? why : au.heard === 'silent' ? `the ${au.m.toUpperCase()} track played back silent` : '', live: false };
   }
 
   // what the commentator barks (the AI's lines, or these): at the start, on the blunder (null if none), at the end

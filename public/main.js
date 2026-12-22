@@ -2478,7 +2478,7 @@ async function clipOne(row, say) {
   const rv = await api('rivalry_public', { a: card.w, b: card.b }).catch(() => null);   // the pair's record, for the Rivalries card
   const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   // the fast way already checked its mix was not silent; a live recording is played back to check it
-  if (out.sound) { if (out.live) say('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : 'yes'; }
+  if (out.sound) { if (out.live) say('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; }
   api('admin_clip_games', { done: card.id }).catch(() => {});
   return { ...out, url: URL.createObjectURL(out.blob), name: `chess-clip-${card.id}.${out.ext}`, cap: Clips.caption(card, location.origin, ai) };
 }
@@ -2495,7 +2495,7 @@ async function clipHeard(blob) {
     return n && Math.sqrt(e / n) > 1e-4 ? 'yes' : 'silent';
   } catch { return 'unknown'; }
 }
-const clipInfo = (o) => `${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ' (this browser could not play it back to check)'}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}`;
+const clipInfo = (o) => `${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
 $('#clipMake').onclick = async () => {
   clipAudioOn();
   const row = CLIP.rows[+$('#clipPick').value];
