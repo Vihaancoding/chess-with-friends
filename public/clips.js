@@ -146,6 +146,7 @@
     return `This was game ${r.n} between them. Before it: ${win} ${r.before.me} wins, ${lose} ${r.before.them} wins. After it: ${r.after.me}-${r.after.them}.${r.run ? ` ${r.run.who === 'me' ? win : lose} had won the last ${r.run.n} in a row.` : ''}`;
   }
   function formats(card, game) {
+    if (card.crowd) return ['crowd'];                                 // comments vs the computer (public/crowd.js) is only ever that
     const all = positions((game && game.hist) || []), out = ['full'];
     if (hitOf(card, all.length - 1) >= 4) out.push('cold');
     if (puzzleOf(card, all, game)) out.push('puzzle', 'cliff');
@@ -186,16 +187,16 @@
     const plies = all.length - 1, mo = card.moment || null;
     // the format: 'full' (the moves around the key moment, then the end), 'cold' (opens on the blunder or the moment, then "how did we get
     // here?"), 'puzzle' (the position as a challenge: a countdown, then the answer), 'chat' / 'shutup' (the game chat)
-    const fmt = formats(card, game).includes(format) ? format : 'full', cliff = fmt === 'cliff', pz = fmt === 'puzzle' || cliff ? puzzleOf(card, all, game) : null, soc = SOCIAL.test(fmt), su = fmt === 'shutup', ep = fmt === 'pause', st = STORY.test(fmt), rec = card.record || null;
+    const fmt = formats(card, game).includes(format) ? format : 'full', cliff = fmt === 'cliff', pz = fmt === 'puzzle' || cliff ? puzzleOf(card, all, game) : null, soc = SOCIAL.test(fmt), su = fmt === 'shutup', ep = fmt === 'pause', st = STORY.test(fmt), rec = card.record || null, cr = fmt === 'crowd' ? card.crowd : null;
     const hitPly = hitOf(card, plies);                                // a highlight stops on its big moment instead of a blunder
-    const low = soc || ep ? (su || ep ? { ply: -1, label: '' } : null) : pz ? { ply: pz.key, label: '' } : mo ? (hitPly > 0 ? { ply: hitPly, label: mo.cat } : null) : hitPly ? card.low : st ? { ply: plies, label: '' } : null;
+    const low = cr ? null : soc || ep ? (su || ep ? { ply: -1, label: '' } : null) : pz ? { ply: pz.key, label: '' } : mo ? (hitPly > 0 ? { ply: hitPly, label: mo.cat } : null) : hitPly ? card.low : st ? { ply: plies, label: '' } : null;
     const plain = st && !mo && !hitPly;                              // no blunder and no big moment: the finish is the action
     const good = mo && /brilliant|tactic/.test(mo.k), gold = !!(mo || pz || plain);
-    const flip = pz ? pz.key % 2 === 0 : winC === 'b';               // the winner (the solver) sits at the bottom, like it's their recording
+    const flip = cr ? false : pz ? pz.key % 2 === 0 : winC === 'b';               // the winner (the solver) sits at the bottom, like it's their recording
     const seed = seed0 != null ? seed0 : hue(card.id || winner + loser) + turn(), pick = (a) => a[seed % a.length];
     const L = ai || {};
     const feats = FEATURES.filter((f) => f.id !== 'rival' || (rival && rival.w + rival.l + rival.d > 1));
-    const feat = soc || ep || st || fmt === 'cliff' ? null : feature ? feats.find((f) => f.id === feature || f.title === feature) || null : seed % 2 === 0 ? feats[Math.floor(seed / 2) % feats.length] : null;   // every other clip shows off another part of the site
+    const feat = cr || soc || ep || st || fmt === 'cliff' ? null : feature ? feats.find((f) => f.id === feature || f.title === feature) || null : seed % 2 === 0 ? feats[Math.floor(seed / 2) % feats.length] : null;   // every other clip shows off another part of the site
     const lowN = low ? Math.ceil(low.ply / 2) : 0;
     const why = String(card.reason || game.reason || '').toLowerCase();
     const how = /mate/.test(why) ? 'mate' : /resign/.test(why) ? 'resign' : /time|flag/.test(why) ? 'time' : /aband|left/.test(why) ? 'left' : '';
@@ -210,7 +211,7 @@
     // the timeline: steps (ply k starts sliding in at t, over sl seconds; sl 0 is a cut) and pauses (ply k held with the
     // blunder or moment effects for len seconds)
     const steps = [], pauses = [];
-    let k0 = 0, T2 = 0, coldEnd = 0, skipAt = -1, skipN = 0, QT = 0, RV = 0, slam = -9, msgs = [], EP = 0, EB = 0, UI = 0, UE = 0, SC = 0;
+    let k0 = 0, T2 = 0, coldEnd = 0, skipAt = -1, skipN = 0, QT = 0, RV = 0, slam = -9, msgs = [], EP = 0, EB = 0, UI = 0, UE = 0, SC = 0, VW = 0, VR = 0;
     const CUT = 4;                                                    // more moves left than this: cut to the end
     if (soc) {                                                        // the chat fills up while the moves play; SHUT UP opens on the slam, then rewinds
       const A = su ? 1.3 : 0, GAP = 1.15; coldEnd = A;
@@ -225,6 +226,9 @@
       EP = Math.max(4.1, t + 0.1); EB = EP + 1.2 + RULES.length * 1.35;
       t = EB + 0.5; for (; k <= plies; k++, t += PER) steps.push({ k, t, sl: SLIDE });
       T2 = t + 0.9;
+    } else if (cr) {                                                  // the vote fills up, the winner is played, the computer answers
+      k0 = Math.min(cr.k, plies); T2 = 3.2;
+      if (cr.votes.length) { VW = 2.9; steps.push({ k: k0 + 1, t: VW + 0.9, sl: 0.35 }); T2 = VW + 3; if (plies > k0 + 1) { VR = VW + 3.2; steps.push({ k: k0 + 2, t: VR, sl: 0.35 }); T2 = VR + 1.7; } }
     } else if (cliff) {                                               // the question, the countdown, and it stops right before the answer
       k0 = low.ply - 1; QT = 1.6; RV = QT + 5; T2 = RV;
     } else if (fmt === 'puzzle') {
@@ -265,12 +269,12 @@
     }
     const lastP = pauses[pauses.length - 1], kEnd = steps.length ? steps[steps.length - 1].k : k0;
     const lowAt = cliff ? RV : ep ? EP : su ? slam : lastP ? lastP.at : 0, lowEnd = cliff ? RV + 0.8 : ep ? EB : su ? slam + 2.4 : lastP ? lastP.at + lastP.len : 0;
-    const T3 = T2 + (pz || soc || ep || st ? 0 : 2.6), TF = T3 + (feat ? (feat.id === 'tour' ? 2.9 : 2.2) : 0), TOTAL = TF + (cliff ? 3.4 : pz || soc || ep || st ? 2.8 : 2);
+    const T3 = T2 + (cr || pz || soc || ep || st ? 0 : 2.6), TF = T3 + (feat ? (feat.id === 'tour' ? 2.9 : 2.2) : 0), TOTAL = TF + (cr ? 3.6 : cliff ? 3.4 : pz || soc || ep || st ? 2.8 : 2);
     // the commentator's lines (MP3 bytes from the server), when there are any: at the start, the blunder, the end
     const vb = await Promise.all((voice || []).map((b) => (b ? new OfflineAudioContext(1, 1, 48000).decodeAudioData(b.slice(0)).catch(() => null) : null)));
     const landAt = (k) => { for (let i = steps.length - 1; i >= 0; i--) if (steps[i].k === k) return steps[i].t + steps[i].sl; return -9; };
     const endAt = steps.length ? steps[steps.length - 1].t + steps[steps.length - 1].sl : 0;
-    const vAt = [fmt === 'cold' || fmt === 'rival' || su ? coldEnd + 0.2 : 0.25, low && part !== 1 && !cliff ? lowAt + 0.15 : null, pz || soc || ep || st ? TF + 0.2 : endAt + 0.2];
+    const vAt = [fmt === 'cold' || fmt === 'rival' || su ? coldEnd + 0.2 : 0.25, low && part !== 1 && !cliff ? lowAt + 0.15 : null, cr || pz || soc || ep || st ? TF + 0.2 : endAt + 0.2];
     const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, '');
 
     // the captions, in the voice of someone posting their friend's game
@@ -316,6 +320,11 @@
     const pzCta = cliff ? pick([`solve puzzle #${num} yourself. link in the caption 🔗`, `did you see it? play puzzle #${num}, link in the caption 🔗`]) : pick(['think you’d find it in a real game? 👇', 'try it on your friends 👇', 'now do it in a real game 👇']);
     const verdict = L.verdict || (mo ? pick(['the site saw it all 👇', 'the receipts 👇', 'it’s on record 👇']) : null) || pick(['the site’s verdict 👇', 'even the site roasted it 💀', 'the Damage Report said 👇', 'the site had something to say 💀']);
 
+    // comments vs the computer: the captions, and the vote in an order that doesn't give the winner away
+    const crT = cr && cr.votes[0], crShare = crT ? Math.round((100 * crT.n) / cr.total) : 0, crRows = cr ? cr.votes.slice().sort((a, b) => (a.san < b.san ? -1 : 1)) : [];
+    const crWon = card.result === 'w' ? 'the comments WON 👑' : card.result === 'b' ? 'checkmate. the computer wins 🤖' : 'it ends in a draw 🤝';
+    const crHook = !cr ? '' : !crT ? 'my comments vs the computer. day 1 🤖' : `day ${cr.day}: ${cr.total === 1 ? '1 of you' : cr.total + ' of you'} voted 🗳️`;
+    const crEnd = !cr ? '' : how || card.result ? crWon : crT ? `it played ${all[plies].san}. what now? 🤔` : 'you play white. first move? 🤔';
     // which move is on the board at time t, how far it has slid (0..1), and how far into the blunder (or moment) pause
     const at = (t) => {
       for (const p of pauses) if (t >= p.at && t < p.at + p.len) return { k: p.k, s: 1, lowT: t - p.at };
@@ -704,6 +713,20 @@
       rec.last.forEach((r, i) => { const on = i < L8.length; ctx.beginPath(); ctx.arc(x1 + i * dw, y + 178, 17, 0, Math.PI * 2); ctx.fillStyle = !on ? '#3a3936' : r === 'me' ? '#81b64c' : r === 'them' ? '#fa412d' : '#8b8987'; ctx.fill(); });
       ctx.restore();
     }
+    // the vote under the board: a bar for each of the most requested moves, filling up together; then the winner lights up. It
+    // stays inside the part of the screen Instagram keeps free of its caption and buttons (y under 1590, x under 940)
+    function votePanel(t) {
+      const x = 100, w = 830, rh = 68, y = 1300, best = crT.n, e = ease((t + 0.25) / 2.7), won = t >= VW;
+      crRows.forEach((v, i) => {
+        const yy = y + i * rh, top = v === crT, a = won && !top ? 0.4 : 1, bw = w - 300, f = (v.n / best) * e, z = won && top ? 1 + 0.05 * (1 - ease((t - VW) / 0.4)) : 1;
+        ctx.save(); ctx.globalAlpha = a; ctx.translate(x + w / 2, yy + 28); ctx.scale(z, z); ctx.translate(-x - w / 2, -yy - 28); ctx.textBaseline = 'middle';
+        ctx.font = FONT(42, 900); ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText(v.san, x, yy + 30, 130);
+        rrect(ctx, x + 140, yy + 4, bw, 50, 12); ctx.fillStyle = '#2f2d2a'; ctx.fill();
+        rrect(ctx, x + 140, yy + 4, Math.max(24, bw * f), 50, 12); ctx.fillStyle = won && top ? '#81b64c' : won ? '#6b6966' : '#f7c631'; ctx.fill();
+        ctx.textAlign = 'right'; ctx.fillStyle = won && top ? '#81b64c' : '#fff'; ctx.fillText(won ? `${Math.round((100 * v.n) / cr.total)}%` : String(Math.round(v.n * e)), x + w, yy + 30, 140);
+        ctx.restore();
+      });
+    }
     // the clone page (index.html #cloneOnly, main.css .cl*): type a name, Analyze, the games being read, the profile, Play.
     // The profile's numbers are staged, like the names
     function clonePage(t) {
@@ -744,9 +767,9 @@
       ctx.font = FONT(180, 900); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), 0, 10);
       ctx.restore();
     }
-    function arrow(from, to, a) {                                     // the blunder, drawn like an engine arrow
+    function arrow(from, to, a, color) {                                     // the blunder, drawn like an engine arrow
       const [x0, y0] = sqXY(from), [x1, y1] = sqXY(to), ang = Math.atan2(y1 - y0, x1 - x0), len = Math.hypot(x1 - x0, y1 - y0) - SQ * 0.32;
-      ctx.save(); ctx.globalAlpha = a; ctx.translate(x0 + SQ / 2, y0 + SQ / 2); ctx.rotate(ang); ctx.fillStyle = 'rgba(250, 65, 45, 0.85)';
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(x0 + SQ / 2, y0 + SQ / 2); ctx.rotate(ang); ctx.fillStyle = color || 'rgba(250, 65, 45, 0.85)';
       ctx.fillRect(0, -SQ * 0.09, len - SQ * 0.25, SQ * 0.18);
       ctx.beginPath(); ctx.moveTo(len, 0); ctx.lineTo(len - SQ * 0.32, -SQ * 0.25); ctx.lineTo(len - SQ * 0.32, SQ * 0.25); ctx.closePath(); ctx.fill();
       ctx.restore();
@@ -783,9 +806,10 @@
       // the blunder: a quick zoom into the square with a shake, easing back out before play goes on
       ctx.save();
       const hid = ep && t >= EP && t < EB;
+      if (cr) { ctx.translate(W * 0.14, 390 - 0.72 * (BY - 96)); ctx.scale(0.72, 0.72); }
       if (ep || st) { ctx.translate(W * 0.1, 90); ctx.scale(0.8, 0.8); }
       if (soc) { ctx.translate(W * 0.25, 22); ctx.scale(0.5, 0.5); }  // a smaller board, the chat under it
-      ctx.beginPath(); ctx.rect(st ? -W : 0, BY - 130, st ? 3 * W : W, BOARD + (soc || (ep && t < EB) || (st && fmt !== 'clone') ? 230 : 340)); ctx.clip();   // the zoom stays under the caption
+      ctx.beginPath(); ctx.rect(st ? -W : 0, BY - 130, st ? 3 * W : W, BOARD + (cr ? 280 : soc || (ep && t < EB) || (st && fmt !== 'clone') ? 230 : 340)); ctx.clip();   // the zoom stays under the caption
       if (r.lowT >= 0 && pos.last) {
         const [x, y] = sqXY(pos.last.to), cx = x + SQ / 2, cy = y + SQ / 2;
         const z = 1 + 0.22 * ease(r.lowT / 0.25) * (1 - ease((r.lowT - (PAUSE - 0.35)) / 0.35));
@@ -794,14 +818,15 @@
       } else {                                                        // the camera: a slow drift, and a punch on captures and checks
         let z = 1.0 + 0.015 * Math.sin(t * 0.6);
         if (!done && pos.last && (pos.cap || pos.chk) && r.k) { const a = t - landAt(r.k); if (a >= 0 && a < 0.5) z += 0.035 * Math.exp(-a * 9); }
-        if (over && !done) { const a = t - endAt; if (a >= 0 && a < 0.6) z += 0.06 * Math.exp(-a * 7); }
+        if (over && !done && steps.length) { const a = t - endAt; if (a >= 0 && a < 0.6) z += 0.06 * Math.exp(-a * 7); }
         const cx = W / 2, cy = BY + BOARD / 2;
         ctx.translate(cx, cy); ctx.scale(z, z); ctx.translate(-cx, -cy);
       }
       bar(top, BY - 96, r.k, !over && turn === top);
       bar(bot, BY + BOARD + 20, r.k, !over && turn === bot);
-      if (!soc && !(ep && t < EB) && !(st && fmt !== 'clone')) moveList(r.k);
+      if (!cr && !soc && !(ep && t < EB) && !(st && fmt !== 'clone')) moveList(r.k);
       if (hid) pausedBoard(t); else drawBoard(pos, prev, r.s);
+      if (crT && r.k === k0) for (const v of cr.votes.slice().reverse()) { const top = v === crT; if (t < VW || top) arrow(v.from, v.to, (0.35 + (0.5 * v.n) / crT.n) * ease((t + 0.25) / 0.6), top && t >= VW ? '#81b64c' : '#f7a531'); }   // the asked-for moves, drawn on the board
       if (low && !gold && r.k === low.ply && r.lowT >= 0) arrow(pos.last.from, pos.last.to, clamp01((r.lowT - 0.15) / 0.15));
       if (low && !plain && (!mo || good) && r.k === low.ply && pos.last) badge(pos.last.to, pz ? (pz.kind === 'mate' ? '#' : '!!') : good ? '!!' : '??', pz || good ? '#26c2a3' : BLUNDER, r.lowT >= 0 ? pop(r.lowT / 0.3) : 1);
       if (over && how === 'mate') badge(pos.board.indexOf(winC === 'w' ? 'bK' : 'wK'), '#', RED);   // the mated king
@@ -823,7 +848,24 @@
 
       // the captions
       // (the opening captions start already popped in: the first frame is often the thumbnail)
-      if (!done && soc) {
+      if (cr) {
+        const o = { sizes: [84, 76, 66, 58], maxLines: 2, maxW: 900 }, one = (s) => { ctx.font = FONT(62, 900); return ctx.measureText(s).width <= 900 ? { ...o, sizes: [84, 76, 70, 66, 62], maxLines: 1 } : o; }, say = (s, from) => meme(ctx, s, 275, { ...one(s), age: t - from }), fin = !VR && crT;
+        if (!crT) say(t < T2 ? crHook : crEnd, t < T2 ? -0.25 : T2);
+        else if (t < VW) say(crHook, -0.25);
+        else if (t < VW + 1.7) say(`${crT.san} wins with ${crShare}% 🔥`, VW);
+        else if (fin) say(crEnd, VW + 1.7);
+        else if (t < VR + 0.35) say('the computer is thinking… 🤖', VW + 1.7);
+        else say(crEnd, VR + 0.35);
+        if (crT && !done) votePanel(t);
+        else if (!done) { if (t > 1.2) meme(ctx, 'the most requested move gets played every day', 1430, { ...o, maxW: 800, age: t - 1.2 }); }
+        else {
+          meme(ctx, card.result || how ? 'new game tomorrow. follow so you’re in it' : 'comment your move 👇', 1385, { ...(card.result || how ? { ...o, maxW: 800 } : one('comment your move 👇')), age: t - T2 });
+          ctx.save(); ctx.globalAlpha = ease((t - T2) / 0.25); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          if (!card.result && !how) { ctx.font = FONT(40, 700); ctx.fillStyle = '#fff'; ctx.fillText('write it like e4 or Nf3', W / 2, 1470); }
+          ctx.font = FONT(36, 800); const tw = Math.min(800, ctx.measureText(host).width + 60); rrect(ctx, (W - tw) / 2, 1518, tw, 66, 33); ctx.fillStyle = '#fff'; ctx.fill(); ctx.fillStyle = '#1c1b19'; ctx.fillText(host, W / 2, 1552, 740);
+          ctx.restore();
+        }
+      } else if (!done && soc) {
         if (su && t < coldEnd + 1.3) meme(ctx, '10 seconds earlier…', 190, { sizes: [84], age: t - coldEnd });
         else meme(ctx, su && t > slam ? socEnd : socHook, 190, { sizes: [84, 74, 64], maxLines: 2, age: t - (su ? (t > slam ? slam + 2.4 : coldEnd + 1.3) : -0.25) });
       } else if (!done && ep) {                                         // the scene, then the pause's real rules one by one
@@ -896,6 +938,7 @@
     if (fmt === 'rate') for (let i = 0; i < Math.round(RV - QT); i++) cues.push([QT + i, 0.8, 2200]);
     if (fmt === 'rival') cues.push([SC, 1.2, 1600]);
     if (UE) { for (let i = 0; i < loser.length; i++) cues.push([UI + 0.35 + (i + 1) * 0.09, 0.45, 2600]); cues.push([UI + 1.55, 1.1, 900], [UI + 3.2, 0.9, 1600], [UI + 6.2, 1.2, 900]); }   // typing, taps
+    if (crT) { for (let i = 0; i < 9; i++) cues.push([0.2 + i * 0.28, 0.4 + i * 0.05, 1500 + i * 120]); cues.push([VW, 1.2, 1600]); }   // the votes ticking up
     if (pz) for (let i = 0; i < 5; i++) cues.push([QT + i, 0.7, 2200]);   // the countdown ticks
     for (const st of steps) {
       if (!st.sl) continue;
@@ -1142,6 +1185,7 @@
   // was lost, the moves, the opening, the clock), and never a line from the last clips (kept in this browser).
   const PIECE = { Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
   function voiceLines(card, ai, game, fmt, part) {
+    if (card.crowd) { const c = card.crowd, v = c.votes[0]; return [v ? `Day ${c.day}. You voted, and the winner is on its way.` : 'My comments versus the computer. Day one.', null, card.result || card.reason ? 'And that is the end of the game. New one tomorrow.' : 'Your move. Write it in the comments.']; }
     const L = ai || {}, lose = card.result === 'b' ? card.w : card.b, win = card.result === 'b' ? card.b : card.w;
     const why = String(card.reason || (game && game.reason) || '').toLowerCase(), m = card.moment;
     const how = /mate/.test(why) ? 'mate' : /resign/.test(why) ? 'resign' : /time|flag/.test(why) ? 'time' : /aband|left/.test(why) ? 'left' : '';
@@ -1231,6 +1275,7 @@
     const n = card.low && card.low.ply ? Math.ceil(card.low.ply / 2) : 0;
     const m = card.moment, win = card.result === 'b' ? card.b : card.w;
     const mtop = m ? ({ streak: `${win} ended a ${m.len} game win streak 👑`, upset: `${m.gap} rating points and it didn't matter 💀`, tour: `${m.stage || 'tournament'} game of ${m.tourName} 🏆`, scramble: `won with ${m.secs} seconds left 🥶` }[m.k] || `${win} cooked 🔥`) : null;
+    if (card.crowd) { const c = card.crowd; return `${card.result || card.reason ? `day ${c.day}: it’s over 👀 new game tomorrow` : c.votes.length ? `day ${c.day} ♟️ comment your move, the most requested one gets played` : 'my comments vs the computer 🤖 comment the first move'}\n\n(comments vs the computer: game ${c.no}, day ${c.day})\n\nplay your friends free, no ads: ${url}\n\n#chess #chesstok #chessgame #reels\n.\n.\n.\n${KEYWORDS}`; }
     if (out && out.format === 'cliff') return `puzzle #${out.num} 🧠 solve it yourself, no sign up 👇\n\n${url}/p${out.num}\n\n#chess #chesspuzzle #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
     const pk = out && out.format === 'puzzle' ? out.puzzle : null;
     const ptop = pk === 'mate' ? 'mate in 1. did you get it? 🧠' : pk === 'punish' ? 'spot the punishment 🧠 answer at the end' : pk ? 'can you find the move? 🧠 answer at the end' : null;
