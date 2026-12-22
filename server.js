@@ -60,7 +60,7 @@ const server = http.createServer((req, res) => {
     if (DEV_LATENCY) return setTimeout(() => handler(req, res), DEV_LATENCY);   // simulate a slow network while developing
     return handler(req, res);
   }
-  const file = url.pathname === '/' ? '/index.html' : url.pathname;
+  const file = url.pathname === '/' || /^\/(puzzle|p\d{1,6})$/.test(url.pathname) ? '/index.html' : url.pathname;
   const full = path.join(PUBLIC, path.normalize(file));
   if (!full.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   serveStatic(req, res, full);

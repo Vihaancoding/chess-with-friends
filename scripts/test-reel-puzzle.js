@@ -1,0 +1,53 @@
+// The puzzle behind a cliffhanger reel: numbered by an admin, solved at /puzzle with no account, then a guest game.
+// Run: node scripts/test-reel-puzzle.js (needs Playwright; SHOTS=dir saves screenshots)
+const { chromium } = require('playwright');
+process.env.PORT = String(4700 + Math.floor(Math.random() * 90)); process.env.SUPABASE_URL = ''; process.env.SUPABASE_SERVICE_KEY = ''; process.env.ADMIN_KEY = 'k';
+const PORT = process.env.PORT, log = console.log; console.log = () => {}; require('../server.js'); console.log = log;
+const BASE = `http://localhost:${PORT}`; let failed = 0, passed = 0;
+const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { failed++; console.log('  ✗', n, '\n      got:', JSON.stringify(g)); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const api = async (route, body, who) => { const r = await fetch(`${BASE}/api?r=${route}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-name': who.name, 'x-token': who.token } : {}) }, body: JSON.stringify(body || {}) }); return { status: r.status, ...(await r.json()) }; };
+const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
+const shot = (p, n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.SHOTS}/${n}.png` }) : null);
+(async () => {
+  await sleep(300);
+  const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
+  const ann = await su('annzz'), bob = await su('bobzz'); await api('admin_claim', { key: 'k' }, ann);
+  const play = async (ucis) => { const c = await api('create', { color: 'w', tc: null }, ann); await api('join', { code: c.code }, bob); for (const [i, u] of ucis.entries()) await api('move', { code: c.code, from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) }, i % 2 ? bob : ann); for (let i = 0; i < 40; i++) { const g = await api('games', { name: 'annzz' }, ann); const l = (g.games || []).map((x) => x.id).filter(Boolean); if (l.length && l[0] !== play.last) { play.last = l[0]; return l[0]; } await sleep(50); } };
+  const mate = await play(['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6', 'h5f7']), mate2 = await play(['f2f3', 'e7e5', 'g2g4', 'd8h4']);
+  ok('nothing published yet: the page says so', (await api('reel_puzzle')).none === true);
+  ok('only an admin can publish', (await api('admin_reel_puzzle', { id: mate, ply: 7, kind: 'mate' }, bob)).status === 403);
+  const a = await api('admin_reel_puzzle', { id: mate, ply: 7, kind: 'mate' }, ann), again = await api('admin_reel_puzzle', { id: mate, ply: 7, kind: 'mate' }, ann), b = await api('admin_reel_puzzle', { id: mate2, ply: 4, kind: 'mate' }, ann);
+  ok('puzzles are numbered, and the same one keeps its number', a.n === 1 && again.n === 1 && b.n === 2, { a, again, b });
+  ok('a move that is not mate is refused as one', (await api('admin_reel_puzzle', { id: mate, ply: 5, kind: 'mate' }, ann)).status === 400);
+  const pub = await api('reel_puzzle');
+  ok('the link opens the newest, without the answer or any names', pub.n === 2 && !/key|annzz|bobzz/i.test(JSON.stringify(pub)), pub);
+  await api('admin_reel_puzzle', { pin: 1 }, ann);
+  const pinned = await api('reel_puzzle');
+  ok('or the one the admin chose, without giving away the later ones', pinned.n === 1 && !pinned.others.length && (await api('reel_puzzle', { n: 2 })).n === 2, pinned);
+
+  const br = await chromium.launch(), ctx = await br.newContext({ viewport: { width: 1280, height: 860 } }), p = await ctx.newPage();
+  p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); });
+  await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort()); await ctx.addInitScript(() => localStorage.setItem('chess:help', '0'));
+  const tap = async (f, t) => { await p.click(`#rpBoard [data-sq="${sq(f)}"]`); await p.click(`#rpBoard [data-sq="${sq(t)}"]`); };
+  const side = () => p.textContent('#rpSide').then((t) => t.replace(/\s+/g, ' '));
+  await p.goto(BASE + '/puzzle'); await p.waitForSelector('#rpBoard .sq');
+  ok('a visitor with no account gets the puzzle', /Puzzle #1.*White to move\..*Checkmate in one move/.test(await side()), await side());
+  await shot(p, 'rp1');
+  await tap('c4', 'b5'); await p.waitForFunction(() => /Not that one/.test(document.querySelector('#rpSide').textContent));
+  ok('a wrong move goes back, with a hint on offer', await p.isVisible('#rpHint') && await p.isVisible(`#rpBoard [data-sq="${sq('c4')}"] .piece`), await side());
+  await p.click('#rpHint'); await p.waitForSelector('#rpBoard .pzhintsq'); ok('the hint shows the piece', await p.getAttribute('#rpBoard .pzhintsq', 'data-sq') === String(sq('h5')));
+  await sleep(100); await tap('h5', 'f7'); await p.waitForSelector('#rpForm');
+  ok('solved: the answer, then a friend to play', /You got it.*Qxf7#, checkmate.*Would your friend have seen it/.test(await side()), await side());
+  await shot(p, 'rp2');
+  await p.click('#rpForm button'); ok('a name is needed', /Pick a name/.test(await p.textContent('#rpErr')) || (await sleep(400), /Pick a name/.test(await p.textContent('#rpErr'))));
+  await p.fill('#rpName', 'Zed'); await p.click('#rpForm button'); await p.waitForSelector('#gLinkTxt', { timeout: 8000 });
+  ok('one name later they have a board and a link to send', await p.isVisible('#board') && /\?play=/.test(await p.textContent('#gLinkTxt')));
+  await shot(p, 'rp3'); await sleep(200);
+  const st = (await api('admin_reel_puzzle', {}, ann)).list.find((x) => x.n === 1);
+  ok('the admin sees opened, tried, solved and games started', st.o >= 2 && st.t === 1 && st.s === 1 && st.r === 0 && st.p === 1, st);
+  await p.goto(BASE + '/p2'); await p.waitForSelector('#rpBoard .sq'); await sleep(200);
+  ok('a guest with a game open can still solve another one', /Puzzle #2.*Black to move/.test(await side()), await side());
+  await tap('d8', 'h4'); await p.waitForSelector('.rpgo'); ok('and is sent back to that game', /First try.*Back to your game/.test(await side()), await side());
+  await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
+})().catch((e) => { console.log('  ✗', e.stack); process.exit(1); });

@@ -18,8 +18,8 @@
   const fixName = (v) => String(v || '').trim().replace(/\s+/g, '-');
 
   // ---------- getting in ----------
-  G.start = async function (name) {
-    const err = (t) => { $('#gErr').textContent = t || ''; };
+  G.start = async function (name, out) {                                    // out: where an error goes (the puzzle page has its own)
+    const err = (t) => { (out || $('#gErr')).textContent = t || ''; };
     name = fixName(name);
     if (!/^[A-Za-z0-9_-]{2,16}$/.test(name)) return err('Pick a name: 2-16 letters, numbers, _ or -.');
     err('');
@@ -27,6 +27,7 @@
     if (!r.ok) return err(r.error || 'Could not start a game.');
     finishAuth(r); G.inv = r.invite; try { localStorage.setItem('chess:ginv', r.invite); } catch {}
     enterGame(r.code, r.snap);
+    return true;
   };
 
   // the friend opens the link: "<name> invited you", pick a name, play at once
