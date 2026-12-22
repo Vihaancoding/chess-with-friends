@@ -40,7 +40,7 @@ const COACH_ARCHIVED = true;
 // Rooms (private rooms for friends) are archived the same way: no sidebar link, no Rooms card, room links open the main page.
 const ROOMS_ARCHIVED = (() => { try { return localStorage.getItem('chess:rooms') !== '1'; } catch { return true; } })();   // tests (or an admin) can switch it back on in one browser
 let showSeq = 0;                           // counts screen changes (see lazyOpen)
-const show = (id) => { showSeq++; if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'wcpage', 'mm', 'tune', 'reels', 'analysis', 'study', 'guest'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
+const show = (id) => { showSeq++; if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'owner', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'wcpage', 'mm', 'tune', 'reels', 'analysis', 'study', 'guest'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
 
 let user = null;       // { name, token, elo, ... }
 let view = 'welcome';
@@ -962,6 +962,7 @@ function paintLobby(r, cached) {
   myElo = r.user.elo; myRatings = r.user.ratings || myRatings; paintMyRating();
   $('#meRec').textContent = `${r.user.w}W ${r.user.l}L ${r.user.d}D`;
   $('#navAdmin').classList.toggle('hidden', !r.user.admin);
+  $('#navOwner').classList.toggle('hidden', !r.user.owner); user.owner = !!r.user.owner;
   mcHelper(!!r.user.boost);
   dmgPrefs(r.user);
   if (r.user.banUntil) $('#announce').textContent = `You are banned from playing ${r.user.banUntil > 8e15 ? 'for good' : 'until ' + new Date(r.user.banUntil).toLocaleString()}. You can still appeal in the Fair play tribunal.`, $('#announce').classList.remove('hidden');
@@ -969,13 +970,14 @@ function paintLobby(r, cached) {
   if (!cached) SLOW = r.slow || 1;
   applyOff(r.off || []);
   const bwNote = r.bw ? `Admins: this month the site has sent ${(r.bw.used / 1e9).toFixed(1)} GB of its ${(r.bw.limit / 1e9).toFixed(0)} GB free data${r.bw.level > 1 ? `, so pages now check in ${r.bw.level}x less often` : ''}. At the limit the host stops the site until next month.` : '';
-  $('#announce').textContent = [r.announce, bwNote].filter(Boolean).join(' · ');
-  $('#announce').classList.toggle('hidden', !r.announce && !bwNote);
+  const pauseNote = r.user.srvPaused ? 'This server is paused by an admin: tournaments and the World Championship are on hold, and no deadlines run out. You can still play games.' : '';
+  $('#announce').textContent = [pauseNote, r.announce, bwNote].filter(Boolean).join(' · ');
+  $('#announce').classList.toggle('hidden', !pauseNote && !r.announce && !bwNote);
   if (r.wc) setWcs(r.wc);
   if (r.gold && JSON.stringify(r.gold) !== JSON.stringify(GOLD)) { GOLD = r.gold; paintKing(); }
   renderLive(r.live, r.user.name); renderMyGames(r.mine || []); if (!cached) { loadPlace(); loadCycles(); }
   curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
-  renderChat(r.chat, r.user.admin, r.user.muted);
+  renderChat(r.chat, r.user.admin || r.user.owner, r.user.muted);
   renderOnline(r.online || []);
   renderBoardTable();
 }
@@ -2092,6 +2094,40 @@ $('#adPrep').addEventListener('click', async (e) => {
 function stopAdmin() { clearInterval(adminTimer); adminTimer = null; }
 $('#navAdmin').onclick = enterAdmin;
 
+// SERVER OWNER: their own server only (name, join code, muting players); tournaments are run from the tournament pages
+function enterOwner() {
+  stopGame(); stopLobby(); stopAdmin(); view = 'owner'; gameCode = null;
+  history.replaceState(null, '', '/');
+  show('owner');
+  loadOwner();
+}
+async function loadOwner() {
+  const r = await api('owner_server');
+  if (view !== 'owner') return;
+  if (!r.ok) { if (r.status === 403 || r.status === 401) enterLobby(); return; }
+  const s = r.server, link = s.code ? location.origin + '/?join=' + s.code : '';
+  setHTML($('#owSrv'), `<h2 class="ph">${esc(s.name)} <button class="small" data-ow="rename" data-v="${esc(s.name)}">Rename</button></h2>
+    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:10px">You own this server. You can rename it, manage its join code, mute players, delete chat messages, and run every tournament on it (start them, add players, set or reverse results, delete them). Only admins can ban players or change other servers.</div>
+    <div class="acts">${s.code ? `<span>Join code <code class="srvcode">${esc(s.code)}</code></span> <button class="small" data-ow="link" data-v="${esc(link)}">Copy invite link</button> <button class="small" data-ow="code">New code</button> <button class="small" data-ow="off">Turn off code</button>`
+      : `<span class="muted">${s.id === '1' ? 'This server is closed to new players.' : 'No join code: nobody new can join.'}</span>${s.id === '1' ? '' : ' <button class="small" data-ow="code">Turn on code</button>'}`}</div>`);
+  setHTML($('#owPlayers'), r.players.length ? `<table><thead><tr><th>Player</th><th></th></tr></thead><tbody>${r.players.map((p) => `<tr><td><b>${esc(p.name)}</b>${p.admin ? '<span class="badge gold">admin</span>' : ''}${p.muted ? '<span class="badge red">muted</span>' : ''}</td>
+    <td><div class="acts">${p.admin ? '' : `<button class="small" data-owmute="${esc(p.name)}" data-v="${p.muted ? 0 : 1}">${p.muted ? 'Unmute' : 'Mute'}</button>`}</div></td></tr>`).join('')}</tbody></table>` : '<div class="muted">Nobody else here yet.</div>');
+}
+$('#owner').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-ow], button[data-owmute]');
+  if (!b) return;
+  if (b.dataset.owmute) { const r = await api('owner_mute', { name: b.dataset.owmute, muted: b.dataset.v === '1' }); if (!r.ok) alert(r.error); return loadOwner(); }
+  const act = b.dataset.ow;
+  if (act === 'link') { try { await navigator.clipboard.writeText(b.dataset.v); b.textContent = 'Copied!'; setTimeout(() => (b.textContent = 'Copy invite link'), 1500); } catch { prompt('Invite link (anyone with it can join this server):', b.dataset.v); } return; }
+  let body = null;
+  if (act === 'rename') { const n = prompt('New name:', b.dataset.v); if (!n) return; body = { name: n }; }
+  if (act === 'code') { if (b.textContent === 'New code' && !confirm('Make a new code? The old one stops working.')) return; body = { code: 'new' }; }
+  if (act === 'off') { if (!confirm('Turn off the code? Nobody new can join until you make a new one.')) return; body = { code: 'off' }; }
+  if (!body) return;
+  const r = await api('owner_server_edit', body); if (!r.ok) alert(r.error); loadOwner();
+});
+$('#navOwner').onclick = enterOwner;
+
 // Admin: how far the analysis has got (finished games, Reels, live games), refreshed with the rest of the panel
 function paintAdAnalysis(a) {
   const ago = (t) => { if (!t) return 'never'; const m = Math.round((a.now - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
@@ -2269,10 +2305,12 @@ async function loadAdmin() {
     if (sv.current !== user.srv) { finishAuth({ ...user, srv: sv.current, ns: sv.current === '1' ? '' : 'srv' + sv.current + ':' }); return location.reload(); }
     adServers = sv.servers;
     $('#adsrv').innerHTML = sv.servers.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.id === sv.current ? '<span class="badge gold">you are here</span>' : ''}</td>
-      <td>${x.code ? `<code class="srvcode">${esc(x.code)}</code>` : `<span class="muted">${x.id === '1' ? 'closed to new players' : 'off'}</span>`}</td>
+      <td>${x.paused ? '<span class="badge red">paused</span> ' : ''}${x.code ? `<code class="srvcode">${esc(x.code)}</code>` : `<span class="muted">${x.id === '1' ? 'closed to new players' : 'off'}</span>`}</td>
       <td class="r">${x.players}</td>
       <td><div class="acts">${x.id === sv.current ? '' : `<button class="small primary" data-act="srvswitch" data-id="${x.id}">Switch here</button>`}
       <button class="small" data-act="srvrename" data-id="${x.id}" data-v="${esc(x.name)}">Rename</button>
+      <button class="small" data-act="srvowner" data-id="${x.id}" data-v="${esc(x.owner || '')}">${x.owner ? 'Owner: ' + esc(x.owner) : 'Set owner'}</button>
+      <button class="small${x.paused ? ' primary' : ''}" data-act="srvpause" data-id="${x.id}" data-v="${x.paused ? 0 : 1}">${x.paused ? 'Paused: resume' : 'Pause'}</button>
       <button class="small" data-act="srvdmg" data-id="${x.id}" data-off="${x.dmgOff ? 0 : 1}">Damage Report: ${x.dmgOff ? 'off (turn on)' : 'on (turn off)'}</button>
       ${x.code ? `<button class="small" data-act="srvlink" data-code="${esc(x.code)}">Copy invite link</button>` : ''}
       ${x.id === '1' ? '' : `<button class="small" data-act="srvcode" data-id="${x.id}">${x.code ? 'New code' : 'Turn on code'}</button>${x.code ? `<button class="small" data-act="srvoff" data-id="${x.id}">Turn off code</button>` : ''}`}</div></td></tr>`).join('');
@@ -2360,6 +2398,16 @@ $('#admin').addEventListener('click', async (e) => {
   }
   if (act === 'srvswitch') { const r = await api('admin_move', { to: b.dataset.id }); if (!r.ok) return alert(r.error || 'Could not switch.'); return location.reload(); }
   if (act === 'srvrename') { const n = prompt('New name:', b.dataset.v); if (!n) return; const r = await api('admin_server_edit', { id: b.dataset.id, name: n }); if (!r.ok) alert(r.error); return loadAdmin(); }
+  if (act === 'srvowner') {
+    const n = prompt('Owner of this server (a player on it). They can rename it, manage its code, mute its players, delete chat messages and run its tournaments. Leave empty for no owner.', b.dataset.v);
+    if (n === null) return;
+    const r = await api('admin_server_edit', { id: b.dataset.id, owner: n.trim() }); if (!r.ok) alert(r.error); return loadAdmin();
+  }
+  if (act === 'srvpause') {
+    const on = b.dataset.v === '1';
+    if (on && !confirm('Pause this server? Tournament deadlines, forfeits, scheduled starts and the World Championship stop until you resume. Games can still be played.')) return;
+    const r = await api('admin_server_edit', { id: b.dataset.id, pause: on }); if (!r.ok) alert(r.error); return loadAdmin();
+  }
   if (act === 'srvdmg') { const r = await api('admin_dmg_server', { id: b.dataset.id, off: b.dataset.off === '1' }); if (!r.ok) alert(r.error); return loadAdmin(); }
   if (act === 'srvcode' || act === 'srvoff') {
     if (act === 'srvoff' && !confirm('Turn off this code? Nobody new can join this server until you make a new one.')) return;
@@ -3651,6 +3699,9 @@ $('#gcForm').addEventListener('submit', async (e) => {
 // ---------- voice chat room: players and spectators. Audio goes browser-to-browser; the server only relays the handshake. ----------
 const isPlayer = () => snap && (snap.you === 'w' || snap.you === 'b');
 const VC = { on: false, joining: false, stream: null, muted: false, needTap: false, peers: new Map(), roster: new Map(), early: new Map() };
+// The game page's Camera tab and voice chat are switched off: no Camera tab, no Start voice button. The code stays
+// so they can come back by setting this to true.
+const CALLS_ON = false;
 const MAX_VOICE = 6;
 const vcSend = (t, d, to) => api('rtc_signal', { code: gameCode, t, d, to });
 const HEADSET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>';
@@ -3666,6 +3717,7 @@ const micError = (e) => {
 };
 function paintCall() {
   const el = $('#callctl'), ppl = $('#vcpeople'); if (!el || !snap) return;
+  if (!CALLS_ON) { setHTML(el, ''); ppl.classList.add('hidden'); return; }
   const n = VC.roster.size;
   const html = !VC.on
     ? `${n ? `<span class="cstate live">${n} in voice</span>` : ''}<button data-c="join" ${VC.joining || n >= MAX_VOICE ? 'disabled' : ''} title="${n >= MAX_VOICE ? 'Voice chat is full' : 'Talk with everyone in this game'}">${HEADSET} ${VC.joining ? 'Joining…' : n ? 'Join voice' : 'Start voice'}</button>`
@@ -3789,8 +3841,8 @@ window.addEventListener('beforeunload', () => { if (VC.on && gameCode) vcSend('l
 // Video only: getUserMedia is asked for video and never audio, no audio track is ever added, nothing is recorded or stored.
 // The server relays only the handshake, privately to the opponent (cam_signal); the video itself goes browser to browser.
 // The player with the alphabetically smaller name makes the call; every change of either camera is a fresh, numbered negotiation.
-const camAvail = () => view === 'game' && !!gameCode && !isBot() && !isArchive() && isPlayer() && !!snap && !snap.status.over;
-const camSpecAvail = () => view === 'game' && !!gameCode && !isBot() && !isArchive() && !!snap && snap.you === 's' && !snap.status.over && !!snap.players.w && !!snap.players.b && !snap.players.w.bot && !snap.players.b.bot;
+const camAvail = () => CALLS_ON && view === 'game' && !!gameCode && !isBot() && !isArchive() && isPlayer() && !!snap && !snap.status.over;
+const camSpecAvail = () => CALLS_ON && view === 'game' && !!gameCode && !isBot() && !isArchive() && !!snap && snap.you === 's' && !snap.status.over && !!snap.players.w && !!snap.players.b && !snap.players.w.bot && !snap.players.b.bot;
 const CAM_MAX_VIEWERS = 3;                                                      // spectators one player sends video to at once (each costs a little upload)
 const camOpp = () => { const p = snap && snap.anon !== true && snap.players && snap.players[snap.you === 'w' ? 'b' : 'w']; return p && !p.bot ? p.name : null; };
 const camOfferer = () => { const o = camOpp(); return !!o && user.name.toLowerCase() < o.toLowerCase(); };
@@ -7847,7 +7899,8 @@ function bracketHTML(t, run) {
     if (f.by === 'bye') return '<span>Bye: through to the next round</span>';
     if (f.res) return `<span>${f.by === 'awarded' ? 'Set by the organizer' : f.by === 'inactive' ? `${esc(f.res === 'a' ? f.b : f.a)} was inactive` : f.by === 'noshow' ? 'Not played by the deadline' : 'Final score'}</span>${f.room ? `<button class="small" data-twatch="${f.room}">Replay</button>` : ''}`;
     if (!f.a || !f.b) return '<span>Waiting for the winners</span>';
-    if (mine) return `<span>${f.id === next ? 'Your next game' : 'Your game'}</span>${fxActions(t, f, next)}`;
+    if (mine) return `<span>${f.held ? 'Missed the deadline: play it, or the organizer decides' : f.id === next ? 'Your next game' : 'Your game'}</span>${fxActions(t, f, next)}`;
+    if (f.held && !f.room) return '<span>Not played by the deadline: the organizer decides</span>';
     if (f.room) return '<span class="klive"><i></i>Live</span>' + `<button class="small" data-twatch="${f.room}">Watch</button>`;
     return '<span>Ready to play</span>';
   };
