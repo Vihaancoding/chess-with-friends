@@ -1,17 +1,16 @@
 // VISITORS: the admin page's panel of who opened the site, when, and whether they have an account (loaded on demand by
 // the admin page; the data comes from lib/visits.js). Uses the page's globals: $, api, esc, setHTML, view, user, adServers.
 (function () {
-  const Z = (window.Visits = { data: null, days: 1, kind: 'all', q: '', open: new Set(), at: 0, load, paint });
+  const Z = (window.Visits = { data: null, days: 1, kind: 'all', q: '', open: new Set(), at: 0, seq: 0, load, paint });
   const PERIOD = { 1: 'Last 24 hours', 7: 'Last 7 days', 30: 'Last 30 days' };
   const KIND = {
     account: ['Account', 'ok', 'Signed in to a current account'],
     signedout: ['Signed out', '', 'Not signed in, but this browser has been used with an account'],
     guest: ['Guest', '', 'Playing as a guest, without an account'],
-    none: ['No account', '', 'Never signed in on this browser'],
+    none: ['No account', '', 'Not signed in, and no account was used in this browser before'],
     deleted: ['Deleted', 'red', 'This account no longer exists'],
   };
   const TABS = [['all', 'Everyone'], ['on', 'Online now'], ['account', 'Accounts'], ['guest', 'Guests'], ['none', 'No account']];
-  const inTab = (r, k) => (k === 'all' ? true : k === 'on' ? r.on : k === 'none' ? r.kind === 'none' || r.kind === 'signedout' : r.kind === k);
   const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const ago = (t, now) => { const m = Math.round((now - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
@@ -21,8 +20,8 @@
   async function load(force) {
     if (!force && Date.now() - Z.at < 30e3) return;                // the admin page refreshes every 10 s; this list needn't
     Z.at = Date.now();
-    const days = Z.days, r = await api('admin_visits', { days });
-    if (view !== 'admin' || days !== Z.days) return;
+    const seq = ++Z.seq, r = await api('admin_visits', { days: Z.days, kind: Z.kind, q: Z.q.trim() });   // the server filters, over everyone in the period
+    if (view !== 'admin' || seq !== Z.seq) return;
     if (r.ok) { Z.data = r; paint(); } else if (!Z.data) { Z.at = 0; setHTML($('#adVisList'), `<div class="muted">${esc(r.error || 'Could not load the visitors.')}</div>`); }
   }
   function row(r, now) {
@@ -39,20 +38,19 @@
   }
   function paint() {
     const d = Z.data; if (!d) return;
-    const s = d.stats, q = Z.q.trim().toLowerCase();
+    const s = d.stats, rows = d.rows;
     setHTML($('#adVisStats'), [[s.online, 'Online now'], [s.account, 'Account holders' + (s.fresh ? ` · ${s.fresh} new` : '')], [s.guest, 'Guests'], [s.none + s.signedout, 'Not signed in' + (s.signedout ? ` · ${s.signedout} known` : '')], [s.visits, 'Visits']]
       .map(([v, k]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join(''));
-    setHTML($('#adVisTabs'), TABS.map(([k, t]) => `<button type="button" data-vkind="${k}" aria-pressed="${Z.kind === k}">${t} <span class="muted">${d.rows.filter((r) => inTab(r, k)).length}</span></button>`).join(''));
-    const rows = d.rows.filter((r) => inTab(r, Z.kind) && (!q || (r.name + ' ' + r.was).toLowerCase().includes(q)));
+    setHTML($('#adVisTabs'), TABS.map(([k, t]) => `<button type="button" data-vkind="${k}" aria-pressed="${Z.kind === k}">${t} <span class="muted">${d.tabs[k]}</span></button>`).join(''));
     setHTML($('#adVisList'), rows.length ? `<table><thead><tr><th>Who</th><th>Account?</th><th>Last here</th><th class="r">Visits</th><th class="r">Time on site</th><th>Device</th><th></th></tr></thead><tbody>${rows.map((r) => row(r, d.now)).join('')}</tbody></table>${d.total > d.rows.length ? `<div class="muted" style="margin-top:8px">Showing the latest ${d.rows.length} of ${d.total}.</div>` : ''}`
-      : `<div class="muted">${q || Z.kind !== 'all' ? 'Nobody matches.' : 'No visits recorded yet.'}</div>`);
+      : `<div class="muted">${Z.q.trim() || Z.kind !== 'all' ? 'Nobody matches.' : 'No visits recorded yet.'}</div>`);
   }
   $('#adVis').addEventListener('click', (e) => {
     const k = e.target.closest('[data-vkind]'), o = e.target.closest('[data-vopen]');
-    if (k) { Z.kind = k.dataset.vkind; paint(); }
+    if (k) { Z.kind = k.dataset.vkind; paint(); load(true); }
     if (o) { const id = o.dataset.vopen; if (!Z.open.delete(id)) Z.open.add(id); paint(); }
   });
   $('#adVisDays').addEventListener('change', (e) => { Z.days = +e.target.value; load(true); });
-  $('#adVisQ').addEventListener('input', (e) => { Z.q = e.target.value; paint(); });
+  $('#adVisQ').addEventListener('input', (e) => { Z.q = e.target.value; clearTimeout(Z.wait); Z.wait = setTimeout(() => load(true), 250); });
   setHTML($('#adVisDays'), Object.entries(PERIOD).map(([d, t]) => `<option value="${d}">${t}</option>`).join(''));
 })();

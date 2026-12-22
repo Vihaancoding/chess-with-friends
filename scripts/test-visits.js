@@ -20,7 +20,14 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
     ok('signing out starts a new one', V.apply(c, { v: vid('a'), d: 'x' }, t + 4 * MIN).length === 2, null);
     ok('so does coming back after 30 minutes', V.apply(c, { v: vid('a'), n: 'ann', d: 'x' }, t + 40 * MIN).length === 2, null);
     const full = Array.from({ length: V.DAY_MAX }, (_, i) => ({ v: 'z' + i, a: t, z: t }));
-    ok('a full day drops new signed-out visits but still logs players', V.apply(full, { v: vid('b') }, t) === full && V.apply(full, { v: vid('b'), n: 'bob' }, t).length === V.DAY_MAX + 1, null);
+    ok('a full day of people who stayed drops new signed-out visits but still logs players', ((f) => V.apply(f, { v: vid('b') }, t) === f)(full.map((e) => ({ ...e, z: t + 1 }))) && V.apply(full, { v: vid('b'), n: 'bob' }, t).length === V.DAY_MAX + 1, null);
+    const busy = full.map((e) => ({ ...e, z: t + MIN })); busy[5] = full[5];
+    const room = V.apply(busy, { v: vid('b') }, t + MIN);
+    ok('on a full day a one-off visit makes room, not someone who stayed', room.length === V.DAY_MAX && room[0].v === vid('b') && !room.some((e) => e.v === 'z5'), room.length);
+    let many = []; for (let i = 0; i < 50; i++) many = V.apply(many, { v: 'q' + i, n: 'bob' }, t + i);
+    ok('one name cannot fill the log with new browser ids', many.length === V.NAME_MAX && many[0].z === t + 49, many.length);
+    const sh = V.people([{ v: vid('s'), a: t, z: t }, { v: vid('s'), n: 'bob', a: t + 60 * MIN, z: t + 60 * MIN }, { v: vid('s'), a: t + 120 * MIN, z: t + 120 * MIN }], new Map([['bob', { created: 1 }]]), t + 200 * MIN, MIN);
+    ok('a signed-out visit is only linked to an account used before it', sh.length === 3 && sh[0].was === 'bob' && sh[2].kind === 'none' && !sh[2].was, sh);
     const day = 86400e3, mid = V.people([{ v: vid('a'), n: 'ann', a: day - 5 * MIN, z: day - MIN }, { v: vid('a'), n: 'ann', a: day + MIN, z: day + 5 * MIN }], new Map([['ann', { created: 1 }]]), day * 2, MIN);
     ok('a visit over midnight counts once', mid.length === 1 && mid[0].n === 1 && mid[0].ms === 10 * MIN, mid);
     ok('devices are named', V.device(UA) === 'Chrome on Windows' && V.device('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605 Version/18.0 Mobile/15E148 Safari/604.1') === 'Safari on iPhone', V.device(UA));
@@ -39,11 +46,12 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
   await api('visit', { v: vid('f') }, gs);
   const r = await api('admin_visits', { days: 1 }, A), get = (id) => (r.rows || []).find((x) => x.id === id) || {};
   ok('a player is an account holder, online now', get('n:bob').kind === 'account' && get('n:bob').on && get('n:bob').joined > 0, r);
-  ok('their browser signed out is linked to them', get('v:' + vid('b')).kind === 'signedout' && get('v:' + vid('b')).was === 'bob', get('v:' + vid('b')));
+  ok('their browser signed out is linked to them', get('v:' + vid('b') + ':bob').kind === 'signedout' && get('v:' + vid('b') + ':bob').was === 'bob', get('v:' + vid('b') + ':bob'));
   ok('a stranger has no account, and where they came from shows', get('v:' + vid('c')).kind === 'none' && get('v:' + vid('c')).from === 'google.com', get('v:' + vid('c')));
   ok('a guest is a guest', get('n:gus').kind === 'guest', [gs, get('n:gus')]);
   ok('a wrong token is not that player', get('v:' + vid('e')).kind === 'none' && get('n:ann').n === 1, get('v:' + vid('e')));
   ok('crawlers and bad ids are left out', r.total === 6, r.total);
+  ok('search and tabs run on the server, over everyone', ((a) => a.rows.length === 2 && a.tabs.all === 6)(await api('admin_visits', { q: 'BOB' }, A)) && (await api('admin_visits', { kind: 'guest' }, A)).total === 1, null);
   ok('no network addresses are stored', !/127\.0\.0\.1|::1/.test(JSON.stringify(await store.get(V.dayKey(Date.now())))), null);
   ok('only admins can read it', (await api('admin_visits', {}, B)).http === 403 && (await api('admin_visits', {})).http === 401, null);
 
@@ -57,15 +65,21 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
   await p.evaluate(() => enterAdmin()); await p.waitForSelector('#adVisList tbody tr');
   const txt = () => p.textContent('#adVisList');
   ok('the panel lists them', /bob/.test(await txt()) && /Same browser as bob/.test(await txt()) && /No account/.test(await txt()), await txt());
-  await p.click('[data-vkind="account"]');
+  await p.click('[data-vkind="account"]'); await sleep(400);
   ok('the Accounts filter shows only account holders', (await p.$$('#adVisList tbody tr')).length === 2, await txt());
   await p.click('[data-vopen="n:bob"]'); ok('Times opens the visit times', (await p.$$('#adVisList .vtimes')).length === 1, null);
   if (process.env.SHOT) { await p.click('[data-vkind="all"]'); await p.evaluate(() => document.querySelector('#adVis').scrollIntoView()); await sleep(400); await p.screenshot({ path: process.env.SHOT }); }
-  await p.fill('#adVisQ', 'zzz'); ok('search with no match says so', /Nobody matches/.test(await txt()), await txt());
+  await p.fill('#adVisQ', 'zzz'); await sleep(700); ok('search with no match says so', /Nobody matches/.test(await txt()), await txt());
   await p.fill('#adVisQ', ''); await p.selectOption('#adVisDays', '30'); await sleep(500); ok('the period can change', (await p.evaluate(() => Visits.data.days)) === 30, null);
+  { // the log can't be cleaned: the account stays, so the admin can try again
+    const g = store.getMany; store.getMany = async (k, f) => { if (String(k[0]).startsWith('visits:')) throw new Error('down'); return g(k, f); };
+    const err = console.error; console.error = () => {}; const d = await api('admin_delete', { name: 'bob' }, A); console.error = err; store.getMany = g;
+    ok('a failed clean-up fails the deletion', d.http === 500 && !!(await store.get('user:bob')), d);
+  }
   await api('admin_delete', { name: 'bob' }, A);
+  await api('visit', { v: vid('k') }, B);                                   // bob's old sign-in, straight after
   const r3 = await api('admin_visits', { days: 1 }, A);
-  ok('deleting an account removes its visits', !r3.rows.some((x) => x.name === 'bob' || x.was === 'bob'), r3.rows);
+  ok('deleting an account removes its visits, signed-out ones in its browser too, and they stay gone', !r3.rows.some((x) => x.name === 'bob' || x.id.includes(vid('b'))), r3.rows);
   ok('no page errors', !errs.length, errs);
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
