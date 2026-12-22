@@ -166,7 +166,8 @@
 
   // ---------------------------------------------------------------- AI search
   Z.ask = async function (text) {
-    text = String(text || '').trim(); if (!text || Z.aiBusy) return;
+    text = String(text || '').trim(); if (Z.aiBusy) return;
+    if (!text) { $('#pzAskRes').innerHTML = '<div class="pznote">Type what you want to practise first, or tap one of the examples.</div>'; return $('#pzAsk').focus(); }
     Z.aiBusy = true; const go = $('#pzAskGo'), res = $('#pzAskRes'); go.disabled = true; go.textContent = 'Searching…';
     res.innerHTML = '<div class="pzthink" role="status"><i></i><i></i><i></i> Reading your request</div>';
     const r = await api('puzzle_ai', { text });
@@ -228,7 +229,7 @@
       </div>`;
     Z.paintSession(); Z.mountBoard();
   };
-  Z.paintSession = function () { if (Z.run && Z.run.mode === 'reel') { if ($('#pzSession')) $('#pzSession').innerHTML = ''; return; }
+  Z.paintSession = function () { if (Z.run && (Z.run.mode === 'reel' || Z.run.mode === 'daily')) { if ($('#pzSession')) $('#pzSession').innerHTML = ''; return; }
     const s = Z.session, box = $('#pzSession'); if (!box) return;
     box.innerHTML = `<span><b>${s.solved}</b> solved of ${s.tried}</span>${s.streak > 1 ? `<span class="pzstreak">${s.streak} in a row</span>` : ''}${Z.run && Z.run.adaptive ? '<span class="pzpill">Adaptive</span>' : ''}`;
   };
@@ -293,7 +294,7 @@
     const P = Z.P, box = $('#pzBtns'); if (!P || !box) return;
     const dis = P.busy ? 'disabled' : '';
     if (P.finished) box.innerHTML = '<button class="primary" data-pznext>Next puzzle</button><button data-pzreset>Retry this puzzle</button>';
-    else box.innerHTML = `<button data-pzhint ${dis}>${P.hintLevel >= 1 ? 'Show the move' : 'Hint'}</button><button data-pzreset ${dis}>Restart</button><button data-pzsol ${dis}>Show solution</button>${P.meta.last ? '' : `<button data-pzskip ${dis}>Skip</button>`}`;
+    else box.innerHTML = `<button data-pzhint ${dis}>${P.hintLevel >= 1 ? 'Show the move' : 'Hint'}</button><button data-pzreset ${dis}>Restart</button><button data-pzsol ${dis}>Show solution</button>${P.meta.last || P.meta.daily ? '' : `<button data-pzskip ${dis}>Skip</button>`}`;
   };
 
   // ---------------------------------------------------------------- the board

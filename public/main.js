@@ -167,12 +167,12 @@ function rtInit() {
   })();
   return RTC.ready;
 }
-// a small bottom sheet used for the server pickers
+// a small dialog used for the server pickers
 function openSheet(title, body, onMount) {
   closeSheet();
   const o = document.createElement('div'); o.id = 'sheet'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', title);
-  o.style.cssText = 'position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:flex-end;justify-content:center';
-  o.innerHTML = `<div class="panel" style="width:min(440px,100%);max-height:80vh;overflow:auto;margin:0;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 class="ph" style="margin:0">${esc(title)}</h2><button class="small" data-sx aria-label="Close">✕</button></div>${body}</div>`;
+  o.style.cssText = 'position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML = `<div class="panel" style="width:min(440px,100%);max-height:100%;overflow:auto;margin:0;border-radius:14px;padding:18px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 class="ph" style="margin:0">${esc(title)}</h2><button class="small" data-sx aria-label="Close">✕</button></div>${body}</div>`;
   o.addEventListener('click', (e) => { if (e.target === o || e.target.closest('[data-sx]')) closeSheet(); });
   document.body.appendChild(o); if (onMount) onMount(o);
 }
@@ -701,7 +701,10 @@ const baseTitle = 'Chess With Friends';
 const onScreen = (s) => { const b = $(s).getBoundingClientRect(); return b.width > 0 && b.bottom > 0 && b.top < innerHeight; };
 async function challenge(name) {
   name = String(name || '').trim();
-  if (!name || challengeSending || (curOut && curOut.status === 'pending')) return;   // ignore repeat clicks
+  if (challengeSending) return;                            // ignore repeat clicks
+  if (!name) { $('#err').textContent = 'Type a username first.'; return; }
+  if (curOut && curOut.status === 'pending') { if (curOut.to.toLowerCase() !== name.toLowerCase()) showToast('⚔', `You are already waiting for <span class="ct-n">${esc(curOut.to)}</span>`, 'Cancel that challenge at the top of the main page first'); return; }
+  if (!$('#chatToast').classList.contains('chmid')) hideChatToast();   // an earlier "no player with that name"
   challengeSending = true;
   localOut = { to: name, ts: Date.now() };
   $('#err').textContent = '';
@@ -1739,7 +1742,7 @@ function rvCommFeature(p) {
       <div class="cms"><div class="n">${rvScoreSpans(p.aw, p.bw)}</div></div>
       <div class="cmp">${rvCircle(p.b, 'b', true)}<button class="cmname" data-rvprof="${esc(p.b)}">${esc(p.b)}</button><span>${rvRating(p.rb)}</span></div>
     </div>
-    <div class="cmcap">${p.d ? `${p.d} draw${p.d > 1 ? 's' : ''} · ` : ''}${p.n} games since ${since}</div>
+    <div class="cmcap">${[p.d ? `${p.d} draw${p.d > 1 ? 's' : ''}` : '', /games since/.test(p.why) ? '' : `${p.n} games since ${since}`].filter(Boolean).join(' · ')}</div>
     <p class="cmwhy">${esc(p.why)}${p.aw !== p.bw ? `. ${esc(p.aw > p.bw ? p.a : p.b)} leads.` : '.'}</p>
     <div class="cmf2">${rvPairStrip(p.strip, p.a, p.b)}<button class="small" data-rvpubgo="${esc(p.a)}~${esc(p.b)}">View rivalry</button></div>
   </article>`;
@@ -2803,7 +2806,7 @@ function enterGame(code, seed) {
 // The board shows immediately; only the player/game details wait for the server.
 function gameSkeleton() {
   const barSk = '<span class="avatar w" style="background:#3a3835"></span><span class="pcol"><span class="pinfo"><span class="pname"><span class="sk" style="width:120px;height:.9em;vertical-align:-1px"></span></span></span><span class="capt"></span></span><span class="clock skbg">0:00</span>';
-  setHTML($('#top'), barSk); setHTML($('#bottom'), barSk);   // through setHTML: the same bar as last time must still replace this
+  setHTML($('#top'), barSk); setHTML($('#bottom'), barSk); $('#colorbar').className = ''; setHTML($('#cbIcon'), ''); setHTML($('#cbText'), '&nbsp;'); setText($('#cbTurn'), '');   // through setHTML: the same bar as last time must still replace this
   $('#status').innerHTML = '<span class="sk" style="width:150px;height:1.1em"></span>';
   $('#sub').innerHTML = '<span class="sk" style="width:110px;height:.8em"></span>';
   $('#moves').innerHTML = ''; mvShown = []; ovSig = '';
@@ -3118,7 +3121,7 @@ function render() {
     const winner = status.result;
     t = winner === 'draw' ? `Draw — ${status.reason}` : `${winner === 'w' ? 'White' : 'Black'} wins by ${status.reason}`;
     if (mine && winner !== 'draw') t = winner === you ? `You win! (${status.reason})` : `You lose (${status.reason})`;
-    if (snap.delta && mine) s = `Rating ${snap.delta[you] >= 0 ? '+' : ''}${snap.delta[you]}`;
+    if (snap.delta && mine) s = !snap.delta[you] ? 'Rating unchanged' : `Rating ${snap.delta[you] >= 0 ? '+' : ''}${snap.delta[you]}`;
   } else if (!players.w || !players.b) {
     t = 'Waiting for your friend…'; s = user && user.guest ? 'Send them the link' : `Share the code ${gameCode} · ${tcLabel(snap.tc)}`;
   } else if (!mine) {
@@ -3212,19 +3215,13 @@ function render() {
   updateOver();
   paintMatch();
 
-  // permanent colour indicator (fixed to the bottom of the screen)
-  const cb = $('#colorbar');
-  const cbCls = (mine ? you : 's') + (mine && !status.over && bothIn && snap.state.turn === you ? ' myturn' : '') + (!mine && !isArchive() && !isLocal() ? ' spec' : '');
+  // the side I play, beside the status. The status already says whose move it is, so only a replay adds where it is.
+  const cb = $('#colorbar'), side = you === 'w' ? 'White' : 'Black';
+  const cbCls = (mine ? you : 's') + (mine && !isArchive() && !status.over && bothIn && snap.state.turn === you ? ' myturn' : '');
   if (cb.className !== cbCls) cb.className = cbCls;
   setHTML($('#cbIcon'), mine ? `<img src="${PIECE_CDN}${you}K.svg" alt="" ${pieceFallback(you + 'K')}>` : '');
-  const liveTurn = snap.state.turn;
-  if (isLocal()) {
-    setText($('#cbText'), 'Pass & play');
-    setText($('#cbTurn'), status.over ? 'Game over' : `${players[liveTurn].name} · ${liveTurn === 'w' ? 'White' : 'Black'} to move`);
-  } else {
-    setText($('#cbText'), isArchive() ? (mine ? `Replay · you played ${you === 'w' ? 'White' : 'Black'}` : 'Replay') : mine ? `You are playing ${you === 'w' ? 'White' : 'Black'}` : 'You are spectating');
-    setText($('#cbTurn'), isArchive() ? (archive.note && archive.noteAt != null && upto === Math.min(archive.noteAt, (snap.hist || []).length) ? archive.note : live ? 'Final position' : `Move ${upto} of ${(snap.hist || []).length}`) : status.over ? 'Game over' : !bothIn ? 'Waiting for opponent' : mine ? (liveTurn === you ? 'Your move' : (isBot() ? (botGame.coach ? (botGame.coach.wait ? 'Paused' : "Coach's move") : botGame.clone ? "Bot's move" : "Computer's move") : "Opponent's move")) : `${liveTurn === 'w' ? 'White' : 'Black'} to move`);
-  }
+  setHTML($('#cbText'), isLocal() ? '' : isArchive() && !mine ? 'Replay' : mine ? `${status.over || isArchive() ? 'You played' : 'You are playing'} <b>${side}</b>` : '');
+  setText($('#cbTurn'), !isArchive() ? '' : archive.note && archive.noteAt != null && upto === Math.min(archive.noteAt, (snap.hist || []).length) ? archive.note : live ? 'Final position' : `Move ${upto} of ${(snap.hist || []).length}`);
 
   renderMoves(moves, upto, live);
   paintOpening(H, upto);
@@ -3719,7 +3716,8 @@ let chatToastTimer = null;
 function chatToast(m, awayCode) {
   if (!awayCode) {
     const live = snap && snap.status && !snap.status.over && (snap.you === 'w' || snap.you === 'b');   // only while you're playing a game in progress
-    if (!live || document.activeElement === $('#gcIn')) return;
+    const log = $('#gclog').getBoundingClientRect();
+    if (!live || document.activeElement === $('#gcIn') || (CAM.tab !== 'cam' && log.height && log.top >= 0 && log.bottom <= innerHeight)) return;   // the chat is on screen: the message is already there to read
   }
   showToast('💬', `<span class="ct-n">${esc(m.n)}</span>${m.s === 's' ? ' <span class="muted">(spectator)</span>' : ''}: <span class="ct-t">${esc(m.t)}</span>`, awayCode ? 'Tap to go back to your game' : 'Tap to reply', awayCode);
 }
@@ -5222,7 +5220,7 @@ function afterSnapshot(r) {
   prevMoves = n; prevOver = r.status.over;
   if (window.Guest && user && user.guest) Guest.snap(r);
   const myTurn = (r.you === 'w' || r.you === 'b') && !r.status.over && r.players.w && r.players.b && r.state.turn === r.you;
-  document.title = isArchive() ? 'Game replay · Chess' : myTurn ? '● Your move · Chess' : 'Chess With Friends';
+  document.title = isArchive() ? 'Game replay · Chess' : isLocal() && !snap.status.over ? 'Pass & play · Chess' : myTurn ? '● Your move · Chess' : 'Chess With Friends';
 }
 function showOver(r) {
   $('#promo').classList.add('hidden');
@@ -5259,9 +5257,9 @@ function paintOver(r) {
     return `<span class="avatar ${c}">${esc(p.name[0].toUpperCase())}</span><span class="on ${p.name !== 'Computer' && p.name !== user.name && !p.local && !p.bot ? 'plink' : ''}" data-name="${esc(p.name)}">${esc(p.name)}</span><span class="or">${p.elo}${p.prov ? '?' : ''}</span>`;
   };
   $('#oMe').innerHTML = side(me); $('#oOpp').innerHTML = side(opp);
-  $('#oMoves').textContent = Math.ceil(r.moves.length / 2);
+  { const n = Math.ceil(r.moves.length / 2); $('#oMoves').textContent = n; $('#oMoves').nextElementSibling.textContent = n === 1 ? 'Move' : 'Moves'; $('#oAnalyze').classList.toggle('hidden', !n); $('#oClose').textContent = n ? 'Review moves' : 'Close'; }
   $('#oDur').textContent = fmtDur(r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0);
-  $('#oCat').textContent = (isBot() ? (botGame.coach ? 'Coach' : botGame.local ? 'Pass & play' : botGame.clone ? 'Style clone' : 'Practice') : CAT_NAME[r.cat || catOfTc(r.tc)] || '') + ' · ' + tcLabel(r.tc);
+  $('#oCat').textContent = (isBot() ? (botGame.coach ? 'Coach' : botGame.local ? 'Pass & play' : botGame.clone ? 'Style clone' : 'Practice') : CAT_NAME[r.cat || catOfTc(r.tc)] || '') + ' · ' + tcLabel(r.tc).replace(/ \+ /, '\u00a0+\u00a0');
   $('#oRematch').classList.toggle('hidden', !mine || !!r.anon);
   const oa = $('#oanon'), reveal = r.anon === 'revealed' && mine && r.players[opp];
   oa.classList.toggle('hidden', !reveal);
@@ -5290,7 +5288,7 @@ function paintOver(r) {
   else if (!overAnimated) {
     overAnimated = true;
     const x = r.ratings[me], d = x.delta;
-    el.innerHTML = `<div class="ornum"><span class="ob">${x.before}</span><span class="ob">→</span><span class="oa">${x.before}</span><span class="od ${d >= 0 ? 'pos' : 'neg'}">(${d >= 0 ? '+' : '−'}${Math.abs(d)})</span></div><div class="olbl">${CAT_NAME[r.cat] || ''} rating${x.prov ? ' · provisional' : ''}${r.farm != null ? ` · same opponent again: ${Math.round(r.farm * 100)}% of the usual change` : ''}${r.place && r.place.who !== user.name ? ' · placement game: your rating can\'t drop' : ''}</div>${r.boost ? `<div class="oboost">Anonymous game · boosted ×${r.boost}: this change is ${r.boost} times the usual</div>` : r.boostOff ? `<div class="onote">Anonymous game · not boosted: ${r.boostOff === 'short' ? 'it ended before 10 moves each' : 'you already played each other anonymously twice this week'}</div>` : ''}`;
+    el.innerHTML = `<div class="ornum"><span class="ob">${x.before}</span><span class="ob">→</span><span class="oa">${x.before}</span><span class="od ${d > 0 ? 'pos' : d < 0 ? 'neg' : 'muted'}">(${d >= 0 ? '+' : '−'}${Math.abs(d)})</span></div><div class="olbl">${CAT_NAME[r.cat] || ''} rating${x.prov ? ' · provisional' : ''}${r.farm != null ? ` · same opponent again: ${Math.round(r.farm * 100)}% of the usual change` : ''}${r.place && r.place.who !== user.name ? ' · placement game: your rating can\'t drop' : ''}</div>${r.boost ? `<div class="oboost">Anonymous game · boosted ×${r.boost}: this change is ${r.boost} times the usual</div>` : r.boostOff ? `<div class="onote">Anonymous game · not boosted: ${r.boostOff === 'short' ? 'it ended before 10 moves each' : 'you already played each other anonymously twice this week'}</div>` : ''}`;
     const oa = el.querySelector('.oa'), t0 = performance.now(), dur = 700;
     const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); oa.textContent = Math.round(x.before + (x.after - x.before) * e) + (x.prov ? '?' : ''); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
@@ -5312,6 +5310,7 @@ $('#oRematch').onclick = async () => {
   if (snap && snap.tour && snap.match && snap.match.done) { $('#over').classList.add('hidden'); return enterTours(snap.tour.id); }
   if (isBot()) { $('#over').classList.add('hidden'); return botRematch(); } mAuto.sent = true; await api('rematch', { code: gameCode }); kick(); };
 $('#oClose').onclick = () => $('#over').classList.add('hidden');
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !openDialog()) $('#over').classList.add('hidden'); });
 $('#oLobby').onclick = () => { $('#over').classList.add('hidden'); enterLobby(); };
 
 // ---------- head-to-head match: scoreboard, next game countdown ----------
@@ -6128,7 +6127,7 @@ async function enterArchive(id, { analyze = false, back = null, at = 0, note = '
   // a match game that only just ended may still be being saved: wait for it a little
   for (let k = 0; match && !r.ok && r.status === 404 && k < 8 && isArchive() && archive.id === id; k++) { setText($('#status'), 'Saving the game…'); await new Promise((ok) => setTimeout(ok, 1000)); r = await gaFetch(id); }
   if (!isArchive() || archive.id !== id) return;          // the player moved on while it loaded
-  if (!r.ok) { setText($('#status'), r.status === 404 ? 'Game not found' : 'Could not load the game'); setText($('#sub'), r.error || ''); setHTML($('#top'), ''); setHTML($('#bottom'), ''); $('#colorbar').classList.add('spec'); document.body.classList.add('nogame'); return; }
+  if (!r.ok) { setText($('#status'), r.status === 404 ? 'Game not found' : 'Could not load the game'); setText($('#sub'), r.error || ''); setHTML($('#top'), ''); setHTML($('#bottom'), ''); document.body.classList.add('nogame'); return; }
   archive.game = r.game;
   applySnapshot(archiveSnap(r.game));
   goPly(at == null ? null : Math.min(at, r.game.hist.length));
@@ -6626,7 +6625,7 @@ function enterProfile(name, opts = {}) {
   view = 'profile'; gameCode = null;
   setUrl('/?profile=' + encodeURIComponent(name));
   show('profile');
-  pfData = null;
+  pfData = null; $('#profile').classList.remove('nouser');
   const id = ++pfReq;
   // skeleton that matches the final layout
   $('#pfAvatar').innerHTML = esc((name[0] || '?').toUpperCase()) + avImg(name, 64);
@@ -6644,10 +6643,10 @@ function enterProfile(name, opts = {}) {
   if (opts.archive) requestAnimationFrame(() => $('#pfArchive').scrollIntoView({ block: 'start' }));
   api('profile', { name }).then((r) => {
     if (id !== pfReq || view !== 'profile') return;
-    if (!r.ok) { $('#pfSub').textContent = r.error || 'Could not load this profile.'; $('#pfCards').innerHTML = ''; $('#pfStreakCards').innerHTML = ''; $('#pfStreakCards')._h = ''; $('#pfGraph').innerHTML = '<div class="muted empty">Nothing to show.</div>'; ['#pfChallenge', '#pfGamesBtn', '#pfClone'].forEach((x) => { const b = $(x); if (b) b.classList.add('hidden'); }); return; }
+    if (!r.ok) { $('#profile').classList.toggle('nouser', /^No player/.test(r.error || '')); $('#pfSub').textContent = r.error || 'Could not load this profile.'; $('#pfCards').innerHTML = ''; $('#pfStreakCards').innerHTML = ''; $('#pfStreakCards')._h = ''; $('#pfGraph').innerHTML = '<div class="muted empty">Nothing to show.</div>'; ['#pfChallenge', '#pfGamesBtn', '#pfClone'].forEach((x) => { const b = $(x); if (b) b.classList.add('hidden'); }); return; }
     pfData = r; paintPfFarm(r);
     if (r.recovery !== undefined) {                          // my own profile: recovery code status
-      $('#pfAccount').classList.remove('hidden'); $('#pfPhotoBox').classList.remove('hidden'); setHTML($('#pfPhotoPrev'), avImg(user.name, 64));
+      $('#pfAccount').classList.remove('hidden'); $('#pfPhotoBox').classList.remove('hidden'); setHTML($('#pfPhotoPrev'), esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64));
       $('#pfRecTxt').textContent = r.recovery
         ? 'You have a recovery code. With your email it lets you set a new password if you forget yours. Lost it? Make a new one; the old one stops working.'
         : "You don't have a recovery code yet. Make one now so you can get back in if you forget your password.";
@@ -6846,6 +6845,7 @@ function stopTour() { clearInterval(tourTimer); tourTimer = null; }
 function enterTours(id) {
   stopLobby(); stopGame(); stopAdmin(); stopTour();
   view = 'tours'; gameCode = null; if (tourId !== (id || null)) tourEdit = false;
+  if (tourId !== (id || null)) window.scrollTo(0, 0);
   tourId = id || null; $('#tvChat').classList.remove('hidden');
   setUrl(id ? '/?tour=' + id : '/?tours');
   show('tours');
@@ -6945,10 +6945,10 @@ $('#pfPhotoIn').addEventListener('change', async (e) => {
     if (anim && f.size > 400 * 1024) { msg.textContent = `That animation is ${Math.round(f.size / 1024)} KB. Keep it under 400 KB (a shorter or smaller one).`; return; }
     const img = anim ? await readDataUrl(f) : await squarePhoto(f); if (!img) { msg.textContent = 'That picture is too detailed. Try another one.'; return; }
     const r = await api('avatar_set', { img }); if (!r.ok) { msg.textContent = r.error || 'Could not save it.'; return; }
-    user.avAt = r.at; msg.textContent = anim ? 'Saved. Your animated picture is on.' : 'Saved.'; setHTML($('#pfPhotoPrev'), avImg(user.name, 64)); $('#pfAvatar').innerHTML = esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64); $('#meAv').src = avSrc(user.name);
+    user.avAt = r.at; msg.textContent = anim ? 'Saved. Your animated picture is on.' : 'Saved.'; setHTML($('#pfPhotoPrev'), esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64)); $('#pfAvatar').innerHTML = esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64); $('#meAv').src = avSrc(user.name);
   } catch { msg.textContent = 'That file could not be read as a picture.'; }
 });
-$('#pfPhotoDel').onclick = async () => { if (!user.avAt && !$('#pfPhotoPrev img:not([hidden])')) { $('#pfPhotoMsg').textContent = 'There is no picture to remove.'; return; } const r = await api('avatar_clear'); if (r.ok) { user.avAt = 0; $('#pfPhotoMsg').textContent = 'Removed.'; setHTML($('#pfPhotoPrev'), avImg(user.name, 64)); $('#pfAvatar').innerHTML = esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64); $('#meAv').src = avSrc(user.name) + '&r=' + Date.now(); } };
+$('#pfPhotoDel').onclick = async () => { if (!user.avAt && !$('#pfPhotoPrev img:not([hidden])')) { $('#pfPhotoMsg').textContent = 'There is no picture to remove.'; return; } const r = await api('avatar_clear'); if (r.ok) { user.avAt = 0; $('#pfPhotoMsg').textContent = 'Removed.'; setHTML($('#pfPhotoPrev'), esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64)); $('#pfAvatar').innerHTML = esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64); $('#meAv').src = avSrc(user.name) + '&r=' + Date.now(); } };
 
 // ----- GIFs in chat: search (when the server has a Giphy key) or paste a link; the message is just the GIF's address -----
 function gifFromLink(t) {
@@ -7114,7 +7114,7 @@ function paintTune() {
     <div class="muted tnmeta">Excitement <b>${m.score}</b> · move ${Math.ceil(m.moves / 2)}${m.viewers ? ` · ${m.viewers} watching` : ''}</div><button class="primary" data-tnw="${esc(m.code)}">Watch live</button></div></div>` : '');
   const rows = tuneOrder(TN.rows.filter((r) => !m || r.code !== m.code)), hot = rows.filter((r) => r.hot), rest = rows.filter((r) => !r.hot);
   const row = (r) => `<div class="tnrow"><div class="tnmini">${miniBoardHTML(r.board || '')}</div><div class="tnri"><div class="tnp">${tnPlayers(r)}</div>
-    <div class="tnwhy">${r.stale ? '<span class="muted">Analysis unavailable: no browser is analysing this game right now.</span>' : esc(r.why || 'Quiet for now.')}</div>
+    <div class="tnwhy">${r.stale ? '<span class="muted">Not analysed yet</span>' : esc(r.why || 'Quiet for now.')}</div>
     <div class="muted tnmeta">${r.score != null ? `Excitement <b>${r.score}</b> · ` : ''}move ${Math.ceil((r.moves || 0) / 2)}${r.viewers ? ` · ${r.viewers} watching` : ''}${r.mx ? ` · ${esc(r.mx.t)} game ${r.mx.g}` : ''}</div></div>
     <button class="${r.hot ? 'primary' : ''} small" data-tnw="${esc(r.code)}">Watch live</button></div>`;
   setHTML($('#tnList'), rows.length ? `${hot.map(row).join('')}${rest.length ? `${hot.length ? '<h3>Also live</h3>' : ''}${rest.map(row).join('')}` : ''}` : '<div class="muted" style="padding:8px 0">No public games are being played right now.</div>');
