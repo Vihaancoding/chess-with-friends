@@ -92,7 +92,7 @@
         <div id="stMoves" class="stmoves"></div>
         <div id="stCheck" class="stcheck muted"></div>
       </div></div>`);
-    $('#stForm').addEventListener('submit', (e) => { e.preventDefault(); const q = $('#stQ').value; $('#stQ').value = ''; ask(q); });
+    $('#stForm').addEventListener('submit', (e) => { e.preventDefault(); if (S.busy) return; const q = $('#stQ').value; $('#stQ').value = ''; /* still answering: the text stays in the box */ ask(q); });
     $('#stAttach').addEventListener('change', (e) => { S.attach = e.target.checked; });
     $('#stLog').addEventListener('click', onLog);
     $('#study').querySelector('.stnav').addEventListener('click', onNav);
@@ -223,7 +223,7 @@
   window.Study = {
     enter() {
       stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); if (window.Lounge) Lounge.stop();
-      view = 'study'; gameCode = null; history.replaceState(null, '', '/?study'); show('study');
+      view = 'study'; gameCode = null; setUrl('/?study'); show('study');
       document.title = 'Study · Chess';
       if (!$('#stLog')) frame();
       paint(); paintLog();

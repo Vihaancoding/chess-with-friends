@@ -27,7 +27,7 @@ const MV = ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'];
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-dom.png' });
   await p.reload(); await p.waitForSelector('#board .sq'); await sleep(4000);
   ok('reloading does not celebrate it again', !(await p.$('#chatToast.show')), null);
-  await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#strkLb tr', { timeout: 15000 }); await sleep(600);
+  await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#homeTabs button'); await p.click('#homeTabs [data-hb="strkcard"]'); await p.waitForSelector('#strkLb tr', { timeout: 15000 }); await sleep(600);
   ok('the Win streaks board lists her first with 3 in a row, and has the other boards as tabs', /ann/.test(await p.textContent('#strkLb tr')) && (await p.$$('#strkTabs button')).length === 5, await p.textContent('#strkBody'));
   await p.click('[data-sk="rate"]');
   ok('the win-rate board needs a minimum number of games', /Needs at least 10|at least 10 completed/.test(await p.textContent('#strkBody')), await p.textContent('#strkBody'));

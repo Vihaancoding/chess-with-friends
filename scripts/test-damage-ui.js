@@ -57,7 +57,8 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   await G.goto(`http://localhost:${PORT}/`);
   await G.waitForSelector('#dmgcard:not(.hidden)');
   ok('while it loads there is a skeleton, not a blank hole', await G.isVisible('#dmgbody .dmgskel'));
-  await G.waitForSelector('#dmgbody .dmgempty');
+  await G.waitForSelector('#dmgbody .dmgempty', { state: 'attached' });
+  ok('with nothing to report the card is out of the way', await G.isHidden('#dmgcard'));
   ok('with no games yet, a short dry empty state', /Nobody has been humiliated yet/.test(await G.textContent('#dmgbody')), await G.textContent('#dmgbody'));
   await shot(G, 'd0-empty');
 

@@ -89,7 +89,7 @@ const H = 3600e3;
   const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage();
   p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, P[0]);
-  await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('.cyranks', { timeout: 8000 });
+  await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('.cyranks', { timeout: 8000 }); await p.click('.cyranks [data-cyrshow]'); await p.waitForSelector('.cyrank');
   ok('the header says which cycle you are in', /Draw 1 · your cycle is seeded #1 of 1/.test(await p.textContent('.cywho')), await p.textContent('.cywho'));
   ok('each opponent shows their seed', (await p.$$eval('.cycol .cyseed', (x) => x.map((e) => e.textContent))).sort().join() === '#1,#2,#3');
   const rows = await p.$$eval('.cyrank tbody tr', (x) => x.map((r) => r.innerText.replace(/\s+/g, ' ')));

@@ -27,7 +27,7 @@
   // ---------------------------------------------------------------- the Hall of Fame
   Z.enter = async function () {
     stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); if (typeof stopRivals === 'function') stopRivals(); if (window.Lounge) Lounge.stop();
-    view = 'records'; gameCode = null; history.replaceState(null, '', '/?records'); show('records');
+    view = 'records'; gameCode = null; setUrl('/?records'); show('records');
     document.title = 'Hall of Fame · Chess';
     const el = $('#records');
     if (!$('#rcHome')) el.innerHTML = `<div id="rcHome"><header class="rchead"><div><h1 class="ptitle">Hall of Fame</h1><div class="muted rcsub">Server records, set in real games. Brilliant moves, blunders and accuracy are checked by Stockfish twice, in two different browsers, before they count.</div></div><div class="lbtabs" id="rcTabs"></div></header><div id="rcGrid" class="rcgrid"></div><div id="rcFeed"></div></div>`;

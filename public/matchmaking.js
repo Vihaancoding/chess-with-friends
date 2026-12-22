@@ -18,7 +18,7 @@
 
   Z.enter = async function () {
     stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); if (typeof stopRivals === 'function') stopRivals(); if (window.Lounge) Lounge.stop();
-    view = 'mm'; gameCode = null; history.replaceState(null, '', '/?anon'); show('mm'); Z.pill();
+    view = 'mm'; gameCode = null; setUrl('/?anon'); show('mm'); Z.pill();
     document.title = 'Anonymous · Chess';
     await Z.info();
     Z.watch();
@@ -60,7 +60,7 @@
       <div class="mmboost big">Rated ${boostTxt()} · every win and loss counts ${Z.boost} times</div>
       <p class="mmsub">Play someone near your rating with no names, ratings or profiles. Just the board. Once you're paired you both pick the time control, and you find out who it was when the game ends.</p>
       ${d && d.on ? `<div class="mmduty" role="status"><b>Your turn to play one.</b> You said Not now to ${d.of} calls this week, so your next rated game has to be an anonymous one.</div>` : ''}
-      ${Z.err ? `<div class="mmerr" role="alert">${esc(Z.err)}</div>` : ''}
+      ${Z.err ? `<div class="mmerr" role="alert">${esc(Z.err)}${/Finish the game/.test(Z.err) ? ' <button class="small primary" id="mmMine" type="button">Go to it</button>' : ''}</div>` : ''}
       <label class="mmanyl"><input type="checkbox" id="mmAnyBox" ${Z.any ? 'checked' : ''}> Any rating <span class="muted">(match even if ratings are far apart)</span></label>
       <button class="primary big" id="mmGo" type="button">Find an opponent</button>
       <div class="muted mmnow">${Z.n ? `${Z.n} searching right now` : 'Everyone online is asked if they are up for the challenge.'}</div>
@@ -146,6 +146,7 @@
     const t = e.target.closest('#mmPick [data-mmtc]');
     if (t) { const r = await api('mm_pick', { tc: t.dataset.mmtc }); if (r.ok) { Z.set(r); if (r.state === 'matched') return Z.go(r.code); Z.paint(); } return; }
     if (e.target.closest('#mmGo')) return Z.search();
+    if (e.target.closest('#mmMine')) return myGames.length ? enterGame(myGames[0].code) : enterLobby();
     if (e.target.closest('#mmCancel')) return Z.cancel();
     if (e.target.closest('#mmBrowse')) { enterLobby(); Z.pill(); return; }
     if (e.target.closest('#mmAny')) return api('mm_join', { tcs: Z.st && Z.st.tcs, any: true }).then((r) => { if (r.ok) { Z.set(r); if (r.state === 'matched') return Z.go(r.code); Z.paint(); } });

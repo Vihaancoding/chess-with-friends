@@ -12,7 +12,7 @@
 
   Z.enter = function () {
     stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); if (typeof stopRivals === 'function') stopRivals(); if (window.Lounge) Lounge.stop();
-    view = 'wcpage'; gameCode = null; history.replaceState(null, '', '/?wc'); show('wcpage');
+    view = 'wcpage'; gameCode = null; setUrl('/?wc'); show('wcpage');
     document.title = 'World Championship · Chess';
     if (!Z.data) { $('#wcpage').innerHTML = '<h1 class="ptitle">World Championship</h1><div class="muted">Loading…</div>'; ED.for = null; }
     window.scrollTo(0, 0);
@@ -47,7 +47,7 @@
         <p>${open ? `Sign up for the Candidates: ${what}` : inIt ? 'The Candidates are being played, and you are in them.' : 'The Candidates are being played.'}</p>
         ${when}
         ${d.champ && user && d.champ.name === user.name ? '<div class="muted">You are the Champion: you wait for the winner in the title match.</div>' : ''}
-        ${(() => { const champ = d.champ && user && d.champ.name.toLowerCase() === user.name.toLowerCase(); return `<button class="${open && !champ ? 'primary' : ''}" type="button" data-wctour="${esc(c.tour)}">${open && !champ ? 'Sign up for the Candidates' : open ? 'Follow the Candidates' : inIt ? 'Go to your matches' : 'Follow the Candidates'}</button>`; })()}</section>`;
+        ${(() => { const champ = d.champ && user && d.champ.name.toLowerCase() === user.name.toLowerCase(); return `<button class="${open && !champ ? 'primary' : ''}" type="button" data-wctour="${esc(c.tour)}">${open && !champ ? 'View and sign up' : open ? 'Follow the Candidates' : inIt ? 'Go to your matches' : 'Follow the Candidates'}</button>`; })()}</section>`;
     }
     if (c.phase === 'match' && c.match) return `<section class="panel wc-cycle">${head}${matchBoard(d, c.match, d.match)}</section>`;
     const r = c.result || {};
