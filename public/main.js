@@ -57,7 +57,7 @@ let prevMoves = null, prevOver = false, prevCode = null;
 let drag = null, lastDragEnd = 0, myElo = 1200, myRatings = null, lbCat = 'blitz', curMuted = false;
 let pollGen = 0, sending = false, pending = null, sendSeq = 0;
 
-const QUIET = new Set(['nudge_get', 'cam_signal', 'puzzle_move', 'puzzle_hint', 'puzzle_count', 'sync', 'ping', 'me', 'room', 'config', 'move', 'chat_send', 'profile', 'games', 'game_get', 'admin_overview', 'admin_servers', 'admin_fair', 'fair_report', 'game_chat', 'game_chat_send', 'rtc_signal', 'cam_poll', 'engine_job', 'engine_submit']);   // background work or already shown instantly
+const QUIET = new Set(['visit', 'admin_visits', 'nudge_get', 'cam_signal', 'puzzle_move', 'puzzle_hint', 'puzzle_count', 'sync', 'ping', 'me', 'room', 'config', 'move', 'chat_send', 'profile', 'games', 'game_get', 'admin_overview', 'admin_servers', 'admin_fair', 'fair_report', 'game_chat', 'game_chat_send', 'rtc_signal', 'cam_poll', 'engine_job', 'engine_submit']);   // background work or already shown instantly
 let busyCount = 0, busyTimer = null, lastBtn = null, lastBtnAt = 0;
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) { lastBtn = b; lastBtnAt = Date.now(); } }, true);
 const API_TIMEOUT = { sync: 5000, ping: 5000, move: 6000 };   // heartbeats are tiny and a move is quick: retry sooner (move retries are safe)
@@ -380,10 +380,25 @@ function finishAuth(r) {
   user = { name: r.name, token: r.token, topic: r.topic, srv: r.srv, ns: r.ns || '', ...(r.guest ? { guest: true } : {}) };
   if (r.ratings) myRatings = r.ratings;
   localStorage.setItem('chess:user', JSON.stringify(user));
+  visitSoon();
   // the sidebar account card: filled here too, so it isn't left as placeholders when a game link opens straight into a game
   $('#meName').textContent = r.name; paintMyRating();
   if (r.w != null) $('#meRec').textContent = `${r.w}W ${r.l}L ${r.d}D`;
 }
+// ----- visitor log (lib/visits.js): tells the server this page is open, for the admin page's Visitors panel -----
+// When it opens, after signing in, and every 2 minutes while it is on screen. The browser id is random and says nothing about the person.
+const VISIT = { at: 0, as: null, timer: 0 };
+const visitId = () => { try { let v = localStorage.getItem('chess:vid'); if (!v) localStorage.setItem('chess:vid', (v = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => (x % 36).toString(36)).join(''))); return v; } catch { return ''; } };
+function visitPing(leaving) {
+  const v = visitId(), as = user ? user.name : '', gap = leaving ? 20e3 : as === VISIT.as ? 110e3 * SLOW : 0;
+  if (!v || (document.hidden && !leaving) || Date.now() - VISIT.at < gap) return;
+  VISIT.at = Date.now(); VISIT.as = as;
+  const from = (() => { try { const u = new URL(document.referrer); return u.host === location.host ? '' : u.hostname; } catch { return ''; } })();
+  api('visit', { v, ...(from ? { from } : {}), ...(navigator.webdriver ? { auto: 1 } : {}) });
+}
+function visitSoon() { clearTimeout(VISIT.timer); VISIT.timer = setTimeout(visitPing, 1200); }
+setInterval(() => visitPing(), 120e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) visitPing(); else if (VISIT.at) visitPing(true); });
 async function login(name, token) {
   const r = await api('resume', { name, token });
   if (r.ok) finishAuth(r);
@@ -2228,6 +2243,7 @@ function paintAdCycles(c) {
 async function loadAdmin() {
   loadDmgTargets(); loadFpPhrases(); loadFpExempt(); loadFairInv(); loadAccess();
   if (view !== 'admin') return;
+  (self.Visits ? Promise.resolve() : loadScript('/visits.js')).then(() => Visits.load()).catch(() => {});
   const [r, sv] = await Promise.all([api('admin_overview'), api('admin_servers')]);
   api('admin_features').then(paintFeats);
   if (!CLIP.rows.length) loadClipPicks();
@@ -8186,3 +8202,4 @@ $('#tourBanners').addEventListener('click', (e) => {
 
 $('#navLb').onclick = () => { if (view !== 'lobby') enterLobby(); setTimeout(() => $('#lbcard').scrollIntoView({ behavior: 'smooth' }), 120); };
 boot();
+visitSoon();
