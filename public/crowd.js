@@ -75,8 +75,7 @@
     const v = d.days[d.days.length - 1] || null, o = d.over;
     const card = { id: `day-${d.no}-${d.day}`, w: 'The comments', b: 'The computer', result: o ? o.result : null, reason: o && o.result !== 'draw' ? o.reason : '', crowd: { no: d.no, day: d.day, k: v ? v.k : 0, votes: v ? v.votes : [], total: v ? v.total : 0 } };
     const game = { hist: d.hist, players: {} };
-    const voice = clipVoiceTurn() ? await clipVoiceOf(Clips.voiceLines(card, null, game, 'crowd', 0), say) : null;
-    const out = await Clips.make({ card, game, url: location.origin, pieces: PIECE_HOME, voice, format: 'crowd', ac: CLIP.ac, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%`) });
+    const out = await Clips.make({ card, game, url: location.origin, pieces: PIECE_HOME, format: 'crowd', ac: CLIP.ac, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%`) });
     if (out.sound) out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown';
     return { ...out, d, cap: Clips.caption(card, location.origin, null, out) };
   }

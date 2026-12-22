@@ -20,7 +20,7 @@ async function check() {
   fs.writeFileSync(FILE, JSON.stringify(job)); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'due=yes\n');
 }
 async function make() {
-  const job = JSON.parse(fs.readFileSync(FILE, 'utf8')), t0 = Date.now(); let br; if (process.env.QUIET) job.quiet = true;   // QUIET: no commentator
+  const job = JSON.parse(fs.readFileSync(FILE, 'utf8')), t0 = Date.now(); let br;
   try {
     let pw; try { pw = require('playwright-core'); } catch { pw = require('playwright'); }
     br = await pw.chromium.launch(process.env.CHROME_CHANNEL ? { channel: process.env.CHROME_CHANNEL } : {});

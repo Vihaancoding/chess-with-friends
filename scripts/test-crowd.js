@@ -29,7 +29,6 @@ const play = (...u) => { let st = Chess.initial(); for (const x of u) st = Chess
   await p.route(/fonts\.g|jsdelivr/, (x) => x.abort());
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:whatsnew', 'x'); localStorage.setItem('chess:help', '0'); }, ann);
   await p.goto(BASE + '/?admin=1'); await p.waitForSelector('#onlinelist'); await p.evaluate(() => enterAdmin()); await p.waitForSelector('#crNew');
-  await p.selectOption('#clipVo', '0');
   const made = async (day) => { await p.waitForFunction((d) => new RegExp(`The Day ${d} reel is in the list`).test((document.querySelector('#crMsg') || {}).textContent || ''), day, { timeout: 60000 });
     const o = await p.evaluate(async () => { const a = document.querySelector('#clipList a[data-clipdl]'), v = document.querySelector('#clipList video'); if (!v.videoWidth) await new Promise((ok) => { v.onloadedmetadata = ok; v.load(); }); const b = await (await fetch(a.href)).blob(); return { w: v.videoWidth, h: v.videoHeight, secs: v.duration, name: a.download, size: b.size, cap: document.querySelector('#clipList textarea').value, b64: await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.readAsDataURL(b); }) }; });
     if (process.env.OUT) fs.writeFileSync(`${process.env.OUT}/day${day}.mp4`, Buffer.from(o.b64, 'base64')); delete o.b64; return o; };

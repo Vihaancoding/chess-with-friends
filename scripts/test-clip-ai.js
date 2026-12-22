@@ -30,7 +30,7 @@ const good = { hook: 'bob was cooking until move 5', wait: 'here it comes', low:
   ok('no key: null', (await C.lines(card, [], { apiKey: '' })) === null, '');
 
   // the staged clips: the AI writes the chat, checked before it goes in a video
-  const chat = [['them', 'this will be quick'], ['me', 'we will see'], ['them', 'wait my bishop'], ['me', 'yes your bishop']], line = { hook: 'read the chat', cta: 'annoy your friends', post: 'he talked too early', vo_hook: 'Watch the chat.', vo_end: 'Silence.' };
+  const chat = [['them', 'this will be quick'], ['me', 'we will see'], ['them', 'wait my bishop'], ['me', 'yes your bishop']], line = { hook: 'read the chat', cta: 'annoy your friends', post: 'he talked too early' };
   const soc = async (fmt, ans, recent) => { const f = fakeAI(ans); return [await C.social(fmt, card, ['me: Bxf7+', 'them: Ke7'], recent || [], { apiKey: 'k', fetch: f.fetch }), f]; };
   const [s1, sf] = await soc('chat', [{ ...line, chat }]);
   ok('the AI writes the whole chat, from the moves on screen', s1 && s1.chat.length === 4 && s1.hook === line.hook && sf.seen[0].messages[0].content.includes('me: Bxf7+'), s1);
@@ -47,12 +47,5 @@ const good = { hook: 'bob was cooking until move 5', wait: 'here it comes', low:
   ok('the rivalry clip: only the real numbers', r1 && r1.hook === '4-4. nobody blinks' && !r1.end, r1);
   ok('guess the rating: the AI may not give a number away', !(await tale('rate', { ...line, hook: 'this is 800 for sure' })) && !!(await tale('rate', { ...line, hook: 'guess it' })));
 
-  const calls = [];
-  const fk = async (u, o) => { calls.push([u, o]); return { ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }; };
-  const v1 = await C.speak('Drop and give me twenty!', { apiKey: 'k', voice: 'gant', fetch: fk });
-  await C.speak('Drop and give me twenty!', { apiKey: 'k', voice: 'gant', fetch: fk });
-  ok('speech comes from the chosen ElevenLabs voice', v1 && v1.length === 3 && /v1\/text-to-speech\/gant\?output_format=mp3/.test(calls[0][0]) && calls[0][1].headers['xi-api-key'] === 'k', calls[0]);
-  ok('the same line is only made once', calls.length === 1, calls.length);
-  ok('no key: no speech', (await C.speak('x', { apiKey: '', voice: 'gant' })) === null, '');
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })();

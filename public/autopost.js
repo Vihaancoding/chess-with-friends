@@ -6,10 +6,11 @@
   async function rows(route) { const r = await api(route, { n: 20 }); return (r.ok && (r.games || r.moments)) || []; }
   // -> { blob, cap, next }: next is what part 2 of a guess-the-rating reel needs tomorrow
   async function make(job, say = () => {}) {
-    $('#clipVo').value = !job.quiet && Math.random() < 1 / 3 ? '1' : '0'; $('#clipFmt').value = job.kind === 'crowd' ? 'mix' : job.kind;
+    $('#clipFmt').value = job.kind === 'crowd' ? 'mix' : job.kind;
     if (job.kind === 'crowd') { if (!self.Crowd) await loadScript('/crowd.js'); return Crowd.auto(job.test, say); }
+    if (job.kind === 'cliff' || job.kind === 'tip') { if (!self.Clips) await loadScript('clips.js'); const o = await clipOne(null, say); return { blob: o.blob, cap: o.cap }; }
     if (job.part === 2) { const o = await clipOne({ id: job.id }, say, false, job); return { blob: o.blob, cap: o.cap }; }
-    CLIP.skip = ['rate', 'cliff'];                                          // the mix leaves out what has its own slot
+    CLIP.skip = ['rate', 'cliff', 'tip'];                                        // the mix leaves out what has its own slot
     const [games, big] = [await rows('admin_clip_games'), await rows('admin_clip_moments')], list = job.kind === 'mix' && Math.random() < 0.5 ? [...big, ...games] : [...games, ...big]; let why = '';
     for (const row of list) {
       try { const o = await clipOne(row, say, job.kind !== 'mix', { part: job.part }); return { blob: o.blob, cap: o.cap, next: job.part === 1 ? { id: o.gid, card: o.card, seed: o.seed } : null }; }
