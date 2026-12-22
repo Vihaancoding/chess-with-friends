@@ -969,8 +969,9 @@ function paintLobby(r, cached) {
   if (!cached) SLOW = r.slow || 1;
   applyOff(r.off || []);
   const bwNote = r.bw ? `Admins: this month the site has sent ${(r.bw.used / 1e9).toFixed(1)} GB of its ${(r.bw.limit / 1e9).toFixed(0)} GB free data${r.bw.level > 1 ? `, so pages now check in ${r.bw.level}x less often` : ''}. At the limit the host stops the site until next month.` : '';
-  $('#announce').textContent = [r.announce, bwNote].filter(Boolean).join(' · ');
-  $('#announce').classList.toggle('hidden', !r.announce && !bwNote);
+  const pauseNote = r.user.srvPaused ? 'This server is paused by an admin: tournaments and the World Championship are on hold, and no deadlines run out. You can still play games.' : '';
+  $('#announce').textContent = [pauseNote, r.announce, bwNote].filter(Boolean).join(' · ');
+  $('#announce').classList.toggle('hidden', !pauseNote && !r.announce && !bwNote);
   if (r.wc) setWcs(r.wc);
   if (r.gold && JSON.stringify(r.gold) !== JSON.stringify(GOLD)) { GOLD = r.gold; paintKing(); }
   renderLive(r.live, r.user.name); renderMyGames(r.mine || []); if (!cached) { loadPlace(); loadCycles(); }
@@ -2269,10 +2270,11 @@ async function loadAdmin() {
     if (sv.current !== user.srv) { finishAuth({ ...user, srv: sv.current, ns: sv.current === '1' ? '' : 'srv' + sv.current + ':' }); return location.reload(); }
     adServers = sv.servers;
     $('#adsrv').innerHTML = sv.servers.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.id === sv.current ? '<span class="badge gold">you are here</span>' : ''}</td>
-      <td>${x.code ? `<code class="srvcode">${esc(x.code)}</code>` : `<span class="muted">${x.id === '1' ? 'closed to new players' : 'off'}</span>`}</td>
+      <td>${x.paused ? '<span class="badge red">paused</span> ' : ''}${x.code ? `<code class="srvcode">${esc(x.code)}</code>` : `<span class="muted">${x.id === '1' ? 'closed to new players' : 'off'}</span>`}</td>
       <td class="r">${x.players}</td>
       <td><div class="acts">${x.id === sv.current ? '' : `<button class="small primary" data-act="srvswitch" data-id="${x.id}">Switch here</button>`}
       <button class="small" data-act="srvrename" data-id="${x.id}" data-v="${esc(x.name)}">Rename</button>
+      <button class="small${x.paused ? ' primary' : ''}" data-act="srvpause" data-id="${x.id}" data-v="${x.paused ? 0 : 1}">${x.paused ? 'Paused: resume' : 'Pause'}</button>
       <button class="small" data-act="srvdmg" data-id="${x.id}" data-off="${x.dmgOff ? 0 : 1}">Damage Report: ${x.dmgOff ? 'off (turn on)' : 'on (turn off)'}</button>
       ${x.code ? `<button class="small" data-act="srvlink" data-code="${esc(x.code)}">Copy invite link</button>` : ''}
       ${x.id === '1' ? '' : `<button class="small" data-act="srvcode" data-id="${x.id}">${x.code ? 'New code' : 'Turn on code'}</button>${x.code ? `<button class="small" data-act="srvoff" data-id="${x.id}">Turn off code</button>` : ''}`}</div></td></tr>`).join('');
@@ -2360,6 +2362,11 @@ $('#admin').addEventListener('click', async (e) => {
   }
   if (act === 'srvswitch') { const r = await api('admin_move', { to: b.dataset.id }); if (!r.ok) return alert(r.error || 'Could not switch.'); return location.reload(); }
   if (act === 'srvrename') { const n = prompt('New name:', b.dataset.v); if (!n) return; const r = await api('admin_server_edit', { id: b.dataset.id, name: n }); if (!r.ok) alert(r.error); return loadAdmin(); }
+  if (act === 'srvpause') {
+    const on = b.dataset.v === '1';
+    if (on && !confirm('Pause this server? Tournament deadlines, forfeits, scheduled starts and the World Championship stop until you resume. Games can still be played.')) return;
+    const r = await api('admin_server_edit', { id: b.dataset.id, pause: on }); if (!r.ok) alert(r.error); return loadAdmin();
+  }
   if (act === 'srvdmg') { const r = await api('admin_dmg_server', { id: b.dataset.id, off: b.dataset.off === '1' }); if (!r.ok) alert(r.error); return loadAdmin(); }
   if (act === 'srvcode' || act === 'srvoff') {
     if (act === 'srvoff' && !confirm('Turn off this code? Nobody new can join this server until you make a new one.')) return;
