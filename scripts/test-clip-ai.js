@@ -29,6 +29,19 @@ const good = { hook: 'bob was cooking until move 5', wait: 'here it comes', low:
   ok('a draw card never says mate', C.problem('end', 'and that’s mate', C.factsOf({ ...card, reason: 'agreement', result: 'draw' }), []) === 'says mate', '');
   ok('no key: null', (await C.lines(card, [], { apiKey: '' })) === null, '');
 
+  // the staged clips: the AI writes the chat, checked before it goes in a video
+  const chat = [['them', 'this will be quick'], ['me', 'we will see'], ['them', 'wait my bishop'], ['me', 'yes your bishop']], line = { hook: 'read the chat', cta: 'annoy your friends', post: 'he talked too early', vo_hook: 'Watch the chat.', vo_end: 'Silence.' };
+  const soc = async (fmt, ans, recent) => { const f = fakeAI(ans); return [await C.social(fmt, card, ['me: Bxf7+', 'them: Ke7'], recent || [], { apiKey: 'k', fetch: f.fetch }), f]; };
+  const [s1, sf] = await soc('chat', [{ ...line, chat }]);
+  ok('the AI writes the whole chat, from the moves on screen', s1 && s1.chat.length === 4 && s1.hook === line.hook && sf.seen[0].messages[0].content.includes('me: Bxf7+'), s1);
+  ok('a rude chat, a link or a stranger in the chat is refused (then the ready-made one is used)', !(await soc('chat', [{ ...line, chat: [...chat.slice(0, 3), ['me', 'fuck off']] }]))[0] && !(await soc('chat', [{ ...line, chat: [...chat, ['me', 'go to scam.com']] }]))[0] && !(await soc('chat', [{ ...line, chat: [...chat, ['fan', 'hi']] }]))[0]);
+  ok('a chat from a recent clip is refused', !(await soc('chat', [{ ...line, chat }], ['this will be quick']))[0]);
+  const fans = [['fan', 'nice blunder'], ['me', 'please stop'], ['fan', 'i am helping'], ['fan', 'you missed it again']];
+  ok('SHUT UP: the spectator has the last word before the button', !!(await soc('shutup', [{ ...line, hook: '{fan} never stops', chat: fans }]))[0] && !(await soc('shutup', [{ ...line, chat: [...fans, ['me', 'enough']] }]))[0]);
+  const pause = { ...line, hook: 'pov: maths class', alert: 'teacher!!', back: 'all clear' };
+  const [p1] = await soc('pause', [{ ...pause, back: 'unlimited pauses, 5 minutes each' }]);
+  ok('the pause clip: the AI sets the scene but may not state rules of the button', p1 && p1.alert === 'teacher!!' && !p1.back, p1);
+
   const calls = [];
   const fk = async (u, o) => { calls.push([u, o]); return { ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }; };
   const v1 = await C.speak('Drop and give me twenty!', { apiKey: 'k', voice: 'gant', fetch: fk });

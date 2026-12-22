@@ -40,7 +40,7 @@ const COACH_ARCHIVED = true;
 // Rooms (private rooms for friends) are archived the same way: no sidebar link, no Rooms card, room links open the main page.
 const ROOMS_ARCHIVED = (() => { try { return localStorage.getItem('chess:rooms') !== '1'; } catch { return true; } })();   // tests (or an admin) can switch it back on in one browser
 let showSeq = 0;                           // counts screen changes (see lazyOpen)
-const show = (id) => { showSeq++; if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'wcpage', 'mm', 'tune', 'reels', 'analysis', 'study', 'guest'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
+const show = (id) => { showSeq++; if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'owner', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'wcpage', 'mm', 'tune', 'reels', 'analysis', 'study', 'guest'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
 
 let user = null;       // { name, token, elo, ... }
 let view = 'welcome';
@@ -962,6 +962,7 @@ function paintLobby(r, cached) {
   myElo = r.user.elo; myRatings = r.user.ratings || myRatings; paintMyRating();
   $('#meRec').textContent = `${r.user.w}W ${r.user.l}L ${r.user.d}D`;
   $('#navAdmin').classList.toggle('hidden', !r.user.admin);
+  $('#navOwner').classList.toggle('hidden', !r.user.owner); user.owner = !!r.user.owner;
   mcHelper(!!r.user.boost);
   dmgPrefs(r.user);
   if (r.user.banUntil) $('#announce').textContent = `You are banned from playing ${r.user.banUntil > 8e15 ? 'for good' : 'until ' + new Date(r.user.banUntil).toLocaleString()}. You can still appeal in the Fair play tribunal.`, $('#announce').classList.remove('hidden');
@@ -969,13 +970,14 @@ function paintLobby(r, cached) {
   if (!cached) SLOW = r.slow || 1;
   applyOff(r.off || []);
   const bwNote = r.bw ? `Admins: this month the site has sent ${(r.bw.used / 1e9).toFixed(1)} GB of its ${(r.bw.limit / 1e9).toFixed(0)} GB free data${r.bw.level > 1 ? `, so pages now check in ${r.bw.level}x less often` : ''}. At the limit the host stops the site until next month.` : '';
-  $('#announce').textContent = [r.announce, bwNote].filter(Boolean).join(' · ');
-  $('#announce').classList.toggle('hidden', !r.announce && !bwNote);
+  const pauseNote = r.user.srvPaused ? 'This server is paused by an admin: tournaments and the World Championship are on hold, and no deadlines run out. You can still play games.' : '';
+  $('#announce').textContent = [pauseNote, r.announce, bwNote].filter(Boolean).join(' · ');
+  $('#announce').classList.toggle('hidden', !pauseNote && !r.announce && !bwNote);
   if (r.wc) setWcs(r.wc);
   if (r.gold && JSON.stringify(r.gold) !== JSON.stringify(GOLD)) { GOLD = r.gold; paintKing(); }
   renderLive(r.live, r.user.name); renderMyGames(r.mine || []); if (!cached) { loadPlace(); loadCycles(); }
   curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
-  renderChat(r.chat, r.user.admin, r.user.muted);
+  renderChat(r.chat, r.user.admin || r.user.owner, r.user.muted);
   renderOnline(r.online || []);
   renderBoardTable();
 }
@@ -2092,6 +2094,40 @@ $('#adPrep').addEventListener('click', async (e) => {
 function stopAdmin() { clearInterval(adminTimer); adminTimer = null; }
 $('#navAdmin').onclick = enterAdmin;
 
+// SERVER OWNER: their own server only (name, join code, muting players); tournaments are run from the tournament pages
+function enterOwner() {
+  stopGame(); stopLobby(); stopAdmin(); view = 'owner'; gameCode = null;
+  history.replaceState(null, '', '/');
+  show('owner');
+  loadOwner();
+}
+async function loadOwner() {
+  const r = await api('owner_server');
+  if (view !== 'owner') return;
+  if (!r.ok) { if (r.status === 403 || r.status === 401) enterLobby(); return; }
+  const s = r.server, link = s.code ? location.origin + '/?join=' + s.code : '';
+  setHTML($('#owSrv'), `<h2 class="ph">${esc(s.name)} <button class="small" data-ow="rename" data-v="${esc(s.name)}">Rename</button></h2>
+    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:10px">You own this server. You can rename it, manage its join code, mute players, delete chat messages, and run every tournament on it (start them, add players, set or reverse results, delete them). Only admins can ban players or change other servers.</div>
+    <div class="acts">${s.code ? `<span>Join code <code class="srvcode">${esc(s.code)}</code></span> <button class="small" data-ow="link" data-v="${esc(link)}">Copy invite link</button> <button class="small" data-ow="code">New code</button> <button class="small" data-ow="off">Turn off code</button>`
+      : `<span class="muted">${s.id === '1' ? 'This server is closed to new players.' : 'No join code: nobody new can join.'}</span>${s.id === '1' ? '' : ' <button class="small" data-ow="code">Turn on code</button>'}`}</div>`);
+  setHTML($('#owPlayers'), r.players.length ? `<table><thead><tr><th>Player</th><th></th></tr></thead><tbody>${r.players.map((p) => `<tr><td><b>${esc(p.name)}</b>${p.admin ? '<span class="badge gold">admin</span>' : ''}${p.muted ? '<span class="badge red">muted</span>' : ''}</td>
+    <td><div class="acts">${p.admin ? '' : `<button class="small" data-owmute="${esc(p.name)}" data-v="${p.muted ? 0 : 1}">${p.muted ? 'Unmute' : 'Mute'}</button>`}</div></td></tr>`).join('')}</tbody></table>` : '<div class="muted">Nobody else here yet.</div>');
+}
+$('#owner').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-ow], button[data-owmute]');
+  if (!b) return;
+  if (b.dataset.owmute) { const r = await api('owner_mute', { name: b.dataset.owmute, muted: b.dataset.v === '1' }); if (!r.ok) alert(r.error); return loadOwner(); }
+  const act = b.dataset.ow;
+  if (act === 'link') { try { await navigator.clipboard.writeText(b.dataset.v); b.textContent = 'Copied!'; setTimeout(() => (b.textContent = 'Copy invite link'), 1500); } catch { prompt('Invite link (anyone with it can join this server):', b.dataset.v); } return; }
+  let body = null;
+  if (act === 'rename') { const n = prompt('New name:', b.dataset.v); if (!n) return; body = { name: n }; }
+  if (act === 'code') { if (b.textContent === 'New code' && !confirm('Make a new code? The old one stops working.')) return; body = { code: 'new' }; }
+  if (act === 'off') { if (!confirm('Turn off the code? Nobody new can join until you make a new one.')) return; body = { code: 'off' }; }
+  if (!body) return;
+  const r = await api('owner_server_edit', body); if (!r.ok) alert(r.error); loadOwner();
+});
+$('#navOwner').onclick = enterOwner;
+
 // Admin: how far the analysis has got (finished games, Reels, live games), refreshed with the rest of the panel
 function paintAdAnalysis(a) {
   const ago = (t) => { if (!t) return 'never'; const m = Math.round((a.now - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
@@ -2269,10 +2305,12 @@ async function loadAdmin() {
     if (sv.current !== user.srv) { finishAuth({ ...user, srv: sv.current, ns: sv.current === '1' ? '' : 'srv' + sv.current + ':' }); return location.reload(); }
     adServers = sv.servers;
     $('#adsrv').innerHTML = sv.servers.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.id === sv.current ? '<span class="badge gold">you are here</span>' : ''}</td>
-      <td>${x.code ? `<code class="srvcode">${esc(x.code)}</code>` : `<span class="muted">${x.id === '1' ? 'closed to new players' : 'off'}</span>`}</td>
+      <td>${x.paused ? '<span class="badge red">paused</span> ' : ''}${x.code ? `<code class="srvcode">${esc(x.code)}</code>` : `<span class="muted">${x.id === '1' ? 'closed to new players' : 'off'}</span>`}</td>
       <td class="r">${x.players}</td>
       <td><div class="acts">${x.id === sv.current ? '' : `<button class="small primary" data-act="srvswitch" data-id="${x.id}">Switch here</button>`}
       <button class="small" data-act="srvrename" data-id="${x.id}" data-v="${esc(x.name)}">Rename</button>
+      <button class="small" data-act="srvowner" data-id="${x.id}" data-v="${esc(x.owner || '')}">${x.owner ? 'Owner: ' + esc(x.owner) : 'Set owner'}</button>
+      <button class="small${x.paused ? ' primary' : ''}" data-act="srvpause" data-id="${x.id}" data-v="${x.paused ? 0 : 1}">${x.paused ? 'Paused: resume' : 'Pause'}</button>
       <button class="small" data-act="srvdmg" data-id="${x.id}" data-off="${x.dmgOff ? 0 : 1}">Damage Report: ${x.dmgOff ? 'off (turn on)' : 'on (turn off)'}</button>
       ${x.code ? `<button class="small" data-act="srvlink" data-code="${esc(x.code)}">Copy invite link</button>` : ''}
       ${x.id === '1' ? '' : `<button class="small" data-act="srvcode" data-id="${x.id}">${x.code ? 'New code' : 'Turn on code'}</button>${x.code ? `<button class="small" data-act="srvoff" data-id="${x.id}">Turn off code</button>` : ''}`}</div></td></tr>`).join('');
@@ -2360,6 +2398,16 @@ $('#admin').addEventListener('click', async (e) => {
   }
   if (act === 'srvswitch') { const r = await api('admin_move', { to: b.dataset.id }); if (!r.ok) return alert(r.error || 'Could not switch.'); return location.reload(); }
   if (act === 'srvrename') { const n = prompt('New name:', b.dataset.v); if (!n) return; const r = await api('admin_server_edit', { id: b.dataset.id, name: n }); if (!r.ok) alert(r.error); return loadAdmin(); }
+  if (act === 'srvowner') {
+    const n = prompt('Owner of this server (a player on it). They can rename it, manage its code, mute its players, delete chat messages and run its tournaments. Leave empty for no owner.', b.dataset.v);
+    if (n === null) return;
+    const r = await api('admin_server_edit', { id: b.dataset.id, owner: n.trim() }); if (!r.ok) alert(r.error); return loadAdmin();
+  }
+  if (act === 'srvpause') {
+    const on = b.dataset.v === '1';
+    if (on && !confirm('Pause this server? Tournament deadlines, forfeits, scheduled starts and the World Championship stop until you resume. Games can still be played.')) return;
+    const r = await api('admin_server_edit', { id: b.dataset.id, pause: on }); if (!r.ok) alert(r.error); return loadAdmin();
+  }
   if (act === 'srvdmg') { const r = await api('admin_dmg_server', { id: b.dataset.id, off: b.dataset.off === '1' }); if (!r.ok) alert(r.error); return loadAdmin(); }
   if (act === 'srvcode' || act === 'srvoff') {
     if (act === 'srvoff' && !confirm('Turn off this code? Nobody new can join this server until you make a new one.')) return;
@@ -2467,6 +2515,16 @@ function clipMomentCard(m, game) {
   return { id: m.mid, w: P.w.name, b: P.b.name, result: game.result, reason: game.reason, plies: (game.hist || []).length, label: m.cat, headline: m.head, line: m.text,
     moment: { k: m.k, cat: m.cat, head: m.head, big: m.big, unit: m.unit, ply: m.ply || 0, len: m.len, gap: m.gap, secs: m.secs, victim: loser, breaker: winner, tourName: m.tour ? m.tour.name : '', stage: m.tour ? m.tour.stage : '' } };
 }
+// the clip's format (the setting under the clip maker): mixed picks one this game can be made in, puzzles and cold
+// opens most often (they hook in the first second); a format the game can't be made in falls back to the mix
+function clipFormat(card, game) {
+  const can = Clips.formats(card, game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
+  if (want !== 'mix' && can.includes(want)) return want;
+  const r = Math.random();
+  if (can.includes('puzzle') && r < 0.4) return 'puzzle';
+  if (can.includes('cold') && r < 0.8) return 'cold';
+  return 'full';
+}
 // the commentator is on only some reels (the setting under the clip maker): every reel, 1 in 3, or none
 function clipVoiceTurn() {
   const m = $('#clipVo') ? $('#clipVo').value : '3';
@@ -2484,12 +2542,23 @@ async function clipOne(row, say) {
   const g = await api('game_get', { id: row.mid ? row.g : row.id });
   if (!g.ok) throw new Error(g.error || 'Could not load that game.');
   const card = Clips.alias(row.mid ? clipMomentCard(row, g.game) : row);   // made-up first names, not usernames, in a public video
-  say('Writing the captions…');
-  const ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
+  const fmt = clipFormat(card, g.game);
+  const staged = /^(chat|shutup|pause)$/.test(fmt), own = staged && fmt !== 'pause' && $('#clipChat') ? $('#clipChat').value.trim() : '';
+  let ai = null, by = '';
+  if (own) by = 'your own chat';
+  else if (staged) {                                                       // the AI writes the chat (or the class scene) for this game
+    say(fmt === 'pause' ? 'The AI is writing the scene…' : 'The AI is writing the chat…');
+    const r = await api('admin_clip_social', { fmt, card, moves: Clips.lastMoves(card, g.game) }).catch(() => null) || {};
+    ai = r.lines || null; const what = fmt === 'pause' ? 'text' : 'chat';
+    by = ai ? `${what} by the AI` : `ready-made ${what} (${r.why === 'nokey' ? 'no AI key on the server' : 'the AI did not answer'})`;
+  } else {
+    say('Writing the captions…');
+    ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
+  }
   let voice = null; CLIP.voiceWhy = '';
   if (clipVoiceTurn()) {
     say('Recording the commentator…');
-    const lines = Clips.voiceLines(card, ai);
+    const lines = Clips.voiceLines(card, ai, g.game, fmt);
     const vr = await api('admin_clip_voice', { lines }).catch(() => null);   // ElevenLabs, only if the site has a key for it
     if (vr && Array.isArray(vr.voice) && vr.voice.some(Boolean)) voice = vr.voice.map((b) => (b ? Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer : null));
     else {                                                                       // the free open-source voice, made in this browser
@@ -2499,11 +2568,11 @@ async function clipOne(row, say) {
     }
   }
   const rv = await api('rivalry_public', { a: g.game.players.w.name, b: g.game.players.b.name }).catch(() => null);   // the pair's record, for the Rivalries card
-  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
+  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, format: fmt, chat: own, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   // the fast way already checked its mix was not silent; a live recording is played back to check it
   if (out.sound) { if (out.live) say('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; }
   api('admin_clip_games', { done: card.id }).catch(() => {});
-  return { ...out, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}.${out.ext}`, cap: Clips.caption(card, location.origin, ai) };
+  return { ...out, by, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}.${out.ext}`, cap: Clips.caption(card, location.origin, ai, out) };
 }
 // the sound is turned on during the click itself: many browsers keep it off when it starts later (live recording uses it)
 function clipAudioOn() {
@@ -2518,7 +2587,9 @@ async function clipHeard(blob) {
     return n && Math.sqrt(e / n) > 1e-4 ? 'yes' : 'silent';
   } catch { return 'unknown'; }
 }
-const clipInfo = (o) => `${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
+const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', pause: 'Emergency pause' };
+if ($('#clipFmt')) $('#clipFmt').onchange = () => $('#clipChatBox').classList.toggle('hidden', !/^(chat|shutup)$/.test($('#clipFmt').value));
+const clipInfo = (o) => `${FMT_NAME[o.format] || 'Full game'}, ${o.by ? o.by + ', ' : ''}${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
 $('#clipMake').onclick = async () => {
   clipAudioOn();
   const row = CLIP.rows[+$('#clipPick').value];
@@ -7818,7 +7889,8 @@ function bracketHTML(t, run) {
     if (f.by === 'bye') return '<span>Bye: through to the next round</span>';
     if (f.res) return `<span>${f.by === 'awarded' ? 'Set by the organizer' : f.by === 'inactive' ? `${esc(f.res === 'a' ? f.b : f.a)} was inactive` : f.by === 'noshow' ? 'Not played by the deadline' : 'Final score'}</span>${f.room ? `<button class="small" data-twatch="${f.room}">Replay</button>` : ''}`;
     if (!f.a || !f.b) return '<span>Waiting for the winners</span>';
-    if (mine) return `<span>${f.id === next ? 'Your next game' : 'Your game'}</span>${fxActions(t, f, next)}`;
+    if (mine) return `<span>${f.held ? 'Missed the deadline: play it, or the organizer decides' : f.id === next ? 'Your next game' : 'Your game'}</span>${fxActions(t, f, next)}`;
+    if (f.held && !f.room) return '<span>Not played by the deadline: the organizer decides</span>';
     if (f.room) return '<span class="klive"><i></i>Live</span>' + `<button class="small" data-twatch="${f.room}">Watch</button>`;
     return '<span>Ready to play</span>';
   };
