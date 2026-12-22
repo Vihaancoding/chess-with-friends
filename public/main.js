@@ -2495,8 +2495,18 @@ async function clipOne(row, say) {
   if (!g.ok) throw new Error(g.error || 'Could not load that game.');
   const card = Clips.alias(row.mid ? clipMomentCard(row, g.game) : row);   // made-up first names, not usernames, in a public video
   const fmt = clipFormat(card, g.game);
-  say('Writing the captions…');
-  const ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
+  const staged = /^(chat|shutup|pause)$/.test(fmt), own = staged && fmt !== 'pause' && $('#clipChat') ? $('#clipChat').value.trim() : '';
+  let ai = null, by = '';
+  if (own) by = 'your own chat';
+  else if (staged) {                                                       // the AI writes the chat (or the class scene) for this game
+    say(fmt === 'pause' ? 'The AI is writing the scene…' : 'The AI is writing the chat…');
+    const r = await api('admin_clip_social', { fmt, card, moves: Clips.lastMoves(card, g.game) }).catch(() => null) || {};
+    ai = r.lines || null; const what = fmt === 'pause' ? 'text' : 'chat';
+    by = ai ? `${what} by the AI` : `ready-made ${what} (${r.why === 'nokey' ? 'no AI key on the server' : 'the AI did not answer'})`;
+  } else {
+    say('Writing the captions…');
+    ai = (await api('admin_clip_lines', { card }).catch(() => null) || {}).lines || null;
+  }
   let voice = null; CLIP.voiceWhy = '';
   if (clipVoiceTurn()) {
     say('Recording the commentator…');
@@ -2510,11 +2520,11 @@ async function clipOne(row, say) {
     }
   }
   const rv = await api('rivalry_public', { a: g.game.players.w.name, b: g.game.players.b.name }).catch(() => null);   // the pair's record, for the Rivalries card
-  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, format: fmt, chat: $('#clipChat') ? $('#clipChat').value : '', ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
+  const out = await Clips.make({ card, game: g.game, url: location.origin, pieces: PIECE_HOME, lines: ai, voice, format: fmt, chat: own, ac: CLIP.ac, rival: rv && rv.ok ? rv.rival : null, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   // the fast way already checked its mix was not silent; a live recording is played back to check it
   if (out.sound) { if (out.live) say('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; }
   api('admin_clip_games', { done: card.id }).catch(() => {});
-  return { ...out, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}.${out.ext}`, cap: Clips.caption(card, location.origin, ai, out) };
+  return { ...out, by, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}.${out.ext}`, cap: Clips.caption(card, location.origin, ai, out) };
 }
 // the sound is turned on during the click itself: many browsers keep it off when it starts later (live recording uses it)
 function clipAudioOn() {
@@ -2529,9 +2539,9 @@ async function clipHeard(blob) {
     return n && Math.sqrt(e / n) > 1e-4 ? 'yes' : 'silent';
   } catch { return 'unknown'; }
 }
-const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP' };
+const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', pause: 'Emergency pause' };
 if ($('#clipFmt')) $('#clipFmt').onchange = () => $('#clipChatBox').classList.toggle('hidden', !/^(chat|shutup)$/.test($('#clipFmt').value));
-const clipInfo = (o) => `${FMT_NAME[o.format] || 'Full game'}, ${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
+const clipInfo = (o) => `${FMT_NAME[o.format] || 'Full game'}, ${o.by ? o.by + ', ' : ''}${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.voice ? ' + voice' : ''}${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
 $('#clipMake').onclick = async () => {
   clipAudioOn();
   const row = CLIP.rows[+$('#clipPick').value];
