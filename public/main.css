@@ -529,7 +529,7 @@
   .wktile { --z: 40px; position: relative; flex: none; width: var(--z); height: var(--z); border-radius: calc(var(--z) * .14); background: #769656; animation: wakeTile 2s step-end infinite; }
   .wktile img { position: absolute; inset: 6%; width: 88%; height: 88%; transform-origin: 50% 92%; opacity: 0; animation: wakePiece 6s calc(var(--i) * 1s) linear infinite; }
   #wake b { display: block; } #wake span { color: var(--muted); font-weight: 600; font-size: .9rem; line-height: 1.4; } #wake span:empty { display: none; }
-  #wake.note { top: 12px; left: 50%; transform: translateX(-50%); padding: 10px 18px 10px 12px; border-radius: 12px; max-width: calc(100vw - 24px); }
+  #wake.note { pointer-events: none; top: 12px; left: 50%; transform: translateX(-50%); padding: 10px 18px 10px 12px; border-radius: 12px; max-width: calc(100vw - 24px); }
   #wake.full { inset: 0; background: var(--bg); box-shadow: none; flex-direction: column; justify-content: center; text-align: center; padding: 24px; } #wake.full .wktile { --z: 116px; margin: 40px 0 14px; } #wake.full b { font-size: 1.4rem; margin-bottom: 6px; } #wake.full span { font-size: 1rem; }
   @keyframes wakeTile { 0% { background: #769656; } 50% { background: #eeeed2; } }
   @keyframes wakePiece {

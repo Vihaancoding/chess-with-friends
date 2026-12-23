@@ -152,12 +152,18 @@ function wakeHeard(route, r) {
   if (WAKE.up) return;
   if (noAnswer(r)) { if (!QUIET_WAKE.has(route)) WAKE.failed = true; return; }
   WAKE.up = true; clearInterval(WAKE.timer);
-  const el = $('#wake'), again = WAKE.failed && WAKE.shown; if (el) el.remove();
+  const el = $('#wake'), again = WAKE.failed; if (el) el.remove();
   const w = WAKE.waiting.splice(0); w.forEach((f) => f());
   if (again && !w.length && user && !user.guest && view !== 'welcome' && !isBot()) start();   // the page's own calls had given up
 }
 const QUIET_WAKE = new Set(['config', 'visit', 'resume', 'cam_signal']);     // these look after themselves
 const wakeUp = () => (WAKE.up ? Promise.resolve() : new Promise((ok) => WAKE.waiting.push(ok)));
+// for what a page can't open without: asked again when the server is there, and a few more times if it stumbles as it starts
+async function patient(ask) {
+  let r = await ask();
+  for (let i = 0; i < 4 && (noAnswer(r) || r.status >= 500); i++) { const was = WAKE.up; await wakeUp(); if (was) await new Promise((ok) => setTimeout(ok, 1000 * 2 ** Math.min(i, 2))); r = await ask(); }
+  return r;
+}
 function wakePaint() {
   if (WAKE.up) return;
   const s = Math.round((Date.now() - WAKE.t0) / 1000), blank = view === 'welcome' && $('#welcome').classList.contains('hidden');
@@ -168,7 +174,6 @@ function wakePaint() {
   const sub = off ? 'This page carries on by itself when your connection is back.' : !slow ? '' : s < 90 ? 'It goes to sleep when nobody is playing. This can take up to a minute.' : 'Check your internet connection. This page keeps trying.';
   let el = $('#wake');
   if (!el) { el = document.createElement('div'); el.id = 'wake'; el.setAttribute('role', 'status'); el.innerHTML = `<div class="wktile" aria-hidden="true">${['wN', 'bB', 'wR', 'bQ', 'wK', 'bP'].map((p, i) => `<img src="/piece/cburnett/${p}.svg" alt="" style="--i:${i}">`).join('')}</div><div><b></b><span></span></div>`; document.body.appendChild(el); }
-  if (slow || off) WAKE.shown = true;
   el.className = blank ? 'full' : 'note'; setText(el.querySelector('b'), head); setText(el.querySelector('span'), sub);
 }
 WAKE.timer = setInterval(wakePaint, 500);
@@ -682,10 +687,9 @@ async function boot() {
     return start();
   }
   if (saved) {
-    let r = await login(saved.name, saved.token);
-    for (let i = 0; noAnswer(r) && i < 3; i++) { await wakeUp(); if (i) await new Promise((ok) => setTimeout(ok, 1000 * i)); r = await login(saved.name, saved.token); }   // no answer: the server is waking up (the page says so), not the account
+    const r = await patient(() => login(saved.name, saved.token));   // no answer: the server is waking up (the page says so), not the account
     if (r.ok) return start();
-    if (noAnswer(r)) $('#werr').textContent = "Couldn't reach the server. Check your connection, then reload the page.";
+    if (noAnswer(r) || r.status >= 500) $('#werr').textContent = "Couldn't reach the server. Check your connection, then reload the page.";
   }
   const join = new URLSearchParams(location.search).get('join');      // an invite link: ?join=<server code>
   if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); $('#authPanel').classList.remove('hidden'); }
@@ -731,7 +735,7 @@ async function openAddress() {   // the page this address stands for
   if (aid) return enterArchive(aid);
   if (params.has('bot')) { const b = botLoad(); if (b) return enterBot(b); }
   if (params.has('local')) { const b = botLoad('chess:local'); if (b) return enterBot(b); }
-  if (q) { const s = showSeq, a = addrSeq; let r = await api('join', { code: q }); if (noAnswer(r) && !WAKE.up) { await wakeUp(); if (s === showSeq && a === addrSeq) r = await api('join', { code: q }); } if (s !== showSeq || a !== addrSeq) return; if (r.ok) return enterGame(r.code, r.snap); }
+  if (q) { const s = showSeq, a = addrSeq, r = await patient(() => (s === showSeq && a === addrSeq ? api('join', { code: q }) : { status: 0, ok: false, error: 'left' })); if (s !== showSeq || a !== addrSeq) return; if (r.ok) return enterGame(r.code, r.snap); }
   enterLobby();
 }
 

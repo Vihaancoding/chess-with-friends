@@ -8,12 +8,12 @@ const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { f
 const api = async (r, b, w) => { const x = await fetch(`${B}/api?r=${r}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(w ? { 'x-name': w.name, 'x-token': w.token } : {}) }, body: JSON.stringify(b || {}) }); return { status: x.status, ...(await x.json()) }; };
 (async () => {
   await sleep(300);
-  const A = await api('signup', { email: 'a@x.io', password: 'password1', username: 'ann' }), g = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, A), br = await chromium.launch(), errs = [];
+  const A = await api('signup', { email: 'a@x.io', password: 'password1', username: 'ann' }), g = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, A), inv = (await api('guest_start', { name: 'zed' })).invite, br = await chromium.launch(), errs = [];
   const open = async (path, saved, down) => {
     const c = await br.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: +process.env.DPR || 1 }), p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.down = down;
     await c.addInitScript((x) => { if (x) localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:whatsnew', 'x'); localStorage.setItem('chess:help', '0'); }, saved);
     await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
-    await p.route(/\/api\?r=/, (x) => (p.down === 'gone' ? x.abort() : p.down === '503' ? x.fulfill({ status: 503, body: 'asleep' }) : p.down === 'hang' ? null : x.continue()));
+    await p.route(/\/api\?r=/, (x) => (p.down === 'gone' ? x.abort() : p.down === '503' ? x.fulfill({ status: 503, body: 'asleep' }) : p.down === '500' ? x.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"oops"}' }) : p.down === 'meta' ? (/r=puzzle_meta/.test(x.request().url()) ? ((p.down = 'wait'), x.abort()) : sleep(900).then(() => x.continue())) : p.down === 'hang' ? null : p.down === 'wait' ? sleep(900).then(() => { p.down = ''; return x.continue(); }) : x.continue()));
     await p.goto(B + path, { waitUntil: 'commit' }); return p;
   };
   const wake = (p) => p.evaluate(() => { const e = document.querySelector('#wake'); return e && { c: e.className, t: e.textContent }; });
@@ -43,6 +43,17 @@ const api = async (r, b, w) => { const x = await fetch(`${B}/api?r=${r}`, { meth
     (async () => {
       const p = await open('/', fast, ''); await p.waitForFunction(() => typeof WAKE !== 'undefined' && WAKE.up, null, { timeout: 15000 }); p.down = 'gone'; await sleep(6000);
       ok('a drop later on says nothing here', !(await wake(p)), await wake(p));
+    })(),
+    (async () => {
+      const p = await open('/?play=' + inv, null, 'gone'); await sleep(5500);
+      const w = await wake(p); ok('a guest invite: the card, not "expired"', w && w.c === 'full' && !/expired/.test(await p.textContent('body main')), w);
+      p.down = ''; await p.waitForSelector('#gjForm', { timeout: 9000 }).then(() => ok('…and then the invitation', true), () => ok('…and then the invitation', false));
+    })(),
+    (async () => {
+      const p = await open('/?puzzles', fast, 'meta'); await p.waitForSelector('#pzAsk', { timeout: 9000 }).then(() => ok('a page that failed before anything was said opens again too', true), async () => ok('a page that failed before anything was said opens again too', false, await p.textContent('#puzzles')));
+    })(),
+    (async () => {
+      const p = await open('/', old, '500'); await sleep(1800); p.down = ''; await p.waitForFunction(() => document.body.dataset.view === 'lobby', null, { timeout: 12000 }).then(() => ok('a saved sign-in is tried again after a server error', true), () => ok('a saved sign-in is tried again after a server error', false));
     })(),
     (async () => {
       const p = await open('/', null, ''); await p.waitForSelector('#gForm'); await sleep(1500); ok('a visitor just gets the landing page', !(await wake(p)));
