@@ -2453,6 +2453,7 @@ async function loadAdmin() {
   api('admin_features').then(paintFeats);
   if (!CLIP.rows.length) { loadClipPicks(); loadReelPz(); }
   if (!self.Auto) loadScript('/autopost.js').then(() => Auto.panel()).catch(() => {});
+  if (!self.Slides) loadScript('/slides.js').then(() => Slides.panel()).catch(() => {});
   if (!self.Crowd) loadScript('/crowd.js').then(() => Crowd.load()).catch(() => {});
   paintAdBoost();                                                     // the Count faster button has its own panel: it never waits on the analysis panel
   api('admin_analysis').then((a) => {

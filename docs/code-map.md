@@ -83,6 +83,7 @@ flowchart LR
     public_reelpuzzle_js["reelpuzzle.js"]
     public_sandbox_js["sandbox.js"]
     public_sfengine_js["sfengine.js"]
+    public_slides_js["slides.js"]
     public_study_js["study.js"]
     public_studysan_js["studysan.js"]
     public_style_js["style.js"]
@@ -211,9 +212,9 @@ flowchart LR
 |---|---|---|
 | `api/fairplay.js` | 29 | The fair-play check, in its own function so that Stockfish never runs where moves and chat are served. |
 | `api/index.js` | 2 |  |
-| `server.js` | 89 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
+| `server.js` | 90 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
 | `lib/app.js` | 6986 | API handler shared by local server.js and the Vercel function (api/index.js). |
-| `lib/autopost.js` | 192 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
+| `lib/autopost.js` | 209 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
 | `lib/browserjobs.js` | 126 | Engine work done in players' browsers instead of on the server (LITE hosts run no engine): the fair-play analysis of a finished |
 | `lib/bw.js` | 32 | Monthly data meter, for a host whose free plan stops the site once a month's data passes a cap (Render free). |
 | `lib/cdn.js` | 34 | Static files from jsDelivr instead of this server, to keep the host's outbound bandwidth down (the free plan has a |
@@ -240,7 +241,7 @@ flowchart LR
 | `lib/rating.js` | 91 | Ratings: Glicko-2 (Glickman, "Example of the Glicko-2 system"), one game per rating period like lichess. |
 | `lib/realtime.js` | 91 | Push events to browsers so opponents see moves immediately instead of waiting for a poll. |
 | `lib/records.js` | 191 | Server records (pure rules; lib/app.js stores the document and announces). Every value comes from the server's own |
-| `lib/reelpuz.js` | 99 | Reel puzzles: the numbered puzzle behind each cliffhanger reel (public/clips.js 'cliff'), solved by anyone at /p<number> on the si |
+| `lib/reelpuz.js` | 101 | Reel puzzles: the numbered puzzle behind each cliffhanger reel (public/clips.js 'cliff'), solved by anyone at /p<number> on the si |
 | `lib/reels.js` | 154 | REELS: the remarkable moments of finished games, for the vertical highlight feed. Pure functions. |
 | `lib/reelstory.js` | 124 | REELS commentary: what actually happened in the moment, in plain words. "THE ROOK SACRIFICE CHANGED EVERYTHING" says |
 | `lib/replies.js` | 68 | Replies to the comments on "guess the rating" part 1 reels: each one gets a short line that sends them to part 2 for the answer. |
@@ -256,7 +257,7 @@ flowchart LR
 | `lib/wc.js` | 154 | WORLD CHAMPIONSHIP: one title per server, contested every two weeks. Pure functions on the state document ("wc"); |
 | `public/analysis.js` | 369 | Analysis board core: SAN, the move tree (variations, comments, NAGs), PGN import/export, and the Game Review |
 | `public/anboard.js` | 416 | Analysis board: a free board with variations, comments, PGN/FEN, live Stockfish lines and a Game Review that labels |
-| `public/autopost.js` | 87 | Automatic Instagram posting. Auto.make(job) makes the reel that is due: scripts/autopost.js opens the site in a browser on GitHub' |
+| `public/autopost.js` | 88 | Automatic Instagram posting. Auto.make(job) makes the reel that is due: scripts/autopost.js opens the site in a browser on GitHub' |
 | `public/boardkit.js` | 190 | Board kit: the play board from live games (public/index.html's #board), packaged for the Analysis and Study boards. |
 | `public/bot.js` | 266 | Chess bot: alpha-beta search over the shared engine (chess.js) for the computer opponents, and the analysis engine |
 | `public/chess.js` | 214 | Chess engine shared by server (authoritative) and browser (move hints). |
@@ -271,7 +272,7 @@ flowchart LR
 | `public/landing.js` | 88 | The front page for people who aren't signed in: the board beside the form is a real puzzle to play at once (no account, no server) |
 | `public/lessons.js` | 303 | Interactive lessons. Every move here is checked by scripts/check-lessons.js (legality + engine). |
 | `public/lounge.js` | 327 | Rooms (lounges): private rooms for a group of friends. Loaded the first time someone opens "Rooms". |
-| `public/main.js` | 8625 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
+| `public/main.js` | 8626 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
 | `public/match.js` | 92 | Head-to-head matches: two players play game after game in the same room until the format decides who is better. |
 | `public/matchmaking.js` | 164 | ANONYMOUS MATCHMAKING: the page where you search for an anonymous opponent (loaded on demand by index.html). |
 | `public/mp4-muxer.js` | 1906 | mp4-muxer 5.2.2 by Vanilagy, MIT licence (https://github.com/Vanilagy/mp4-muxer). Used by the admin clip maker (clips.js) to write |
@@ -283,6 +284,7 @@ flowchart LR
 | `public/reelpuzzle.js` | 64 | The puzzle from a reel (/p12, the link in its caption; /puzzle opens the newest) on the site's own puzzle page: same board, panel  |
 | `public/sandbox.js` | 175 | Sandbox room: one blank board shared by a room. Put any pieces anywhere, then play from that position; notes and the |
 | `public/sfengine.js` | 184 | Stockfish as an alternative analysis engine (Stockfish 19 lite, single-threaded WebAssembly, in public/stockfish/; |
+| `public/slides.js` | 231 | Swipe posts for Instagram: 2 to 10 pictures (1080x1350, JPEG) people swipe through, drawn on a canvas. Slides.make(kind) makes |
 | `public/study.js` | 267 | Study chat: ask about openings, endgames and positions, then play the suggested lines on a board. The answer comes from one |
 | `public/studysan.js` | 51 | Study chat helpers shared by the server (lib/studyai.js) and the browser (study.js): read a line of moves in SAN from a |
 | `public/style.js` | 507 | Play against a style: reads how someone plays from their archived games, and plays like them. |
@@ -290,7 +292,7 @@ flowchart LR
 | `public/tournament.js` | 278 | Server-wide tournaments: sign-ups, then group stages and/or a knockout bracket. |
 | `public/visits.js` | 64 | VISITORS: the admin page's panel of the people without an account, or not signed in, who opened the site: when, what they used and |
 | `public/wc.js` | 178 | WORLD CHAMPIONSHIP: the page (current cycle, title match, Champions wall). Loaded on demand by index.html. |
-| `public/index.html` | 776 |  |
+| `public/index.html` | 778 |  |
 
 ## API routes (232, all in lib/app.js, called as POST /api?r=<name>)
 

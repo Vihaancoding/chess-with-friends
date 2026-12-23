@@ -1,4 +1,4 @@
-# Posts reels to Instagram by itself: every half hour it asks the site whether a reel is due (the plan is on the admin page) and makes it.
+# Posts reels and swipe posts to Instagram by itself: every half hour it asks the site whether a reel is due (the plan is on the admin page) and makes it.
 # Needs the repository secret AUTOPOST_KEY, the same value as on the site's host. Without it, it does nothing.
 name: Post reels
 on:
@@ -7,13 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       test:
-        description: Test (make a reel, don't post it)
+        description: Test (make a reel or swipe post, don't post it)
         type: boolean
         default: true
       kind:
         description: Which reel to test
         type: choice
-        options: [mix, pause, crown, cliff, tip, crowd, rate]
+        options: [mix, pause, crown, cliff, tip, crowd, rate, swpuz, swfeat, swtip]
 permissions:
   contents: read
 concurrency:

@@ -6,6 +6,7 @@
   async function rows(route) { const r = await api(route, { n: 20 }); return (r.ok && (r.games || r.moments)) || []; }
   // -> { blob, cap, sound, next }: next is what part 2 of a guess-the-rating reel needs tomorrow
   async function make(job, say = () => {}) {
+    if (/^sw/.test(job.kind)) { if (!self.Slides) await loadScript('/slides.js'); return Slides.make(job.kind, { say }); }   // a swipe post: { pics, cap }
     $('#clipFmt').value = job.kind === 'crowd' ? 'mix' : job.kind;
     if (job.kind === 'crowd') { if (!self.Crowd) await loadScript('/crowd.js'); return Crowd.auto(job.test, say); }
     if (job.kind === 'cliff' || job.kind === 'tip') { if (!self.Clips) await loadScript('clips.js'); const o = await clipOne(null, say); return { blob: o.blob, cap: o.cap, sound: o.sound }; }
@@ -27,14 +28,14 @@
     try {
       say('Starting…'); ({ id, job } = await step({ op: 'start', kind }));
       const o = await make(job, (t) => say(t + ' Keep this page open.'));
-      if (o.sound !== 'aac') throw new Error('This browser made the video without sound Instagram can use. Open the site in Chrome and press Post now there.');
-      const n = Math.ceil(o.blob.size / 1e6);
+      if (!o.pics && o.sound !== 'aac') throw new Error('This browser made the video without sound Instagram can use. Open the site in Chrome and press Post now there.');
+      const files = o.pics || Array.from({ length: Math.ceil(o.blob.size / 1e6) }, (_, i) => o.blob.slice(i * 1e6, (i + 1) * 1e6)), n = files.length, size = files.reduce((a, f) => a + f.size, 0);
       for (let i = 0; i < n; i++) {
         say(`Uploading… ${Math.round((i / n) * 100)}%`);
-        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(o.blob.slice(i * 1e6, (i + 1) * 1e6)); });
+        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(files[i]); });
         await step({ op: 'part', id, i, data });
       }
-      sent = true; await step({ op: 'go', id, size: o.blob.size, part: job.part, caption: o.cap, next: o.next }); say('Instagram is processing it…');
+      sent = true; await step({ op: 'go', id, size, part: job.part, caption: o.cap, next: o.next }); say('Instagram is processing it…');
       for (let i = 0; ; i++) {
         await new Promise((ok) => setTimeout(ok, 3000)); const s = await api('admin_post_now', { op: 'state', id });
         if (s.state === 'done') { end = 'Posted to Instagram.'; break; }
