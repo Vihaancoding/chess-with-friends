@@ -3,7 +3,7 @@ name: Tests
 on:
   pull_request:
   push:
-    branches: [main, claude/auto-tests-179804186816959]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
