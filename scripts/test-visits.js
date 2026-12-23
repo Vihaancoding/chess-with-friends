@@ -28,6 +28,14 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
     ok('one name cannot fill the log with new browser ids', many.length === V.NAME_MAX && many[0].z === t + 49, many.length);
     const sh = V.people([{ v: vid('s'), a: t, z: t }, { v: vid('s'), n: 'bob', a: t + 60 * MIN, z: t + 60 * MIN }, { v: vid('s'), a: t + 120 * MIN, z: t + 120 * MIN }], new Map([['bob', { created: 1 }]]), t + 200 * MIN, MIN);
     ok('a signed-out visit is only linked to an account used before it', sh.length === 3 && sh[0].was === 'bob' && sh[2].kind === 'none' && !sh[2].was, sh);
+    const W = (o) => (V.why({ a: t, z: t, ...o }) || {}).k;
+    const cases = { waiting: { l: 'waiting', p: { waiting: 90 } }, code: { l: 'signup', p: { signup: 40 }, u: { typed: 1, f_code: 2 } }, form: { l: 'signup', p: { signup: 9 } }, bounce: { l: 'welcome', p: { welcome: 4 } }, front: { l: 'welcome', p: { welcome: 40 } },
+      lost: { l: 'lost', u: { move: 20 } }, mid: { l: 'game', g: 1, n: 'gus', u: { move: 3 } }, pzl: { l: 'puzzles', p: { puzzles: 60 }, u: { puzzle: 3 } }, net: { l: 'welcome', p: { welcome: 3 }, u: { f_net: 3 } }, gate: { l: 'gate', p: { learn: 50, gate: 5 } } };
+    const got = Object.fromEntries(Object.entries(cases).map(([k, o]) => [k, W(o)]));
+    ok('each way of leaving gets its own reason', Object.entries(got).every(([k, v]) => k === v), got);
+    ok('a visit from before details were kept gets none', V.why({ a: t, z: t }) === null, null);
+    const two = V.apply(V.apply([], { v: vid('a'), p: { welcome: 5 }, l: 'welcome' }, t), { v: vid('a'), p: { welcome: 5, learn: 9 }, u: { bot: 1 }, l: 'learn' }, t + MIN);
+    ok('details add up over a visit', two[0].p.welcome === 10 && two[0].p.learn === 9 && two[0].u.bot === 1 && two[0].l === 'learn', two);
     const day = 86400e3, mid = V.people([{ v: vid('a'), n: 'ann', a: day - 5 * MIN, z: day - MIN }, { v: vid('a'), n: 'ann', a: day + MIN, z: day + 5 * MIN }], new Map([['ann', { created: 1 }]]), day * 2, MIN);
     ok('a visit over midnight counts once', mid.length === 1 && mid[0].n === 1 && mid[0].ms === 10 * MIN, mid);
     ok('devices are named', V.device(UA) === 'Chrome on Windows' && V.device('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605 Version/18.0 Mobile/15E148 Safari/604.1') === 'Safari on iPhone', V.device(UA));
@@ -58,16 +66,34 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
   const { chromium } = require('playwright'), br = await chromium.launch(), errs = [];
   const open = async (who) => { const cx = await br.newContext({ viewport: { width: 1366, height: 900 }, deviceScaleFactor: process.env.SHOT ? 2 : 1 }), p = await cx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
     await p.addInitScript((u) => { Object.defineProperty(navigator, 'webdriver', { get: () => false }); if (u) localStorage.setItem('chess:user', JSON.stringify(u)); }, who || null); await p.goto(`http://localhost:${PORT}/`); return p; };
+  await api('visit', { v: vid('g'), pg: { welcome: 5, evil: 9, learn: 'x', __proto__: 3 }, did: { hack: 1, bot: 1e9 }, st: '<b>', land: 'nope' });
+  const g1 = (await api('admin_visits', { days: 1 }, A)).rows.find((x) => x.id === 'v:' + vid('g'));
+  ok('only known words and sane numbers are kept', g1.pages.length === 1 && g1.did[0][1] === 1000 && !g1.land && !g1.visits[0].end, g1);
+  { const w = await open(null); await sleep(1500); await w.click('#ctaUp'); await w.fill('#nameIn', 'zed'); await w.fill('#emailIn', 'zed@x.io'); await w.fill('#passIn', 'password1'); await w.fill('#srvIn', 'WRONG1'); await sleep(1300); await w.click('#go'); await sleep(1200);
+    const seen = w.waitForResponse(/r=visit/), had = await w.evaluate(() => { VISIT.at = 1; Object.defineProperty(document, 'hidden', { get: () => true }); document.dispatchEvent(new Event('visibilitychange')); return visitId(); }); await seen;
+    const e = (await store.get(V.dayKey(Date.now())) && (await api('admin_visits', { days: 1 }, A)).rows.find((x) => x.id === 'v:' + had)) || {}, t = JSON.stringify(e);
+    ok('a real page reports its pages, the refused code and where it ended', /Front page/.test(t) && /Sign-up form/.test(t) && /Server code refused/.test(t) && e.visits[0].end === 'Sign-up form', e);
+    ok('nothing they typed is stored', !/zed|WRONG1|password1/.test(t), t);
+  }
   await open(null); await sleep(2200);
   const r2 = await api('admin_visits', { days: 7 }, A);
-  ok('opening the page signed out is logged by itself', r2.total === 7 && r2.stats.none === 3, r2.stats);
+  ok('opening the page signed out is logged by itself', r2.total === 9 && r2.stats.none === 5, r2.stats);
   const p = await open(A); await p.waitForFunction(() => user && !document.querySelector('#navAdmin').classList.contains('hidden'));
   await p.evaluate(() => enterAdmin()); await p.waitForSelector('#adVisList tbody tr');
   const txt = () => p.textContent('#adVisList');
   ok('the panel lists them', /bob/.test(await txt()) && /Same browser as bob/.test(await txt()) && /No account/.test(await txt()), await txt());
   await p.click('[data-vkind="account"]'); await sleep(400);
   ok('the Accounts filter shows only account holders', (await p.$$('#adVisList tbody tr')).length === 2, await txt());
-  await p.click('[data-vopen="n:bob"]'); ok('Times opens the visit times', (await p.$$('#adVisList .vtimes')).length === 1, null);
+  await p.click('[data-vopen="n:bob"]'); ok('Details opens the visit times', (await p.$$('#adVisList .vtimes')).length === 1, null);
+  { // visits that ended a while ago, to see the reasons
+    const k = V.dayKey(Date.now()), d = await store.get(k), at = Date.now() - 10 * MIN; let i = 0;
+    const old = [['waiting', { waiting: 95, welcome: 8 }, { guest: 1, share: 1 }], ['welcome', { welcome: 4 }], ['welcome', { welcome: 6 }], ['signup', { welcome: 12, signup: 48 }, { typed: 1, f_code: 2 }], ['puzzles', { puzzles: 70 }, { puzzle: 4 }, 'puzzle'], ['lost', { bot: 400, welcome: 9 }, { bot: 1 }]]
+      .map(([l, p, u, k2]) => ({ v: 'old' + 'mnpqrs'[i] + 'xyz' + i++ + '00000', a: at - 5 * MIN, z: at - i * MIN, d: 'Safari on iPhone', l, p, ...(u ? { u } : {}), ...(k2 ? { k: k2, r: 'instagram.com' } : {}) }));
+    await store.set(k, { v: d.v, list: [...d.list, ...old] });
+    await p.click('[data-vkind="all"]'); await p.evaluate(() => Visits.load(true)); await sleep(400);
+    ok('the panel shows why people left and what was used', /Nobody joined their game/.test(await p.textContent('#adVisSum')) && /No working server code/.test(await txt()) && /Front page/.test(await p.textContent('#adVisSum')), await p.textContent('#adVisSum'));
+    await p.click('[data-vopen^="v:oldp"]'); ok('details list what they did', /Puzzle moves|Server code refused|Front page/.test(await p.textContent('#adVisList [data-vopen^="v:oldp"] >> xpath=ancestor::tr/following-sibling::tr[1]')), null);
+  }
   if (process.env.SHOT) { await p.click('[data-vkind="all"]'); await p.evaluate(() => document.querySelector('#adVis').scrollIntoView()); await sleep(400); await p.screenshot({ path: process.env.SHOT }); }
   await p.fill('#adVisQ', 'zzz'); await sleep(700); ok('search with no match says so', /Nobody matches/.test(await txt()), await txt());
   await p.fill('#adVisQ', ''); await p.selectOption('#adVisDays', '30'); await sleep(500); ok('the period can change', (await p.evaluate(() => Visits.data.days)) === 30, null);

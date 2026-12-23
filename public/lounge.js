@@ -15,7 +15,7 @@
   L.enter = async function (id) {
     stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); L.stop();
     view = 'lounge'; gameCode = null; L.id = id || null; L.data = null;
-    history.replaceState(null, '', id ? '/?lounge=' + id : '/?lounges');
+    setUrl(id ? '/?lounge=' + id : '/?lounges');
     show('lounge');
     el().innerHTML = '<div class="muted" style="padding:20px">Loading…</div>'; el()._h = null;
     if (id) await L.loadRoom(); else await L.loadHome();

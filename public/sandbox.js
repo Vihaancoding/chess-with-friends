@@ -13,7 +13,7 @@
   };
   S.enter = function () {
     stopLobby(); stopGame(); stopAdmin(); if (window.Lounge) Lounge.stop(); S.leaveRoom();
-    view = 'sandbox'; gameCode = null; history.replaceState(null, '', '/?sandbox'); show('sandbox');
+    view = 'sandbox'; gameCode = null; setUrl('/?sandbox'); show('sandbox');
     S.paint(true);
   };
 
@@ -23,7 +23,7 @@
     if (!S.solo && !S.room) S.solo = Object.fromEntries(FIELDS.map((k) => [k, S[k]]));
     clearInterval(S.poll); if (S.off) { S.off(); S.off = null; }
     S.room = id; S.sel = null; S.rd = null;
-    view = 'sandbox'; gameCode = null; history.replaceState(null, '', '/?lounge=' + id); show('sandbox');
+    view = 'sandbox'; gameCode = null; setUrl('/?lounge=' + id); show('sandbox');
     el().innerHTML = '<div class="muted" style="padding:20px">Loading…</div>'; el()._h = null;
     await S.pull();
     if (S.rd) S.off = rtSubscribe(S.rd.room.topic, { chat: (m) => Lounge.onChat(m), tbl: S.pull, cd: S.pull, mem: S.pull }, () => {});
@@ -80,7 +80,7 @@
       <div><div class="panel sbside">
         <div class="authtabs" role="tablist"><button data-sbmode="setup" class="${play ? '' : 'on'}" role="tab" aria-selected="${!play}">Place pieces</button><button data-sbmode="play" class="${play ? 'on' : ''}" role="tab" aria-selected="${play}">Play</button></div>
         ${play ? `<div class="sbstatus" role="status">${esc(status)}</div><div class="acts"><button data-sbundo ${S.hist.length ? '' : 'disabled'}>Undo</button><button data-sbflip>Flip board</button></div>${ml}<div class="muted" style="font-size:.85rem;font-weight:600;margin-top:8px">Move by clicking a piece, then where it goes. Pawns that reach the last row become queens. Go back to Place pieces to change the position.</div>`
-        : `<div class="label" style="margin-top:10px">Pick a piece, then click squares</div>${pal}<div class="label" style="margin-top:10px">Who moves first</div><div class="authtabs"><button data-sbturn="w" class="${S.turn === 'w' ? 'on' : ''}">White</button><button data-sbturn="b" class="${S.turn === 'b' ? 'on' : ''}">Black</button></div><div class="acts" style="margin-top:12px"><button data-sbstd>Starting position</button><button data-sbclear>Clear the board</button><button data-sbflip>Flip board</button></div><div class="muted" style="font-size:.82rem;font-weight:600;margin-top:8px">Drag a piece to move it, or drag it off the board to remove it. Right-click a square to empty it. Press Play to play from this position on the usual game board.</div>`}
+        : `<div class="label" style="margin-top:10px">Pick a piece, then click squares</div>${pal}<div class="label" style="margin-top:10px">Who moves first</div><div class="authtabs"><button data-sbturn="w" class="${S.turn === 'w' ? 'on' : ''}">White</button><button data-sbturn="b" class="${S.turn === 'b' ? 'on' : ''}">Black</button></div><div class="acts" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px"><button data-sbstd>Starting position</button><button data-sbclear>Clear the board</button><button data-sbflip>Flip board</button></div><div class="muted" style="font-size:.82rem;font-weight:600;margin-top:8px">Drag a piece to move it, or drag it off the board to remove it. Right-click a square to empty it. Press Play to play from this position on the usual game board.</div>`}
       </div>${nt}</div></div></div>`;
     // a repaint (someone else's move, a message) keeps what I was typing, where the keyboard was and the chat scroll
     const keep = $('#sbNoteIn') ? $('#sbNoteIn').value : '', keepC = $('#sbIn') ? $('#sbIn').value : '', a = document.activeElement, fid = a && el().contains(a) ? a.id || (a.dataset.sq != null ? 'sq' + a.dataset.sq : '') : '';

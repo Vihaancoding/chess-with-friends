@@ -40,7 +40,26 @@ const COACH_ARCHIVED = true;
 // Rooms (private rooms for friends) are archived the same way: no sidebar link, no Rooms card, room links open the main page.
 const ROOMS_ARCHIVED = (() => { try { return localStorage.getItem('chess:rooms') !== '1'; } catch { return true; } })();   // tests (or an admin) can switch it back on in one browser
 let showSeq = 0;                           // counts screen changes (see lazyOpen)
-const show = (id) => { showSeq++; if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'owner', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'wcpage', 'mm', 'tune', 'reels', 'analysis', 'study', 'guest', 'gate'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
+// The address bar: each page is a step in the browser's history, so Back and Forward move inside the site. While a page is being
+// opened from its address (first load, Back, Forward) the address is only corrected, never added to.
+let routing = null, addrSeq = 0;
+document.addEventListener('click', () => { routing = null; }, true);   // a click while a page is still opening is a step of its own
+function setUrl(url) {
+  const to = new URL(url, location.origin);
+  if (to.pathname + to.search === location.pathname + location.search) return;
+  history[routing || !user || user.guest ? 'replaceState' : 'pushState'](null, '', url);
+}
+const VIEW_NAV = { lobby: 'navPlay', tours: 'navTour', wcpage: 'navWc', lounge: 'navLounge', sandbox: 'navLounge', rivals: 'navRivals', tune: 'navTune', reels: 'navReels', learn: 'navLearn', puzzles: 'navPuzzles', analysis: 'navAnalysis', study: 'navStudy', coach: 'navCoach', records: 'navRecords' };
+const VIEW_TITLE = { tours: 'Tournaments', rivals: 'Rivalries', lounge: 'Rooms', sandbox: 'Board room', tune: 'Live', reels: 'Reels', learn: 'Learn', coach: 'Coach', profile: 'Profile', admin: 'Admin', owner: 'My server' };
+const viewTitle = () => { const t = VIEW_TITLE[document.body.dataset.view]; return t ? `${t} · Chess` : 'Chess With Friends'; };
+// another page: its title (pages with their own set it after this), the sidebar's highlight, the top of the page, and nothing left open over it
+function viewChanged(id) {
+  document.body.dataset.view = id; document.title = viewTitle();
+  document.querySelectorAll('.side .nav button').forEach((b) => { const on = b.id === VIEW_NAV[id]; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  window.scrollTo(0, 0);
+  closeSheet(); ['#skinModal', '#homeModal', '#dmgModal', '#promo'].forEach((x) => $(x).classList.add('hidden'));
+}
+const show = (id) => { showSeq++; if (document.body.dataset.view !== id) viewChanged(id); if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'owner', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'wcpage', 'mm', 'tune', 'reels', 'analysis', 'study', 'guest', 'gate'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
 
 let user = null;       // { name, token, elo, ... }
 let view = 'welcome';
@@ -80,7 +99,8 @@ const TSTRIKE = { n: 0, ban: 0 };
 const fmtDue = (ts) => new Date(ts).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const SAME_OK = new Set(['me', 'sync', 'tour_list', 'tour_get', 'wc_get', 'wc_brief', 'live_feed', 'site_stats', 'streak_board', 'streak_hunt', 'cycle_get', 'presence', 'lounge_mine', 'lounge_get', 'lounge_msgs', 'records_get', 'poll_get', 'nudge_get', 'mentions', 'games', 'profile', 'game_chat', 'damage_feed', 'rivalry_community', 'stats_board', 'rivalries', 'fair_cases', 'mm_get', 'puzzle_stats', 'puzzle_meta', 'feat_list', 'admin_overview', 'admin_servers', 'admin_analysis', 'admin_cycles', 'admin_pause_reports', 'admin_fair', 'admin_access_list', 'admin_dmg_targets', 'admin_fair_phrases', 'admin_fair_exempt', 'admin_fair_inv', 'live_obs']);
 const SAME = new Map();   // route + body + who -> { tag, text }
-async function api(route, body, opts) {
+async function api(route, body, opts) { const r = await apiCall(route, body, opts); trackApi(route, r, opts); return r; }
+async function apiCall(route, body, opts) {
   const headers = { 'Content-Type': 'application/json' };
   if (user) { headers['x-name'] = user.name; headers['x-token'] = user.token; }
   const bodyText = JSON.stringify(body || {}), sameKey = SAME_OK.has(route) ? route + '|' + (user ? user.name : '') + '|' + bodyText : null, kept = sameKey && SAME.get(sameKey);
@@ -97,7 +117,7 @@ async function api(route, body, opts) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), (opts && opts.timeout) || API_TIMEOUT[route] || 10000);
   if (opts && opts.signal) { if (opts.signal.aborted) ctl.abort(); else opts.signal.addEventListener('abort', () => ctl.abort()); }
   try {
-    const r = await fetch('/api?r=' + route, { method: 'POST', headers, body: bodyText, signal: ctl.signal });
+    const r = await fetch('/api?r=' + route, { method: 'POST', headers, body: bodyText, signal: ctl.signal, ...(opts && opts.keepalive ? { keepalive: true } : {}) });
     let j;
     if (r.status === 204 && kept && r.headers.get('x-v') === kept.tag) {   // unchanged: the copy we have (with the server's clock now, if it sends one)
       SAME.delete(sameKey); SAME.set(sameKey, kept); j = JSON.parse(kept.text);
@@ -149,17 +169,35 @@ function rtInit() {
   })();
   return RTC.ready;
 }
-// a small bottom sheet used for the server pickers
+// a small dialog used for the server pickers
 function openSheet(title, body, onMount) {
   closeSheet();
   const o = document.createElement('div'); o.id = 'sheet'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', title);
-  o.style.cssText = 'position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:flex-end;justify-content:center';
-  o.innerHTML = `<div class="panel" style="width:min(440px,100%);max-height:80vh;overflow:auto;margin:0;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 class="ph" style="margin:0">${esc(title)}</h2><button class="small" data-sx aria-label="Close">✕</button></div>${body}</div>`;
+  o.style.cssText = 'position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML = `<div class="panel" style="width:min(440px,100%);max-height:100%;overflow:auto;margin:0;border-radius:14px;padding:18px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 class="ph" style="margin:0">${esc(title)}</h2><button class="small" data-sx aria-label="Close">✕</button></div>${body}</div>`;
   o.addEventListener('click', (e) => { if (e.target === o || e.target.closest('[data-sx]')) closeSheet(); });
   document.body.appendChild(o); if (onMount) onMount(o);
 }
 function closeSheet() { const o = $('#sheet'); if (o) o.remove(); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+// Dialogs: the keyboard goes into the one that opens, stays inside it, and returns to where it was when it closes
+const DIALOGS = ['#splash', '#sheet', '#skinModal', '#homeModal', '#dmgModal'];
+const openDialog = () => DIALOGS.map((s) => $(s)).find((d) => d && !d.classList.contains('hidden')) || null;
+let dlgOpen = null, dlgFrom = null;
+function dialogFocus() {
+  const d = openDialog(); if (d === dlgOpen) return;
+  if (!dlgOpen) dlgFrom = document.activeElement;
+  dlgOpen = d;
+  if (d) { if (!d.contains(document.activeElement)) { const b = d.firstElementChild || d; b.tabIndex = -1; b.style.outline = 'none'; b.focus({ preventScroll: true }); } }
+  else { const f = dlgFrom; dlgFrom = null; if (f && f.isConnected && f.offsetParent && (!document.activeElement || document.activeElement === document.body)) f.focus({ preventScroll: true }); }
+}
+{ const seen = new MutationObserver(dialogFocus); seen.observe(document.body, { childList: true }); DIALOGS.forEach((s) => { const d = $(s); if (d) seen.observe(d, { attributes: true, attributeFilter: ['class'] }); }); }
+document.addEventListener('keydown', (e) => {
+  const d = e.key === 'Tab' && openDialog(); if (!d || $('#chatToast').contains(document.activeElement)) return;
+  const all = [...d.querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent); if (!all.length) return;
+  const at = all.indexOf(document.activeElement), to = e.shiftKey ? (at <= 0 ? all.length - 1 : -1) : (at < 0 || at === all.length - 1 ? 0 : -1);
+  if (to >= 0) { e.preventDefault(); all[to].focus(); }
+});
 // the server chip next to the logo (admins, and players an admin has opened more than one server to): tap to pick a server
 function paintServerSwitch(opts) {
   document.querySelectorAll('.brand').forEach((b) => {
@@ -271,7 +309,7 @@ function ensureSessionSubs() {
 function onUserPing(d) {
   if (d.why === 'cd' && d.ev && d.code === gameCode) return onGameChatDel(d.ev);
   if (d.why === 'c' && d.ev && d.code === gameCode && roomH.c) return roomH.c(d.ev);               // a game chat message, sent privately to the players
-  if (d.why === 'm' && d.ev && d.code === gameCode && roomH.m) return roomH.m(d.ev);                // a move for my own game, sent privately
+  if (d.why === 'm' && d.ev && (d.code === gameCode || (awayGame && d.code === awayGame.code)) && roomH.m) return roomH.m(d.ev);                // a move for my own game, sent privately
   if (d.why === 'cam') return camOnSignal(d);
   if (d.why === 'mm' && d.code) { if (window.Anon) Anon.matched(d.code); return; }   // an anonymous game is ready (this tab was searching)                         // the opponent's video handshake, sent privately
   if (d.why === 'loungeinv' && ROOMS_ARCHIVED) return;
@@ -388,18 +426,57 @@ function finishAuth(r) {
 }
 // ----- visitor log (lib/visits.js): tells the server this page is open, for the admin page's Visitors panel -----
 // When it opens, after signing in, and every 2 minutes while it is on screen. The browser id is random and says nothing about the person.
-const VISIT = { at: 0, as: null, timer: 0 };
+// With it goes what was used since the last one: seconds on each page, how often each kind of thing was done, what went wrong, and
+// where they are now. Only the fixed words below are sent: never what anyone typed, a chat, a move or a name.
+const VISIT = { at: 0, as: null, timer: 0, input: Date.now(), pg: {}, did: {},
+  land: (() => { const p = location.pathname, q = new URLSearchParams(location.search); return /^\/(p\d+|puzzle)$/.test(p) ? 'puzzle' : /^\/learn-/.test(p) || q.has('learn') ? 'lesson' : q.has('play') ? 'invite' : q.has('join') ? 'join' : q.has('game') ? 'game' : 'home'; })() };
+const track = (k, n = 1) => { VISIT.did[k] = (VISIT.did[k] || 0) + n; };
+const TRACK = { guest_start: 'guest', guest_join: 'gjoin', guest_club_create: 'club', guest_club_join: 'club', signup: 'signup', login: 'login', signin_link: 'login', access_request: 'asked', create: 'newgame', join: 'joingame', challenge: 'challenge', accept: 'accept',
+  move: 'move', resign: 'resign', rematch: 'rematch', chat_send: 'chat', game_chat_send: 'chat', lounge_chat: 'chat', tour_chat_send: 'chat', puzzle_move: 'puzzle', reel_puzzle_try: 'puzzle', reel_puzzle_play: 'puzzle', study_ask: 'study', tour_join: 'tour', tour_create: 'tour', mm_join: 'anon', reel_react: 'react', poll_vote: 'vote', feat_vote: 'vote', feat_add: 'idea' };
+function trackApi(route, r, opts) {
+  if (route === 'visit' || !r) return;
+  if (r.ok) { if (TRACK[route]) track(TRACK[route]); return; }
+  if (!r.status) { if (!document.hidden && !(opts && opts.signal && opts.signal.aborted)) track('f_net'); return; }
+  const e = String(r.error || '');
+  if (r.status >= 500) track('f_busy');
+  else if (route === 'signup') track(/server code|enter the/i.test(e) ? 'f_code' : /taken|already/i.test(e) ? 'f_taken' : 'f_signup');
+  else if (route === 'login') track('f_login');
+  else if (route.startsWith('guest_') && TRACK[route]) track('f_guest');
+}
+// the page someone is on, in one word
+function visitPage() {
+  const v = document.body.dataset.view;
+  if (v === 'welcome') return !$('#reqBox').classList.contains('hidden') ? 'ask' : $('#authPanel').classList.contains('hidden') ? 'welcome' : authMode === 'up' ? 'signup' : 'login';
+  if (v !== 'game') return v;
+  if (isArchive()) return 'replay';
+  if (isBot()) return botGame.local ? 'local' : 'bot';
+  return !snap || !snap.players ? 'game' : !(snap.players.w && snap.players.b) ? 'waiting' : snap.you === 'w' || snap.you === 'b' ? 'game' : 'watch';
+}
+// ...and how their game ended, when they are looking at a finished one
+function visitState() {
+  const p = visitPage(), st = (p === 'game' || p === 'bot') && snap && snap.status;
+  return st && st.over ? (st.result === snap.you ? 'won' : st.result === 'w' || st.result === 'b' ? 'lost' : 'drew') : p;
+}
+['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach((ev) => addEventListener(ev, () => { VISIT.input = Date.now(); }, { passive: true, capture: true }));
+setInterval(() => { try { if (document.hidden) return; const p = visitPage(); if (p === 'waiting' || Date.now() - VISIT.input < 120e3) VISIT.pg[p] = (VISIT.pg[p] || 0) + 1; } catch {} }, 1000);   // two minutes without a touch is not using it
+addEventListener('error', (e) => { if (e.message && e.filename && !/extension:/.test(e.filename)) track('f_js'); });
+addEventListener('load', () => { if (performance.now() > 6000) track('f_slow'); });
+$('#authForm').addEventListener('input', () => { if (!VISIT.typed) { VISIT.typed = true; track('typed'); } });
 const visitId = () => { try { let v = localStorage.getItem('chess:vid'); if (!v) localStorage.setItem('chess:vid', (v = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => (x % 36).toString(36)).join(''))); return v; } catch { return ''; } };
 function visitPing(leaving) {
-  const v = visitId(), as = user ? user.name : '', gap = leaving ? 20e3 : as === VISIT.as ? 110e3 * SLOW : 0;
+  const v = visitId(), as = user ? user.name : '', gap = leaving ? 3e3 : as === VISIT.as ? 110e3 * SLOW : 0;
   if (!v || (document.hidden && !leaving) || Date.now() - VISIT.at < gap) return;
   VISIT.at = Date.now(); VISIT.as = as;
   const from = (() => { try { const u = new URL(document.referrer); return u.host === location.host ? '' : u.hostname; } catch { return ''; } })();
-  api('visit', { v, ...(from ? { from } : {}), ...(navigator.webdriver ? { auto: 1 } : {}) });
+  const pg = VISIT.pg, did = VISIT.did; VISIT.pg = {}; VISIT.did = {};
+  let st = ''; try { st = visitState(); } catch {}
+  api('visit', { v, pg, did, st, land: VISIT.land, ...(from ? { from } : {}), ...(navigator.webdriver ? { auto: 1 } : {}) }, { keepalive: true }).then((r) => {
+    if (!r.ok) for (const [to, was] of [[VISIT.pg, pg], [VISIT.did, did]]) for (const k in was) to[k] = (to[k] || 0) + was[k];   // not received: sent with the next one
+  });
 }
 function visitSoon() { clearTimeout(VISIT.timer); VISIT.timer = setTimeout(visitPing, 1200); }
 setInterval(() => visitPing(), 120e3);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) visitPing(); else if (VISIT.at) visitPing(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) visitPing(); else visitPing(true); });
 async function login(name, token) {
   const r = await api('resume', { name, token });
   if (r.ok) finishAuth(r);
@@ -482,13 +559,14 @@ $('#authForm').addEventListener('submit', async (e) => {
 });
 // Show a freshly made recovery code once, then carry on into the app.
 function showRecovery(code) {
-  $('#authForm').classList.add('hidden'); $('#authTabs').classList.add('hidden');
-  $('#recCode').textContent = code;
+  $('#authPanel').classList.remove('hidden'); $('#authForm').classList.add('hidden'); $('#authTabs').classList.add('hidden');
+  $('#recCode').textContent = code; try { sessionStorage.setItem('chess:newrec', JSON.stringify([user && user.name, code])); } catch {}   // this tab only, until "I've saved it": a refresh must not lose it
   $('#recCopy').textContent = 'Copy';
-  $('#recoverBox').classList.remove('hidden');
+  $('#recoverBox').classList.remove('hidden'); $('#recoverBox').scrollIntoView({ block: 'center' });
 }
 $('#recCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#recCode').textContent); $('#recCopy').textContent = 'Copied'; } catch { $('#recCopy').textContent = 'Select and copy it'; } };
 $('#recDone').onclick = () => {
+  try { sessionStorage.removeItem('chess:newrec'); } catch {}
   $('#recoverBox').classList.add('hidden'); $('#authForm').classList.remove('hidden'); $('#recCode').textContent = '';
   setMode('in');
   start();
@@ -570,10 +648,15 @@ async function boot() {
   const join = new URLSearchParams(location.search).get('join');      // an invite link: ?join=<server code>
   if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); $('#authPanel').classList.remove('hidden'); }
   show('welcome');
+  if (new URLSearchParams(location.search).has('game')) { showAuth('in'); $('#authIntro').textContent = 'A friend sent you a game. Log in or sign up and you go straight to it.'; $('#authIntro').classList.remove('hidden'); }
 }
 const lessonPath = () => { const m = /^\/learn-([a-z]+)$/.exec(location.pathname); return m ? m[1] : new URLSearchParams(location.search).has('learn') ? '' : null; };   // the lesson a tip reel links to; '' is the list, null: neither
 const reelPath = () => { const m = /^\/(?:puzzle|p(\d{1,6}))$/.exec(location.pathname); return m ? +(m[1] || new URLSearchParams(location.search).get('n')) || 0 : null; };   // null: not a reel puzzle's address
-async function start() {
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+window.addEventListener('popstate', () => { if (user && !user.guest && !document.body.classList.contains('visitor')) start(); });
+async function start() { const my = routing = {}; addrSeq++; try { await openAddress(); } finally { if (routing === my) routing = null; } }
+async function openAddress() {   // the page this address stands for
+  try { const n = JSON.parse(sessionStorage.getItem('chess:newrec')); if (n && n[1] && n[0] === user.name) { show('welcome'); return showRecovery(n[1]); } } catch {}
   ensureSessionSubs();
   const params = new URLSearchParams(location.search);
   if (reelPath() !== null) return enterPuzzles({ reel: reelPath() });
@@ -597,12 +680,14 @@ async function start() {
   if (params.has('reel')) return enterReels({ id: params.get('reel') });
   if (params.has('reels')) return enterReels();
   if (params.has('live')) return enterTune();
-  if (params.has('admin')) wantAdmin = true;
+  if (params.has('profile')) return enterProfile(params.get('profile') || user.name);
+  if (params.has('owner')) return enterOwner();
+  if (params.has('admin')) { if (user.admin) return enterAdmin(); wantAdmin = true; }
   const q = params.get('game'), aid = params.get('archive');
   if (aid) return enterArchive(aid);
   if (params.has('bot')) { const b = botLoad(); if (b) return enterBot(b); }
   if (params.has('local')) { const b = botLoad('chess:local'); if (b) return enterBot(b); }
-  if (q) { const r = await api('join', { code: q }); if (r.ok) return enterGame(r.code, r.snap); }
+  if (q) { const s = showSeq, a = addrSeq, r = await api('join', { code: q }); if (s !== showSeq || a !== addrSeq) return; if (r.ok) return enterGame(r.code, r.snap); }
   enterLobby();
 }
 
@@ -612,10 +697,15 @@ document.querySelectorAll('.colorpick button').forEach((b) => b.onclick = () => 
   b.classList.add('on'); pickColor = b.dataset.c;
 });
 $('#create').onclick = async () => {
+  if ($('#create').disabled) return;                       // a double click makes one game
+  $('#create').disabled = true; $('#err').textContent = '';
   const r = await api('create', { color: pickColor === 'r' ? null : pickColor, tc: tcOf(), match: fmtOf() });
+  $('#create').disabled = false;
   r.ok ? enterGame(r.code, r.snap) : ($('#err').textContent = r.error);
 };
 $('#join').onclick = async () => {
+  if (!$('#code').value.trim()) { $('#err').textContent = 'Type the game code first.'; return $('#code').focus(); }
+  $('#err').textContent = '';
   const r = await api('join', { code: $('#code').value.trim().toUpperCase() });
   r.ok ? enterGame(r.code, r.snap) : ($('#err').textContent = r.error);
 };
@@ -633,7 +723,7 @@ function paintFmt() {
   const f = fmtOf();
   if (!f) pickFmt = '';
   document.querySelectorAll('#fmtPick button').forEach((b) => b.classList.toggle('on', b.dataset.f === pickFmt));
-  setText($('#fmtDesc'), f ? FMT_DESC[f.fmt](f.n) : 'A single game. Pick a format to play a head-to-head match: game after game until one of you comes out on top.');
+  setText($('#fmtDesc'), f ? FMT_DESC[f.fmt](f.n) : '');
   setText($('#create'), f ? 'Create match' : 'Create game');
   setText($('#localStart'), f ? 'Start pass & play match' : 'Start pass & play');
 }
@@ -649,16 +739,21 @@ let curInbox = [], curOut = null, localOut = null, challengeSending = false, ban
 const busyIds = new Set(), goneIds = new Set(), hiddenOut = new Set();
 const baseTitle = 'Chess With Friends';
 
+const onScreen = (s) => { const b = $(s).getBoundingClientRect(); return b.width > 0 && b.bottom > 0 && b.top < innerHeight; };
 async function challenge(name) {
   name = String(name || '').trim();
-  if (!name || challengeSending || (curOut && curOut.status === 'pending')) return;   // ignore repeat clicks
+  if (challengeSending) return;                            // ignore repeat clicks
+  if (!name) { $('#err').textContent = 'Type a username first.'; return; }
+  if (curOut && curOut.status === 'pending') { if (curOut.to.toLowerCase() !== name.toLowerCase()) showToast('⚔', `You are already waiting for <span class="ct-n">${esc(curOut.to)}</span>`, 'Cancel that challenge at the top of the main page first'); return; }
+  if (!$('#chatToast').classList.contains('chmid')) hideChatToast();   // an earlier "no player with that name"
   challengeSending = true;
   localOut = { to: name, ts: Date.now() };
   $('#err').textContent = '';
   syncChallenges(curInbox, null);                                                       // banner + disabled buttons right now
   const r = await api('challenge', { to: name, tc: tcOf(), match: fmtOf() });
   challengeSending = false;
-  if (!r.ok) { localOut = null; $('#err').textContent = r.error; syncChallenges(curInbox, null); return; }
+  if (!r.ok) { localOut = null; $('#err').textContent = r.error; if (!onScreen('#err')) showToast('⚔', esc(r.error || 'Could not send the challenge.'), ''); syncChallenges(curInbox, null); return; }
+  if (!onScreen('#banners')) showToast('⚔', `Challenge sent to <span class="ct-n">${esc(name)}</span>`, 'You can cancel it at the top of the main page');
   if (localOut) localOut.id = r.id;
   if (r.tour) tourStakes(r.tour);
   pollLobby(false);
@@ -688,7 +783,7 @@ function syncChallenges(inbox, outbox) {
   fresh.forEach((c) => seenChIds.add(c.id));
   if (fresh.length) alertChallenge(fresh[fresh.length - 1]);
   { const t = $('#chatToast'); if (t.dataset.ch && !curInbox.some((c) => c.id === t.dataset.ch) && !busyIds.has(t.dataset.ch)) hideChatToast(); }   // cancelled, answered elsewhere or expired
-  document.title = curInbox.length ? `(${curInbox.length}) Challenge · Chess` : baseTitle;
+  document.title = curInbox.length ? `(${curInbox.length}) Challenge · Chess` : viewTitle();
   renderBanners();
   paintChallengeButtons();
 }
@@ -734,7 +829,7 @@ function alertChallenge(c) {
         <div class="chp-a"><button data-tca="decline" data-id="${esc(c.id)}">Decline</button><button class="primary" data-tca="accept" data-id="${esc(c.id)}">Accept</button></div>
         <div class="chp-f">Expires in 10 minutes · Esc to close</div>`;
       clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 30000);   // someone is waiting
-      const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) t.querySelector('[data-tca="accept"]').focus({ preventScroll: true });
+      const a = document.activeElement; if (!openDialog() && (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) t.querySelector('[data-tca="accept"]').focus({ preventScroll: true });
     }
   }
   if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
@@ -748,13 +843,13 @@ function paintNotify() {
   const has = 'Notification' in window, perm = has ? Notification.permission : 'unsupported';
   $('#notifyRow').classList.toggle('hidden', perm === 'granted' || perm === 'unsupported');
   $('#notifyBtn').disabled = perm === 'denied';
-  $('#notifyNote').textContent = perm === 'denied' ? 'Blocked — allow notifications for this site in your browser settings.' : 'Get a pop-up when someone challenges you.';
+  $('#notifyNote').textContent = perm === 'denied' ? 'Blocked — allow notifications for this site in your browser settings.' : 'Know when someone challenges you or it is your move.';
 }
 $('#notifyBtn').onclick = async () => {
   if (!('Notification' in window)) return;
   try { await Notification.requestPermission(); } catch {}
   paintNotify();
-  if (Notification.permission === 'granted') { try { new Notification('Challenge alerts are on', { body: "You'll get a pop-up when someone challenges you." }); } catch {} }
+  if (Notification.permission === 'granted') { try { new Notification('Alerts are on', { body: "You'll get a pop-up when someone challenges you or it's your move." }); } catch {} }
 };
 paintNotify();
 function renderBanners() {
@@ -872,7 +967,7 @@ $('#banners').addEventListener('click', async (e) => {
 let lobbyBusy = false, lobbyRerun = false, lobbyTick = 0;
 function enterLobby() {
   stopGame(); stopAdmin(); stopLobby(); gameCode = null; view = 'lobby';
-  history.replaceState(null, '', '/');
+  setUrl('/');
   show('lobby'); $('#err').textContent = ''; drawPreview(); paintBotResume(); paintLocalResume(); paintNotify(); resendResults();
   if (!lobbyPainted) { const k = meKept(); if (k) try { paintLobby(k, true); } catch {} }
   lobbyTick = 0; pollLobby(true); ensureSessionSubs(); paintRtDot(); loungeBadge(); loadStreaks(); loadHunt(); loadSitePoll(); loadSiteStats(); loadDaily(); maybeWhatsNew();
@@ -979,6 +1074,7 @@ function paintLobby(r, cached) {
   mcHelper(!!r.user.boost);
   dmgPrefs(r.user);
   if (r.user.banUntil) $('#announce').textContent = `You are banned from playing ${r.user.banUntil > 8e15 ? 'for good' : 'until ' + new Date(r.user.banUntil).toLocaleString()}. You can still appeal in the Fair play tribunal.`, $('#announce').classList.remove('hidden');
+  if (!!user.admin !== !!r.user.admin) { user.admin = !!r.user.admin; try { localStorage.setItem('chess:user', JSON.stringify(user)); } catch {} }   // remembered, so a refresh on Admin stays there
   $('#claimForm').classList.toggle('hidden', !(wantAdmin && !r.user.admin));
   if (!cached) SLOW = r.slow || 1;
   applyOff(r.off || []);
@@ -1072,7 +1168,7 @@ function renderOnline(list) {
   onlineSig = sig;
   $('#onlineN').textContent = '· ' + list.filter((p) => p.st !== 'offline').length + ' online';
   $('#onlinelist').innerHTML = list.length ? list.map((p) => `<div class="orow ${p.st === 'offline' ? 'off' : ''}"><span class="odot ${esc(p.st)}" title="${p.st === 'offline' ? 'offline' : 'online'}"></span>
-      <span class="onm">${avImg(p.name, 28)}<span class="plink" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.name === user.name ? ' <span class="muted">(you)</span>' : ''}</span>
+      <span class="onm">${avImg(p.name, 28)}<span class="plink" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.name === user.name ? '<span class="muted">&nbsp;(you)</span>' : ''}</span>
       <span class="os">${p.st === 'offline' ? (p.seen ? 'offline · seen ' + ago(p.seen) : 'offline') : ONLINE_ST[p.st] || ''}</span>
       ${p.name === user.name || p.st === 'offline' ? '' : `<button class="small" data-ch="${esc(p.name)}">Challenge</button>`}</div>`).join('')
     : '<div class="muted empty">Nobody else is around yet.</div>';
@@ -1330,7 +1426,7 @@ function paintCycles() {
   else if ($('#cyFrom')) { $('#cyFrom').value = 18; $('#cyTo').value = 22; }
 }
 // ----- ranked cycles: standings for this cycle (live), the last finished one, and the all-time table -----
-let cycRankTab = null;
+let cycRankTab = null, cycRankOpen = false;
 const MEDAL = ['🥇', '🥈', '🥉'];
 const half2 = (x) => (x % 1 ? `${Math.floor(x) || ''}½` : String(x));
 function cycRanksHTML(c) {
@@ -1341,6 +1437,9 @@ function cycRanksHTML(c) {
   const me = (r) => (r.name === user.name ? ' class="me"' : '');
   const who = (r) => `<span class="plink" data-name="${esc(r.name)}">${esc(r.name)}</span>`;
   const place = (r, medals) => (medals && r.rank <= 3 && r.pts > 0 ? `<span class="cymedal" title="#${r.rank}">${MEDAL[r.rank - 1]}</span>` : `#${r.rank}`);
+  const mine = R.cur && R.cur.rows.some((r) => r.pts > 0) && R.cur.rows.find((r) => r.name === user.name),   // nobody has a point yet: no places to speak of
+    head = (x) => `<div class="cyrhead"><b>Standings${mine ? ` <span class="muted">you are #${mine.rank} of ${R.cur.rows.length}</span>` : ''}</b>${x}<button class="small" data-cyrshow aria-expanded="${cycRankOpen}">${cycRankOpen ? 'Hide' : 'Show'}</button></div>`;
+  if (!cycRankOpen) return `<div class="cyranks">${head('')}</div>`;
   let table;
   if (cycRankTab === 'all') {
     table = `<table class="cyrank"><thead><tr><th>#</th><th>Player</th><th class="r" title="Gold, silver, bronze">Medals</th><th class="r">Points</th><th class="r">W–D–L</th><th class="r">Cycles</th><th class="r" title="Best finish in a cycle">Best</th><th class="r" title="Highest seeded cycle played in">Top cycle</th></tr></thead><tbody>${R.all.rows.map((r) => `<tr${me(r)}><td>${r.rank}</td><td>${who(r)}</td><td class="r">${r.gold || r.silver || r.bronze ? `${r.gold ? `🥇${r.gold} ` : ''}${r.silver ? `🥈${r.silver} ` : ''}${r.bronze ? `🥉${r.bronze}` : ''}` : '<span class="muted">—</span>'}</td><td class="r"><b>${half2(r.pts)}</b></td><td class="r">${r.w}–${r.d}–${r.l}</td><td class="r">${r.cycles}</td><td class="r">#${r.best}</td><td class="r muted">${r.top ? `#${r.top}` : '—'}</td></tr>`).join('')}</tbody></table>`;
@@ -1351,10 +1450,11 @@ function cycRanksHTML(c) {
   }
   const note = cycRankTab === 'cur' ? `${R.cur.of > 1 ? `Each draw splits players into ${R.cur.of} cycles by rating; #1 has the highest rated. You play only inside yours. ` : ''}Live standings. Win or opponent no-show = 1 point, draw = ½. Ties: more wins, then fewer losses, then the better seed.`
     : cycRankTab === 'last' ? 'Final standings. The top three of every cycle take gold, silver and bronze.' : 'Every finished cycle counts. Ranked by golds, then silvers, then bronzes, then points.';
-  return `<div class="cyranks"><div class="cyrhead"><b>Standings</b><div class="lbtabs">${tabs.map(([k, l]) => `<button data-cyrt="${k}"${k === cycRankTab ? ' class="on"' : ''}>${l}</button>`).join('')}</div></div>${table}<div class="cyfoot">${note}</div></div>`;
+  return `<div class="cyranks">${head(`<div class="lbtabs">${tabs.map(([k, l]) => `<button data-cyrt="${k}"${k === cycRankTab ? ' class="on"' : ''}>${l}</button>`).join('')}</div>`)}${table}<div class="cyfoot">${note}</div></div>`;
 }
 $('#cyclecard').addEventListener('click', async (e) => {
   const q = (sel) => e.target.closest(sel), set = (r) => { if (r.ok) { CYC = r; cycAt = Date.now(); paintCycles(); } else $('#err').textContent = r.error; };
+  if (q('[data-cyrshow]')) { cycRankOpen = !cycRankOpen; return paintCycles(); }
   if (q('[data-cyrt]')) { cycRankTab = q('[data-cyrt]').dataset.cyrt; return paintCycles(); }
   const b = q('[data-cyc]');
   if (b) { const r = await api('cycle_play', { fx: b.dataset.cyc }); if (r.ok) enterGame(r.code); else $('#err').textContent = r.error; loadCycles(true); return; }
@@ -1385,22 +1485,38 @@ $('#mygamelist').addEventListener('click', async (e) => {
 });
 // ----- customize the home screen: show/hide and reorder the main page's cards (saved on this device) -----
 const HOME_CARDS = {
-  left: [['dailycard', 'Daily puzzle'], ['previewwrap', 'Board preview'], ['cyclecard', 'Competitive cycle'], ['rvwatch', 'Rivalries to watch'], ['tourcard', 'Tournaments'], ['livecard', 'Live games'], ['onlinecard', 'Players'], ['chatcard', 'Lobby chat']],
-  right: [['mygames', 'Your games'], ['srvstats', 'Server stats']],
+  left: [['dailycard', 'Daily puzzle'], ['dmgcard', 'The Damage Report'], ['previewwrap', 'Board preview'], ['cyclecard', 'Competitive cycle'], ['rvwatch', 'Rivalries to watch'], ['tourcard', 'Tournaments'], ['livecard', 'Live games'], ['srvstats', 'Server stats']],
+  right: [['mygames', 'Your games'], ['onlinecard', 'Players'], ['chatcard', 'Lobby chat']],
   bottom: [['lbcard', 'Leaderboard'], ['shcard', 'Streak hunt'], ['strkcard', 'Win streaks']],
 };
-const HOME_COLS = { left: 'Left column', right: 'Under Play Chess', bottom: 'Below' };
+const HOME_COLS = { left: 'Left column', right: 'Under Play Chess', bottom: 'Tables below (tabs)' };
+const homeHide = () => HOME.hide || [];
+let homeTab = null;                                                    // which table below is open
 let HOME = (() => { try { return JSON.parse(localStorage.getItem('chess:home')) || {}; } catch { return {}; } })();
 const homeOrder = (col) => { const ids = HOME_CARDS[col].map((x) => x[0]), saved = ((HOME.order || {})[col] || []).filter((id) => ids.includes(id));
   return [...saved, ...ids.filter((id) => !saved.includes(id))]; };
 const homeName = (id) => Object.values(HOME_CARDS).flat().find((x) => x[0] === id)[1];
 function homeSave() { try { localStorage.setItem('chess:home', JSON.stringify(HOME)); } catch {} }
 function applyHome() {
-  const hide = HOME.hide || [];
+  const hide = homeHide(), tabs = homeOrder('bottom').filter((id) => !hide.includes(id));
+  if (!tabs.includes(homeTab)) homeTab = tabs[0] || null;
+  setHTML($('#homeTabs'), tabs.map((id) => `<button data-hb="${id}" class="${id === homeTab ? 'on' : ''}" aria-pressed="${id === homeTab}">${esc(homeName(id))}</button>`).join(''));
+  HOME_CARDS.bottom.forEach(([id]) => $('#' + id).classList.toggle('tabhide', id !== homeTab));
   for (const col of Object.keys(HOME_CARDS)) homeOrder(col).forEach((id, i) => { const el = $('#' + id); if (!el) return; el.style.order = 10 + i; el.classList.toggle('hhide', hide.includes(id)); });
 }
+$('#homeTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-hb]'); if (b) { homeTab = b.dataset.hb; applyHome(); $(`#homeTabs [data-hb="${homeTab}"]`).focus(); } });
+// The notices at the top (cycle games, tournaments, the title race): one row each, the first two shown and the rest behind "more"
+const TODO_ROWS = 2; let todoOpen = false;
+function paintTodo() {
+  const rows = [...document.querySelectorAll('#todo > .cyrem:not(.hidden), #tourBanners > .banner, #todo > .wcbanner:not(.hidden)')], more = rows.length - TODO_ROWS, b = $('#todoMore');
+  rows.forEach((r, i) => { const x = !todoOpen && i >= TODO_ROWS; if (r.classList.contains('tdx') !== x) r.classList.toggle('tdx', x); });
+  b.classList.toggle('hidden', more <= 0); b.setAttribute('aria-expanded', String(todoOpen));
+  setText(b, todoOpen ? 'Show less' : `Show ${more} more`);
+}
+new MutationObserver(paintTodo).observe($('#todo'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+$('#todoMore').onclick = () => { todoOpen = !todoOpen; paintTodo(); };
 function paintHome() {
-  const hide = HOME.hide || [];
+  const hide = homeHide();
   $('#homeLists').innerHTML = Object.keys(HOME_CARDS).map((col) => { const ord = homeOrder(col);
     return `<div class="label">${HOME_COLS[col]}</div>` + ord.map((id, i) => `<div class="hmrow ${hide.includes(id) ? 'off' : ''}">
       <label><input type="checkbox" data-hshow="${id}" ${hide.includes(id) ? '' : 'checked'}> ${esc(homeName(id))}</label>
@@ -1408,7 +1524,7 @@ function paintHome() {
 }
 $('#homeLists').addEventListener('change', (e) => {
   const id = e.target.dataset.hshow; if (!id) return;
-  const hide = new Set(HOME.hide || []); e.target.checked ? hide.delete(id) : hide.add(id);
+  const hide = new Set(homeHide()); e.target.checked ? hide.delete(id) : hide.add(id);
   HOME.hide = [...hide]; homeSave(); applyHome(); paintHome();
 });
 $('#homeLists').addEventListener('click', (e) => {
@@ -1431,7 +1547,7 @@ $('#livelist').addEventListener('click', async (e) => {
   if (!b || b.disabled) return;
   b.disabled = true;
   const r = await api('join', { code: b.dataset.watch });
-  if (r.ok) enterGame(r.code, r.snap); else { b.disabled = false; $('#err').textContent = r.error; }
+  if (r.ok) enterGame(r.code, r.snap); else { b.disabled = false; showToast('♟', esc(r.error || 'Could not open the game.'), ''); }
 });
 
 const hhmm = (ts) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -1500,7 +1616,7 @@ function stopRivals() { clearInterval(RV.timer); RV.timer = null; }
 function enterRivals(name, pub) {
   stopLobby(); stopGame(); stopAdmin(); stopTour(); stopRivals();
   view = 'rivals'; gameCode = null; RV.name = name || null; RV.pub = name ? null : pub || null;
-  history.replaceState(null, '', name ? '/?rival=' + encodeURIComponent(name) : RV.pub ? '/?rivalry=' + encodeURIComponent(RV.pub.a + '~' + RV.pub.b) : '/?rivals');
+  setUrl(name ? '/?rival=' + encodeURIComponent(name) : RV.pub ? '/?rivalry=' + encodeURIComponent(RV.pub.a + '~' + RV.pub.b) : '/?rivals');
   show('rivals');
   const inner = !!(name || RV.pub);
   $('#rvHome').classList.toggle('hidden', inner); $('#rvDetail').classList.toggle('hidden', !inner);
@@ -1687,7 +1803,7 @@ function rvCommFeature(p) {
       <div class="cms"><div class="n">${rvScoreSpans(p.aw, p.bw)}</div></div>
       <div class="cmp">${rvCircle(p.b, 'b', true)}<button class="cmname" data-rvprof="${esc(p.b)}">${esc(p.b)}</button><span>${rvRating(p.rb)}</span></div>
     </div>
-    <div class="cmcap">${p.d ? `${p.d} draw${p.d > 1 ? 's' : ''} · ` : ''}${p.n} games since ${since}</div>
+    <div class="cmcap">${[p.d ? `${p.d} draw${p.d > 1 ? 's' : ''}` : '', /games since/.test(p.why) ? '' : `${p.n} games since ${since}`].filter(Boolean).join(' · ')}</div>
     <p class="cmwhy">${esc(p.why)}${p.aw !== p.bw ? `. ${esc(p.aw > p.bw ? p.a : p.b)} leads.` : '.'}</p>
     <div class="cmf2">${rvPairStrip(p.strip, p.a, p.b)}<button class="small" data-rvpubgo="${esc(p.a)}~${esc(p.b)}">View rivalry</button></div>
   </article>`;
@@ -2086,7 +2202,7 @@ $('#claimForm').addEventListener('submit', async (e) => {
 
 function enterAdmin() {
   stopGame(); stopLobby(); view = 'admin'; gameCode = null;
-  history.replaceState(null, '', '/');
+  setUrl('/?admin');
   show('admin');
   loadAdmin();
   clearInterval(adminTimer); adminTimer = setInterval(() => { if (!document.hidden) loadAdmin(); }, 10000);   // about a dozen requests each time: every 10 s, and not while the tab is hidden
@@ -2110,7 +2226,7 @@ $('#navAdmin').onclick = enterAdmin;
 // SERVER OWNER: their own server only (name, join code, muting players); tournaments are run from the tournament pages
 function enterOwner() {
   stopGame(); stopLobby(); stopAdmin(); view = 'owner'; gameCode = null;
-  history.replaceState(null, '', '/');
+  setUrl('/?owner');
   show('owner');
   loadOwner();
 }
@@ -2289,6 +2405,9 @@ function paintAdCycles(c) {
     else if (confirm('Give these rating points back?')) go('admin_cycle_unpen', { id: b.dataset.adcyu });
   };
 }
+// a panel being filled in is left alone by the refresh: a box with the cursor in it, or one changed and not saved yet
+const adBusy = (sel) => { const el = $(sel); return !!el && (el.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)
+  || [...el.querySelectorAll('input, select, textarea')].some((x) => x.type === 'checkbox' ? x.checked !== x.defaultChecked : x.tagName === 'SELECT' ? [...x.options].some((o) => o.selected !== o.defaultSelected) : x.value !== x.defaultValue)); };
 async function loadAdmin() {
   loadDmgTargets(); loadFpPhrases(); loadFpExempt(); loadFairInv(); loadAccess();
   if (view !== 'admin') return;
@@ -2305,7 +2424,7 @@ async function loadAdmin() {
   }).catch(() => {});
   api('admin_farm').then((f) => { if (!f.ok || view !== 'admin') return;
     setHTML($('#adFarm'), f.log.length ? f.log.map((x) => `<div class="row" style="justify-content:space-between;padding:4px 0"><span><b>${esc(x.name)}</b> · reported by ${x.votes.map(esc).join(', ')} · ${new Date(x.at).toLocaleDateString()}${x.undone ? ` · <span class="muted">undone by ${esc(x.undone.by)}</span>` : ''}</span>${x.undone ? '' : `<button class="small" data-farmundo="${esc(x.name)}">Undo</button>`}</div>`).join('') : '<div class="muted">None yet.</div>'); });
-  api('admin_cycles').then((c) => { if (c.ok && view === 'admin' && !c.off) { $('#adCyc').classList.remove('hidden'); paintAdCycles(c); } });
+  api('admin_cycles').then((c) => { if (c.ok && view === 'admin' && !c.off && !adBusy('#adCyc')) { $('#adCyc').classList.remove('hidden'); paintAdCycles(c); } });
   api('admin_pause_reports').then((x) => { if (x.ok && view === 'admin') paintAdPrep(x.reports); });
   api('poll_get').then((r) => {
     if (!r.ok || view !== 'admin') return; const p = r.poll;
@@ -2331,7 +2450,7 @@ async function loadAdmin() {
       ${x.id === '1' ? '' : `<button class="small" data-act="srvcode" data-id="${x.id}">${x.code ? 'New code' : 'Turn on code'}</button>${x.code ? `<button class="small" data-act="srvoff" data-id="${x.id}">Turn off code</button>` : ''}`}</div></td></tr>`).join('');
   }
   const bwGb = (n) => (n / 1e9).toFixed(n < 1e9 ? 2 : 1) + ' GB';
-  $('#adstats').innerHTML = [['Players', r.stats.users], ['Live games', r.stats.live], ['Chat messages', r.stats.chat], ...(r.bw && r.bw.on ? [[`${bwGb(r.bw.used)} of ${bwGb(r.bw.limit)}`, `Data sent this month${r.bw.level > 1 ? ` · pages check in ${r.bw.level}x less often` : ''}`]] : [])]
+  $('#adstats').innerHTML = [['Players', r.stats.users], ['Live games', r.stats.live], ['Chat messages', r.stats.chat], ...(r.bw && r.bw.on ? [[`Data this month, of ${bwGb(r.bw.limit)}${r.bw.level > 1 ? ` · pages check in ${r.bw.level}x less often` : ''}`, bwGb(r.bw.used)]] : [])]
     .map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
   if (document.activeElement !== $('#annIn')) $('#annIn').value = r.announce;
   $('#adlive').innerHTML = r.live.length ? r.live.map((g) => `<tr><td>${esc(g.w.name)} <span class="muted">(${g.w.elo})</span></td><td>${esc(g.b.name)} <span class="muted">(${g.b.elo})</span></td>
@@ -2339,7 +2458,7 @@ async function loadAdmin() {
       <td><div class="acts"><button class="small" data-act="watch" data-code="${g.code}">Watch</button><button class="small danger" data-act="abort" data-code="${g.code}">End game</button></div></td></tr>`).join('')
     : '<tr><td colspan="5" class="muted">No games in progress.</td></tr>';
   adUsers = r.users; paintFair(r.users); fairTick(r.users);
-  $('#adusers').innerHTML = r.users.map((u) => `<tr><td><b>${esc(u.name)}</b>${u.admin ? '<span class="badge gold">admin</span>' : ''}${u.muted ? '<span class="badge red">muted</span>' : ''}${u.banUntil ? `<span class="badge red" title="${u.banUntil > 8e15 ? 'permanent' : 'until ' + esc(new Date(u.banUntil).toLocaleString())}">banned</span>` : ''}</td>
+  if (!adBusy('#adusers')) $('#adusers').innerHTML = r.users.map((u) => `<tr><td><b>${esc(u.name)}</b>${u.admin ? '<span class="badge gold">admin</span>' : ''}${u.muted ? '<span class="badge red">muted</span>' : ''}${u.banUntil ? `<span class="badge red" title="${u.banUntil > 8e15 ? 'permanent' : 'until ' + esc(new Date(u.banUntil).toLocaleString())}">banned</span>` : ''}</td>
       <td class="muted">${esc(u.email || '—')}</td><td class="r">${u.elo}</td><td class="r muted">${u.w}-${u.l}-${u.d}</td>
       <td>${u.name === user.name ? '' : `<select class="small" data-act="move" data-name="${esc(u.name)}" aria-label="Move ${esc(u.name)} to another server">${adServers.map((x) => `<option value="${x.id}"${x.id === user.srv ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`}</td>
       <td><div class="acts">${u.admin ? '' : `<button class="small" data-act="mute" data-name="${esc(u.name)}" data-v="${u.muted ? 0 : 1}">${u.muted ? 'Unmute' : 'Mute'}</button>${u.banUntil ? `<button class="small primary" data-act="unban" data-name="${esc(u.name)}">Unban</button>` : ''}
@@ -2392,6 +2511,7 @@ $('#admin').addEventListener('change', async (e) => {
   if (!confirm(`Move ${sel.dataset.name} to ${to.name}? They'll only see players, games and chat on ${to.name}.`)) { sel.value = user.srv; return; }
   const r = await api('admin_move', { name: sel.dataset.name, to: sel.value });
   if (!r.ok) alert(r.error || 'Could not move them.');
+  sel.value = user.srv; if (document.activeElement === sel) sel.blur();   // done: let the table refresh
   loadAdmin();
 });
 $('#adNewSrv').onclick = async () => {
@@ -2728,7 +2848,7 @@ function enterGame(code, seed) {
   stopLobby(); stopAdmin(); botLeave(); leaveArchive(); view = 'game'; gameCode = code; snap = null; sig = ''; selected = null; legal = [];
   viewPly = null; prevMoves = null; prevOver = false; prevCode = code; pending = null; sending = false; premoves = []; arrows = []; marks = []; $('#over').classList.add('hidden'); document.title = 'Chess With Friends';
   document.body.classList.toggle('guest', !!(user && user.guest));
-  if (!(user && user.guest)) history.replaceState(null, '', '?game=' + code);   // a guest's address never shows the game code
+  if (!(user && user.guest)) setUrl('/?game=' + code);   // a guest's address never shows the game code
   show('game');
   $('#gcode').textContent = user && user.guest ? '' : code;      // a guest is never shown the game code
   if (user && user.guest && window.Guest) Guest.inGame(code);
@@ -2748,7 +2868,7 @@ function enterGame(code, seed) {
 // The board shows immediately; only the player/game details wait for the server.
 function gameSkeleton() {
   const barSk = '<span class="avatar w" style="background:#3a3835"></span><span class="pcol"><span class="pinfo"><span class="pname"><span class="sk" style="width:120px;height:.9em;vertical-align:-1px"></span></span></span><span class="capt"></span></span><span class="clock skbg">0:00</span>';
-  $('#top').innerHTML = barSk; $('#bottom').innerHTML = barSk;
+  setHTML($('#top'), barSk); setHTML($('#bottom'), barSk); $('#colorbar').className = ''; setHTML($('#cbIcon'), ''); setHTML($('#cbText'), '&nbsp;'); setText($('#cbTurn'), '');   // through setHTML: the same bar as last time must still replace this
   $('#status').innerHTML = '<span class="sk" style="width:150px;height:1.1em"></span>';
   $('#sub').innerHTML = '<span class="sk" style="width:110px;height:.8em"></span>';
   $('#moves').innerHTML = ''; mvShown = []; ovSig = '';
@@ -2759,10 +2879,10 @@ function gameSkeleton() {
 function stopGame() {
   camLeave();
   const live = gameCode && !isBot() && !isArchive() && view === 'game' && snap && snap.code === gameCode && snap.status && !snap.status.over && (snap.you === 'w' || snap.you === 'b');
-  vcLeave(); resetAnalysis(); leaveArchive(); hideChatToast(); $('#over').classList.add('hidden');   // leaving the game: its result panel goes too
+  vcLeave(); resetAnalysis(); leaveArchive(); hideChatToast(); $('#over').classList.add('hidden'); $('#promo').classList.add('hidden');   // leaving the game: its result panel goes too
   pollGen++; clearTimeout(gameTimer); clearInterval(clockTimer); gameTimer = null; clockTimer = null; botLeave();
   rtRoomLive = false;
-  if (live && rtRoomOff) watchAway(gameCode, (snap.players[snap.you === 'w' ? 'b' : 'w'] || {}).name || 'Your opponent'); else roomUnsubscribe();
+  if (live && rtRoomOff) watchAway(gameCode, (snap.players[snap.you === 'w' ? 'b' : 'w'] || {}).name); else roomUnsubscribe();
 }
 // ----- the room's live channel. Handlers are swappable so that leaving a game still in progress keeps listening for its chat -----
 let roomH = {}, roomSubCode = null, roomConn = false, awayGame = null;
@@ -2776,26 +2896,30 @@ function roomSubscribe(code) {
 }
 function roomUnsubscribe() { if (rtRoomOff) rtRoomOff(); rtRoomOff = null; roomSubCode = null; roomConn = false; roomH = {}; awayGame = null; }
 // away from a live game (lobby, coach, profile…): a pop-up when the opponent chats or moves; stop once the game is over
-function watchAway(code, opp) {
-  awayGame = { code, opp, t: null };
+function watchAway(code, name) {
+  const opp = name || 'Your opponent';
+  awayGame = { code, opp, t: null, wait: !name };   // wait: nobody has joined it yet
   roomH = {
     c: (m) => { if (awayGame && m && m.n !== user.name && !m.sys) { sfx('move'); chatToast(m, code); } },
-    m: (ev) => { if (!awayGame) return; if (ev.e) return checkAway(code); turnAlert(opp, code); },   // you're away, so the move is theirs
+    m: (ev) => { if (!awayGame) return; if (ev.e) return checkAway(code); turnAlert(awayGame.opp, code); },   // you're away, so the move is theirs
     s: () => { clearTimeout(awayGame && awayGame.t); if (awayGame) awayGame.t = setTimeout(() => checkAway(code), 1500); },
   };
 }
 async function checkAway(code) {
   const r = await api('sync', { code, v: null });
   if (!awayGame || awayGame.code !== code || view === 'game') return;
-  if (r.status === 404 || (r.full && r.full.status && r.full.status.over)) roomUnsubscribe();   // a network blip keeps watching
+  const f = r.full, o = f && f.players && (f.players[f.you === 'w' ? 'b' : 'w'] || {}).name;
+  if (awayGame.wait && o && !f.status.over) { awayGame.wait = false; awayGame.opp = o; sfx('challenge'); return showToast('♟', `<span class="ct-n">${esc(o)}</span> <span class="ct-t">joined your game</span>`, 'Tap to go to your game', code); }
+  if (r.status === 404 || (f && f.status && f.status.over)) roomUnsubscribe();   // a network blip keeps watching
 }
 $('#leave').onclick = () => (isArchive() && archive.back === 'records' ? enterRecords() : isArchive() && archive.back && archive.back.startsWith('match:') ? enterGame(archive.back.slice(6)) : isArchive() && archive.back && archive.back.startsWith('lounge:') ? enterLounge(archive.back.slice(7)) : isArchive() && archive.back && archive.back.startsWith('rivalry:') ? enterRivals(null, { a: archive.back.slice(8).split('~')[0], b: archive.back.slice(8).split('~')[1] }) : isArchive() && archive.back && archive.back.startsWith('rival:') ? enterRivals(archive.back.slice(6) || null) : isArchive() ? enterProfile(archive.back || user.name, { archive: true }) : isCoach() ? enterCoach() : isBot() && botGame.local && botGame.local.back && botGame.local.back.startsWith('lounge:') ? enterLounge(botGame.local.back.slice(7)) : enterLobby());
 ['#top', '#bottom'].forEach((id) => $(id).addEventListener('click', (e) => { const n = e.target.closest('.plink'); if (n && n.dataset.name) enterProfile(n.dataset.name); }));
 $('#copyCode').onclick = () => copy(gameCode, '#copyCode');
 $('#copyLink').onclick = () => copy(location.origin + '/?game=' + gameCode, '#copyLink');
 $('#copyClub').onclick = async () => { const r = await api('club_invite'); if (r.ok) copy(`Join ${r.name} on Chess. Sign up with the club code ${r.code}: ${location.origin}/?join=${r.code}`, '#copyClub'); };
+$('#cancelGame').onclick = async () => { const r = await api('game_cancel', { code: gameCode }); if (r.ok) enterLobby(); else alert(r.error || 'Could not cancel the game.'); };
 $('#copyGuest').onclick = async () => { const r = await api('guest_link', { code: gameCode }); if (!r.ok) return alert(r.error || 'Could not make a guest link.'); copy(location.origin + '/?play=' + r.invite, '#copyGuest'); };
-function copy(t, sel) { navigator.clipboard.writeText(t).then(() => { const b = $(sel), o = b.textContent; b.textContent = 'Copied!'; setTimeout(() => b.textContent = o, 1200); }); }
+function copy(t, sel) { navigator.clipboard.writeText(t).then(() => { const b = $(sel); if (b.dataset.was) return; b.dataset.was = b.innerHTML; b.textContent = 'Copied!'; setTimeout(() => { b.innerHTML = b.dataset.was; delete b.dataset.was; }, 1200); }); }
 $('#resign').onclick = async () => { if (!confirm(isLocal() ? `Resign for ${snap.players[snap.state.turn].name}?` : 'Resign this game?')) return; if (isBot()) return botEnd(botGame.you === 'w' ? 'b' : 'w', 'resignation'); await api('resign', { code: gameCode }); kick(); };
 $('#rematch').onclick = async () => {
   if (snap && snap.tour && snap.match && snap.match.done) return enterTours(snap.tour.id);
@@ -3059,7 +3183,7 @@ function render() {
     const winner = status.result;
     t = winner === 'draw' ? `Draw — ${status.reason}` : `${winner === 'w' ? 'White' : 'Black'} wins by ${status.reason}`;
     if (mine && winner !== 'draw') t = winner === you ? `You win! (${status.reason})` : `You lose (${status.reason})`;
-    if (snap.delta && mine) s = `Rating ${snap.delta[you] >= 0 ? '+' : ''}${snap.delta[you]}`;
+    if (snap.delta && mine) s = !snap.delta[you] ? 'Rating unchanged' : `Rating ${snap.delta[you] >= 0 ? '+' : ''}${snap.delta[you]}`;
   } else if (!players.w || !players.b) {
     t = 'Waiting for your friend…'; s = user && user.guest ? 'Send them the link' : `Share the code ${gameCode} · ${tcLabel(snap.tc)}`;
   } else if (!mine) {
@@ -3071,7 +3195,7 @@ function render() {
   if (isLocal()) {
     const nm = (c) => players[c].name;
     if (status.over) t = status.result === 'draw' ? `Draw · ${status.reason}` : `${nm(status.result)} wins by ${status.reason}`;
-    else { t = `${nm(state.turn)} to move (${state.turn === 'w' ? 'White' : 'Black'})`; s = (status.check ? 'Check! · ' : '') + 'Pass & play · ' + tcLabel(snap.tc); }
+    else { const c = state.turn === 'w' ? 'White' : 'Black'; t = nm(state.turn) === c ? `${c} to move` : `${nm(state.turn)} to move (${c})`; s = (status.check ? 'Check! · ' : '') + 'Pass & play · ' + tcLabel(snap.tc); }
   }
   const oppC = you === 'w' ? 'b' : 'w';
   const oppMoved = moves.length >= (oppC === 'w' ? 1 : 2);
@@ -3107,6 +3231,9 @@ function render() {
   const canDraw = mine && !status.over && bothIn && moves.length >= 2 && (!isBot() || isLocal());
   const db = $('#drawBtn');
   db.classList.toggle('hidden', !canDraw);
+  const offered = snap.drawOffer === you;
+  if (drawAsked && drawAsked.code === gameCode && moves.length >= drawAsked.n && !offered && !status.over && !isBot() && mine) showToast('½', 'Your draw offer was declined', 'Play on');
+  drawAsked = offered ? { code: gameCode, n: moves.length } : null;
   if (db.disabled !== (snap.drawOffer === you)) db.disabled = snap.drawOffer === you;
   setText(db, isLocal() ? 'Draw' : snap.drawOffer === you ? 'Draw offered' : 'Offer draw');
   // mutual pause
@@ -3150,19 +3277,13 @@ function render() {
   updateOver();
   paintMatch();
 
-  // permanent colour indicator (fixed to the bottom of the screen)
-  const cb = $('#colorbar');
-  const cbCls = (mine ? you : 's') + (mine && !status.over && bothIn && snap.state.turn === you ? ' myturn' : '') + (!mine && !isArchive() && !isLocal() ? ' spec' : '');
+  // the side I play, beside the status. The status already says whose move it is, so only a replay adds where it is.
+  const cb = $('#colorbar'), side = you === 'w' ? 'White' : 'Black';
+  const cbCls = (mine ? you : 's') + (mine && !isArchive() && !status.over && bothIn && snap.state.turn === you ? ' myturn' : '');
   if (cb.className !== cbCls) cb.className = cbCls;
   setHTML($('#cbIcon'), mine ? `<img src="${PIECE_CDN}${you}K.svg" alt="" ${pieceFallback(you + 'K')}>` : '');
-  const liveTurn = snap.state.turn;
-  if (isLocal()) {
-    setText($('#cbText'), 'Pass & play');
-    setText($('#cbTurn'), status.over ? 'Game over' : `${players[liveTurn].name} · ${liveTurn === 'w' ? 'White' : 'Black'} to move`);
-  } else {
-    setText($('#cbText'), isArchive() ? (mine ? `Replay · you played ${you === 'w' ? 'White' : 'Black'}` : 'Replay') : mine ? `You are playing ${you === 'w' ? 'White' : 'Black'}` : 'You are spectating');
-    setText($('#cbTurn'), isArchive() ? (archive.note && archive.noteAt != null && upto === Math.min(archive.noteAt, (snap.hist || []).length) ? archive.note : live ? 'Final position' : `Move ${upto} of ${(snap.hist || []).length}`) : status.over ? 'Game over' : !bothIn ? 'Waiting for opponent' : mine ? (liveTurn === you ? 'Your move' : (isBot() ? (botGame.coach ? (botGame.coach.wait ? 'Paused' : "Coach's move") : botGame.clone ? "Bot's move" : "Computer's move") : "Opponent's move")) : `${liveTurn === 'w' ? 'White' : 'Black'} to move`);
-  }
+  setHTML($('#cbText'), isLocal() ? '' : isArchive() && !mine ? 'Replay' : mine ? `${status.over || isArchive() ? 'You played' : 'You are playing'} <b>${side}</b>` : '');
+  setText($('#cbTurn'), !isArchive() ? '' : archive.note && archive.noteAt != null && upto === Math.min(archive.noteAt, (snap.hist || []).length) ? archive.note : live ? 'Final position' : `Move ${upto} of ${(snap.hist || []).length}`);
 
   renderMoves(moves, upto, live);
   paintOpening(H, upto);
@@ -3515,6 +3636,9 @@ function askPromo(from, to) {
   }
   $('#promo').classList.remove('hidden');
 }
+const promoCancel = () => { if ($('#promo').classList.contains('hidden')) return; $('#promo').classList.add('hidden'); if (view === 'game' && snap) paintBoard(); };
+$('#promo').addEventListener('click', (e) => { if (e.target.id === 'promo') promoCancel(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') promoCancel(); });
 
 
 
@@ -3654,7 +3778,8 @@ let chatToastTimer = null;
 function chatToast(m, awayCode) {
   if (!awayCode) {
     const live = snap && snap.status && !snap.status.over && (snap.you === 'w' || snap.you === 'b');   // only while you're playing a game in progress
-    if (!live || document.activeElement === $('#gcIn')) return;
+    const log = $('#gclog').getBoundingClientRect();
+    if (!live || document.activeElement === $('#gcIn') || (CAM.tab !== 'cam' && log.height && log.top >= 0 && log.bottom <= innerHeight)) return;   // the chat is on screen: the message is already there to read
   }
   showToast('💬', `<span class="ct-n">${esc(m.n)}</span>${m.s === 's' ? ' <span class="muted">(spectator)</span>' : ''}: <span class="ct-t">${esc(m.t)}</span>`, awayCode ? 'Tap to go back to your game' : 'Tap to reply', awayCode);
 }
@@ -3690,7 +3815,7 @@ function turnAlert(opp, awayCode) {
   } catch {}
 }
 function hideChatToast() { clearTimeout(chatToastTimer); $('#chatToast').classList.remove('show'); }
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#chatToast').classList.contains('chmid') && $('#chatToast').classList.contains('show')) hideChatToast(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#chatToast').classList.contains('chmid') && $('#chatToast').classList.contains('show')) { e.stopImmediatePropagation(); hideChatToast(); } }, true);   // only the pop-up: a dialog under it stays
 $('#chatToast').onclick = (e) => {
   const mc = e && e.target.closest('button[data-mmcall]');
   if (mc) return mmCallAct(mc.dataset.mmcall);
@@ -3716,7 +3841,7 @@ $('#chatToast').onclick = (e) => {
   if (tt.profile) { tt.profile = ''; return enterProfile(user.name); }
   if (tt.game) { const g = tt.game; tt.game = ''; return enterArchive(g); }
   if (tt.watch) { const c = tt.watch; tt.watch = ''; return watchLive(c); }
-  if (tt.streaks) { tt.streaks = ''; enterLobby(); return setTimeout(() => { const el = $('#shcard'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 300); }
+  if (tt.streaks) { tt.streaks = ''; enterLobby(); homeTab = 'shcard'; applyHome(); return setTimeout(() => { const el = $('#shcard'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 300); }
   if (tt.tour) { enterTours(tt.tour); if (tt.chat) setTimeout(() => $('#tcIn').focus({ preventScroll: false }), 400); return; }
   if (tt.lobby) { enterLobby(); if (tt.chat) setTimeout(() => { $('#chatcard').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#chatIn').focus({ preventScroll: true }); }, 300); return; }
   if (code) { enterGame(code); setTimeout(() => $('#gcIn').focus({ preventScroll: true }), 300); return; }
@@ -4156,7 +4281,7 @@ const uciOf = (m) => Chess.sqName(m.from) + Chess.sqName(m.to) + (m.promo ? m.pr
 async function enterLearn(courseId, slug) {   // slug: straight to that lesson (/learn-fork)
   stopLobby(); stopGame(); stopAdmin();
   view = 'learn'; gameCode = null; LS = null;
-  history.replaceState(null, '', '/?learn');
+  setUrl('/?learn');
   show('learn');
   $('#lessonView').classList.add('hidden'); $('#learnHome').classList.remove('hidden');
   if (courseId) learnCourse = courseId;
@@ -4186,8 +4311,8 @@ function openLesson(cid, idx, L0) {   // cid 'ask': an opening trainer from Ask 
   $('#learnHome').classList.add('hidden'); $('#lessonView').classList.remove('hidden');
   $('#lcrumb').textContent = cid === 'ask' ? `Coach · opening trainer${L.trainer.memory ? ' · from memory' : ''}` : `${COURSES[cid].title} · lesson ${idx + 1} of ${COURSES[cid].lessons.length}`;
   $('#ltitle').textContent = L.title;
-  $('#lBack').textContent = cid === 'ask' ? 'Back to coach' : 'Back to course';
-  if (cid !== 'ask') history.replaceState(null, '', '/learn-' + L.id.replace(/^\w+-/, ''));
+  $('#lBack').textContent = cid === 'ask' ? (trainFrom === 'study' ? 'Back to Study' : 'Back to coach') : 'Back to course';
+  if (cid !== 'ask') setUrl('/learn-' + L.id.replace(/^\w+-/, ''));
   startPart(0);
 }
 function startPart(pi) {
@@ -4299,7 +4424,7 @@ function lessonSolution() {
 $('#lHint').onclick = () => { if (!LS || LS.busy) return; const m = lessonSolution(); if (!m) return; LS.mark = [m.from]; lsay('Hint: move the highlighted piece.', ''); paintLesson(); };
 $('#lShow').onclick = () => { if (!LS || LS.busy) return; const m = lessonSolution(); if (!m) return; LS.mark = [m.from, m.to]; lsay('Play the highlighted move: from the first square to the second.', ''); paintLesson(); };
 $('#lRestart').onclick = () => { if (LS) startPart(0); };
-$('#lBack').onclick = () => (LS && LS.cid === 'ask' ? enterCoach() : enterLearn(LS ? LS.cid : learnCourse));
+$('#lBack').onclick = () => (LS && LS.cid === 'ask' ? (trainFrom === 'study' ? enterStudy() : enterCoach()) : enterLearn(LS ? LS.cid : learnCourse));
 $('#lNext').onclick = () => {
   const go = $('#lNext').dataset.go;
   if (go === 'part') startPart(LS.part + 1);
@@ -4402,6 +4527,7 @@ function paintWcBanner() {
   else if (c && c.phase === 'match' && c.match) h = `<b>Title Race #${c.no}: title match</b><span><span class="plink" data-name="${esc(c.match.champ)}">${esc(c.match.champ)}</span> vs <span class="plink" data-name="${esc(c.match.challenger)}">${esc(c.match.challenger)}</span>, best of 8.</span>`;
   el.innerHTML = h ? `<div class="wcb-t">${h}</div><button class="small primary" type="button" data-wcopen="1">${c.phase === 'match' ? 'Watch' : 'Open'}</button>` : '';
   el.classList.toggle('hidden', !h);
+  tourBanSig = ''; renderTourNext(tourLastNext, tourLastOpen);        // the Candidates invitation gives way to this row
 }
 $('#wcBanner').addEventListener('click', (e) => { if (e.target.closest('[data-wcopen]')) enterWc(); });
 function onWc(d) {
@@ -5157,9 +5283,10 @@ function afterSnapshot(r) {
   prevMoves = n; prevOver = r.status.over;
   if (window.Guest && user && user.guest) Guest.snap(r);
   const myTurn = (r.you === 'w' || r.you === 'b') && !r.status.over && r.players.w && r.players.b && r.state.turn === r.you;
-  document.title = isArchive() ? 'Game replay · Chess' : myTurn ? '● Your move · Chess' : 'Chess With Friends';
+  document.title = isArchive() ? 'Game replay · Chess' : isLocal() && !snap.status.over ? 'Pass & play · Chess' : myTurn ? '● Your move · Chess' : 'Chess With Friends';
 }
 function showOver(r) {
+  $('#promo').classList.add('hidden');
   if (user && user.guest && window.Guest) return Guest.over(r);   // a guest sees the rivalry card instead
   $('#over').classList.remove('hidden');
   streakToast(r);
@@ -5193,9 +5320,9 @@ function paintOver(r) {
     return `<span class="avatar ${c}">${esc(p.name[0].toUpperCase())}</span><span class="on ${p.name !== 'Computer' && p.name !== user.name && !p.local && !p.bot ? 'plink' : ''}" data-name="${esc(p.name)}">${esc(p.name)}</span><span class="or">${p.elo}${p.prov ? '?' : ''}</span>`;
   };
   $('#oMe').innerHTML = side(me); $('#oOpp').innerHTML = side(opp);
-  $('#oMoves').textContent = Math.ceil(r.moves.length / 2);
+  { const n = Math.ceil(r.moves.length / 2); $('#oMoves').textContent = n; $('#oMoves').nextElementSibling.textContent = n === 1 ? 'Move' : 'Moves'; $('#oAnalyze').classList.toggle('hidden', !n); $('#oClose').textContent = n ? 'Review moves' : 'Close'; }
   $('#oDur').textContent = fmtDur(r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0);
-  $('#oCat').textContent = (isBot() ? (botGame.coach ? 'Coach' : botGame.local ? 'Pass & play' : botGame.clone ? 'Style clone' : 'Practice') : CAT_NAME[r.cat || catOfTc(r.tc)] || '') + ' · ' + tcLabel(r.tc);
+  $('#oCat').textContent = (isBot() ? (botGame.coach ? 'Coach' : botGame.local ? 'Pass & play' : botGame.clone ? 'Style clone' : 'Practice') : CAT_NAME[r.cat || catOfTc(r.tc)] || '') + ' · ' + tcLabel(r.tc).replace(/ \+ /, '\u00a0+\u00a0');
   $('#oRematch').classList.toggle('hidden', !mine || !!r.anon);
   const oa = $('#oanon'), reveal = r.anon === 'revealed' && mine && r.players[opp];
   oa.classList.toggle('hidden', !reveal);
@@ -5224,7 +5351,7 @@ function paintOver(r) {
   else if (!overAnimated) {
     overAnimated = true;
     const x = r.ratings[me], d = x.delta;
-    el.innerHTML = `<div class="ornum"><span class="ob">${x.before}</span><span class="ob">→</span><span class="oa">${x.before}</span><span class="od ${d >= 0 ? 'pos' : 'neg'}">(${d >= 0 ? '+' : '−'}${Math.abs(d)})</span></div><div class="olbl">${CAT_NAME[r.cat] || ''} rating${x.prov ? ' · provisional' : ''}${r.farm != null ? ` · same opponent again: ${Math.round(r.farm * 100)}% of the usual change` : ''}${r.place && r.place.who !== user.name ? ' · placement game: your rating can\'t drop' : ''}</div>${r.boost ? `<div class="oboost">Anonymous game · boosted ×${r.boost}: this change is ${r.boost} times the usual</div>` : r.boostOff ? `<div class="onote">Anonymous game · not boosted: ${r.boostOff === 'short' ? 'it ended before 10 moves each' : 'you already played each other anonymously twice this week'}</div>` : ''}`;
+    el.innerHTML = `<div class="ornum"><span class="ob">${x.before}</span><span class="ob">→</span><span class="oa">${x.before}</span><span class="od ${d > 0 ? 'pos' : d < 0 ? 'neg' : 'muted'}">(${d >= 0 ? '+' : '−'}${Math.abs(d)})</span></div><div class="olbl">${CAT_NAME[r.cat] || ''} rating${x.prov ? ' · provisional' : ''}${r.farm != null ? ` · same opponent again: ${Math.round(r.farm * 100)}% of the usual change` : ''}${r.place && r.place.who !== user.name ? ' · placement game: your rating can\'t drop' : ''}</div>${r.boost ? `<div class="oboost">Anonymous game · boosted ×${r.boost}: this change is ${r.boost} times the usual</div>` : r.boostOff ? `<div class="onote">Anonymous game · not boosted: ${r.boostOff === 'short' ? 'it ended before 10 moves each' : 'you already played each other anonymously twice this week'}</div>` : ''}`;
     const oa = el.querySelector('.oa'), t0 = performance.now(), dur = 700;
     const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); oa.textContent = Math.round(x.before + (x.after - x.before) * e) + (x.prov ? '?' : ''); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
@@ -5246,6 +5373,7 @@ $('#oRematch').onclick = async () => {
   if (snap && snap.tour && snap.match && snap.match.done) { $('#over').classList.add('hidden'); return enterTours(snap.tour.id); }
   if (isBot()) { $('#over').classList.add('hidden'); return botRematch(); } mAuto.sent = true; await api('rematch', { code: gameCode }); kick(); };
 $('#oClose').onclick = () => $('#over').classList.add('hidden');
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !openDialog()) $('#over').classList.add('hidden'); });
 $('#oLobby').onclick = () => { $('#over').classList.add('hidden'); enterLobby(); };
 
 // ---------- head-to-head match: scoreboard, next game countdown ----------
@@ -5296,7 +5424,7 @@ function matchNote(r) {
 }
 // countdown to the next game, shared by the sidebar and the result card
 function matchCountdown(r) {
-  const m = r.match, mine = r.you === 'w' || r.you === 'b';
+  const m = r.match, mine = (r.you === 'w' || r.you === 'b') && !(user && user.guest);   // a guest's card has its own Rematch button: nothing starts by itself
   if (!mine || !r.status.over || m.done || !r.players.w || !r.players.b) return null;
   const opp = r.players[r.you === 'w' ? 'b' : 'w'].name, theyReady = r.rematch.length && !r.rematch.includes(r.you);
   if (r.rematch.includes(r.you)) return { txt: `Ready · waiting for ${esc(opp)}…` };
@@ -5307,7 +5435,7 @@ function matchCountdown(r) {
   return { txt: `Next game in ${left}s${theyReady ? ` · ${esc(opp)} is ready` : ''}`, hold: true };
 }
 function matchTick() {
-  if (!isMatch() || !snap.status.over || snap.match.done || mAuto.held || mAuto.sent || snap.rematch.includes(snap.you)) { clearInterval(mTimer); mTimer = null; return; }
+  if (!isMatch() || (user && user.guest) || !snap.status.over || snap.match.done || mAuto.held || mAuto.sent || snap.rematch.includes(snap.you)) { clearInterval(mTimer); mTimer = null; return; }
   if (document.hidden) { mAuto.at = Math.max(mAuto.at, Date.now() + 3000); return; }   // never start a game for someone who isn't looking
   if (Date.now() >= mAuto.at && (snap.you === 'w' || snap.you === 'b')) {
     mAuto.sent = true;
@@ -5674,11 +5802,11 @@ function botLeave() {            // leaving the game screen: stop thinking, keep
 }
 function enterBot(b) {
   stopLobby(); stopAdmin(); stopGame(); resetAnalysis();
-  botGame = b; view = 'game'; gameCode = 'BOT';
+  botGame = b; view = 'game'; gameCode = 'BOT'; track(b.local ? 'local' : 'bot');
   snap = null; sig = ''; selected = null; legal = []; premoves = []; arrows = []; marks = [];
   viewPly = null; prevMoves = null; prevOver = false; prevCode = 'BOT'; pending = null; sending = false;
   $('#over').classList.add('hidden'); document.title = baseTitle;
-  history.replaceState(null, '', b.coach ? '?coach=game' : b.local ? '?local=1' : '?bot=1');
+  setUrl(b.coach ? '/?coach=game' : b.local ? '/?local=1' : '/?bot=1');
   show('game'); hideGameChat();
   clearInterval(clockTimer); clockTimer = setInterval(drawClocks, 200);
   clearInterval(botTimer); botTimer = setInterval(botTick, 250);
@@ -6015,7 +6143,7 @@ function cloneReport(b) {
 let archive = null;                                     // { id, back, game } while an archived game is open
 const isArchive = () => archive !== null && gameCode === 'ARCHIVE';
 function leaveArchive() {
-  stopReplay();
+  stopReplay(); document.body.classList.remove('nogame');
   if (!archive) return;
   archive = null; document.body.classList.remove('archive'); resetAnalysis();
   setText($('#leave').lastChild, ' Lobby');
@@ -6054,15 +6182,15 @@ async function enterArchive(id, { analyze = false, back = null, at = 0, note = '
   snap = null; sig = ''; selected = null; legal = []; premoves = []; arrows = []; marks = [];
   viewPly = null; prevMoves = null; prevOver = false; prevCode = 'ARCHIVE'; pending = null; sending = false;
   $('#over').classList.add('hidden'); document.title = 'Game replay · Chess';
-  history.replaceState(null, '', '?archive=' + encodeURIComponent(id));
-  document.body.classList.add('archive');
+  setUrl('/?archive=' + encodeURIComponent(id));
+  document.body.classList.add('archive'); document.body.classList.remove('nogame');
   show('game'); hideGameChat(); gameSkeleton();
   $('#leave').lastChild.textContent = study ? ' Back to room' : back === 'records' ? ' Back to Hall of Fame' : match ? (match.live ? ' Back to live game' : ' Back to the match') : ' Back to games';
   let r = await gaFetch(id);
   // a match game that only just ended may still be being saved: wait for it a little
   for (let k = 0; match && !r.ok && r.status === 404 && k < 8 && isArchive() && archive.id === id; k++) { setText($('#status'), 'Saving the game…'); await new Promise((ok) => setTimeout(ok, 1000)); r = await gaFetch(id); }
   if (!isArchive() || archive.id !== id) return;          // the player moved on while it loaded
-  if (!r.ok) { setText($('#status'), r.status === 404 ? 'Game not found' : 'Could not load the game'); setText($('#sub'), r.error || ''); return; }
+  if (!r.ok) { setText($('#status'), r.status === 404 ? 'Game not found' : 'Could not load the game'); setText($('#sub'), r.error || ''); setHTML($('#top'), ''); setHTML($('#bottom'), ''); document.body.classList.add('nogame'); return; }
   archive.game = r.game;
   applySnapshot(archiveSnap(r.game));
   goPly(at == null ? null : Math.min(at, r.game.hist.length));
@@ -6438,7 +6566,7 @@ let coColor = 'r';
 function enterCoach() {
   stopLobby(); stopGame(); stopAdmin();
   view = 'coach'; gameCode = null;
-  history.replaceState(null, '', '/?coach');
+  setUrl('/?coach');
   show('coach');
   paintCoachHome();
   paintAsk();
@@ -6529,6 +6657,8 @@ function paintAsk() {
   if (!ASK.log.length) box.innerHTML = `<div class="askchips">${['Teach me the Sicilian', 'Which opening should I learn?', 'The London System as White', 'What is a pin?', 'How do I improve?'].map((x) => `<button data-ask="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
   box.scrollTop = box.scrollHeight;
 }
+let drawAsked = null;                                      // my draw offer still on the table: { code, n: moves when seen }
+let trainFrom = 'coach';
 function askAction(x) {
   if (x.kind === 'lesson') { learnCourse = x.cid; enterLearn(x.cid).then(() => { const i = COURSES[x.cid].lessons.findIndex((l) => l.id === x.id); if (i >= 0) openLesson(x.cid, i); }); }
   else if (x.kind === 'course') enterLearn(x.cid);
@@ -6537,7 +6667,7 @@ function askAction(x) {
     const L = CoachAsk.trainer(x.name, x.side); if (!L) return;
     stopLobby(); stopGame(); stopAdmin();
     view = 'learn'; gameCode = null;
-    history.replaceState(null, '', '/?coach');
+    trainFrom = document.body.dataset.view === 'coach' ? 'coach' : 'study'; setUrl('/?' + trainFrom);
     show('learn');
     openLesson('ask', 0, L);
   }
@@ -6556,15 +6686,15 @@ let pfData = null, pfCat = 'blitz', pfReq = 0;
 function enterProfile(name, opts = {}) {
   stopLobby(); stopGame(); stopAdmin();
   view = 'profile'; gameCode = null;
-  history.replaceState(null, '', '/');
+  setUrl('/?profile=' + encodeURIComponent(name));
   show('profile');
-  pfData = null;
+  pfData = null; $('#profile').classList.remove('nouser');
   const id = ++pfReq;
   // skeleton that matches the final layout
   $('#pfAvatar').innerHTML = esc((name[0] || '?').toUpperCase()) + avImg(name, 64);
   $('#pfName').textContent = name;
   $('#pfSub').innerHTML = '<span class="sk" style="width:160px;height:.85em"></span>';
-  $('#pfChallenge').classList.toggle('hidden', name === user.name);
+  $('#pfChallenge').classList.toggle('hidden', name === user.name); ['#pfGamesBtn', '#pfClone'].forEach((x) => { const b = $(x); if (b) b.classList.remove('hidden'); });
   paintPfFarm(null);                                                // hidden until the profile has loaded
   $('#pfChallenge').disabled = false; $('#pfChallenge').textContent = 'Challenge';
   $('#pfAccount').classList.add('hidden'); $('#pfPhotoBox').classList.add('hidden'); $('#pfRecCode').classList.add('hidden');
@@ -6576,10 +6706,10 @@ function enterProfile(name, opts = {}) {
   if (opts.archive) requestAnimationFrame(() => $('#pfArchive').scrollIntoView({ block: 'start' }));
   api('profile', { name }).then((r) => {
     if (id !== pfReq || view !== 'profile') return;
-    if (!r.ok) { $('#pfSub').textContent = r.error || 'Could not load this profile.'; $('#pfCards').innerHTML = ''; $('#pfGraph').innerHTML = ''; return; }
+    if (!r.ok) { $('#profile').classList.toggle('nouser', /^No player/.test(r.error || '')); $('#pfSub').textContent = r.error || 'Could not load this profile.'; $('#pfCards').innerHTML = ''; $('#pfStreakCards').innerHTML = ''; $('#pfStreakCards')._h = ''; $('#pfGraph').innerHTML = '<div class="muted empty">Nothing to show.</div>'; ['#pfChallenge', '#pfGamesBtn', '#pfClone'].forEach((x) => { const b = $(x); if (b) b.classList.add('hidden'); }); return; }
     pfData = r; paintPfFarm(r);
     if (r.recovery !== undefined) {                          // my own profile: recovery code status
-      $('#pfAccount').classList.remove('hidden'); $('#pfPhotoBox').classList.remove('hidden'); setHTML($('#pfPhotoPrev'), avImg(user.name, 64));
+      $('#pfAccount').classList.remove('hidden'); $('#pfPhotoBox').classList.remove('hidden'); setHTML($('#pfPhotoPrev'), esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64));
       $('#pfRecTxt').textContent = r.recovery
         ? 'You have a recovery code. With your email it lets you set a new password if you forget yours. Lost it? Make a new one; the old one stops working.'
         : "You don't have a recovery code yet. Make one now so you can get back in if you forget your password.";
@@ -6777,8 +6907,10 @@ const PHASE = { signup: 'Sign-ups open', groups: 'Group stage', ko: 'Knockout', 
 function stopTour() { clearInterval(tourTimer); tourTimer = null; }
 function enterTours(id) {
   stopLobby(); stopGame(); stopAdmin(); stopTour();
-  view = 'tours'; gameCode = null; tourId = id || null;
-  history.replaceState(null, '', id ? '/?tour=' + id : '/?tours');
+  view = 'tours'; gameCode = null; if (tourId !== (id || null)) tourEdit = false;
+  if (tourId !== (id || null)) window.scrollTo(0, 0);
+  tourId = id || null; $('#tvChat').classList.remove('hidden');
+  setUrl(id ? '/?tour=' + id : '/?tours');
   show('tours');
   $('#tourHome').classList.toggle('hidden', !!id); $('#tourView').classList.toggle('hidden', !id);
   if (id) { setHTML($('#tvHead'), '<span class="sk" style="width:240px;height:1.4em"></span>'); setHTML($('#tvMine'), ''); setHTML($('#tvBody'), ''); }
@@ -6795,7 +6927,7 @@ async function loadTours() {
   const r = id ? await api('tour_get', { id }) : await api('tour_list');
   if (view !== 'tours' || tourId !== id) return;
   if (!r.ok) {
-    if (id && r.status === 404) { stopTour(); setHTML($('#tvHead'), '<div class="muted">This tournament no longer exists.</div>'); setHTML($('#tvBody'), ''); }
+    if (id && r.status === 404) { stopTour(); setHTML($('#tvHead'), '<div class="muted">This tournament no longer exists.</div>'); setHTML($('#tvBody'), ''); $('#tvChat').classList.add('hidden'); }
     return;
   }
   tourAdmin = !!r.admin;
@@ -6876,10 +7008,10 @@ $('#pfPhotoIn').addEventListener('change', async (e) => {
     if (anim && f.size > 400 * 1024) { msg.textContent = `That animation is ${Math.round(f.size / 1024)} KB. Keep it under 400 KB (a shorter or smaller one).`; return; }
     const img = anim ? await readDataUrl(f) : await squarePhoto(f); if (!img) { msg.textContent = 'That picture is too detailed. Try another one.'; return; }
     const r = await api('avatar_set', { img }); if (!r.ok) { msg.textContent = r.error || 'Could not save it.'; return; }
-    user.avAt = r.at; msg.textContent = anim ? 'Saved. Your animated picture is on.' : 'Saved.'; setHTML($('#pfPhotoPrev'), avImg(user.name, 64)); $('#pfAvatar').innerHTML = esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64); $('#meAv').src = avSrc(user.name);
+    user.avAt = r.at; msg.textContent = anim ? 'Saved. Your animated picture is on.' : 'Saved.'; setHTML($('#pfPhotoPrev'), esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64)); $('#pfAvatar').innerHTML = esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64); $('#meAv').src = avSrc(user.name);
   } catch { msg.textContent = 'That file could not be read as a picture.'; }
 });
-$('#pfPhotoDel').onclick = async () => { const r = await api('avatar_clear'); if (r.ok) { user.avAt = 0; $('#pfPhotoMsg').textContent = 'Removed.'; setHTML($('#pfPhotoPrev'), avImg(user.name, 64)); $('#pfAvatar').innerHTML = esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64); $('#meAv').src = avSrc(user.name) + '&r=' + Date.now(); } };
+$('#pfPhotoDel').onclick = async () => { if (!user.avAt && !$('#pfPhotoPrev img:not([hidden])')) { $('#pfPhotoMsg').textContent = 'There is no picture to remove.'; return; } const r = await api('avatar_clear'); if (r.ok) { user.avAt = 0; $('#pfPhotoMsg').textContent = 'Removed.'; setHTML($('#pfPhotoPrev'), esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64)); $('#pfAvatar').innerHTML = esc((user.name[0] || '?').toUpperCase()) + avImg(user.name, 64); $('#meAv').src = avSrc(user.name) + '&r=' + Date.now(); } };
 
 // ----- GIFs in chat: search (when the server has a Giphy key) or paste a link; the message is just the GIF's address -----
 function gifFromLink(t) {
@@ -7024,7 +7156,7 @@ function evBarHTML(cp, flip) {
 let TN = { rows: [], motm: null, order: [], timer: null };
 function enterTune() {
   stopLobby(); stopGame(); stopAdmin(); stopTour(); stopRivals();
-  view = 'tune'; gameCode = null; history.replaceState(null, '', '/?live');
+  view = 'tune'; gameCode = null; setUrl('/?live');
   show('tune'); paintTunePrefs(); loadTune();
   clearInterval(TN.timer); TN.timer = setInterval(() => { if (view !== 'tune') { clearInterval(TN.timer); TN.timer = null; return; } if (!document.hidden) loadTune(); }, 5000);
 }
@@ -7045,7 +7177,7 @@ function paintTune() {
     <div class="muted tnmeta">Excitement <b>${m.score}</b> · move ${Math.ceil(m.moves / 2)}${m.viewers ? ` · ${m.viewers} watching` : ''}</div><button class="primary" data-tnw="${esc(m.code)}">Watch live</button></div></div>` : '');
   const rows = tuneOrder(TN.rows.filter((r) => !m || r.code !== m.code)), hot = rows.filter((r) => r.hot), rest = rows.filter((r) => !r.hot);
   const row = (r) => `<div class="tnrow"><div class="tnmini">${miniBoardHTML(r.board || '')}</div><div class="tnri"><div class="tnp">${tnPlayers(r)}</div>
-    <div class="tnwhy">${r.stale ? '<span class="muted">Analysis unavailable: no browser is analysing this game right now.</span>' : esc(r.why || 'Quiet for now.')}</div>
+    <div class="tnwhy">${r.stale ? '<span class="muted">Not analysed yet</span>' : esc(r.why || 'Quiet for now.')}</div>
     <div class="muted tnmeta">${r.score != null ? `Excitement <b>${r.score}</b> · ` : ''}move ${Math.ceil((r.moves || 0) / 2)}${r.viewers ? ` · ${r.viewers} watching` : ''}${r.mx ? ` · ${esc(r.mx.t)} game ${r.mx.g}` : ''}</div></div>
     <button class="${r.hot ? 'primary' : ''} small" data-tnw="${esc(r.code)}">Watch live</button></div>`;
   setHTML($('#tnList'), rows.length ? `${hot.map(row).join('')}${rest.length ? `${hot.length ? '<h3>Also live</h3>' : ''}${rest.map(row).join('')}` : ''}` : '<div class="muted" style="padding:8px 0">No public games are being played right now.</div>');
@@ -7114,7 +7246,7 @@ const RL_CATS = [['all', 'All'], ['brilliants', 'Brilliants'], ['checkmates', 'C
 const RL_SORTS = [['trending', 'Trending'], ['newest', 'Newest'], ['best', 'Best of all time'], ['saved', 'Saved']];
 function enterReels(opts = {}) {
   stopLobby(); stopGame(); stopAdmin(); stopTour(); stopRivals();
-  view = 'reels'; gameCode = null; history.replaceState(null, '', opts.id ? '/?reel=' + encodeURIComponent(opts.id) : '/?reels');
+  view = 'reels'; gameCode = null; setUrl(opts.id ? '/?reel=' + encodeURIComponent(opts.id) : '/?reels');
   show('reels');
   setHTML($('#rlCats'), RL_CATS.map(([k, l]) => `<button data-rc="${k}" class="${k === RL.cat ? 'on' : ''}">${l}</button>`).join(''));
   setHTML($('#rlSort'), RL_SORTS.map(([k, l]) => `<button data-rs="${k}" class="${k === RL.sort ? 'on' : ''}">${l}</button>`).join(''));
@@ -7161,7 +7293,7 @@ function reelHTML(it, i) {
 }
 function paintReels() {
   const feed = $('#rlFeed');
-  if (!RL.items.length) { setHTML(feed, `<div class="reel"><div class="rlempty muted">${RL.sort === 'saved' ? 'Nothing saved yet. Tap the bookmark on a reel to keep it.' : 'No highlights here yet.'}${RL.backfill && RL.backfill.left ? ` Stockfish is still looking through ${RL.backfill.left} older games in players' browsers; new moments appear as they are verified.` : ''}</div></div>`); paintRail(); paintSides(); return; }
+  if (!RL.items.length) { setHTML(feed, `<div class="reel"><div class="rlempty muted">${RL.sort === 'saved' ? RL.cat && RL.cat !== 'all' ? 'Nothing saved in this category.' : 'Nothing saved yet. Tap the bookmark on a reel to keep it.' : 'No highlights here yet.'}${RL.backfill && RL.backfill.left ? ` Stockfish is still looking through ${RL.backfill.left} older games in players' browsers; new moments appear as they are verified.` : ''}</div></div>`); paintRail(); paintSides(); return; }
   setHTML(feed, RL.items.map(reelHTML).join('') + (RL.more ? '<div class="reel rlmore muted">Loading more…</div>' : ''));
   feed.scrollTop = RL.cur * reelStep();
   observeReels(); paintRail(); paintSides();
@@ -7877,15 +8009,18 @@ function paintTourForm() {
 ['#tnKind', '#tnSize', '#tnAdv', '#tnMax', '#tnTc', '#tnLen'].forEach((id) => $(id).addEventListener('change', paintTourForm));
 $('#tourNew').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const go = $('#tourNew button[type="submit"], #tourNew button.primary'); if (go && go.disabled) return;
   const toTc = (v) => { const [base, inc] = v.split(',').map(Number); return base ? { base, inc } : null; };
   let poll;
   if ($('#tnTc').value === 'poll') {
     poll = [...$('#tnPollOpts').querySelectorAll('input:checked')].map((x) => toTc(x.value));
     if (poll.length < 2 || poll.length > 5) return setText($('#tnErr'), 'Pick between 2 and 5 time controls for the vote.');
   }
+  if (go) go.disabled = true;                              // a double click makes one tournament
   const r = await api('tour_create', { name: $('#tnName').value, tc: poll ? null : toTc($('#tnTc').value), poll,
     startAt: $('#tnStart').value ? new Date($('#tnStart').value).getTime() : null,
     cfg: { kind: $('#tnKind').value, size: $('#tnSize').value, adv: $('#tnAdv').value, gn: $('#tnLen').value === 'custom' ? $('#tnGn').value : $('#tnLen').value, kn: $('#tnLen').value === 'custom' ? $('#tnKn').value : $('#tnLen').value, max: $('#tnMax').value } });
+  if (go) go.disabled = false;
   if (!r.ok) return setText($('#tnErr'), r.error || 'Could not create it.');
   setText($('#tnErr'), ''); $('#tnName').value = '';
   enterTours(r.tour.id);
@@ -7903,7 +8038,7 @@ function fxActions(t, f, next) {
   return '';
 }
 function fxEdit(t, f, run) {
-  if (run && tourEdit && f.res && f.by !== 'bye') return `<div class="fxedit">${f.res === 'draw' ? '' : `<button class="small" data-trev="${f.id}" data-mode="flip" title="Give the win to the other player">Reverse result</button>`}<button class="small" data-trev="${f.id}" data-mode="undo" title="Take the result back so the match can be played again">Undo result</button></div>`;
+  if (run && tourEdit && f.res && f.by !== 'bye') return `<div class="fxedit fxdone">${f.res === 'draw' ? '' : `<button class="small" data-trev="${f.id}" data-mode="flip" title="Give the win to the other player">Reverse result</button>`}<button class="small" data-trev="${f.id}" data-mode="undo" title="Take the result back so the match can be played again">Undo result</button></div>`;
   if (!run || !tourEdit || !Tour.ready(f)) return '';
   const draw = f.id[0] === 'g' ? `<button class="small" data-taward="${f.id}" data-res="draw">Draw</button>` : '';
   return `<div class="fxedit"><button class="small" data-taward="${f.id}" data-res="a">${esc(f.a)} wins</button>${draw}<button class="small" data-taward="${f.id}" data-res="b">${esc(f.b)} wins</button></div>`;
@@ -7971,7 +8106,6 @@ function paintTour(t) {
     acts.push(mine ? '<button data-tact="leave">Leave</button>' : `<button class="primary" data-tact="join" ${t.players.length >= cfg.max ? 'disabled' : ''}>${t.players.length >= cfg.max ? 'Full' : 'Join'}</button>`);
     if (run) acts.push(`<button class="primary" data-tact="start" ${t.players.length < Tour.MIN[cfg.kind] ? `disabled title="Needs ${Tour.MIN[cfg.kind]} players"` : ''}>Start now</button>`);
   }
-  if (run && (t.phase === 'signup' || t.phase === 'done' || tourAdmin)) acts.push('<button data-tact="delete">Delete</button>');
   if (run && t.phase !== 'done') {
     const same = cfg.kind === 'ko' ? cfg.kn : cfg.kind === 'rr' ? cfg.gn : cfg.gn === cfg.kn ? cfg.gn : 0;
     acts.push(`<label class="tlen">Match length <select data-tlen>${same ? '' : '<option value="" selected disabled>Mixed</option>'}${[1, 3, 5].map((n) => `<option value="${n}"${n === same ? ' selected' : ''}>${n === 1 ? '1 game' : 'Best of ' + n}</option>`).join('')}</select></label>`);
@@ -7979,6 +8113,7 @@ function paintTour(t) {
   if (run && (t.phase === 'groups' || t.phase === 'ko')) acts.push('<button data-tact="add" title="Add a player after the start">Add player</button>');
   if (run && (t.phase === 'groups' || t.phase === 'ko' || t.phase === 'done')) acts.push(`<button data-tact="edit" class="${tourEdit ? 'on' : ''}" title="Set results by hand, for no-shows">${tourEdit ? 'Done editing' : 'Edit results'}</button>`);
   acts.push('<button data-tact="link">Copy link</button>');
+  if (run && (t.phase === 'signup' || t.phase === 'done' || tourAdmin)) acts.push('<button class="danger tvdel" data-tact="delete">Delete</button>');
   setHTML($('#tvHead'), `<div class="tvtop"><h1 class="ptitle">${esc(t.name)}</h1><span class="tbadge ${t.phase}">${t.phase === 'groups' && t.cfg.kind === 'ko' ? 'Qualifying' : PHASE[t.phase]}</span></div>
     <div class="muted" style="font-weight:600">${tourKindLine(t)} · ${fmts} · ${t.players.length}${t.phase === 'signup' ? ' / ' + cfg.max : ''} players · organized by ${esc(t.by)}</div>
     ${t.champion ? `<div class="tchamp">🏆 Champion: <b>${esc(t.champion)}</b></div>` : ''}
@@ -8061,13 +8196,13 @@ const tourHidden = (() => { try { return new Set(JSON.parse(localStorage.getItem
 let tourLastNext = [], tourLastOpen = [];
 function renderTourNext(list, open = []) {
   tourLastNext = list; tourLastOpen = open;
-  open = open.filter((x) => !tourHidden.has(x.id));
+  open = open.filter((x) => !tourHidden.has(x.id) && !(/^World Championship Candidates/.test(x.name) && !$('#wcBanner').classList.contains('hidden')));
   const sig = JSON.stringify([list, open, TSTRIKE, Math.floor(Date.now() / 60e3)]);   // the minute: the time left moves on
   if (sig === tourBanSig) return;
   tourBanSig = sig;
-  setHTML($('#tourBanners'), open.map((x) => `<div class="banner tinvite"><span>🏆 You're invited: <b>${esc(x.name)}</b> · ${esc(Tour.KINDS[x.kind] || '')} · ${x.poll ? 'vote on the time control' : tcLabel(x.tc)} · ${x.n} / ${x.max} signed up${x.startAt ? ` · starts ${esc(untilText(x.startAt))}` : ''}</span>
-    <span><button class="primary small" data-tbjoin="${esc(x.id)}">Join</button> <button class="small" data-tbopen="${esc(x.id)}">Details</button> <button class="small" data-tbhide="${esc(x.id)}">Not now</button></span></div>`).join('') + list.map((x) => `<div class="banner${x.wait ? ' twait' : ''}"><span>🏆 <b>${esc(x.name)}</b> · ${esc(x.stage)}: ${x.wait ? `<b>${esc(x.opp)}</b> is waiting for you in the game room (${esc(agoText(x.wait))})` : `your next match vs <b>${esc(x.opp)}</b> is ready`}.${x.due ? ` <span class="${x.safe ? 'muted' : 'tdue'}">Play it by ${esc(fmtDue(x.due))} (${esc(untilText(x.due))})${x.safe ? '' : ': press I\'ll play or open it, or you get a strike'}.</span>` : ''}</span>
-    <span>${x.due && !x.safe ? `<button class="small" data-tbok="${esc(x.id)}" data-fx="${esc(x.fx)}">I'll play</button> ` : ''}<button class="primary small" data-tbplay="${esc(x.id)}" data-fx="${esc(x.fx)}">${x.room ? 'Rejoin' : 'Play now'}</button> <button class="small" data-tbopen="${esc(x.id)}">Tournament</button></span></div>`).join('')
+  setHTML($('#tourBanners'), list.map((x) => `<div class="banner${x.wait ? ' twait' : ''}"><span>🏆 <b>${esc(x.name)}</b> · ${esc(x.stage)}: ${x.wait ? `<b>${esc(x.opp)}</b> is waiting for you in the game room (${esc(agoText(x.wait))})` : `your next match vs <b>${esc(x.opp)}</b> is ready`}.${x.due ? ` <span class="${x.safe ? 'muted' : 'tdue'}">Play it by ${esc(fmtDue(x.due))} (${esc(untilText(x.due))})${x.safe ? '' : ': press I\'ll play or open it, or you get a strike'}.</span>` : ''}</span>
+    <span>${x.due && !x.safe ? `<button class="small" data-tbok="${esc(x.id)}" data-fx="${esc(x.fx)}">I'll play</button> ` : ''}<button class="primary small" data-tbplay="${esc(x.id)}" data-fx="${esc(x.fx)}">${x.room ? 'Rejoin' : 'Play now'}</button> <button class="small" data-tbopen="${esc(x.id)}">Tournament</button></span></div>`).join('') + open.map((x) => `<div class="banner tinvite"><span>🏆 You're invited: <b>${esc(x.name)}</b> · ${esc(Tour.KINDS[x.kind] || '')} · ${x.poll ? 'vote on the time control' : tcLabel(x.tc)} · ${x.n} / ${x.max} signed up${x.startAt ? ` · starts ${esc(untilText(x.startAt))}` : ''}</span>
+    <span><button class="primary small" data-tbjoin="${esc(x.id)}">Join</button> <button class="small" data-tbopen="${esc(x.id)}">Details</button> <button class="small" data-tbhide="${esc(x.id)}">Not now</button></span></div>`).join('')
     + (TSTRIKE.n ? `<div class="banner"><span>⚠ ${TSTRIKE.ban ? `You missed ${TSTRIKE.n} tournament matches: you can't join tournaments until ${esc(fmtDue(TSTRIKE.ban))}.` : `You have ${TSTRIKE.n} tournament strike${TSTRIKE.n === 1 ? '' : 's'} for missed matches. At 3 you can't join tournaments for a week. Strikes clear after 30 days.`}</span></div>` : ''));
 }
 const agoText = (ts) => { const s = Math.max(0, Math.round((Date.now() - ts) / 1000)); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`; };
@@ -8159,7 +8294,7 @@ function dmgRender(d) {
   const body = $('#dmgbody');
   DMG.rows = [d.headline, ...(d.strip || [])].filter(Boolean);
   if (!d.headline) {
-    setHTML(body, `<div class="dmgempty"><b>Nobody has been humiliated yet.</b>${d.pending ? `${d.pending} game${d.pending === 1 ? ' is' : 's are'} being looked at.` : 'Win a game by a mile and you will be the first.'}</div>`);
+    setHTML(body, `<div class="dmgempty${d.pending ? '' : ' none'}"><b>Nobody has been humiliated yet.</b>${d.pending ? `${d.pending} game${d.pending === 1 ? ' is' : 's are'} being looked at.` : 'Win a game by a mile and you will be the first.'}</div>`);
     DMG.sig = ''; stopDmgTimer(); return;
   }
   const strip = d.strip || [];
@@ -8341,6 +8476,6 @@ $('#tourBanners').addEventListener('click', (e) => {
   }
 });
 
-$('#navLb').onclick = () => { if (view !== 'lobby') enterLobby(); setTimeout(() => $('#lbcard').scrollIntoView({ behavior: 'smooth' }), 120); };
+$('#navLb').onclick = () => { if (view !== 'lobby') enterLobby(); homeTab = 'lbcard'; applyHome(); setTimeout(() => $('#lbcard').scrollIntoView({ behavior: 'smooth' }), 120); };
 boot();
 visitSoon();

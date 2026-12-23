@@ -154,13 +154,15 @@
     <div class="row"><input id="claimKey" type="password" placeholder="Admin key" autocomplete="off"><button class="primary" type="submit">Unlock</button></div>
     <div id="claimErr" role="alert"></div>
   </form>
-  <div id="wcBanner" class="wcbanner hidden" role="region" aria-label="World Championship"></div>
-  <div id="tourBanners"></div>
-  <div id="cycRemind" class="cyrem hidden" role="status"></div>
   <div id="banners"></div>
   <div id="resultBanners"></div>
   <div id="cloneBanners"></div>
-  <div class="homebar"><button class="small" id="homeEdit" title="Choose which cards the main page shows, and their order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Customize</button></div>
+  <div id="todo" role="region" aria-label="To do">
+    <div id="cycRemind" class="cyrem hidden" role="status"></div>
+    <div id="tourBanners"></div>
+    <div id="wcBanner" class="wcbanner hidden" role="region" aria-label="World Championship"></div>
+  </div>
+  <div class="homebar"><button class="small hidden" id="todoMore" aria-expanded="false" aria-controls="todo"></button><button class="small" id="homeEdit" title="Choose which cards the main page shows, and their order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Customize</button></div>
   <div class="lobby-grid">
     <div class="leftcol">
       <div class="panel hidden" id="dailycard" role="region" aria-label="Daily puzzle"></div>
@@ -172,19 +174,10 @@
       <div class="panel hidden" id="cyclecard"><div id="cycBody"><div class="cyhead"><div class="cywho">Competitive cycle<span>Loading…</span></div></div></div></div>
       <div class="panel" id="tourcard"><h2 class="ph"><span>Tournaments</span><button class="small" id="tcAll">See all</button></h2><div id="tourmini"><div class="muted">Loading…</div></div></div>
       <div class="panel" id="livecard"><h2 class="ph"><span>Live games<span class="rtdot" id="rtDot" title="Live updates"></span><span class="rtnote" id="rtNote"></span></span></h2><div id="livelist"><div class="liverow"><span class="lv"><span class="sk" style="width:220px"></span></span></div></div></div>
-      <div class="panel" id="onlinecard">
-        <h2 class="ph"><span>Players <span class="muted" id="onlineN"></span></span></h2>
-        <div id="onlinelist"><div class="orow"><span class="sk" style="width:160px"></span></div><div class="orow"><span class="sk" style="width:120px"></span></div></div>
-      </div>
-      <div class="panel" id="chatcard">
-        <h2 class="ph">Lobby chat</h2>
-        <div id="chatlog"><div class="msg"><span class="sk" style="width:200px;height:.85em"></span></div><div class="msg"><span class="sk" style="width:140px;height:.85em"></span></div><div class="msg"><span class="sk" style="width:240px;height:.85em"></span></div><div class="msg"><span class="sk" style="width:170px;height:.85em"></span></div></div>
-        <form id="chatForm" class="row"><input id="chatIn" maxlength="200" placeholder="Say something…" autocomplete="off"><button class="primary" type="submit">Send</button></form>
-        <div id="chatErr" role="alert"></div>
-      </div>
+      <div class="panel" id="srvstats" role="region" aria-label="Server stats"><h2 class="ph"><span>Server stats</span><span class="muted" id="ssAt" style="font-size:.75rem;font-weight:600"></span></h2><div id="ssBody"><div class="muted">Loading…</div></div></div>
     </div>
     <div class="rightcol">
-    <div class="panel">
+    <div class="panel" id="playcard">
       <h1 class="ptitle">Play Chess</h1>
       <div class="authtabs" id="modeTabs"><button id="modeFriends" class="on" title="Play friends online"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.3c2.1.7 3.5 2.8 3.5 5.7"/></svg><span>Friends</span></button><button id="modeBot" title="Play the computer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Computer</span></button><button id="modeLocal" title="Two players on this device"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></svg><span>Pass &amp; play</span></button><button id="modeClone" title="Play against a player's style"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3.5"/><path d="M2 20c0-3.3 2.7-5.5 6-5.5"/><circle cx="16" cy="12" r="3.5" stroke-dasharray="2.5 2"/><path d="M10 22c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" stroke-dasharray="2.5 2"/></svg><span>Clone</span></button></div>
       <div class="label" style="margin-top:12px">Time control</div>
@@ -214,7 +207,7 @@
       <div class="row" style="margin-top:10px"><input id="code" class="code" maxlength="5" placeholder="ABCDE" autocomplete="off"><button class="primary" id="join">Join</button></div>
       <div class="label">Challenge a friend</div>
       <div class="row"><input id="chName" placeholder="Their username" maxlength="16" autocomplete="off"><button id="chBtn">Challenge</button></div>
-      <div class="row" id="notifyRow" style="margin-top:8px"><button class="small" id="notifyBtn">🔔 Enable challenge alerts</button><span class="muted" id="notifyNote" style="font-size:.8rem;font-weight:600"></span></div>
+      <div class="row" id="notifyRow" style="margin-top:8px"><button class="small" id="notifyBtn">🔔 Turn on alerts</button><span class="muted" id="notifyNote" style="font-size:.8rem;font-weight:600"></span></div>
       </div>
       <div id="botOnly" class="hidden">
         <div class="label">Difficulty</div>
@@ -263,12 +256,22 @@
       </div>
       <div id="err"></div>
     </div>
-    <div class="panel" id="srvstats" role="region" aria-label="Server stats"><h2 class="ph"><span>Server stats</span><span class="muted" id="ssAt" style="font-size:.75rem;font-weight:600"></span></h2><div id="ssBody"><div class="muted">Loading…</div></div></div>
+    <div class="panel" id="onlinecard">
+      <h2 class="ph"><span>Players <span class="muted" id="onlineN"></span></span></h2>
+      <div id="onlinelist"><div class="orow"><span class="sk" style="width:160px"></span></div><div class="orow"><span class="sk" style="width:120px"></span></div></div>
+    </div>
+    <div class="panel" id="chatcard">
+      <h2 class="ph">Lobby chat</h2>
+      <div id="chatlog"><div class="msg"><span class="sk" style="width:200px;height:.85em"></span></div><div class="msg"><span class="sk" style="width:140px;height:.85em"></span></div><div class="msg"><span class="sk" style="width:240px;height:.85em"></span></div><div class="msg"><span class="sk" style="width:170px;height:.85em"></span></div></div>
+      <form id="chatForm" class="row"><input id="chatIn" maxlength="200" placeholder="Say something…" autocomplete="off"><button class="primary" type="submit">Send</button></form>
+      <div id="chatErr" role="alert"></div>
+    </div>
     <div class="panel hidden" id="mygames"><h2 class="ph"><span>Your games</span></h2><div id="mygamelist"></div><div class="muted" style="font-size:.8rem;margin-top:8px">Unfinished games end in a draw a day after they start (no rating change).</div></div>
     <div class="panel hidden" id="roomcard"><h2 class="ph"><span>Rooms</span><button class="small" id="rmAll">See all</button></h2><div id="roomlist"><div class="muted">Private rooms for you and your friends: chat and play each other.</div></div></div>
     </div>
   </div>
   <div id="homeBottom">
+  <div class="lbtabs" id="homeTabs" role="group" aria-label="Tables"></div>
   <div id="lbcard" class="panel">
     <div class="head"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg> Leaderboard</h2>
       <div class="lbtabs" id="lbtabs"><button data-cat="bullet">Bullet</button><button data-cat="blitz" class="on">Blitz</button><button data-cat="rapid">Rapid</button><button data-cat="classical">Classical</button></div></div>
@@ -449,8 +452,8 @@
   </div>
   <div class="panel hidden" id="pfPhotoBox" style="margin-top:16px">
     <h2 class="ph">Profile picture</h2>
-    <div class="row" style="align-items:center"><span id="pfPhotoPrev" style="width:64px;height:64px;border-radius:50%;overflow:hidden;display:inline-block"></span>
-      <label class="small btn" style="cursor:pointer"><input type="file" id="pfPhotoIn" accept="image/png,image/jpeg,image/webp,image/gif" hidden>Choose a picture</label><button class="small" id="pfPhotoDel">Remove</button></div>
+    <div class="row" style="align-items:center"><span id="pfPhotoPrev"></span>
+      <input type="file" id="pfPhotoIn" accept="image/png,image/jpeg,image/webp,image/gif" hidden><button class="small" type="button" onclick="document.getElementById('pfPhotoIn').click()">Choose a picture</button><button class="small" id="pfPhotoDel">Remove</button></div>
     <div class="muted" id="pfPhotoMsg" style="font-size:.85rem;font-weight:600;margin-top:6px">Pictures are shrunk to a small square. A GIF (up to 400 KB) stays animated. Everyone on your server can see it.</div>
   </div>
 </div>
@@ -472,6 +475,7 @@
     <div class="vhead"><h2 class="ph">Visitors</h2><input id="adVisQ" maxlength="16" placeholder="Find a player" aria-label="Find a player" autocomplete="off"><select id="adVisDays" aria-label="Period"></select></div>
     <div class="muted" style="font-size:.85rem;font-weight:600">Everyone who opened the site, on every server, and whether they have an account. Kept for 30 days.</div>
     <div class="statrow" id="adVisStats"></div>
+    <div id="adVisSum"></div>
     <div id="adVisTabs" role="group" aria-label="Show"></div>
     <div id="adVisList"><div class="muted">Loading…</div></div>
   </div>
@@ -498,8 +502,8 @@
     <h2 class="ph">Email everyone</h2>
     <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Send an email to every player's sign-up email, for example when the site moves to a new link. {name} becomes each player's name, and {link} a personal link that opens this site already signed in (works once, for 14 days). Send yourself a test first.</div>
     <form id="mailForm" style="display:grid;gap:8px">
-      <input id="mailSubj" maxlength="150" value="Chess With Friends has a new link" style="text-align:left">
-      <textarea id="mailText" maxlength="5000" rows="6" style="text-align:left">Hi {name},
+      <input id="mailSubj" aria-label="Email subject" maxlength="150" value="Chess With Friends has a new link" style="text-align:left">
+      <textarea id="mailText" aria-label="Email text" maxlength="5000" rows="6" style="text-align:left">Hi {name},
 
 Chess With Friends has a new home, so it stops going down.
 
@@ -523,7 +527,7 @@ Your account, games and ratings are all there. Bookmark the new site. After this
     <h2 class="ph">Clip maker (Shorts, Reels, TikTok)</h2>
     <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Turns a Damage Report game into a short portrait video with your link at the end. Made in this browser (nothing for the server to do): you can switch to other tabs while it works (in Chrome or Edge). Only players who allow the Damage Report to feature them are offered.</div>
     <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><select id="clipPick" style="max-width:100%"><option>Loading the best games…</option></select><button type="button" class="primary" id="clipMake">Make the clip</button></div>
-    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span style="font-weight:600">Or let it pick:</span> make <input type="number" id="clipN" min="1" max="20" value="5" style="flex:0 0 80px;width:80px;text-align:center"> clips from <select id="clipKind" style="width:auto;max-width:100%" title="Big moments: streak breaks, upsets, tournament games, last-second wins"><option value="games">Damage Report games</option><option value="moments">big moments</option></select> not clipped yet <button type="button" class="primary" id="clipBatch">Make them</button></div>
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span style="font-weight:600">Or let it pick:</span> make <input type="number" id="clipN" aria-label="How many clips" min="1" max="20" value="5" style="flex:0 0 80px;width:80px;text-align:center"> clips from <select id="clipKind" style="width:auto;max-width:100%" title="Big moments: streak breaks, upsets, tournament games, last-second wins"><option value="games">Damage Report games</option><option value="moments">big moments</option></select> not clipped yet <button type="button" class="primary" id="clipBatch">Make them</button></div>
     <div class="muted" id="clipMsg" role="status" style="font-size:.85rem;font-weight:600;margin-top:6px"></div>
     <div id="clipOut" class="hidden" style="margin-top:10px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start">
       <video id="clipVid" controls playsinline style="width:220px;border-radius:10px;background:#000"></video>
@@ -565,7 +569,7 @@ Your account, games and ratings are all there. Bookmark the new site. After this
   <div class="panel">
     <h2 class="ph">Fair play announcements</h2>
     <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">One phrase per line, each with {name}. No threats, slurs or harassment (checked). Empty uses the built-in ones.</div>
-    <textarea id="fpPhrases" rows="4" style="width:100%"></textarea>
+    <textarea id="fpPhrases" aria-label="Fair play announcements" rows="4" style="width:100%"></textarea>
     <div class="row" style="margin-top:6px"><button class="primary" id="fpPhrasesSave" type="button">Save</button><span id="fpPhrasesMsg" class="muted" role="status"></span></div>
   </div>
   <div class="panel">
@@ -607,7 +611,8 @@ Your account, games and ratings are all there. Bookmark the new site. After this
     <div id="wcTag" class="wctag hidden"></div>
   </div>
   <aside class="side-panel">
-    <div id="statuscard"><div id="status"></div><div id="sub"></div>
+    <div id="statuscard">
+      <div id="colorbar"><span id="cbIcon"></span><div class="cbmain"><div class="cbline"><span id="cbText"></span><span id="cbTurn"></span></div><div id="status"></div><div id="sub"></div></div></div>
       <button id="opening" type="button" aria-expanded="false" aria-controls="opPanel" title="Opening"><span class="oplbl">Opening</span><span id="opName">—</span></button>
       <div id="opPanel" class="hidden"></div>
     </div>
@@ -638,7 +643,7 @@ Your account, games and ratings are all there. Bookmark the new site. After this
     <div class="panel" id="invite">
       <div class="muted" style="font-size:.85rem;font-weight:600">Game code — send this to your friend</div>
       <div class="gcode" id="gcode"></div>
-      <div class="actions"><button id="copyCode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy code</button><button id="copyLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy link</button><button id="copyClub" class="hidden" title="Invite a friend into this club">Copy club invite</button><button id="copyGuest" title="A friend with no account plays you with this link">Copy guest link</button></div>
+      <div class="actions"><button id="copyCode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy code</button><button id="copyLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy link</button><button id="copyClub" class="hidden" title="Invite a friend into this club">Copy club invite</button><button id="copyGuest" title="A friend with no account plays you with this link">Copy guest link</button><button id="cancelGame">Cancel game</button></div>
     </div>
     <div class="panel" style="padding:0;overflow:hidden">
       <div class="movenav">
@@ -685,7 +690,7 @@ Your account, games and ratings are all there. Bookmark the new site. After this
       <div id="vcpeople" class="hidden"></div>
       <div id="specbar" class="hidden"></div>
       <div id="gclog"></div>
-      <form id="gcForm" class="row"><input id="gcIn" maxlength="200" placeholder="Message everyone in this game…" autocomplete="off"><button class="primary small" type="submit">Send</button></form>
+      <form id="gcForm" class="row"><input id="gcIn" maxlength="200" placeholder="Message everyone…" autocomplete="off"><button class="primary small" type="submit">Send</button></form>
       <audio id="callAudio" autoplay playsinline></audio>
       </div>
     </div>
@@ -752,7 +757,6 @@ Your account, games and ratings are all there. Bookmark the new site. After this
 <div id="busybar" aria-hidden="true"></div>
 <div id="chatToast" role="status" aria-live="polite"></div>
 <div id="presNote" role="status" aria-live="polite"></div>
-<div id="colorbar"><span id="cbIcon"></span><span class="cbmain"><b id="cbText"></b><span id="cbTurn"></span></span></div>
 
 <div id="promo" class="hidden"><div class="box"></div></div>
 

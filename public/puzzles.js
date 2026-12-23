@@ -21,7 +21,7 @@
   Z.enter = async function (opts = {}) {
     if (opts.reel != null) { if (!Z.reel) await loadScript('/reelpuzzle.js'); if (user) DailyPz.load(); return Z.reel(opts.reel, opts.guest); }   // the puzzle from a reel
     stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); if (window.Lounge) Lounge.stop();
-    view = 'puzzles'; gameCode = null; history.replaceState(null, '', '/?puzzles'); show('puzzles');
+    view = 'puzzles'; gameCode = null; setUrl('/?puzzles'); show('puzzles');
     document.title = 'Puzzles · Chess';
     if (!$('#pzHome') || !$('#pzHome').childElementCount) {
       el().innerHTML = '<div id="pzHome"><div class="pzempty muted">Loading the puzzle trainer…</div></div><div id="pzPlay" class="hidden"></div>';
@@ -166,7 +166,8 @@
 
   // ---------------------------------------------------------------- AI search
   Z.ask = async function (text) {
-    text = String(text || '').trim(); if (!text || Z.aiBusy) return;
+    text = String(text || '').trim(); if (Z.aiBusy) return;
+    if (!text) { $('#pzAskRes').innerHTML = '<div class="pznote">Type what you want to practise first, or tap one of the examples.</div>'; return $('#pzAsk').focus(); }
     Z.aiBusy = true; const go = $('#pzAskGo'), res = $('#pzAskRes'); go.disabled = true; go.textContent = 'Searching…';
     res.innerHTML = '<div class="pzthink" role="status"><i></i><i></i><i></i> Reading your request</div>';
     const r = await api('puzzle_ai', { text });
@@ -228,7 +229,7 @@
       </div>`;
     Z.paintSession(); Z.mountBoard();
   };
-  Z.paintSession = function () { if (Z.run && Z.run.mode === 'reel') { if ($('#pzSession')) $('#pzSession').innerHTML = ''; return; }
+  Z.paintSession = function () { if (Z.run && (Z.run.mode === 'reel' || Z.run.mode === 'daily')) { if ($('#pzSession')) $('#pzSession').innerHTML = ''; return; }
     const s = Z.session, box = $('#pzSession'); if (!box) return;
     box.innerHTML = `<span><b>${s.solved}</b> solved of ${s.tried}</span>${s.streak > 1 ? `<span class="pzstreak">${s.streak} in a row</span>` : ''}${Z.run && Z.run.adaptive ? '<span class="pzpill">Adaptive</span>' : ''}`;
   };
@@ -293,7 +294,7 @@
     const P = Z.P, box = $('#pzBtns'); if (!P || !box) return;
     const dis = P.busy ? 'disabled' : '';
     if (P.finished) box.innerHTML = '<button class="primary" data-pznext>Next puzzle</button><button data-pzreset>Retry this puzzle</button>';
-    else box.innerHTML = `<button data-pzhint ${dis}>${P.hintLevel >= 1 ? 'Show the move' : 'Hint'}</button><button data-pzreset ${dis}>Restart</button><button data-pzsol ${dis}>Show solution</button>${P.meta.last ? '' : `<button data-pzskip ${dis}>Skip</button>`}`;
+    else box.innerHTML = `<button data-pzhint ${dis}>${P.hintLevel >= 1 ? 'Show the move' : 'Hint'}</button><button data-pzreset ${dis}>Restart</button><button data-pzsol ${dis}>Show solution</button>${P.meta.last || P.meta.daily ? '' : `<button data-pzskip ${dis}>Skip</button>`}`;
   };
 
   // ---------------------------------------------------------------- the board
@@ -526,7 +527,7 @@
     if ((b = q('[data-pzrelaxgo]'))) { try { const f = JSON.parse(b.dataset.pzrelaxgo); if (Z.run) { Z.run.filter = f; Z.run.mode = 'ai'; Z.next(); } else { Z.ai = { ...(Z.ai || {}), filter: f, empty: false }; Z.start('ai'); } } catch {} return; }
     if ((b = q('[data-pzretry]'))) { return Z.retry(b.dataset.pzretry); }
     if (q('[data-pzback]') && !Z.meta) return Z.enter();
-    if (q('[data-pzback]')) { history.replaceState(null, '', '/?puzzles'); Z.epoch = (Z.epoch || 0) + 1; Z.P = null; Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); DailyPz.load(); Z.paintMode(); return; }
+    if (q('[data-pzback]')) { setUrl('/?puzzles'); Z.epoch = (Z.epoch || 0) + 1; Z.P = null; Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); DailyPz.load(); Z.paintMode(); return; }
     if (q('[data-pznext]')) return Z.next();
     if (q('[data-pzretrynext]')) return Z.next();
     if (q('[data-pzskip]')) return Z.next();
