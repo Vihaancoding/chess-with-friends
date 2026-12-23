@@ -52,7 +52,8 @@ function setUrl(url) {
 const VIEW_NAV = { lobby: 'navPlay', tours: 'navTour', wcpage: 'navWc', lounge: 'navLounge', sandbox: 'navLounge', rivals: 'navRivals', tune: 'navTune', reels: 'navReels', learn: 'navLearn', puzzles: 'navPuzzles', analysis: 'navAnalysis', study: 'navStudy', coach: 'navCoach', records: 'navRecords' };
 const VIEW_TITLE = { tours: 'Tournaments', rivals: 'Rivalries', lounge: 'Rooms', sandbox: 'Board room', tune: 'Live', reels: 'Reels', learn: 'Learn', coach: 'Coach', profile: 'Profile', admin: 'Admin', owner: 'My server' };
 const PAGE_NAME = {};   // the thing open on a page (a tournament's name), when it has one
-const viewTitle = () => { const v = document.body.dataset.view, t = PAGE_NAME[v] || VIEW_TITLE[v]; return t ? `${t} · Chess` : 'Chess With Friends'; };
+const HEAD_TITLE = { welcome: 'Play Chess With Friends Online: Free, No Sign-Up', learn: 'Learn Chess: Free Interactive Lessons', puzzles: 'Free Chess Puzzles Online, No Sign-Up' };   // for visitors and search engines, the same as in lib/seo.js
+const viewTitle = () => { const v = document.body.dataset.view; if (!user && HEAD_TITLE[v]) return HEAD_TITLE[v]; const t = PAGE_NAME[v] || VIEW_TITLE[v]; return t ? `${t} · Chess` : 'Chess With Friends'; };
 // another page: its title (pages with their own set it after this), the sidebar's highlight, the top of the page, and nothing left open over it
 function viewChanged(id) {
   document.body.dataset.view = id; document.title = viewTitle();
@@ -4435,10 +4436,10 @@ function paintCourses() {
     return `<div class="ccard ${id === learnCourse ? 'on' : ''}" data-course="${id}" tabindex="0" role="button" aria-pressed="${id === learnCourse}"><h3>${c.title}</h3><p>${c.blurb}</p><div class="pbar"><i style="width:${Math.round((100 * k) / n)}%"></i></div><div class="pnum">${k} / ${n} lessons</div></div>`;
   }).join('');
   const c = COURSES[learnCourse];
-  $('#lessonList').innerHTML = c.lessons.map((l, i) => `<div class="lrow ${done[l.id] ? 'done' : ''}" data-lesson="${i}" tabindex="0" role="button"><span class="lnum">${done[l.id] ? '✓' : i + 1}</span><span><b>${l.title}</b><span class="muted">${l.summary}</span></span><button class="small ${done[l.id] ? '' : 'primary'}">${done[l.id] ? 'Review' : 'Start'}</button></div>`).join('');
+  $('#lessonList').innerHTML = c.lessons.map((l, i) => `<div class="lrow ${done[l.id] ? 'done' : ''}" data-lesson="${i}" tabindex="0" role="button"><span class="lnum">${done[l.id] ? '✓' : i + 1}</span><span><b><a href="/learn-${l.id.replace(/^\w+-/, '')}" tabindex="-1" style="color:inherit;text-decoration:none">${l.title}</a></b><span class="muted">${l.summary}</span></span><button class="small ${done[l.id] ? '' : 'primary'}">${done[l.id] ? 'Review' : 'Start'}</button></div>`).join('');
 }
 $('#ccards').addEventListener('click', (e) => { const c = e.target.closest('[data-course]'); if (c) { learnCourse = c.dataset.course; paintCourses(); } });
-$('#lessonList').addEventListener('click', (e) => { const r = e.target.closest('[data-lesson]'); if (r) openLesson(learnCourse, +r.dataset.lesson); });
+$('#lessonList').addEventListener('click', (e) => { if (e.target.closest('a')) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); } const r = e.target.closest('[data-lesson]'); if (r) openLesson(learnCourse, +r.dataset.lesson); });
 
 function openLesson(cid, idx, L0) {   // cid 'ask': an opening trainer from Ask the coach, passed in as L0
   const L = L0 || COURSES[cid].lessons[idx];
@@ -4447,7 +4448,7 @@ function openLesson(cid, idx, L0) {   // cid 'ask': an opening trainer from Ask 
   $('#lcrumb').textContent = cid === 'ask' ? `Coach · opening trainer${L.trainer.memory ? ' · from memory' : ''}` : `${COURSES[cid].title} · lesson ${idx + 1} of ${COURSES[cid].lessons.length}`;
   $('#ltitle').textContent = L.title;
   $('#lBack').textContent = cid === 'ask' ? (trainFrom === 'study' ? 'Back to Study' : 'Back to coach') : 'Back to course';
-  if (cid !== 'ask') setUrl('/learn-' + L.id.replace(/^\w+-/, ''));
+  if (cid !== 'ask') { setUrl('/learn-' + L.id.replace(/^\w+-/, '')); if (!user) document.title = `${L.title}: Free Interactive Chess Lesson`; }
   const k = cid === 'ask' ? null : lessonKept(), P = k && k.id === L.id && L.parts[k.part];
   if (!P || !(k.step < P.steps.length) || !(k.part || k.step)) return startPart(0);
   startPart(k.part);                                                    // back where they left off: play the finished steps on the board
