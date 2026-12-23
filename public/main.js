@@ -520,9 +520,9 @@ setMode('up');                                                    // the first p
 // the landing page: one name box and "Play a friend now"; the account forms open from the two small links
 const showAuth = (m) => { $('#authPanel').classList.remove('hidden'); setMode(m); $('#authPanel').scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $(m === 'up' ? '#nameIn' : '#emailIn').focus({ preventScroll: true }), 300); };
 $('#ctaUp').onclick = () => showAuth('up'); $('#ctaIn').onclick = () => showAuth('in');
-(() => {   // a still mid-game position beside the form
+(() => {   // the first front-page puzzle, still, until public/landing.js makes it playable
   const el = $('#gBoard'); if (!el) return;
-  'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R'.split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"></i>`); } else { el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"><img alt="" src="/piece/cburnett/${ch === ch.toUpperCase() ? 'w' : 'b'}${ch.toUpperCase()}.svg"></i>`); f++; } } });
+  '2r1r2k/1b1n3q/p3pNp1/1p1pP1P1/2pP1P2/2P1B3/P1P3K1/3B3R'.split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"></i>`); } else { el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"><img alt="" src="/piece/cburnett/${ch === ch.toUpperCase() ? 'w' : 'b'}${ch.toUpperCase()}.svg"></i>`); f++; } } });
 })();
 let guestLoad = null, clubInv;
 const guestJs = () => guestLoad || (guestLoad = loadScript('/guest.js').catch((e) => { guestLoad = null; throw e; }));
@@ -654,6 +654,7 @@ async function boot() {
   const join = new URLSearchParams(location.search).get('join');      // an invite link: ?join=<server code>
   if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); $('#authPanel').classList.remove('hidden'); }
   show('welcome');
+  Promise.all([loadScript('/boardkit.js'), loadScript('/landing.js')]).then(() => Landing.mount()).catch(() => {});   // without it the page is the form and a still board
   if (new URLSearchParams(location.search).has('game')) { showAuth('in'); $('#authIntro').textContent = 'A friend sent you a game. Log in or sign up and you go straight to it.'; $('#authIntro').classList.remove('hidden'); }
   if (new URLSearchParams(location.search).has('tour')) { showAuth('in'); $('#authIntro').textContent = 'You are invited to a tournament. Log in or sign up and you go straight to it.'; $('#authIntro').classList.remove('hidden'); }
 }

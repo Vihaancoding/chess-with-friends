@@ -72,7 +72,7 @@
   main.content { min-width: 0; }
   @media (max-width: 900px) {
     .app { grid-template-columns: minmax(0, 1fr); }
-    .side { position: static; height: auto; flex-direction: row; align-items: center; padding: 6px 10px; gap: 4px; flex-wrap: wrap; }
+    .side { position: static; height: auto; flex-direction: row; align-items: center; padding: 6px 10px; gap: 4px; flex-wrap: wrap; margin: 8px 8px 0; border-radius: 18px; }
     .brand { padding: 0 8px; font-size: 1.25rem; } .brand img { width: 28px; height: 28px; }
     .navh { display: none; }
     .nav { flex-direction: row; order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; } .nav::-webkit-scrollbar { display: none; }   /* its own row, scrolls sideways instead of widening the page */
@@ -1891,6 +1891,36 @@
 .tdue{color:#e0a43a;font-weight:700}
 
   .gfoot { margin: 18px 0 0; font-size: .8rem; color: var(--muted); } .gfoot a { color: var(--muted); }
+
+  /* the front page (public/landing.js): a playable puzzle beside the form, then what the site is */
+  .lpz { width: 100%; max-width: 480px; justify-self: center; } .lpz .gboard { max-width: none; } .lpboard.bk .bkgrid { border-radius: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+  .lpboard .sq.pzhintsq { box-shadow: inset 0 0 0 4px #4aa3ffcc; } .lpboard .sq.pzwrong { box-shadow: inset 0 0 0 100px #fa412d66; }
+  #lpSay { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; min-height: 1.45em; } #lpSay.good { color: #a5d46f; } #lpSay.bad { color: #ff8f80; }
+  #lpFoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: 10px; color: #bdbcba; font-size: .88rem; font-weight: 600; } .lpbtns { display: flex; gap: 8px; }
+  .lpgo { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 8px; border: 0; background: var(--green); color: #fff; font-weight: 800; font-size: .95rem; text-decoration: none; cursor: pointer; box-shadow: 0 3px 0 var(--green-dark); }
+  #lpMore { text-align: left; padding-top: 24px; } #lpMore section { padding: 56px 0; border-top: 1px solid var(--line); } #lpMore h2 { margin: 0 0 28px; font-size: 1.9rem; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; }
+  .lphow ol { list-style: none; counter-reset: n; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; } .lphow li { counter-increment: n; display: grid; gap: 6px; align-content: start; } .lphow li::before { content: counter(n); font-size: 1.5rem; font-weight: 800; color: var(--green); }
+  .lphow li b { font-size: 1.1rem; } .lphow li span, .lprows p, .lpsolo p, .lpfaq p { color: #bdbcba; font-size: .98rem; line-height: 1.55; }
+  .lprows article { display: grid; grid-template-columns: 1fr 400px; gap: 56px; align-items: center; padding: 26px 0; } .lprows article + article { border-top: 1px solid var(--line); } .lprows h3 { margin: 0 0 8px; font-size: 1.3rem; font-weight: 800; } .lprows p { margin: 0; max-width: 46ch; } .lprows .lpnote { margin-top: 22px; max-width: 80ch; font-size: .85rem; }
+  .lpm { background: var(--panel); border-radius: 12px; padding: 20px; } .lpm p { max-width: none; }
+  .lpscore > div { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 1.1rem; } .lpscore strong { font-size: 2.6rem; line-height: 1; } .lpscore strong:first-of-type { color: var(--green); } .lpscore em { color: var(--muted); font-style: normal; font-size: 1.6rem; }
+  .lpscore p { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px; } .lpscore p span { margin-left: 6px; font-size: .82rem; } .lpscore i { width: 11px; height: 11px; border-radius: 50%; background: #e0483a; } .lpscore i.w { background: var(--green); }
+  .lppause { position: relative; padding: 0; height: 190px; overflow: hidden; } .lpdark { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(8, 1fr); opacity: .25; } .lpdark i { background: #4a5240; } .lpdark i:nth-child(16n+2), .lpdark i:nth-child(16n+4), .lpdark i:nth-child(16n+6), .lpdark i:nth-child(16n+8), .lpdark i:nth-child(16n+9), .lpdark i:nth-child(16n+11), .lpdark i:nth-child(16n+13), .lpdark i:nth-child(16n+15) { background: #2c3126; }
+  .lppause section { position: absolute; inset: 20px 50px; padding: 14px 18px !important; border: 0 !important; border-radius: 12px; background: var(--panel2); display: grid; gap: 6px; justify-items: center; align-content: center; text-align: center; } .lppause section span { font-size: .82rem; color: #bdbcba; } .lppause u { text-decoration: none; margin-top: 4px; padding: 7px 16px; border-radius: 8px; background: var(--green); font-weight: 800; font-size: .88rem; }
+  .lpchat { display: grid; gap: 7px; } .lpchat p { color: var(--text); font-size: .93rem; } .lpchat s { text-decoration: none; background: #ffffff1a; color: #c3c2c1; font-size: .62rem; font-weight: 800; text-transform: uppercase; border-radius: 4px; padding: 1px 5px; } .lpchat .su { color: #ffb0a6; font-weight: 700; font-style: italic; }
+  .lpking { display: flex; align-items: center; gap: 16px; } .lpking > span { font-size: 2.6rem; line-height: 1; } .lpking b { display: block; font-size: 1.2rem; } .lpking small { color: var(--gold); font-size: .88rem; font-weight: 700; }
+  .lpsolo h2 { margin-bottom: 8px !important; } .lpsolo p { margin: 0 0 20px; } .lpsolo > div { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .lpsolo a { display: grid; gap: 4px; padding: 20px; border-radius: 12px; background: var(--panel); color: var(--text); text-decoration: none; } .lpsolo a:hover { background: var(--btn); } .lpsolo a b { font-size: 1.1rem; } .lpsolo a span { color: #bdbcba; font-size: .92rem; }
+  .lpfaq details { border-top: 1px solid var(--line); } .lpfaq details:last-child { border-bottom: 1px solid var(--line); } .lpfaq summary { padding: 16px 0; font-weight: 700; font-size: 1.05rem; cursor: pointer; } .lpfaq p { margin: 0 0 18px; max-width: 70ch; }
+  .lpend { display: flex; align-items: center; justify-content: space-between; gap: 24px; } .lpend h2 { margin: 0 !important; } .lpend button { width: auto; padding: 0 32px; }
+  @media (max-width: 800px) {   /* a phone: the puzzle first, right under the headline, then the form */
+    #welcome { padding-top: 0; } .gland { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 14px 0 12px; } .gleft { display: contents; } .lpz { order: 2; } #gForm, #gOff { order: 3; margin-top: 14px; max-width: none; } .gsteps { order: 4; } .glinks { order: 5; margin-top: 10px; } .gfoot { order: 6; margin-top: 8px; }
+    .glogo { font-size: 1.35rem; } .glogo svg { width: 32px; height: 32px; } .gtag { margin: 8px 0 12px; font-size: 1.6rem; } #lpSay { margin-bottom: 8px; font-size: 1.08rem; } #lpFoot { margin-top: 6px; } #lpFoot button, .lpgo { min-height: 44px; }
+    #lpMore { padding-top: 0; } #lpMore section { padding: 34px 0; } #lpMore h2 { margin-bottom: 20px; font-size: 1.55rem; } .lppause section { inset: 16px 24px; }
+    .lphow li { grid-template-columns: 28px 1fr; } .lphow li span { grid-column: 2; }
+  }
+  @media (max-width: 1000px) { #game:has(#gCopy) .side-panel { display: contents; } #game:has(#gCopy) #gSide { order: -1; } }   /* waiting for a friend: the link to send comes before the board */
+  @media (pointer: coarse) { .lpboard .bkgrid, .pzboard .bkgrid { touch-action: pan-y; } .lpboard .bkgrid .sq.mine, .pzboard .bkgrid .sq.mine { touch-action: none; } }   /* a swipe over the board scrolls the page, unless it starts on a piece you can move */
+  @media (max-width: 860px) { .lphow ol, .lprows article, .lpsolo > div { grid-template-columns: 1fr; gap: 20px; } .lpend { flex-direction: column; align-items: flex-start; } }
 
   /* the daily puzzle's streak card (public/daily.js) */
   .dly { display: flex; align-items: center; gap: 18px; } .dlymid { flex: 1; min-width: 0; } .dly > button { flex: none; }

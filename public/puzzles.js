@@ -309,7 +309,10 @@
   Z.paintButtons = function () {
     const P = Z.P, box = $('#pzBtns'); if (!P || !box) return;
     const dis = P.busy ? 'disabled' : '';
-    if (P.finished) box.innerHTML = '<button class="primary" data-pznext>Next puzzle</button><button data-pzreset>Retry this puzzle</button>';
+    if (P.finished) {
+      const was = !!box.querySelector('[data-pznext]'); box.innerHTML = '<button class="primary" data-pznext>Next puzzle</button><button data-pzreset>Retry this puzzle</button>';
+      const b = box.firstChild; if (!was && innerWidth <= 800) setTimeout(() => { const y = b.isConnected && b.getBoundingClientRect().bottom + 12 - innerHeight; if (y > 0) scrollBy({ top: y, behavior: 'smooth' }); }, 350);   // a phone: bring "Next puzzle" into view
+    }
     else box.innerHTML = `<button data-pzhint ${dis}>${P.hintLevel >= 1 ? 'Show the move' : 'Hint'}</button><button data-pzreset ${dis}>Restart</button><button data-pzsol ${dis}>Show solution</button>${P.meta.last || P.meta.daily ? '' : `<button data-pzskip ${dis}>Skip</button>`}`;
   };
 
