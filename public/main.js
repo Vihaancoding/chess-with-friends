@@ -670,7 +670,7 @@ const lessonPath = () => { const m = /^\/learn-([a-z]+)$/.exec(location.pathname
 const reelPath = () => { const m = /^\/(?:puzzle|p(\d{1,6}))$/.exec(location.pathname); return m ? +(m[1] || new URLSearchParams(location.search).get('n')) || 0 : null; };   // null: not a reel puzzle's address
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.addEventListener('popstate', () => { if (user && !user.guest && !document.body.classList.contains('visitor')) start(); });
-async function start() { const my = routing = {}; addrSeq++; try { await openAddress(); } finally { if (routing === my) routing = null; } }
+async function start() { resumeMoves(); const my = routing = {}; addrSeq++; try { await openAddress(); } finally { if (routing === my) routing = null; } }
 async function openAddress() {   // the page this address stands for
   try { const n = JSON.parse(sessionStorage.getItem('chess:newrec')); if (n && n[1] && n[0] === user.name) { show('welcome'); return showRecovery(n[1]); } } catch {}
   ensureSessionSubs();
@@ -2886,7 +2886,7 @@ $('#annForm').addEventListener('submit', async (e) => { e.preventDefault(); cons
 function enterGame(code, seed) {
   NET.since = Date.now(); NET.fails = 0; NET.rtt = [];
   stopLobby(); stopAdmin(); botLeave(); leaveArchive(); view = 'game'; gameCode = code; snap = null; sig = ''; selected = null; legal = [];
-  viewPly = null; prevMoves = null; prevOver = false; prevCode = code; pending = null; sending = false; premoves = []; arrows = []; marks = []; $('#over').classList.add('hidden'); document.title = 'Chess With Friends';
+  viewPly = null; prevMoves = null; prevOver = false; prevCode = code; pending = null; sending = false; sendSeq++; premoves = []; arrows = []; marks = []; $('#over').classList.add('hidden'); moveWait(false); resumeMoves(); document.title = 'Chess With Friends';
   document.body.classList.toggle('guest', !!(user && user.guest));
   if (!(user && user.guest)) setUrl('/?game=' + code);   // a guest's address never shows the game code
   show('game');
@@ -2978,6 +2978,7 @@ const sigOf = (r) => [r.moves.length, r.you, r.status.over, r.present.w, r.prese
 
 // kick() starts a fresh poll right now and retires any older loop, so loops never pile up.
 let lastKick = 0, syncNoDelta = false;
+let clockOld = false;                                       // the server was out of reach: its clocks may have been corrected since (lib/outage.js), so ask for the whole game
 // Connection health, shown only when something is wrong: the heartbeat is slow or failing, or live push is down
 const NET = { rtt: [], fails: 0, since: 0 };
 function netNote(ok, ms) {
@@ -3014,7 +3015,7 @@ async function pollGame(gen) {
   const lh = have && have.hist[have.hist.length - 1];
   // no live updates: the server can hold an up-to-date heartbeat open until something changes (w, at most 5 s), which
   // replaces asking every 0.5-1 s. It says so (lp); a server that can't wait answers at once and we poll as before.
-  const v = snap && !pending ? snap.v || 0 : null, wait = !rtRoomLive && v != null && LP.ok !== false && !document.hidden;
+  const v = snap && !pending && !clockOld ? snap.v || 0 : null, wait = !rtRoomLive && v != null && LP.ok !== false && !document.hidden;
   if (LP.ctl) LP.ctl.abort();                              // a newer heartbeat replaces one still waiting
   const ctl = LP.ctl = wait ? new AbortController() : null;
   const r = await api('sync', { code: gameCode, v, ...(have ? { n: have.hist.length, lm: `${lh.from},${lh.to},${lh.promo || ''}`, sa: have.startedAt || 0, ns: 1, ld: 1 } : {}), ...(wait ? { w: 1 } : {}) }, wait ? { timeout: 9000, signal: ctl.signal } : null);
@@ -3029,13 +3030,14 @@ async function pollGame(gen) {
     delete r.full.from; delete r.full.sk; delete r.full.ld;
   }
   syncNoDelta = false;
+  if (noAnswer(r)) clockOld = true; else if (r.ok && r.full && !pending) clockOld = false;
   if (!r.lp) netNote(r.ok || (r.status && r.status < 500), Math.round(performance.now() - t0));   // a held heartbeat's time is not the network's
   let delay = 1500;
   if (r.ok) {
     if (r.full) {
       const f = r.full;
-      if (pending && Date.now() - pending.t > 5000) pending = null;
-      if (pending && f.moves.length >= pending.expect) pending = null;
+      if (pending && !sending && Date.now() - pending.t > 5000) pending = null;   // while it is still being sent, my move stays on the board
+      if (pending && (f.moves.length >= pending.expect || f.status.over)) pending = null;
       const stale = snap && snap.code === f.code && (f.v || 0) < (snap.v || 0);   // a live update already brought something newer
       if (!stale && !(pending && f.moves.length < pending.expect)) applySnapshot(f);   // ignore a state that predates my move
       paintPendingMove();
@@ -3046,7 +3048,7 @@ async function pollGame(gen) {
     if (r.lp && !rtRoomLive) delay = 30;                       // the server already waited: ask again right away
     if (document.hidden) delay = Math.max(delay, 2500);
     if (r.c && Date.now() - gchatLoad > 1500 && gchatMissing(r.c)) loadGameChat(gameCode);   // a chat message never arrived: fetch it
-  } else if (r.status === 404 || r.status === 401) { return enterLobby(); }
+  } else if ((r.status === 404 || r.status === 401) && !noAnswer(r)) { return enterLobby(); }   // not the host's own "not found" page while the server restarts
   gameTimer = setTimeout(() => pollGame(gen), delay);
 }
 // the position after playing these moves on st, if it matches the server's fingerprint sk (stateKey in lib/app.js); else null
@@ -3640,15 +3642,11 @@ async function send(from, to, promo) {
   // the request goes out before the board repaints (a premove reaches the server a render sooner), then the board moves.
   // Network blips are retried (the server's ply check makes retries safe).
   const body = { code: gameCode, from, to, promo, ply: base.moves.length, cl };
-  let first = api('move', body);
+  const first = api('move', body);
   applyOptimistic(m);
-  let r, tries = 0;
-  for (;;) {
-    r = await (first || api('move', body)); first = null;
-    if (r.status !== undefined || tries >= 8 || view !== 'game') break;
-    await new Promise((ok) => setTimeout(ok, Math.min(250 * 2 ** tries++, 2000)));
-  }
-  if (id !== sendSeq) { if (!r.ok) kick(); return; }   // a newer move has been sent since: it owns the board now
+  keepMove(body, stateKey(base.state));
+  const { r, tries } = await deliverMove(body, first, () => id === sendSeq && view === 'game' && gameCode === body.code);
+  if (id !== sendSeq || view !== 'game' || gameCode !== body.code) { if ((!r.ok || !pending) && view === 'game' && gameCode === body.code) kick(); return; }   // a newer move has been sent since, or another page is open: it owns the board now
   sending = false;
   if (!r.ok) {
     if (tries && r.status !== undefined) { pending = null; return kick(); }   // an earlier attempt may have landed: let the server decide
@@ -3657,7 +3655,59 @@ async function send(from, to, promo) {
     return kick();                              // reconcile with the server
   }
   if (pending && snap && r.v > (snap.v || 0)) { snap.v = r.v; pending = null; paintPendingMove(); }   // acknowledged
-  if (!rtRoomLive) kick();                      // no push: poll quickly for the reply
+  if (tries) clockOld = true;
+  if (!rtRoomLive || tries) kick();                      // no push: poll quickly for the reply
+}
+// ---------- a move is never lost ----------
+// It is tried until the server gives a real answer (yes or no), also while the server restarts, on another page of the
+// site, and after a reload: until then it is kept in this browser, with a fingerprint of the position it was made in.
+const MOVE_KEEP = 10 * 60e3, moveKey = (code) => 'chess:move:' + code, DELIVERING = new Set();
+function keepMove(body, k) { try { localStorage.setItem(moveKey(body.code), JSON.stringify({ n: user.name, at: Date.now(), k, body })); } catch {} }
+function dropMove(body) {
+  try { const x = JSON.parse(localStorage.getItem(moveKey(body.code)) || 'null'); if (x && x.body.ply === body.ply && x.n === (user && user.name)) localStorage.removeItem(moveKey(body.code)); } catch {}
+}
+// no answer: nothing came back, or a page from the host in place of the server's own answer
+const noAnswer = (r) => r.status === undefined || r.status >= 502 || r.error === 'Bad response.';
+let wakeMove = null;
+window.addEventListener('online', () => { if (wakeMove) wakeMove(); });
+async function deliverMove(body, first, shown) {
+  const who = user, t0 = Date.now(), id = body.code + '|' + body.ply;
+  let r, tries = 0;
+  DELIVERING.add(id);
+  try {
+    for (;;) {
+      r = await (first || api('move', body)); first = null;
+      if (user !== who && (!user || user.name !== who.name)) break;               // signed out: not this player's move any more
+      if (!noAnswer(r) && !(r.status === 500 && tries < 8)) { dropMove(body); break; }
+      if (Date.now() - t0 > MOVE_KEEP) break;
+      if (shown()) moveWait(true);
+      await new Promise((ok) => { wakeMove = ok; setTimeout(ok, Math.min(250 * 2 ** tries, Date.now() - t0 > 60e3 ? 5000 : 2000)); });
+      tries++;
+    }
+  } finally { DELIVERING.delete(id); if (shown()) moveWait(false); }
+  return { r, tries };
+}
+let moveWaitT = null;
+function moveWait(on) {
+  if (on) { if (!moveWaitT) moveWaitT = setTimeout(() => $('#moveWait').classList.remove('hidden'), 1500); return; }
+  clearTimeout(moveWaitT); moveWaitT = null; $('#moveWait').classList.add('hidden');
+}
+// after a reload: moves still waiting are sent, if the game is still in the very position they were made in
+let resuming = false;
+async function resumeMoves() { if (resuming) return; resuming = true; try { await resumeKept(); } finally { resuming = false; } }
+async function resumeKept() {
+  let keys = []; try { keys = Object.keys(localStorage).filter((k) => k.startsWith('chess:move:')); } catch {}
+  for (const k of keys) {
+    let x = null; try { x = JSON.parse(localStorage.getItem(k)); } catch {}
+    if (!x || !x.body || Date.now() - x.at > MOVE_KEEP) { localStorage.removeItem(k); continue; }
+    if (!user || x.n !== user.name || DELIVERING.has(x.body.code + '|' + x.body.ply)) continue;
+    const g = await api('sync', { code: x.body.code, v: null });
+    if (noAnswer(g)) { setTimeout(resumeMoves, 3000); return; }
+    const f = g.full;
+    if (!g.ok || !f || f.status.over || f.you !== f.state.turn || f.moves.length !== x.body.ply || stateKey(f.state) !== x.k) { dropMove(x.body); continue; }
+    await deliverMove(x.body, null, () => false);
+    if (view === 'game' && gameCode === x.body.code) kick();
+  }
 }
 function applyOptimistic(m) {
   const s0 = snap, you = s0.you, opp = you === 'w' ? 'b' : 'w';
