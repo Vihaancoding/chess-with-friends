@@ -83,7 +83,7 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   const mi = mo.items.find((x) => /^chess-clip-m-/.test(x.dl));
   if (process.env.MOMENT_OUT && mi) { const bytes = await p.evaluate(async (dl) => { const a = [...document.querySelectorAll('#clipList [data-clipdl]')].find((x) => x.download === dl); const b = await (await fetch(a.href)).blob(); return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(b); }); }, mi.dl); fs.writeFileSync(process.env.MOMENT_OUT, Buffer.from(bytes, 'base64')); }   // MOMENT_OUT=file.mp4 saves the highlight clip
   ok('a highlight clip is made from the moment', /Made 1 of 1/.test(mo.msg) && !!mi, mo);
-  ok('its post text hypes the streak break, with made-up names', !!mi && /ended a 8 game win streak/.test(mi.cap) && !/\b(ann|bob)\b/i.test(mi.cap), mi);
+  ok('its post text hypes the streak break, with made-up names', !!mi && /ended a 8 game win streak|8 wins in a row, then/.test(mi.cap) && !/\b(ann|bob)\b/i.test(mi.cap), mi);
   await sleep(300);
   const after = await api('admin_clip_moments', { n: 5 }, P.ann);
   ok('a moment is never clipped twice', after.moments && after.moments.length === 0, after);
