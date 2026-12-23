@@ -2,7 +2,7 @@
 // and calls it. Auto.panel() is the admin page's plan: which reels, how often, when, and what was posted. The server side is lib/autopost.js.
 // Uses the page's globals: $, api, esc, setHTML, loadScript, clipOne, CLIP, Crowd.
 (function () {
-  const A = (window.Auto = { make, panel });
+  const A = (window.Auto = { make, panel, now });
   async function rows(route) { const r = await api(route, { n: 20 }); return (r.ok && (r.games || r.moments)) || []; }
   // -> { blob, cap, sound, next }: next is what part 2 of a guess-the-rating reel needs tomorrow
   async function make(job, say = () => {}) {
@@ -21,30 +21,32 @@
   }
 
   // Post now: make the reel in this browser, upload it in pieces, and wait until Instagram has it
-  async function now(kind) {
-    const say = (t) => { if ($('#apMsg')) $('#apMsg').textContent = t; }, step = async (o) => { const r = await api('admin_post_now', o); if (!r.ok) throw new Error(r.error || 'The site did not answer.'); return r; };
-    if (CLIP.busy) return say('Wait until the clip maker is done.');
-    const fmt = $('#clipFmt').value; let id = null, sent = false, job = {}, end = ''; clipAudioOn(); CLIP.busy = true; $('#apNow').disabled = true;
+  // made: post this one instead of making one ({ pics, low, cap }: the swipe post on the page); at: where to say how it goes. -> true once it is up,
+  // null if it was sent but it is not known whether it is up
+  async function now(kind, made, at = '#apMsg') {
+    const say = (t) => { if ($(at)) $(at).textContent = t; }, step = async (o) => { const r = await api('admin_post_now', o); if (!r.ok) throw new Error(r.error || 'The site did not answer.'); return r; };
+    if (CLIP.busy) { say('Wait until the clip maker or the other post is done.'); return false; }
+    const fmt = $('#clipFmt').value; let id = null, sent = false, job = {}, end = '', up = false; clipAudioOn(); CLIP.busy = true; if ($('#apNow')) $('#apNow').disabled = true;
     try {
       say('Starting…'); ({ id, job } = await step({ op: 'start', kind }));
-      const o = await make(job, (t) => say(t + ' Keep this page open.'));
+      const o = made || await make(job, (t) => say(t + ' Keep this page open.'));
       if (!o.pics && o.sound !== 'aac') throw new Error('This browser made the video without sound Instagram can use. Open the site in Chrome and press Post now there.');
-      const files = o.pics || Array.from({ length: Math.ceil(o.blob.size / 1e6) }, (_, i) => o.blob.slice(i * 1e6, (i + 1) * 1e6)), n = files.length, size = files.reduce((a, f) => a + f.size, 0);
+      const files = o.pics ? [...o.pics, ...o.low] : Array.from({ length: Math.ceil(o.blob.size / 1e6) }, (_, i) => o.blob.slice(i * 1e6, (i + 1) * 1e6)), n = files.length, size = files.reduce((a, f) => a + f.size, 0);
       for (let i = 0; i < n; i++) {
         say(`Uploading… ${Math.round((i / n) * 100)}%`);
         const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(files[i]); });
         await step({ op: 'part', id, i, data });
       }
-      sent = true; await step({ op: 'go', id, size, part: job.part, caption: o.cap, next: o.next }); say('Instagram is processing it…');
+      sent = true; await step({ op: 'go', id, size, low: !!o.low, part: job.part, caption: o.cap, next: o.next }); say('Instagram is processing it…');
       for (let i = 0; ; i++) {
         await new Promise((ok) => setTimeout(ok, 3000)); const s = await api('admin_post_now', { op: 'state', id });
-        if (s.state === 'done') { end = 'Posted to Instagram.'; break; }
+        if (s.state === 'done') { end = 'Posted to Instagram.'; up = true; break; }
         if (s.state === 'failed') throw new Error(s.error);
         if (i > 200) throw new Error('This is taking too long.');
       }
     } catch (e) { end = sent ? `Something went wrong: ${e.message || e} Check Instagram before you try again.` : `Not posted: ${e.message || e}`; if (id && !sent) await api('admin_post_now', { op: 'fail', id, part: job.part, why: e.message }).catch(() => {}); }
     finally { CLIP.busy = false; CLIP.skip = undefined; $('#clipFmt').value = fmt; }
-    await panel(); say(end); if ($('#apNow')) $('#apNow').disabled = false;
+    await panel(); say(end); if ($('#apNow')) $('#apNow').disabled = false; return up || (sent ? null : false);
   }
 
   // ---------- the admin page ----------

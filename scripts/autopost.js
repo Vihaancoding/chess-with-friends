@@ -28,12 +28,12 @@ async function make() {
     await p.route((u) => u.origin === new URL(SITE).origin && u.pathname === '/api', (x) => x.continue({ headers: { ...x.request().headers(), 'x-reel-key': KEY } }));   // the key goes to the site only
     await p.goto(SITE + '/', { waitUntil: 'domcontentloaded', timeout: 120e3 }); await p.waitForFunction(() => typeof clipOne === 'function' && self.Chess);
     const o = await Promise.race([p.evaluate(async (job) => {
-      try { await loadScript('/autopost.js'); await Promise.race([document.fonts.load('800 40px "Noto Sans"').catch(() => {}), new Promise((ok) => setTimeout(ok, 10000))]); const o = await Auto.make(job); const b64 = (f) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(f); }); return { cap: o.cap, next: o.next || null, ...(o.pics ? { pics: await Promise.all(o.pics.map(b64)) } : { b64: await b64(o.blob) }) }; } catch (e) { return { err: e.message || String(e) }; }
+      try { await loadScript('/autopost.js'); await Promise.race([document.fonts.load('800 40px "Noto Sans"').catch(() => {}), new Promise((ok) => setTimeout(ok, 10000))]); const o = await Auto.make(job); const b64 = (f) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(f); }); return { cap: o.cap, next: o.next || null, ...(o.pics ? { pics: await Promise.all([...o.pics, ...o.low].map(b64)), n: o.pics.length } : { b64: await b64(o.blob) }) }; } catch (e) { return { err: e.message || String(e) }; }
     }, job), sleep(15 * 60e3).then(() => ({ err: 'Making the video took too long.' }))]);
     if (o.err) throw new Error(o.err);
     let file;
     if (o.pics) {                                                             // a swipe post: the pictures go as they are
-      file = { pics: o.pics }; console.log(`Made ${o.pics.length} pictures in ${Math.round((Date.now() - t0) / 1000)} s.`);
+      file = { pics: o.pics, low: true }; console.log(`Made ${o.n} pictures in ${Math.round((Date.now() - t0) / 1000)} s.`);
       if (process.env.OUT) o.pics.forEach((p, i) => fs.writeFileSync(path.join(process.env.OUT, `${job.kind}-${i + 1}.jpg`), Buffer.from(p, 'base64')));
     } else {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-')), a = path.join(dir, 'in'), b = path.join(dir, 'reel.mp4'); fs.writeFileSync(a, Buffer.from(o.b64, 'base64'));
