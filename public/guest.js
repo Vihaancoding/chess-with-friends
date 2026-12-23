@@ -89,12 +89,14 @@
     if (G.shown()) paintOver();                                           // a rematch tap, from either of us
     if (r.status.over && G.shownFor !== r.startedAt && G.closedFor !== r.startedAt) G.over(r);
   };
+  const phoneShare = () => !!navigator.share && matchMedia('(pointer: coarse)').matches;   // the phone's own share sheet
   function paintSide() {
     const d = $('#gSide'); if (!d) return;
     const r = G.last, v = G.v, both = r && r.players && r.players.w && r.players.b;
     if (r && !both) {
-      d.innerHTML = G.inv && (!v || !v.opp) ? `<div class="gsh">Send this link to your friend</div><div class="glink" id="gLinkTxt">${esc(link())}</div><div class="actions"><button id="gCopy" class="primary">Copy</button></div><div class="muted gsn">They open it, pick a name and you play at once.</div>` : '<div class="muted">Waiting for your opponent…</div>';
+      d.innerHTML = G.inv && (!v || !v.opp) ? `<div class="gsh">Send this link to your friend</div><div class="glink" id="gLinkTxt">${esc(link())}</div><div class="actions">${phoneShare() ? '<button id="gSend" class="primary">Send it</button>' : ''}<button id="gCopy"${phoneShare() ? '' : ' class="primary"'}>Copy</button></div><div class="muted gsn">They open it, pick a name and you play at once.</div>` : '<div class="muted">Waiting for your opponent…</div>';
       const b = $('#gCopy'); if (b) b.onclick = () => copyBtn(b, link());
+      if ($('#gSend')) $('#gSend').onclick = () => navigator.share({ text: 'Play me at chess. No account needed:', url: link() }).catch(() => {});
       return;
     }
     if (!v || !v.opp) { d.innerHTML = ''; return; }
