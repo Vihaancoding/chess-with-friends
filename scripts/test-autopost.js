@@ -2,12 +2,13 @@
 // job (scripts/autopost.js) making and posting reels. ONLY=reply,cliff,tip,crowd,rate,mix,auto picks the reels; OUT=dir keeps them.
 // Run: node scripts/test-autopost.js (needs Playwright and ffmpeg)
 const { execFile, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
-const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'reply,cliff,tip,crowd,rate,mix,pause,crown,auto,now').split(',');
-process.env.PORT = process.env.TEST_PORT || String(4900 + Math.floor(Math.random() * 90)); process.env.SUPABASE_URL = ''; process.env.SUPABASE_SERVICE_KEY = ''; process.env.ADMIN_KEY = 'k'; delete process.env.INSTAGRAM_TOKEN; delete process.env.AUTOPOST_KEY; delete process.env.ANTHROPIC_API_KEY;
+const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'reply,cliff,tip,crowd,rate,mix,pause,crown,auto,now,tick').split(',');
+process.env.PORT = process.env.TEST_PORT || String(4900 + Math.floor(Math.random() * 90)); process.env.SUPABASE_URL = ''; process.env.SUPABASE_SERVICE_KEY = ''; process.env.ADMIN_KEY = 'k'; delete process.env.INSTAGRAM_TOKEN; delete process.env.AUTOPOST_KEY; delete process.env.AUTOPOST_GITHUB_TOKEN; delete process.env.ANTHROPIC_API_KEY;
 process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; process.env.AUTOPOST_WAIT_MS = '50'; process.env.REPLY_GAP_MS = '5';
-const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [], fake = null, hours = 1, account = '55';
+const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [], fake = null, hours = 1, account = '55', ghSays = 204; const asks = [];
 global.fetch = async (u, o) => {
-  u = String(u); if (!/^https:\/\/(graph|rupload)\.facebook\.com\//.test(u)) return real(u, o);
+  u = String(u); if (u.startsWith('https://api.github.com/')) { asks.push({ u, ...o }); return { ok: ghSays === 204, status: ghSays }; }
+  if (!/^https:\/\/(graph|rupload)\.facebook\.com\//.test(u)) return real(u, o);
   const p = new URL(u).pathname.replace(/^\/v[\d.]+/, ''), yes = (j) => ({ ok: true, json: async () => j }), no = (m) => ({ ok: false, status: 400, json: async () => ({ error: { message: m } }) }), f = o && o.body instanceof URLSearchParams ? Object.fromEntries(o.body) : {};
   if (breakAt && p.includes(breakAt)) return no('fake trouble');
   if (p === '/me/assigned_instagram_accounts') return yes({ data: account ? [{ id: account }] : [] });
@@ -39,9 +40,12 @@ const local = (d) => d.toISOString().slice(0, 10);
   const AD = (o) => ({ ...D({ plan: Object.fromEntries(Object.entries(D().plan).map(([k, p]) => [k, { ...p, every: ['tip', 'pause', 'crown'].includes(k) ? 0 : 1 }])) }), auto: 2, pick: { day: '2026-12-22', at: ['13:00', '19:00'] }, ...o }), old = { cliff: '2026-12-20', crowd: '2026-12-19', mix: '2026-12-21', rate: '2026-12-21' }, one = { done: { ...old, crowd: '2026-12-22' }, last: T('2026-12-22T13:12') };
   const h = [kind(AD(), '2026-12-22T12:59'), kind(AD({ done: old }), '2026-12-22T13:01'), kind(AD({ done: old, part2: { day: '2026-12-21', id: 'x' } }), '2026-12-22T13:01'), kind(AD(one), '2026-12-22T18:59'), kind(AD(one), '2026-12-22T19:01'), kind(AD({ done: { ...old, crowd: '2026-12-22' }, last: T('2026-12-22T19:12') }), '2026-12-22T19:41'), kind(AD({ pick: { day: '2026-12-21', at: ['13:00'] } }), '2026-12-22T13:01'), kind(AD({ pick: { day: '2026-12-22', at: [] } }), '2026-12-22T13:01'), kind(AD({ done: old, tries: { crowd: { d: '2026-12-22', n: 3 } } }), '2026-12-22T13:01')];
   ok('auto: one reel at each picked time, a missed one is not made up for; part 2 first, then the one that waited longest', JSON.stringify(h) === JSON.stringify([null, 'crowd', 'rate2', null, 'cliff', null, null, null, 'cliff']), h);
+  const full = { cliff: '2026-12-22', crowd: '2026-12-22', mix: '2026-12-22', rate: '2026-12-22' }, big = (o) => kind(AD({ auto: 10, done: full, last: T('2026-12-22T13:12'), ats: { cliff: 2, mix: 1 }, ...o }), '2026-12-22T19:01'), rest = AD().plan;
+  const e = [big(), big({ ats: { cliff: 1, mix: 2 } }), big({ plan: { ...rest, mix: { every: 2, at: '15:00' }, cliff: { every: 0, at: '17:00' } } }), big({ tries: { mix: { d: '2026-12-22', n: 3 } } })];
+  ok('auto: when every kind is up, the every-day ones go again, but not the ones that need comments', JSON.stringify(e) === JSON.stringify(['mix', 'cliff', null, 'cliff']), e);
   const R = (d, t, l, c = 0) => ({ timestamp: `2026-12-${d}T${t}:00+0000`, like_count: l, comments_count: c }), all = ['08:10', '13:10', '17:10', '19:10', '21:10'].flatMap((t, i) => [R(10 + i, t, 5), R(15 + i, t, 5)]), best = (r, t, n = 1, tz = 'UTC') => { const x = pickTimes(r, tz, T('2026-12-22T' + t), n); return x.at.join() + (x.learning ? '?' : ''); };
-  const q = [best([], '00:10'), best([], '00:10', 3), best([R(20, '19:40', 9)], '00:10'), best([...all, R(20, '18:50', 9)], '00:10'), best([...all, R(20, '18:50', 9), R(20, '13:30', 0, 9)], '00:10', 2), best([...all, R(20, '13:30', 0, 9)], '20:00', 3), best([...all, R(21, '08:30', 999)], '00:10') === best(all, '00:10'), best([], '22:00', 3), best([], '00:10', 5), best(['02:40', '07:40', '11:40', '13:40', '15:40'].flatMap((x, i) => [R(10 + i, x, i ? 5 : 50), R(15 + i, x, 5)]), '00:10', 1, 'Asia/Kolkata')];
-  ok('auto: tries every time, then keeps the best ones; late posts, new reels, comments and time zones count right', JSON.stringify(q) === JSON.stringify(['19:00?', '17:00,19:00,21:00?', '17:00?', '17:00', '13:00,17:00', '21:00', true, '', '08:00,13:00,17:00,19:00,21:00?', '08:00']), q);
+  const q = [best([], '00:10'), best([], '00:10', 3), best([R(20, '19:40', 9)], '00:10'), best([...all, R(20, '18:50', 9)], '00:10'), best([...all, R(20, '18:50', 9), R(20, '13:30', 0, 9)], '00:10', 2), best([...all, R(20, '13:30', 0, 9)], '20:00', 3), best([...all, R(21, '08:30', 999)], '00:10') === best(all, '00:10'), best([], '22:00', 3), best([], '00:10', 5), best([], '00:10', 7), best([], '00:10', 10).split(',').length, best(['02:40', '07:40', '11:40', '13:40', '15:40'].flatMap((x, i) => [R(10 + i, x, i ? 5 : 50), R(15 + i, x, 5)]), '00:10', 1, 'Asia/Kolkata')];
+  ok('auto: tries every time, then keeps the best ones; late posts, new reels, comments and time zones count right', JSON.stringify(q) === JSON.stringify(['19:00?', '17:00,19:00,21:00?', '17:00?', '17:00', '13:00,17:00', '21:00', true, '', '08:00,13:00,17:00,19:00,21:00?', '08:00,11:00,13:00,15:00,17:00,19:00,21:00?', 10, '08:00']), q);
 
   const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
   const ann = await su('annzz'), bob = await su('bobzz'); await api('admin_claim', { key: 'k' }, ann);
@@ -134,9 +138,18 @@ const local = (d) => d.toISOString().slice(0, 10);
     const d = await store.get('autopost'); await store.set('autopost', { ...d, done: {} }); const n = posts.length; out = await go(); ok('the mixed reel', posts.length === n + 1 && !/part 1|puzzle #/.test(last().caption), out);
   }
   if (ONLY.includes('auto')) {
-    const r = await api('admin_autopost', { plan: plan('tip'), tz, on: true, auto: 3 }, ann); ok('auto is saved', r.auto === 3 && r.pick === null, r);
+    const r = await api('admin_autopost', { plan: plan('tip'), tz, on: true, auto: 99 }, ann); await api('admin_autopost', { plan: plan('tip'), tz, on: true, auto: 3 }, ann); ok('auto is saved, 10 a day at most', r.auto === 10 && r.pick === null, r);
     await run('check'); let d = await store.get('autopost'); const today = new Date().toISOString().slice(0, 10); ok('the timer picks today\'s times', d.pick && d.pick.day === today && Array.isArray(d.pick.at) && d.pick.at.length <= 3 && (!d.pick.at.length || d.pick.learning), d.pick);
     await store.set('autopost', { ...d, claim: null, done: {}, tries: {}, last: 0, pick: { day: today, at: [at] } }); const n = posts.length, out = await go(); ok('and posts one reel then', /Posted\./.test(out) && posts.length === n + 1 && /Nothing is due/.test(await run('check')), out);
+  }
+  if (ONLY.includes('tick')) {
+    const put = async (o) => store.set('autopost', { ...(await store.get('autopost')), claim: null, ...o }), day = new Date().toISOString().slice(0, 10); await set('tip');
+    ok('no GitHub token: the second timer does nothing', !(await app.reelTick()) && !asks.length); process.env.AUTOPOST_GITHUB_TOKEN = 'secret-gh';
+    const a = [await app.reelTick(), await app.reelTick()], x = asks[0] || {}, b = JSON.parse(x.body || '{}'); ok('a due reel starts the GitHub job once, for real and not as a test', a.join() === 'true,false' && asks.length === 1 && /autopost\.yml\/dispatches$/.test(x.u) && b.ref === 'main' && b.inputs.test === 'false', { a, asks: asks.length, b });
+    await put({ asked: 0, done: { tip: day } }); const n = [await app.reelTick()]; await put({ asked: 0, done: {}, on: false }); n.push(await app.reelTick()); await put({ on: true, claim: { kind: 'tip', at: Date.now() } }); n.push(await app.reelTick()); ok('not when it is posted, switched off or being made', !n.includes(true) && asks.length === 1, n);
+    await put({ auto: 1, pick: { day, at: [at] }, last: 0 }); ok('also with the best times', await app.reelTick() === true && asks.length === 2);
+    ghSays = 401; await put({ asked: 0, auto: 0 }); await app.reelTick(); await put({ asked: 0 }); await app.reelTick(); const l = (await logs()).filter((e) => /AUTOPOST_GITHUB_TOKEN/.test(e.why || '')); ok('a dead token is reported once, without showing it', l.length === 1 && !JSON.stringify(l).includes('secret-gh'), l);
+    const pg = await real(BASE + '/ping.txt'); ok('the page that keeps the site awake', pg.status === 200 && (await pg.text()) === 'ok\n');
   }
   if (ONLY.includes('now')) {
     await api('admin_autopost', { plan: plan('cliff'), tz, on: false }, ann); const N = (b, who = ann) => api('admin_post_now', b, who), n = posts.length;
