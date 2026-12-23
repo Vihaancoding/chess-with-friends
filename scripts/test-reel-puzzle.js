@@ -15,12 +15,15 @@ const shot = (p, n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.
   const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
   const ann = await su('annzz'), bob = await su('bobzz'); await api('admin_claim', { key: 'k' }, ann);
   const store = require('../lib/store'), PZ = require('../lib/puzzles'), Chess = require('../public/chess.js');
-  ok('nothing published yet: the page says so', (await api('reel_puzzle')).none === true);
+  { const a = await api('reel_puzzle', { n: 2 }), b = await api('reel_puzzle', { n: 5000 }), c = await api('reel_puzzle'), k = await api('reel_puzzle_show', { n: 5000 });
+    ok('links work before any reel is made', a.n === 2 && a.puzzle.fen && b.n === 5000 && b.puzzle.fen && c.n === 1 && c.others.length > 5 && k.facts && !/"mv"|"line"/.test(JSON.stringify(b)), { a, b, c }); var early = a.puzzle.id;
+    const ids = await Promise.all(Array.from({ length: 300 }, (_, i) => api('reel_puzzle', { n: i + 1 }))); ok('300 numbers are 300 different puzzles', new Set(ids.map((x) => x.puzzle.id)).size === 300 && ids.every((x) => x.puzzle.steps <= 3)); }
   ok('only an admin can publish', (await api('admin_reel_puzzle', { make: true }, bob)).status === 403);
   // number 1 is an old one, from a game: Scholar's mate
   let st0 = Chess.initial(); for (const u of ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6']) st0 = Chess.apply(st0, Chess.findUci(st0, u));
   await store.set('reelpz', { v: 1, pin: 0, list: [{ n: 1, g: 'x', ply: 7, kind: 'mate', piece: null, st: st0, last: { from: sq('g8'), to: sq('f6') }, key: { from: sq('h5'), to: sq('f7'), promo: null }, at: 1, o: 0, t: 0, r: 0, s: 0, p: 0 }] });
   const made = []; for (let i = 0; i < 12; i++) made.push(await api('admin_reel_puzzle', { make: true }, ann));
+  ok('a reel made later has the puzzle its link already had', made[0].n === 2 && made[0].puzzle.id === early, [made[0], early]);
   const list = (await store.get('reelpz')).list, row = (n) => PZ.load().byId.get ? PZ.load().byId.get(list.find((x) => x.n === n).id) : PZ.load().byId[list.find((x) => x.n === n).id];
   ok('each is a different real Lichess puzzle with the next number', made.every((x, i) => x.n === i + 2) && new Set(list.map((x) => x.id)).size === 13 && made.every((x) => row(x.n) && row(x.n).fen === x.puzzle.fen && x.puzzle.steps <= 3 && x.puzzle.rating >= 900 && x.puzzle.rating <= 1800), made[0]);
   ok('some are checkmates, some are best moves', made.some((x) => x.puzzle.mateIn) && made.some((x) => !x.puzzle.mateIn), made.map((x) => x.puzzle.mateIn));
@@ -62,7 +65,7 @@ const tabs = await p.$$eval('.side .nav button', (b) => b.filter((x) => x.offset
   const L = (await api('admin_reel_puzzle', {}, ann)).list, a = L.find((x) => x.n === N), b = L.find((x) => x.n === 1);
   ok('the admin sees opened, tried, solved and games started', a.t === 1 && a.s === 1 && a.r === 0 && b.t === 1 && b.r === 1 && b.p === 1, { a, b });
   await p.goto(`${BASE}/p${M}`, { waitUntil: 'domcontentloaded' }); await solve(p, row(M).mv); await p.waitForSelector('.rpgo'); ok('a guest with a game open is sent back to it', /Back to your game/.test(await side(p)));
-  await p.goto(`${BASE}/p999`, { waitUntil: 'domcontentloaded' }); await ready(p); ok('a number that does not exist opens another, and says so', /#999 is not here any more/.test(await side(p)));
+  await p.goto(`${BASE}/p999`, { waitUntil: 'domcontentloaded' }); await ready(p); ok('a number with no reel opens its own puzzle', /Puzzle #999(?!\d)/.test(await side(p)) && !/not here any more/.test(await side(p)) && p.url().endsWith('/p999'), await side(p));
   await p.click('#navTour'); await p.fill('#gateCode', 'abc123'); await p.click('#gateForm button'); ok('a server code goes into the sign-up form', await p.isVisible('#srvIn') && await p.inputValue('#srvIn') === 'ABC123');
   await p.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await ready(p); await p.click('#navRivals'); await p.click('[data-gate="server"]'); ok('asking for a server opens that form', await p.isVisible('#reqSrv') && /Request a server/.test(await p.textContent('#reqTitle')));
   await p.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await ready(p);

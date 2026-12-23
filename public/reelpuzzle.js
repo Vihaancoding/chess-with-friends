@@ -25,7 +25,6 @@
     if (!r.ok || r.none) { $('#pzPrompt').innerHTML = `<div class="pzmsg${r.none ? '' : ' bad'}"><b>${r.none ? 'No puzzles yet.' : 'Could not load the puzzle.'}</b> ${r.none ? 'The first one is on its way.' : 'Check your connection, then reload the page.'}</div>`; $('#pzBtns').innerHTML = user ? '<button data-pzback>All puzzles</button>' : '<button data-vjoin="up">Go to the site</button>'; return; }
     open = r; history.replaceState(null, '', `/p${r.n}`);
     Z.begin(r.puzzle, { reel: r, described: [`Puzzle #${r.n}`, goal(r), r.puzzle.rating ? `Rated ${r.puzzle.rating}` : ''].filter(Boolean), last: nextOf() == null && !user });
-    if (r.asked && r.asked !== r.n) $('#pzPrompt').insertAdjacentHTML('afterend', `<div class="pzmsg muted" id="rpGone">Puzzle #${r.asked} is not here any more, so this is #${r.n}.</div>`);
   };
   const nextOf = () => { const d = done(); return open && open.others.find((n) => n !== open.n && !d.includes(n)) || null; };
   // "Next puzzle": a member goes on with the trainer's puzzles, a visitor with the other reels' ones
