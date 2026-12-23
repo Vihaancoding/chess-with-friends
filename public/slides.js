@@ -38,7 +38,7 @@
     const o = document.createElement('canvas'); o.width = o.height = px; const x = o.getContext('2d'); x.drawImage(art[k], 0, 0, px, px); x.globalCompositeOperation = 'source-atop';
     const g = x.createLinearGradient(px * 0.15, 0, px * 0.9, px * 0.25); (k[0] === 'w' ? ['rgba(255,255,255,0)', 'rgba(120,130,95,.12)', 'rgba(30,40,15,.62)'] : ['rgba(190,215,150,.42)', 'rgba(70,85,55,.18)', 'rgba(0,0,0,.45)']).forEach((s, i) => g.addColorStop(i / 2, s)); x.fillStyle = g; x.fillRect(0, 0, px, px);
     const v = x.createLinearGradient(0, px * 0.55, 0, px * 0.95); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(10,18,4,.5)'); x.fillStyle = v; x.fillRect(0, 0, px, px);
-    if (k[0] === 'b' && px > 150) {                                          // black pieces on a dark ground: light all around their edge
+    if ((k[0] === 'b' || k === 'wK') && px > 150) {                                          // black pieces on a dark ground: light all around their edge
       const r = document.createElement('canvas'), z = r.getContext('2d'), e = Math.max(2, px * 0.008); r.width = r.height = px; for (let a = 0; a < 12; a++) z.drawImage(art[k], Math.cos(a / 1.91) * e, Math.sin(a / 1.91) * e, px, px);
       z.globalCompositeOperation = 'source-in'; const f = z.createLinearGradient(0, 0, px, px); f.addColorStop(0, '#e9f5cf'); f.addColorStop(1, '#7d9a58'); z.fillStyle = f; z.fillRect(0, 0, px, px); x.globalCompositeOperation = 'destination-over'; x.drawImage(r, 0, 0);
     }
@@ -176,7 +176,7 @@
     const a = await api('reel_puzzle_show', { n: r.n }); if (!a.ok || !a.facts) throw new Error(a.error || 'Could not get the answer.');
     const F = a.facts, side = F.side === 'w' ? 'White' : 'Black', flip = F.side === 'b', out = []; let st = Chess.fromFEN(F.fen), last = null; const go = (u) => { const m = Chess.findUci(st, u); st = Chess.apply(st, m); last = m; };
     go(F.line[0].uci); const st0 = st, last0 = last, first = Chess.findUci(st, F.line[1].uci), goal = F.mateIn ? `Checkmate in ${F.mateIn}` : 'Find the best move';
-    out.push(() => { strip(F.mateIn ? `${side}: mate in *${F.mateIn}*` : `${side} to move. *Your move?*`, `Rated ${F.rating}. Answer inside.`); flat(st0, { last: last0, flip }); swipe(W - M - 226, 172); });
+    out.push(() => { strip(F.mateIn ? `${side}: mate in *${F.mateIn}*` : `${side} to move. *Find the move*`, `Rated ${F.rating}. Answer inside.`); flat(st0, { last: last0, flip }); swipe(W - M - 226, 172); });
     out.push(() => { strip(`Hint: *this ${PIECE[st0.board[first.from][1]]}*`, 'Got it now?'); flat(st0, { last: last0, flip, spot: first.from }); });
     for (let i = 1; i < F.line.length; i += 2) {
       const before = i > 1 ? `They play ${F.line[i - 1].san}. Then this.` : ''; if (i > 1) go(F.line[i - 1].uci);
