@@ -27,7 +27,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.goto(`http://localhost:${PORT}/?puzzles`); await p.waitForSelector('#pzAsk');
   console.log('the setup screen');
   ok('the trainer opens from the address, with the AI search first and a stats panel beside it', await p.isVisible('#pzAskForm') && await p.isVisible('#pzStats') && /Puzzle rating/.test(await p.textContent('#pzStats')), null);
-  ok('the three other modes are tabs: custom, weakness, mixed', (await p.$$('[data-pzmode]')).length === 3, null);
+  ok('the other modes are tabs: custom, weakness, mixed, your mistakes', (await p.$$('[data-pzmode]')).length === 4, null);
   ok('Lichess is credited', /Lichess puzzle database/.test(await p.textContent('.pzcredit')), null);
 
   console.log('AI training: describe it, see what was understood, start');

@@ -14,7 +14,7 @@
   try {
     const k = JSON.parse(localStorage.getItem('chess:pzset'));
     if (k && k.sel) { for (const x of Object.keys(Z.sel)) if (typeof k.sel[x] === typeof Z.sel[x]) Z.sel[x] = k.sel[x]; if (!Array.isArray(Z.sel.themes)) Z.sel.themes = []; if (!BANDS.some((b) => b[0] === Z.sel.band)) Z.sel.band = 'intermediate'; }
-    if (k && ['custom', 'weakness', 'mixed'].includes(k.mode)) Z.mode = k.mode;
+    if (k && ['custom', 'weakness', 'mixed', 'mine'].includes(k.mode)) Z.mode = k.mode;
     if (k && ['easier', 'same', 'harder'].includes(k.mixRel)) Z.mixRel = k.mixRel;
   } catch {}
   const THEME_MAX = 6;
@@ -73,7 +73,7 @@
             <div id="pzAskRes" aria-live="polite"></div>
           </section>
           <section class="pzmodes" aria-label="Training mode">
-            <div class="pztabs" role="tablist">${[['custom', 'Custom'], ['weakness', 'Weakness'], ['mixed', 'Mixed']].map(([id, l]) => `<button role="tab" data-pzmode="${id}" aria-selected="false">${l}</button>`).join('')}</div>
+            <div class="pztabs" role="tablist">${[['custom', 'Custom'], ['weakness', 'Weakness'], ['mixed', 'Mixed'], ['mine', 'Your mistakes']].map(([id, l]) => `<button role="tab" data-pzmode="${id}" aria-selected="false">${l}</button>`).join('')}</div>
             <div id="pzModeBody"></div>
           </section>
         </div>
@@ -97,6 +97,7 @@
     paintSetup(box); keepSet();
     const back = at && box.querySelector(at); if (back) back.focus({ preventScroll: true });
   };
+  const mineJs = async () => { if (!Z.mineNext) { if (!window.MSRules) await loadScript('/msrules.js'); await loadScript('/mistakes.js'); } };   // the positions from your own games
   function paintSetup(box) {
     const S = Z.sel, m = Z.meta;
     if (m.themes) S.themes = S.themes.filter((id) => m.themes.some((t) => t.id === id));
@@ -119,6 +120,7 @@
         <div class="pzstart"><label class="pzcheck"><input type="checkbox" id="pzAdaptive" ${S.adaptive ? 'checked' : ''}> Adapt difficulty to how I'm doing <span class="muted">(optional)</span></label>
           <div class="pzgo"><span id="pzCount" class="pzcount" aria-live="polite"></span><button class="primary" id="pzStart" data-pzstart="custom">Start training</button></div></div>`;
       Z.count();
+    } else if (Z.mode === 'mine') { box.innerHTML = '<div class="pzblock"><p class="pzp">Loading…</p></div>'; mineJs().then(() => { if (Z.mode === 'mine' && box.isConnected) Z.paintMine(box); }, () => { if (Z.mode === 'mine') box.innerHTML = '<div class="pzblock"><p class="pzp">Could not load. Check your connection and try again.</p></div>'; });
     } else if (Z.mode === 'weakness') {
       const w = (Z.stats && Z.stats.weak) || [], n = Z.stats ? Z.stats.n : 0;
       box.innerHTML = `<div class="pzblock"><div class="pzlabel">Weakness training</div>
@@ -300,10 +302,10 @@
     const n = Math.floor((P.step - 1) / 2) + 1;
     let h;
     if (P.status === 'solved') h = `<div class="pzmsg good"><b>${P.clean ? 'Solved' : 'Completed'}.</b> ${P.clean ? 'Clean, no mistakes or hints.' : P.meta.reel ? 'You got there in the end.' : 'Done, though it will not count as a clean solve.'}</div>`;
-    else if (P.status === 'failed') h = '<div class="pzmsg bad"><b>Solution shown.</b> ' + (P.meta.reel ? 'Now play it yourself with "Retry this puzzle".' : 'This one counts as missed. ') + (P.meta.reel ? '' : P.meta.daily ? 'Now play it yourself with "Retry this puzzle" and today still counts for your streak.' : 'Study it, then retry it any time.') + '</div>';
-    else if (P.status === 'wrong') h = '<div class="pzmsg bad"><b>Not that one.</b> Try something else, or use a hint.' + (P.cost ? ` <span class="muted">${P.cost}</span>` : '') + '</div>';
+    else if (P.status === 'failed') h = '<div class="pzmsg bad"><b>Solution shown.</b> ' + (P.meta.reel ? 'Now play it yourself with "Retry this puzzle".' : P.meta.mine ? 'This one comes back later.' : 'This one counts as missed. ') + (P.meta.reel ? '' : P.meta.daily ? 'Now play it yourself with "Retry this puzzle" and today still counts for your streak.' : 'Study it, then retry it any time.') + '</div>';
+    else if (P.status === 'wrong') h = '<div class="pzmsg bad"><b>Not that one.</b> Try something else, or use a hint.' + (P.note ? ` ${P.note}` : '') + (P.cost ? ` <span class="muted">${P.cost}</span>` : '') + '</div>';
     else if (P.status === 'right') h = '<div class="pzmsg good"><b>Correct.</b> Keep going.</div>';
-    else h = `<div class="pzmsg"><b>Your move.</b> <span class="muted">${P.steps > 1 ? `Find the best continuation (move ${n} of ${P.steps}).` : 'Find the best move.'}</span></div>`;
+    else h = `<div class="pzmsg"><b>Your move.</b> <span class="muted">${P.steps > 1 ? `Find the best continuation (move ${n} of ${P.steps}).` : P.meta.mine ? 'Find a better move than the one you played.' : 'Find the best move.'}</span></div>`;
     box.innerHTML = `<div class="pzprompt-top"><span class="pzpc ${P.side}"></span><span class="pzwho">${SIDE[P.side]} to play</span>${P.meta.target ? '<span class="pzpill">Adaptive</span>' : ''}</div>${h}${P.meta.described && P.meta.described.length ? `<div class="pzfilterline">${P.meta.described.slice(0, 3).map((x) => `<span class="pzpill">${esc(x)}</span>`).join('')}</div>` : ''}${P.meta.weak && P.meta.weak.length ? `<div class="pznote">Weakness training: ${P.meta.weak.map((w) => esc(w.label) + ' ' + pct(w.rate)).join(', ')}</div>` : ''}`;
   };
   Z.paintButtons = function () {
@@ -354,7 +356,7 @@
     P.busy = true; P.hintSq = []; P.wrongSq = null;
     P.st = Chess.apply(prev, m); P.last = { from: m.from, to: m.to };
     Z.paintBoard({ animate: [m.from, m.to] }); Z.paintButtons();
-    const r = await (P.meta.reel ? Z.reelMove(P, step, uci) : api('puzzle_move', { id: P.id, step, move: uci }));
+    const r = await (P.meta.reel ? Z.reelMove(P, step, uci) : P.meta.mine ? Z.mineMove(P, uci) : api('puzzle_move', { id: P.id, step, move: uci }));
     if (Z.P !== P || P.epoch !== epoch) return;                       // restarted or moved on while waiting
     if (!r.ok) { P.st = prev; P.last = null; P.busy = false; P.status = 'ready'; Z.paintBoard(); Z.paintPrompt(); setText($('#pzPrompt .pzmsg') || document.createElement('div'), ''); $('#pzPrompt').insertAdjacentHTML('beforeend', `<div class="pzmsg bad" role="alert">${esc(r.error || 'The move could not be checked. Try again.')}</div>`); Z.paintButtons(); return; }
     if (!r.correct) {                                                  // put the position back exactly as it was
@@ -377,6 +379,7 @@
     if (r.counted) { Z.session.tried++; if (r.clean) { Z.session.solved++; Z.session.streak++; } else Z.session.streak = 0; }
     Z.paintSession(); Z.paintBoard(); flash('✓', true); Z.paintPrompt(); Z.paintPlayers(); Z.paintButtons();
     if (P.meta.reel) return Z.reelDone(r, P, true);
+    if (P.meta.mine) return Z.mineDone(P, true);
     Z.showResult({ solved: true, clean: r.clean, counted: r.counted, delta: r.delta, rating: r.rating, puzzleRating: r.puzzleRating, themes: r.themes });
     if (r.daily) { $('#pzResult').insertAdjacentHTML('afterbegin', DailyPz.won(r.daily)); DailyPz.load(true); }
     if (Z.meta) Z.meta.rating = r.rating;
@@ -386,7 +389,7 @@
   // ---------------------------------------------------------------- buttons
   Z.hint = async function () {
     const P = Z.P; if (!P || P.busy || P.finished) return;
-    const level = P.hintLevel >= 1 ? 2 : 1, r = await (P.meta.reel ? api('reel_puzzle_show', { n: P.meta.reel.n, step: P.step, hint: level }) : api('puzzle_hint', { id: P.id, step: P.step, level }));
+    const level = P.hintLevel >= 1 ? 2 : 1, r = await (P.meta.reel ? api('reel_puzzle_show', { n: P.meta.reel.n, step: P.step, hint: level }) : P.meta.mine ? Z.mineHint(P, level) : api('puzzle_hint', { id: P.id, step: P.step, level }));
     if (!r.ok || Z.P !== P) return;
     const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
     P.hintLevel = r.level; P.usedHelp = true; P.hintSq = [sq(r.hint.from)].concat(r.hint.to ? [sq(r.hint.to)] : []);
@@ -399,20 +402,20 @@
     const P = Z.P; if (!P) return;
     const epoch = ++Z.epoch;                                           // answers still on their way are ignored
     P.epoch = epoch; P.st = startState(P); P.step = 1; P.hintSq = []; P.wrongSq = null; P.hintLevel = 0; P.busy = false; P.finished = false; P.status = 'ready';
-    const m = P.setup && Chess.findUci(Chess.fromFEN(P.fen), P.setup); P.last = m ? { from: m.from, to: m.to } : P.meta.reel ? P.meta.reel.puzzle.last || null : null; P.lastBefore = P.last;
+    const m = P.setup && Chess.findUci(Chess.fromFEN(P.fen), P.setup); P.last = m ? { from: m.from, to: m.to } : P.meta.reel ? P.meta.reel.puzzle.last || null : P.meta.mine ? P.meta.mine.last : null; P.lastBefore = P.last;
     $('#pzPromo').classList.add('hidden'); $('#pzResult').innerHTML = '';
     Z.paintBoard(); Z.paintPlayers(); Z.paintPrompt(); Z.paintButtons();
   };
   Z.solution = async function () {
     const P = Z.P; if (!P || P.busy || P.finished) return;
     P.busy = true; Z.paintButtons();
-    const r = await (P.meta.reel ? api('reel_puzzle_show', { n: P.meta.reel.n }) : api('puzzle_solution', { id: P.id }));
+    const r = await (P.meta.reel ? api('reel_puzzle_show', { n: P.meta.reel.n }) : P.meta.mine ? Z.mineSolution(P) : api('puzzle_solution', { id: P.id }));
     if (Z.P !== P) return;
     if (!r.ok) { P.busy = false; Z.paintButtons(); return; }
     if (r.counted) { Z.session.tried++; Z.session.streak = 0; Z.paintSession(); }
     P.status = 'failed'; P.finished = true; P.review = r.facts; Z.paintPrompt(); Z.paintButtons();
-    if (P.meta.reel) Z.reelDone(r, P, false); else Z.showResult({ solved: false, counted: r.counted, delta: r.delta, rating: r.rating, themes: r.facts.themes });
-    if (Z.meta && !P.meta.reel) Z.meta.rating = r.rating;
+    if (P.meta.reel) Z.reelDone(r, P, false); else if (P.meta.mine) Z.mineDone(P, false); else Z.showResult({ solved: false, counted: r.counted, delta: r.delta, rating: r.rating, themes: r.facts.themes });
+    if (Z.meta && !P.meta.reel && !P.meta.mine) Z.meta.rating = r.rating;
     // play the line out on the board from the start
     const epoch = ++Z.epoch; P.epoch = epoch;
     P.st = startState(P); P.step = 1; P.hintSq = []; Z.paintBoard();
@@ -421,7 +424,7 @@
       const m = Chess.findUci(P.st, mv.uci); if (!m) break;
       P.st = Chess.apply(P.st, m); P.last = { from: m.from, to: m.to }; Z.paintBoard({ animate: [m.from, m.to] });
     }
-    P.finished = true; Z.review(P, r.facts);
+    P.finished = true; if (!P.meta.mine) Z.review(P, r.facts);
   };
 
   // ---------------------------------------------------------------- the result and the review
@@ -568,5 +571,5 @@
   };
   // the next puzzle after a retry: back to the setup instead of a filter that does not exist
   const next0 = Z.next;
-  Z.next = async function () { if (Z.run && Z.run.mode === 'reel') return Z.reelNext(); if (Z.run && Z.run.mode === 'daily') { Z.run = { mode: 'mixed', filter: { relative: Z.mixRel }, adaptive: false }; } if (Z.run && Z.run.mode === 'retry') { Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); return; } return next0(); };
+  Z.next = async function () { if (Z.run && Z.run.mode === 'reel') return Z.reelNext(); if (Z.run && Z.run.mode === 'mine') return Z.mineNext(); if (Z.run && Z.run.mode === 'daily') { Z.run = { mode: 'mixed', filter: { relative: Z.mixRel }, adaptive: false }; } if (Z.run && Z.run.mode === 'retry') { Z.run = null; $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden'); Z.loadStats(); return; } return next0(); };
 })();
