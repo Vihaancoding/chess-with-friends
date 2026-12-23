@@ -59,7 +59,12 @@ const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
   ok('pressing it is saved', !/I'll play/.test(await p.textContent('#tvMine')), await p.textContent('#tvMine'));
   if (fx) { await api('tour_play', { id: tid, fx: fx.id }, OPP); await p.evaluate(() => loadTours()); await sleep(400); }
   ok('one player in the room is not live yet', !(await p.textContent('#tvLive')).trim(), await p.textContent('#tvLive'));
-  if (fx) { await api('tour_play', { id: tid, fx: fx.id }, A); await p.evaluate(() => loadTours()); await sleep(400); }
+  if (fx) {   // the other one came in half an hour ago and left: one player in the room is not a live match
+    const real = Date.now; Date.now = () => real() + 30 * 60e3; try { await api('tour_play', { id: tid, fx: fx.id }, A); } finally { Date.now = real; }
+    const find = async () => JSON.stringify((await api('tour_get', { id: tid }, A)).tour).match(new RegExp(`\\{"id":"${fx.id}"[^{}]*(\\{[^{}]*\\}[^{}]*)*\\}`))[0];
+    const f1 = await find(); ok('an old visit to the room does not make the match live', !/"on":/.test(f1) && /"wait":/.test(f1), f1);
+    await api('tour_play', { id: tid, fx: fx.id }, OPP); await p.evaluate(() => loadTours()); await sleep(400);
+  }
   ok('both in: live', /Live now/.test(await p.textContent('#tvLive')), await p.textContent('#tvLive'));
   const sched = await api('tour_create', { name: 'Later', kind: 'ko', max: 8, gn: 1, kn: 1, tc: { base: 300, inc: 0 }, startAt: Date.now() + 3600e3 }, C);
   await p.evaluate((id) => enterTours(id), sched.tour.id); await sleep(700);

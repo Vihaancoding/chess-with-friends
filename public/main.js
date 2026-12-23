@@ -605,7 +605,7 @@ $('#reqBox').addEventListener('submit', async (e) => {
 // phones: the pages are one row that slides sideways; Menu opens it as a full list
 (() => { const b = $('#navMenu'), s = document.querySelector('.side'), n = s.querySelector('.nav');
   const set = (o) => { s.classList.toggle('open', o); b.setAttribute('aria-expanded', o); };
-  b.onclick = () => set(!s.classList.contains('open'));
+  b.onclick = (e) => { set(!s.classList.contains('open')); if (!e.detail && s.classList.contains('open')) n.querySelector('button:not(.hidden)').focus(); };   // by keyboard: into the list, which comes before this button
   document.addEventListener('click', (e) => { if (!b.contains(e.target) && (!n.contains(e.target) || e.target.closest('button'))) set(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && s.classList.contains('open')) { set(false); b.focus(); } });
 })();

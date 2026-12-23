@@ -116,6 +116,7 @@ const tick = () => { off += 31e3; };
     await p.evaluate(() => { SKIN.coron = false; render(); });
     ok('switched off in the settings: ordinary kings', (await p.$$('#board .wck')).length === 0 && (await p.$eval('#wcTag', (e) => e.classList.contains('hidden'))), null);
     await p.goto(`http://localhost:${PORT}/?u=cat`).catch(() => {});
+    await p.waitForFunction(() => !!user);                              // signed in first
     await p.evaluate(() => enterProfile('cat')); await p.waitForSelector('#pfWc:not(.hidden)', { timeout: 8000 }).catch(() => {});
     ok('cat\'s profile shows Beat the Champion', /Beat the Champion/.test(await p.textContent('#pfWc')), await p.textContent('#pfWc'));
     await p.evaluate(() => enterRecords()); await p.waitForSelector('.rcwall', { timeout: 8000 }).catch(() => {});

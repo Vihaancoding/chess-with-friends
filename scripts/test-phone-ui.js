@@ -21,6 +21,8 @@ let passed = 0, failed = 0; const ok = (n, c, got) => { c ? passed++ : failed++;
       if (r.over > 0 || r.open || r.zoom) wide.push([id, r]);
     }
     ok(`${w}px: every page opens from the Menu, fits the width, and its boxes don't zoom`, !wide.length, wide);
+    await p.focus('#navMenu'); await p.keyboard.press('Enter'); const f1 = await p.evaluate(() => document.activeElement.id); await p.keyboard.press('Escape'); const f2 = await p.evaluate(() => [document.activeElement.id, document.querySelector('.side').classList.contains('open')].join());
+    ok(`${w}px: by keyboard the Menu opens on its first page, and Escape goes back to the button`, f1 === 'navPlay' && f2 === 'navMenu,false', [f1, f2]);
     await p.context().close();
   }
   const d = await open(1280, 720); ok('a laptop has no Menu button', !(await d.isVisible('#navMenu')));
