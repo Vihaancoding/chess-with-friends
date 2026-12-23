@@ -102,7 +102,7 @@ const TSTRIKE = { n: 0, ban: 0 };
 const fmtDue = (ts) => new Date(ts).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const SAME_OK = new Set(['me', 'sync', 'tour_list', 'tour_get', 'wc_get', 'wc_brief', 'live_feed', 'site_stats', 'streak_board', 'streak_hunt', 'cycle_get', 'presence', 'lounge_mine', 'lounge_get', 'lounge_msgs', 'records_get', 'poll_get', 'nudge_get', 'mentions', 'games', 'profile', 'game_chat', 'damage_feed', 'rivalry_community', 'stats_board', 'rivalries', 'fair_cases', 'mm_get', 'puzzle_stats', 'puzzle_meta', 'feat_list', 'admin_overview', 'admin_servers', 'admin_analysis', 'admin_cycles', 'admin_pause_reports', 'admin_fair', 'admin_access_list', 'admin_dmg_targets', 'admin_fair_phrases', 'admin_fair_exempt', 'admin_fair_inv', 'live_obs']);
 const SAME = new Map();   // route + body + who -> { tag, text }
-async function api(route, body, opts) { const r = await apiCall(route, body, opts); trackApi(route, r, opts); return r; }
+async function api(route, body, opts) { const r = await apiCall(route, body, opts); wakeHeard(route, r); trackApi(route, r, opts); return r; }
 async function apiCall(route, body, opts) {
   const headers = { 'Content-Type': 'application/json' };
   if (user) { headers['x-name'] = user.name; headers['x-token'] = user.token; }
@@ -143,6 +143,40 @@ async function apiCall(route, body, opts) {
     }
   }
 }
+// ---------- the server is still waking up ----------
+// Until the server answers this page for the first time: a card where the page would otherwise be empty, a note at the top
+// of a page that is already drawn. Once it answers, whatever failed meanwhile is opened again. Later drops are not shown
+// here (a game keeps its moves by itself, see keepMove).
+const WAKE = { up: false, failed: false, t0: Date.now(), waiting: [], timer: null, probe: false };
+function wakeHeard(route, r) {
+  if (WAKE.up) return;
+  if (noAnswer(r)) { if (!QUIET_WAKE.has(route)) WAKE.failed = true; return; }
+  WAKE.up = true; clearInterval(WAKE.timer);
+  const el = $('#wake'), again = WAKE.failed; if (el) el.remove();
+  const w = WAKE.waiting.splice(0); w.forEach((f) => f());
+  if (again && !w.length && user && !user.guest && view !== 'welcome' && !isBot()) start();   // the page's own calls had given up
+}
+const QUIET_WAKE = new Set(['config', 'visit', 'resume', 'cam_signal']);     // these look after themselves
+const wakeUp = () => (WAKE.up ? Promise.resolve() : new Promise((ok) => WAKE.waiting.push(ok)));
+// for what a page can't open without: asked again when the server is there, and a few more times if it stumbles as it starts
+async function patient(ask) {
+  let r = await ask();
+  for (let i = 0; i < 4 && (noAnswer(r) || r.status >= 500); i++) { const was = WAKE.up; await wakeUp(); if (was) await new Promise((ok) => setTimeout(ok, 1000 * 2 ** Math.min(i, 2))); r = await ask(); }
+  return r;
+}
+function wakePaint() {
+  if (WAKE.up) return;
+  const s = Math.round((Date.now() - WAKE.t0) / 1000), blank = view === 'welcome' && $('#welcome').classList.contains('hidden');
+  if (s >= 4 && !WAKE.probe) { WAKE.probe = true; api('config').then(() => setTimeout(() => { WAKE.probe = false; }, 2000)); }
+  if (s < (blank ? 1 : 4)) return;
+  const off = navigator.onLine === false, slow = s >= 4;
+  const head = off ? 'You are offline' : !slow ? 'Loading…' : s < 90 ? 'Waking up the server…' : 'Still no answer from the server';
+  const sub = off ? 'This page carries on by itself when your connection is back.' : !slow ? '' : s < 90 ? 'It goes to sleep when nobody is playing. This can take up to a minute.' : 'Check your internet connection. This page keeps trying.';
+  let el = $('#wake');
+  if (!el) { el = document.createElement('div'); el.id = 'wake'; el.setAttribute('role', 'status'); el.innerHTML = `<div class="wktile" aria-hidden="true">${['wN', 'bB', 'wR', 'bQ', 'wK', 'bP'].map((p, i) => `<img src="/piece/cburnett/${p}.svg" alt="" style="--i:${i}">`).join('')}</div><div><b></b><span></span></div>`; document.body.appendChild(el); }
+  el.className = blank ? 'full' : 'note'; setText(el.querySelector('b'), head); setText(el.querySelector('span'), sub);
+}
+WAKE.timer = setInterval(wakePaint, 500);
 const tcOf = () => { const [base, inc] = $('#tc').value.split(',').map(Number); return base ? { base, inc } : null; };
 const tcLabel = (tc) => (tc ? `${tc.base / 60} + ${tc.inc}${tc.stage ? `, then +${tc.stage.add / 60} min at move ${tc.stage.at}, +${tc.stage.inc} s a move` : ''}` : 'No clock');
 
@@ -653,12 +687,9 @@ async function boot() {
     return start();
   }
   if (saved) {
-    let r = await login(saved.name, saved.token);
-    for (let wait = 1000; !r.ok && !(r.status && r.status < 500) && wait <= 4000; wait *= 2) {   // no answer: the connection, not the account
-      await new Promise((ok) => setTimeout(ok, wait)); r = await login(saved.name, saved.token);
-    }
+    const r = await patient(() => login(saved.name, saved.token));   // no answer: the server is waking up (the page says so), not the account
     if (r.ok) return start();
-    if (!(r.status && r.status < 500)) $('#werr').textContent = "Couldn't reach the server. Check your connection, then reload the page.";
+    if (noAnswer(r) || r.status >= 500) $('#werr').textContent = "Couldn't reach the server. Check your connection, then reload the page.";
   }
   const join = new URLSearchParams(location.search).get('join');      // an invite link: ?join=<server code>
   if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); $('#authPanel').classList.remove('hidden'); }
@@ -704,7 +735,7 @@ async function openAddress() {   // the page this address stands for
   if (aid) return enterArchive(aid);
   if (params.has('bot')) { const b = botLoad(); if (b) return enterBot(b); }
   if (params.has('local')) { const b = botLoad('chess:local'); if (b) return enterBot(b); }
-  if (q) { const s = showSeq, a = addrSeq, r = await api('join', { code: q }); if (s !== showSeq || a !== addrSeq) return; if (r.ok) return enterGame(r.code, r.snap); }
+  if (q) { const s = showSeq, a = addrSeq, r = await patient(() => (s === showSeq && a === addrSeq ? api('join', { code: q }) : { status: 0, ok: false, error: 'left' })); if (s !== showSeq || a !== addrSeq) return; if (r.ok) return enterGame(r.code, r.snap); }
   enterLobby();
 }
 
