@@ -41,7 +41,7 @@ const api = async (r, b, w) => { const x = await fetch(`${B}/api?r=${r}`, { meth
       p.down = ''; await p.waitForSelector('#pzAsk', { timeout: 9000 }).then(() => ok('…and the page that had failed opens by itself', true), async () => ok('…and the page that had failed opens by itself', false, await p.textContent('#puzzles')));
     })(),
     (async () => {
-      const p = await open('/', fast, ''); await p.waitForFunction(() => WAKE.up, null, { timeout: 15000 }); p.down = 'gone'; await sleep(6000);
+      const p = await open('/', fast, ''); await p.waitForFunction(() => typeof WAKE !== 'undefined' && WAKE.up, null, { timeout: 15000 }); p.down = 'gone'; await sleep(6000);
       ok('a drop later on says nothing here', !(await wake(p)), await wake(p));
     })(),
     (async () => {
