@@ -1,4 +1,4 @@
-// Swipe posts for Instagram: 2 to 10 pictures (1080x1350, JPEG) people swipe through, drawn on a canvas. Slides.make(kind) makes
+// Swipe posts for Instagram: 2 to 10 pictures (JPEG, 1080x1440: 3:4, like the profile grid; and the same ones as 1080x1350 in case Instagram refuses 3:4) people swipe through, drawn on a canvas. Slides.make(kind) makes
 //   swpuz: a real numbered puzzle (lib/reelpuz.js): the position, a hint, the answer · swfeat: one feature of the site, told in a few
 //   pictures (SETS, in turn) · swtip: a chess tip (public/tips.js)
 // -> { pics: [JPEG blobs], cap, name }. Posted by public/autopost.js; Slides.panel() is the admin page's "make one and look at it".
@@ -6,7 +6,8 @@
 // standing pieces; and on feature posts one long floor under all the pictures, with a big piece standing half on each of two pictures.
 // The names, scores and chats in the pictures are made up. Uses the page's globals: $, api, esc, setHTML, loadScript, Clips, Chess, PIECE_HOME.
 (function () {
-  const W = 1080, H = 1350, M = 64, INK = '#fff', SOFT = '#c9d1bf', GREEN = '#8fce4f', YEL = '#ffd83d', RED = '#f03a2a', CARD = '#1d211a';
+  let H = 1440, D = 90;                                                   // the height, and how much taller than 4:5: everything that stands on the floor moves down by it
+  const W = 1080, M = 64, INK = '#fff', SOFT = '#c9d1bf', GREEN = '#8fce4f', YEL = '#ffd83d', RED = '#f03a2a', CARD = '#1d211a';
   const NAMES = { swpuz: 'puzzle', swfeat: 'site feature', swtip: 'chess tip' }, PIECE = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' }, cap1 = (s) => s.replace(/(^|[.?!] )(\p{L})/gu, (x) => x.toUpperCase());
   let c = null, X = null, art = null, lettering = false; const solid = new Map();             // the canvas, the flat piece pictures, and the shaded ones
 
@@ -54,7 +55,7 @@
   function room(x = W / 2, y = 760, col = 'rgba(112,160,62,.55)') { X.fillStyle = grad(0, 0, 0, H, '#10150c', '#141b0e', '#0a0d07'); X.fillRect(0, 0, W, H); glow(x, y, 820, col); }
   // the floor that goes on from picture to picture: i of n. A square is 270 wide at the front
   function floor(i, n) {
-    const mid = (n * W) / 2, y0 = 1010, rows = 7, row = (r) => { const z = 1 + r * 0.42; return { y: y0 + (H + 60 - y0) / z, k: 0.55 + 0.45 / z }; };
+    const mid = (n * W) / 2, y0 = 1010 + D, rows = 7, row = (r) => { const z = 1 + r * 0.42; return { y: y0 + (H + 60 - y0) / z, k: 0.55 + 0.45 / z }; };
     for (let r = 0; r < rows; r++) { const a = row(r), b = row(r + 1); for (let q = -14; q < n * 4 + 14; q++) { const X0 = (u, s) => mid + (u * 270 - mid) * s - i * W; if (Math.max(X0(q + 1, a.k), X0(q + 1, b.k)) < 0 || Math.min(X0(q, a.k), X0(q, b.k)) > W) continue; quad([[X0(q, a.k), a.y], [X0(q + 1, a.k), a.y], [X0(q + 1, b.k), b.y], [X0(q, b.k), b.y]], (q + r) & 1 ? '#4e6b33' : '#c9ccac'); } }
     X.fillStyle = grad(0, y0 + 40, 0, H, 'rgba(12,17,8,1)', 'rgba(12,17,8,.55)', 'rgba(12,17,8,.12)'); X.fillRect(0, y0 - 10, W, H - y0 + 10);
     X.fillStyle = grad(0, y0 - 90, 0, y0 + 60, 'rgba(12,17,8,0)', 'rgba(12,17,8,.9)', 'rgba(12,17,8,0)'); X.fillRect(0, y0 - 90, W, 150);
@@ -88,7 +89,7 @@
     X.fillStyle = grad(0, y, 0, y + 34, 'rgba(0,0,0,.45)', 'rgba(0,0,0,0)'); X.fillRect(0, y, W, 34);
   }
   // the strip over that board: a headline and a small line
-  const strip = (h, sub, col) => { room(W / 2, 100, col || 'rgba(112,160,62,.4)'); head(h, sub, { max: 132, lines: 2, y: 22, tall: sub ? 186 : 236 }); };
+  const strip = (h, sub, col) => { room(W / 2, 100, col || 'rgba(112,160,62,.4)'); head(h, sub, { max: 132 + D * 0.3, lines: 2, y: 22 + D * 0.3, tall: (sub ? 186 : 236) + D * 0.6 }); };
 
   // ---------- the things in the feature posts ----------
   // a big round button, seen a little from above
@@ -118,7 +119,7 @@
   function versus(a, b) { stand('wK', 262, 1200, 560); stand('bK', W - 262, 1200, 560); at(() => { shade(40, 10); big(String(a), 262, 720, 300, { al: 'center', col: a > b ? GREEN : INK }); big(String(b), W - 262, 720, 300, { al: 'center', col: b > a ? GREEN : INK }); big('VS', W / 2, 1010, 130, { al: 'center', col: YEL }); }); for (const [t, x] of [['MIA', 262], ['TOM', W - 262]]) at(() => { shade(16, 6); box(x - 92, 1222, 184, 78, 14, CARD); X.shadowColor = 'transparent'; big(t, x, 1282, 54, { al: 'center' }); }); }
   function form(label, btn, y = 560) { at(() => { shade(70, 26, 'rgba(0,0,0,.8)'); box(-430, 0, 860, 430, 34, CARD); X.shadowColor = 'transparent'; box(-380, 50, 760, 140, 18, '#0f120c'); text(label, -340, 141, 60, { w: 700 }); box(-380, 232, 760, 150, 20, '#4d7a29'); box(-380, 220, 760, 146, 20, '#81b64c'); big(btn.toUpperCase(), 0, 324, 86, { al: 'center' }); }, W / 2, y, -3); }
   // the last picture: what to do now
-  function end(h, s, acct) { const y = head(h, s, { max: 210, tall: 640 }); at(() => { shade(40, 12); box(-W / 2 + M, 0, W - 2 * M, 214, 26, YEL); X.shadowColor = 'transparent'; big('LINK IN THE CAPTION', 0, 112, 98, { al: 'center', col: '#14180f' }); text(acct ? 'Free. No ads. Needs an account.' : 'Free. No ads. Nothing to install.', 0, 174, 42, { w: 800, al: 'center', col: '#3c3a10' }); }, W / 2, Math.max(y + 50, 640)); }
+  function end(h, s, acct) { const y = head(h, s, { max: 210, y: 56 + D * 0.3, tall: 640 }); at(() => { shade(40, 12); box(-W / 2 + M, 0, W - 2 * M, 214, 26, YEL); X.shadowColor = 'transparent'; big('LINK IN THE CAPTION', 0, 112, 98, { al: 'center', col: '#14180f' }); text(acct ? 'Free. No ads. Needs an account.' : 'Free. No ads. Nothing to install.', 0, 174, 42, { w: 800, al: 'center', col: '#3c3a10' }); }, W / 2, Math.max(y + 50, 640 + D * 0.7)); }
 
   function target(x, y, r) { at(() => { shade(50, 0, 'rgba(240,58,42,.55)'); for (let i = 0; i < 5; i++) { X.fillStyle = i % 2 ? '#f3f4ea' : RED; X.beginPath(); X.arc(x, y, r * (1 - i * 0.2), 0, 7); X.fill(); X.shadowColor = 'transparent'; } }); }
   // the Damage Report's score, 0 to 100, on a dial
@@ -142,11 +143,12 @@
   const fallen = (k = 'wK') => stand(k, W / 2, 1230, 660, { rot: 78 });
 
   // ---------- the site's features ---------- (how they really work: lib/app.js game_shutup, pause_emergency; lib/king.js, streakhunt.js, damage.js,
-  // rivalry.js, tribunal.js, dailypuz.js; public/style.js, tournament.js, match.js, coachask.js, analysis.js, sandbox.js)
+  // rivalry.js, tribunal.js, dailypuz.js; public/style.js, tournament.js, match.js, study.js, analysis.js; lib/reels.js). Rooms, the
+  // sandbox and the Coach are archived (main.js ROOMS_ARCHIVED, COACH_ARCHIVED): don't show them
   // sw: the switch in admin > Features that turns it off (then its post is skipped); acct: it needs an account, and the last picture says so
   // pics: [headline, small line, what is drawn (given where the headline ends), light?]; between: the piece on the edge after each picture
   const mate = () => Chess.fromFEN('r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 7'), RL = 'rgba(200,52,36,.5)', GL = 'rgba(214,164,40,.45)';
-  const CARO = () => Chess.fromFEN('rnbqkbnr/pp2pppp/2p5/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq - 0 3'), NINE = () => Chess.fromFEN('rnbqkbnr/pppppppp/8/8/8/8/QQQQQQQQ/RNBQKBNR w - - 0 1'), WILD = () => Chess.fromFEN('nnnnknnn/pppppppp/8/8/8/8/8/QQ2K1QQ w - - 0 1');
+  const CARO = () => Chess.fromFEN('rnbqkbnr/pp2pppp/2p5/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq - 0 3');
   const SETS = [
     { id: 'shutup', acct: 1, name: 'the SHUT UP button', post: 'yes the shut up button is real. yes we needed it. tag the friend who’d get it first', between: ['bN', 'wN', 'bN', 'wK'], pics: [
       ['Our chess site has a *SHUT UP* button', '', () => arcade('SHUT UP', W / 2 - 30, 930, 320), RL],
@@ -196,11 +198,11 @@
       ['“That one *didn’t count*”', '', () => fallen(), RL],
       ['Ok. *Best of 7*', '', () => versus(3, 3)],
       ['Still level? *Armageddon*', 'one last game to decide it', (y) => rules(y + 30, [['Black gets less time', 'so White is happy'], ['But a draw is a win for Black', 'so White is not'], ['Somebody has to lose', 'that’s the point']]), RL],
-      ['Or *never stop*', 'marathon: play until one of you gives up', () => versus(31, 29)]], end: ['Best of *what?*', 'Send this to the friend with excuses.'] },
-    { id: 'coach', acct: 1, name: 'ask the coach', post: 'ask it for any opening. yes even the bad ones. which one should we try?', between: [null, null, null], pics: [
-      ['Ask for *any opening*', '', () => form('teach me the Caro-Kann', 'Ask the coach', 560)],
+      ['Or play *until one gives up*', '', () => versus(31, 29)]], end: ['Best of *what?*', 'Send this to the friend with excuses.'] },
+    { id: 'study', acct: 1, name: 'the study chat', post: 'ask it for any opening. yes even the bad ones. which one should we try?', between: [null, null, null], pics: [
+      ['Ask for *any opening*', '', () => form('teach me the Caro-Kann', 'Ask', 560)],
       ['It *shows you* how it goes', '', () => scene(CARO(), { cy: 870, k: 0.9 })],
-      ['Ask it *anything*', '', (y) => rules(y, [['Over 3,000 openings', 'even the silly ones'], ['“What is a pin?”', 'normal words are fine'], ['Then practise it', 'move by move, on the board']])]], end: ['Which opening *next?*', 'Tell us in the comments.'] },
+      ['Ask it *anything*', '', (y) => rules(y, [['“What is a pin?”', 'normal words are fine'], ['Play the moves', 'they open on a board next to it'], ['Stockfish checks them', 'so you know if they’re any good']])]], end: ['Which opening *next?*', 'Tell us in the comments.'] },
     { id: 'review', acct: 1, name: 'move grades', post: 'you thought it was brilliant. the site has other ideas', between: [null, 'bQ', null], pics: [
       ['Brilliant… or *a blunder?*', '', () => { grade('!!', 290, 810, 380, '#1baca6', 'BRILLIANT'); grade('??', W - 290, 810, 380, '#e0392b', 'BLUNDER'); }],
       ['Every move gets *a grade*', '', (y) => rules(y, [['Brilliant', 'you gave up a piece and it worked'], ['Good', 'nothing to see here'], ['Mistake', 'that hurt a bit'], ['Blunder', 'we need to talk']])],
@@ -214,10 +216,10 @@
       ['First, the site *checks the moves*', 'it has to be very sure first', () => scene(mate(), { cy: 910, k: 0.84 })],
       ['Then *the players vote*', '', (y) => rules(y, [['Only a warning', 'everyone gets one bad day'], ['A ban for a day, week or month', 'time to think about it'], ['Banned for good', 'bye']])],
       ['And you can *appeal*', 'there’s a second vote', () => { arcade('KEEP IT', 300, 930, 190); arcade('CANCEL IT', W - 300, 930, 190, ['#b7ea7e', '#6fae35', '#355c14']); }]], end: ['What would *you* vote?', 'Tell us in the comments.'] },
-    { id: 'sandbox', acct: 1, name: '9 queens and the sandbox', post: 'could you beat a normal army with 9 queens? you can set it up and find out', between: [null, 'bN', 'wQ'], pics: [
-      ['What if you had *9 queens?*', '', () => scene(NINE(), { cy: 850, k: 0.9 })],
-      ['Put *any piece* anywhere', '', () => scene(WILD(), { cy: 850, k: 0.9, yaw: 24 })],
-      ['Then *play it*', '', (y) => rules(y, [['Set it up together', 'one board for your whole room'], ['Argue about it', 'there’s a chat next to it'], ['Play from there', 'see who was right']])]], end: ['What would you *set up?*', 'Tell us in the comments.'] },
+    { id: 'moments', acct: 1, name: 'the best moments', post: 'the site goes through your games and finds the good bits. what’s the best move you ever played?', between: [null, null, 'bP'], pics: [
+      ['Your best move, *on repeat*', '', () => grade('!!', W / 2, 820, 480, '#1baca6', 'BRILLIANT'), 'rgba(27,172,166,.4)'],
+      ['The site finds *the good bits*', '', (y) => rules(y, [['Brilliant moves', 'you gave up a piece and it worked'], ['Comebacks', 'it was over. then it wasn’t'], ['Upsets', 'you beat someone way above you'], ['Time scrambles', 'only seconds left']])],
+      ['Or watch it *live*', 'see who’s playing right now', () => scene(mate(), { cy: 880, k: 0.88, yaw: 24 })]], end: ['What was *your* best one?', 'Tell us in the comments.'] },
     { id: 'hunt', acct: 1, sw: 'streaks', name: 'streak hunting', post: 'win a few in a row and people start coming for you. whose streak are you ending?', between: ['bN', 'bB', null, null], pics: [
       ['On a *win streak?* You’re a target', '', () => { target(W / 2 - 40, 880, 330); stand('wK', W / 2 - 40, 1230, 560); }, RL],
       ['Everyone *wants it*', '', (y) => chat(y + 40, [['Tom', 'wK', '11 in a row. anyone?'], ['Leo', 'bN', 'me'], ['Mia', 'bQ', 'after me', 1]])],
@@ -230,14 +232,14 @@
       ['A *crown* for the best streak', '', () => crowned('wK', W / 2, 1270, 620), GL],
       ['It keeps *the score*', '', () => versus(7, 5)],
       ['Beat *your friends*', '', (y) => rules(y, [['Tournaments', 'the site does the pairings'], ['Best of 7', 'for the friend with excuses'], ['Rivals and nemeses', 'it knows which one you are'], ['Your friend’s bot', 'it even makes their mistakes']])],
-      ['Get *better*', '', (y) => rules(y, [['Puzzles', 'real ones, easy to evil'], ['Lessons', 'short ones, no account needed'], ['Ask the coach', 'about any opening'], ['Move grades', 'brilliant, or a blunder?']])],
-      ['Mess *around*', '', (y) => rules(y, [['9 queens', 'set up any board and play it'], ['Private rooms', 'your group, your chat'], ['Watch live games', 'and say what you’d have played'], ['Gifs in the chat', 'use them well']])]], end: ['Which one *first?*', 'Tell us in the comments.'] },
+      ['Get *better*', '', (y) => rules(y, [['Puzzles', 'real ones, easy to evil'], ['Lessons', 'short ones, no account needed'], ['Study chat', 'ask about any opening'], ['Move grades', 'brilliant, or a blunder?']])],
+      ['And *watch*', '', (y) => rules(y, [['Live games', 'and say what you’d have played'], ['The best moments', 'brilliant moves and comebacks'], ['Gifs in the chat', 'use them well']])]], end: ['Which one *first?*', 'Tell us in the comments.'] },
   ];
   // picture i of a feature post: the room, the long floor, what it shows, and the halves of the pieces on its edges
   function feature1(S, i) {
     const n = S.pics.length + 1, last = i === n - 1, [h, sub, pic, light] = last ? [] : S.pics[i]; room(W / 2, 800, last ? undefined : light); floor(i, n);
-    const edge = (k, x) => k && stand(k, x, 1300, 470);
-    if (last) end(S.end[0], S.end[1], S.acct); else { const o = { max: i ? 190 : 210, tall: i ? 400 : 480 }; X.save(); X.globalAlpha = 0; const y = head(h, sub, o); X.restore(); pic(y); head(h, sub, o); }
+    const edge = (k, x) => k && stand(k, x, 1300 + D, 470);
+    if (last) end(S.end[0], S.end[1], S.acct); else { const o = { max: i ? 190 : 210, y: 56 + D * 0.3, tall: (i ? 400 : 480) + D * 0.4 }; X.save(); X.globalAlpha = 0; const y = head(h, sub, o); X.restore(); at(() => pic(y - D), 0, D); head(h, sub, o); }
     edge(S.between[i - 1], 0); edge(S.between[i], W); if (!i) swipe(S.id === 'score' ? W / 2 - 113 : undefined);
   }
 
@@ -253,14 +255,14 @@
     const a = await api('reel_puzzle_show', { n: r.n }); if (!a.ok || !a.facts) throw new Error(a.error || 'Could not get the answer.');
     const F = a.facts, side = F.side === 'w' ? 'White' : 'Black', flip = F.side === 'b', out = []; let st = Chess.fromFEN(F.fen), last = null; const go = (u) => { const m = Chess.findUci(st, u); st = Chess.apply(st, m); last = m; };
     go(F.line[0].uci); const st0 = st, last0 = last, first = Chess.findUci(st, F.line[1].uci), goal = F.mateIn ? `Checkmate in ${F.mateIn}` : 'Find the best move';
-    out.push(() => { strip(F.mateIn ? `${side}: mate in *${F.mateIn}*` : `${side} to move. *Find the move*`, `Rated ${F.rating}. Answer inside.`); flat(st0, { last: last0, flip }); swipe(W - M - 226, 172); });
+    out.push(() => { strip(F.mateIn ? `${side}: mate in *${F.mateIn}*` : `${side} to move. *Find the move*`, `Rated ${F.rating}. Answer inside.`); flat(st0, { last: last0, flip }); swipe(W - M - 226, H - W - 98); });
     out.push(() => { strip(`Hint: *this ${PIECE[st0.board[first.from][1]]}*`, 'Got it now?'); flat(st0, { last: last0, flip, spot: first.from }); });
     for (let i = 1; i < F.line.length; i += 2) {
       const before = i > 1 ? `They play ${F.line[i - 1].san}. Then this.` : ''; if (i > 1) go(F.line[i - 1].uci);
       const s0 = st, m = Chess.findUci(st, F.line[i].uci), end1 = i >= F.line.length - 2; go(F.line[i].uci); const s1 = st, l1 = last;
       out.push(() => { strip(`*${sanWords(s0, m)}*`, before || (end1 ? 'That’s the one.' : 'That’s the first move.'), end1 ? 'rgba(214,164,40,.45)' : ''); flat(s1, { last: l1, flip, arrows: [F.line[i].uci] }); });
     }
-    out.push(() => { room(); floor(0, 1); stand(F.side + 'K', W / 2, 1310, 420); end('Did you *see it?*', 'Send it to a friend who wouldn’t.'); });
+    out.push(() => { room(); floor(0, 1); stand(F.side + 'K', W / 2, 1310 + D, 420); end('Did you *see it?*', 'Send it to a friend who wouldn’t.'); });
     return { draw: out, name: `chess-swipe-puzzle-${r.n}`, cap: `puzzle #${r.n}. ${side.toLowerCase()} to move${F.mateIn ? `, checkmate in ${F.mateIn}` : ''}. swipe for a hint, then the answer\n\nbe honest, did you see it?\n\nmore like this, you don’t need an account:\n\n${location.origin}/p${r.n}${tail('#chess #chesspuzzle #chesstactics #chesstok')}` };
   }
   async function feature(pick) {
@@ -275,17 +277,18 @@
     const x = ChessTips.tip(COURSES, r.tip), flip = x.side === 'b', says = []; let st = x.st;
     x.mv.forEach((m, i) => { st = Chess.apply(st, m); if (x.say[i]) says.push([x.say[i], st, m, (x.show || {})[i + 1]]); });
     const plain = (t) => t.replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\u{fe0f}]/gu, '').replace(/ +/g, ' ').trim();   // the poster letters have no emojis
-    const draw = [() => { strip(plain(x.hook), 'Swipe to see how.', 'rgba(214,164,40,.45)'); flat(x.st, { flip }); swipe(W - M - 226, 172); }, ...says.slice(0, 8).map(([t, s, m, arrows]) => () => { strip(plain(t)); flat(s, { last: m, flip, arrows }); }), () => { room(W / 2, 800, 'rgba(214,164,40,.45)'); floor(0, 1); stand(x.side + 'N', W / 2, 1310, 420); end(plain(x.rule), 'Save this for your next game.'); }];
+    const draw = [() => { strip(plain(x.hook), 'Swipe to see how.', 'rgba(214,164,40,.45)'); flat(x.st, { flip }); swipe(W - M - 226, H - W - 98); }, ...says.slice(0, 8).map(([t, s, m, arrows]) => () => { strip(plain(t)); flat(s, { last: m, flip, arrows }); }), () => { room(W / 2, 800, 'rgba(214,164,40,.45)'); floor(0, 1); stand(x.side + 'N', W / 2, 1310 + D, 420); end(plain(x.rule), 'Save this for your next game.'); }];
     return { draw, name: `chess-swipe-tip-${x.slug}`, cap: `chess tip: ${x.rule}\n\nsave it for your next game. the whole lesson, no account needed:\n\n${location.origin}/learn-${x.slug}${tail('#chess #chesstips #learnchess #chesstok')}` };
   }
   async function make(kind, { say = () => {}, pick } = {}) {
     if (!self.Clips) await loadScript('clips.js'); say('Making the pictures…');
     art = art || await Clips.loadPieces(PIECE_HOME); await document.fonts.load(Clips.FONT(40, 800)).catch(() => {});
     if (!lettering) { const f = new FontFace('Chess Poster', 'url(/fonts/anton.woff2)'); await f.load(); document.fonts.add(f); lettering = true; }
-    if (!c) { c = document.createElement('canvas'); c.width = W; c.height = H; X = c.getContext('2d'); }
-    const o = await (kind === 'swfeat' ? feature(pick) : kind === 'swtip' ? tip() : puzzle()), pics = [];
-    for (const [i, d] of o.draw.entries()) { X.setTransform(1, 0, 0, 1, 0, 0); d(); pics.push(await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('This browser could not make the picture.'))), 'image/jpeg', 0.92))); }
-    return { pics, cap: o.cap, name: o.name };
+    if (!c) { c = document.createElement('canvas'); c.width = W; X = c.getContext('2d'); }
+    const o = await (kind === 'swfeat' ? feature(pick) : kind === 'swtip' ? tip() : puzzle()), draw = async (h) => {
+      const out = []; H = h; D = h - 1350; c.height = h; for (const d of o.draw) { X.setTransform(1, 0, 0, 1, 0, 0); d(); out.push(await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('This browser could not make the picture.'))), 'image/jpeg', 0.92))); } return out;
+    };
+    return { pics: await draw(1440), low: await draw(1350), cap: o.cap, name: o.name };
   }
 
   // ---------- the admin page ----------
@@ -293,13 +296,19 @@
   function panel() {
     const el = $('#swipeBox'); if (!el) return;
     setHTML(el, `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><select id="swKind" aria-label="Which swipe post" style="width:auto"><option value="swpuz">Puzzle</option><option value="swtip">Chess tip</option>${SETS.map((s) => `<option value="${s.id}">Feature: ${esc(s.name)}</option>`).join('')}</select><button type="button" class="primary" id="swMake">Make it</button></div>
-      <div class="muted" id="swMsg" role="status" style="font-size:.85rem;font-weight:600;margin-top:6px">This only makes it, so you can look at it or post it yourself. To have them posted for you, switch on the swipe posts in the plan above.</div><div id="swOut"></div>`);
+      <div class="muted" id="swMsg" role="status" style="font-size:.85rem;font-weight:600;margin-top:6px">Make one, look at it, then post it from here. To have them posted for you, switch on the swipe posts in the plan above.</div><div id="swOut"></div>`);
     $('#swMake').onclick = async () => {
       const b = $('#swMake'), v = $('#swKind').value, say = (t) => { $('#swMsg').textContent = t; }; b.disabled = true;
       try {
         const o = await make(NAMES[v] ? v : 'swfeat', { say, pick: v }); urls.forEach((u) => URL.revokeObjectURL(u)); urls = o.pics.map((p) => URL.createObjectURL(p));
-        setHTML($('#swOut'), `<div style="display:flex;gap:10px;overflow-x:auto;margin-top:10px;padding-bottom:8px">${urls.map((u, i) => `<a href="${u}" download="${esc(o.name)}-${i + 1}.jpg" title="Download picture ${i + 1}" style="flex:none"><img src="${u}" alt="Picture ${i + 1} of ${urls.length}" style="width:216px;border-radius:8px;display:block"></a>`).join('')}</div><button type="button" id="swAll" style="margin:6px 0 8px">Download all ${urls.length}</button><textarea id="swCap" rows="6" aria-label="Caption" style="width:100%">${esc(o.cap)}</textarea>`);
-        $('#swAll').onclick = async () => { for (const a of $('#swOut').querySelectorAll('a')) { a.click(); await new Promise((ok) => setTimeout(ok, 300)); } }; say(`${urls.length} pictures. Click one to download it.`);
+        setHTML($('#swOut'), `<div style="display:flex;gap:10px;overflow-x:auto;margin-top:10px;padding-bottom:8px">${urls.map((u, i) => `<a href="${u}" download="${esc(o.name)}-${i + 1}.jpg" title="Download picture ${i + 1}" style="flex:none"><img src="${u}" alt="Picture ${i + 1} of ${urls.length}" style="width:216px;border-radius:8px;display:block"></a>`).join('')}</div><textarea id="swCap" rows="6" maxlength="2200" aria-label="Caption" style="width:100%;margin-top:6px">${esc(o.cap)}</textarea><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="primary" id="swPost">Post to Instagram</button><button type="button" id="swAll">Download all ${urls.length}</button></div><div id="swSaid" role="status" style="font-size:.88rem;font-weight:600;margin-top:8px"></div>`);
+        $('#swPost').onclick = async () => {                                   // exactly these pictures, with the caption as it stands in the box
+          if (!confirm('Post this on your Instagram now? Everyone can see it.')) return;
+          const p = $('#swPost'); p.disabled = b.disabled = true; $('#swCap').readOnly = true; let up = false;
+          try { if (!self.Auto) await loadScript('/autopost.js'); up = await Auto.now(NAMES[v] ? v : 'swfeat', { ...o, cap: $('#swCap').value }, '#swSaid'); } catch (e) { $('#swSaid').textContent = `Not posted: ${e.message || e}`; }
+          b.disabled = false; if (up) p.textContent = 'Posted'; else if (up === false) { p.disabled = false; $('#swCap').readOnly = false; }   // once it is sent, it can't be sent twice
+        };
+        $('#swAll').onclick = async () => { for (const a of $('#swOut').querySelectorAll('a')) { a.click(); await new Promise((ok) => setTimeout(ok, 300)); } }; say(`${urls.length} pictures. Change the caption if you like, then post it.`);
       } catch (e) { say(`Not made: ${e.message || e}`); }
       b.disabled = false;
     };

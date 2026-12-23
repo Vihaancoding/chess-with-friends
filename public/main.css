@@ -149,6 +149,8 @@
   tbody td:first-child { color: var(--muted); font-weight: 800; width: 44px; }
   tbody tr:nth-child(1) td:first-child { color: var(--gold); } tbody tr:nth-child(2) td:first-child { color: #d6d6d6; } tbody tr:nth-child(3) td:first-child { color: #d29161; }
   tbody td:nth-child(2) { font-weight: 700; } tbody td:nth-child(3) { font-weight: 800; }
+  #lb td:first-child, #lb tr td:first-child { color: var(--muted); }
+  #lb tr td.m1 { color: var(--gold); } #lb tr td.m2 { color: #d6d6d6; } #lb tr td.m3 { color: #d29161; }   /* the ranked top three only: headings and unranked rows count as rows too */
   tr.you td { color: var(--green); }
 
   /* ---------- board ---------- */
@@ -248,7 +250,7 @@
   .lp.turn .pc { box-shadow: 0 0 0 2px var(--green); animation: tomove 2s ease-in-out infinite; }
   @keyframes tomove { 50% { box-shadow: 0 0 0 2px var(--green), 0 0 0 5px #81b64c33; } }
   @media (prefers-reduced-motion: reduce) { .lp.turn .pc { animation: none; } }
-  #chatlog { height: 250px; overflow-y: auto; background: #1f1e1b; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: .92rem; scrollbar-width: thin; }
+  #chatlog { min-height: 120px; max-height: 280px; overflow-y: auto; background: #1f1e1b; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: .92rem; scrollbar-width: thin; }
   .msg { padding: 2px 0; word-break: break-word; position: relative; padding-right: 22px; }
   .msg .mt { color: #6d6c6a; font-size: .72rem; margin-right: 4px; }
   .msg .mn { color: #8fc1ff; } .msg .mn.adm { color: var(--gold); }
@@ -256,7 +258,7 @@
   .msg.pending { opacity: .55; }
   .admtag { background: var(--gold); color: #302e2b; font-size: .6rem; font-weight: 800; text-transform: uppercase; border-radius: 3px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
   .msg .x { position: absolute; right: 0; top: 0; min-height: 20px; padding: 0 6px; background: none; box-shadow: none; color: var(--bad); font-size: 1rem; }
-  #chatErr { color: var(--bad); font-size: .82rem; min-height: 1.1em; margin-top: 6px; font-weight: 600; }
+  #chatErr { color: var(--bad); font-size: .82rem; margin-top: 6px; font-weight: 600; } #chatErr:empty { margin: 0; }
   #chatIn { text-align: left; }
   #onlinelist { max-height: 220px; overflow-y: auto; scrollbar-width: thin; }
   .orow { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
@@ -717,8 +719,10 @@
   .anpage { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; } .anpage .ptitle { margin: 0; } .anpage .muted { font-weight: 600; font-size: .88rem; }
   .ancol { min-width: 0; }
   .anboardwrap { position: relative; flex: 1; min-width: 0; }
-  #anPromo { position: absolute; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; gap: 8px; z-index: 3; }
-  #anPromo button { width: 64px; height: 64px; padding: 4px; background: var(--panel); } #anPromo button .piece { width: 100%; }
+  #anPromo, #stPromo { position: absolute; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; gap: 8px; z-index: 3; }
+  .stboardwrap { position: relative; }
+  #anPromo.hidden, #stPromo.hidden { display: none; }
+  #anPromo button, #stPromo button { width: 64px; height: 64px; padding: 4px; background: var(--panel); } #anPromo button .piece, #stPromo button .piece { width: 100%; }
   .anevalbar { position: relative; width: 22px; flex: none; border-radius: 4px; overflow: hidden; background: #403d39; box-shadow: 0 8px 24px -10px #0009; }
   .anevalbar .anfill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #f1f1f1; transition: height .35s ease; }
   .anevalbar.flip .anfill { bottom: auto; top: 0; }
@@ -1952,3 +1956,40 @@
   .gor { display: flex; align-items: center; gap: 12px; margin: 16px 0 12px; color: var(--muted); font-size: .82rem; font-weight: 700; } .gor::before, .gor::after { content: ''; flex: 1; height: 1px; background: var(--line); }
   .gtbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .gtbtns button { font-size: .9rem; padding: 10px 8px; } .gft { display: flex; justify-content: space-between; margin-top: 18px; }
   .lmgo { font-weight: 600; }
+
+  /* ---------- phones and small tablets (last, so it wins over the rules above) ---------- */
+  #navMenu { display: none; }
+  @media (max-width: 1000px) {
+    /* one column: Play first, then your games, then the other cards in their own order */
+    .lobby-grid { display: flex; flex-direction: column; align-items: stretch; gap: 16px; } .lobby-grid > .leftcol, .lobby-grid > .rightcol { display: contents; }
+    #playcard { order: -2; } #mygames { order: -1 !important; } #srvstats { order: 40 !important; } #roomcard { order: 41; }
+    .stwrap { grid-template-columns: minmax(0, 1fr); } .stchat { min-height: 0; } .stlog { max-height: 60vh; } .stside { position: static; } .stform input { min-width: 0; }
+  }
+  @media (max-width: 900px) {
+    .app { grid-template-rows: auto 1fr; }
+    #navMenu { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; font-size: .9rem; margin-left: auto; } .side .userbox { margin-left: 6px; }
+    body.visitor #navMenu { display: none; }
+    .side .nav { flex: 0 0 100%; }
+    body[data-view="game"] .side:not(.open) .nav { display: none; }   /* more room for the board */
+    .side.open .nav { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; overflow: visible; padding: 6px 0; } .side.open .navh { display: block; grid-column: 1 / -1; padding: 8px 10px 2px; } .side.open .nav button { min-height: 44px; }
+    /* below 16px an iPhone zooms the page in when a box is tapped */
+    input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea, select { font-size: 16px !important; }
+    .msg .x { min-width: 36px; min-height: 32px; top: -5px; } .cmname { padding: 6px 0; } .pzlink { min-height: 36px; }
+    .vhead { flex-wrap: wrap; } .vhead h2 { flex: 1 0 100%; } .vhead #adVisQ { flex: 1; width: auto; min-width: 0; } #adVisStats { grid-template-columns: 1fr 1fr; } #adVisSum { grid-template-columns: 1fr; } #adVisList { overflow-x: auto; }
+  }
+  @media (max-width: 700px) {
+    .dly { flex-wrap: wrap; gap: 12px 14px; } .dly > button { flex: 1 0 100%; }
+    .rlhead { flex-flow: column nowrap; align-items: stretch; gap: 8px; } .rlhead .lbtabs { overflow-x: auto; scrollbar-width: none; } .rlhead .lbtabs button { flex: 1 0 auto; white-space: nowrap; }
+    #reels { padding: 10px 12px 72px; } .rlfeed { height: calc(100dvh - 84px); }
+    .rlrail { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; top: auto; flex-direction: row; justify-content: space-evenly; padding: 6px 8px 18px; background: var(--side); border-top: 1px solid var(--line); } .rlrail button[data-ra="fire"] { margin-bottom: 0; }
+    .wc-recl li { grid-template-columns: minmax(0, 1fr) auto auto; } .wc-two { grid-template-columns: minmax(0, 1fr); } .wc-g { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px; }
+    .tgrid { grid-template-columns: minmax(0, 1fr); } #tourList .tl { flex-wrap: wrap; } #tourList .tl .tn { flex: 1 1 180px; min-width: 0; }
+    .rcfrow { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; } .rcfrow .rcft { grid-column: 2; grid-row: 2; }
+    #lb td, #lb th, #lbcard th { padding-left: 5px; padding-right: 5px; } #lb .small { padding-left: 9px; padding-right: 9px; } #lb .plink { overflow-wrap: anywhere; }
+  }
+  @media (max-width: 380px) {
+    .side .brand span { display: none; }   /* the knight alone, so the top bar stays one row */
+    .createrow { gap: 6px; } .createrow .big { font-size: .88rem; padding-left: 4px; padding-right: 4px; min-width: 0; }
+    #modeTabs { gap: 4px; } #modeTabs button { font-size: .66rem; padding-left: 1px; padding-right: 1px; } #playcard .colorpick button { padding-left: 1px; padding-right: 1px; min-width: 0; font-size: .74rem; }
+    #lb .small { font-size: .7rem; padding-left: 5px; padding-right: 5px; } #lb td, #lbcard th { padding-left: 3px; padding-right: 3px; }
+  }

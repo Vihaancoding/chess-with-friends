@@ -11,8 +11,8 @@
   const half = (v) => { v = +v || 0; const w = Math.floor(v); return v - w ? (w ? w + '½' : '½') : String(w); };
   const link = () => `${location.origin}/?play=${G.inv}`;
   const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const copyBtn = (b, t) => { put(t); if (!b._t) b._o = b.textContent; clearTimeout(b._t); b.textContent = 'Copied!'; b._t = setTimeout(() => { b._t = 0; b.textContent = b._o; }, 1300); };
   const put = (t) => (track('share'), navigator.clipboard.writeText(t).catch(() => {}));
-  const copyBtn = (b, t) => { put(t); const o = b.textContent; b.textContent = 'Copied!'; setTimeout(() => { b.textContent = o; }, 1300); };
   const box = () => $('#guest');
   const screen = (html) => { G.hide(); show('guest'); box().innerHTML = html; };
   const fixName = (v) => String(v || '').trim().replace(/\s+/g, '-');
@@ -120,7 +120,8 @@
     if ($('#gOver')) return;
     const o = document.createElement('div'); o.id = 'gOver'; o.className = 'hidden'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Your rivalry');
     document.body.appendChild(o);
-    o.addEventListener('click', onClick);
+    o.addEventListener('click', onClick); dialogSeen.observe(o, { attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && G.shown() && !$('#sheet')) shut(); });
   }
   const kindOf = (r, v) => { const res = r.status.result; return res === 'draw' ? 'draw' : res === r.you ? 'win' : 'loss'; };
   function paintOver() {
@@ -142,17 +143,20 @@
       const rm = v.canRematch ? `<button class="big" data-g="rematch"${asked ? ' disabled' : ''}>${asked ? `Waiting for ${esc(v.opp)}…` : theyAsked ? `${esc(v.opp)} wants a rematch: accept` : `Rematch · game ${v.played + 1} of ${v.max}`}</button>` : `<div class="muted gsn">That was game ${v.max} of ${v.max}. To play on, keep this rivalry.</div>`;
       const keep = v.kept ? '<button class="primary big" data-g="preview">See your club</button>' : '<button class="primary big" data-g="keep">Keep this rivalry</button>';
       const lead = v.score.me - v.score.opp, hook = lead < 0 ? `${esc(v.opp)} leads ${esc(half(v.score.opp))}–${esc(half(v.score.me))}. Keep this rivalry to win it back.` : lead > 0 ? `You lead ${esc(half(v.score.me))}–${esc(half(v.score.opp))}. Keep this rivalry to defend it.` : 'All square. Keep this rivalry to settle it.';
-      act = `<div class="ghook">${hook} <span class="muted">Otherwise it is deleted in ${v.left} day${v.left === 1 ? '' : 's'}.</span></div>${v.oppKept && !v.kept ? `<div class="gwant"><b>${esc(v.opp)}</b> wants to keep this rivalry</div>` : ''}<div class="gbtns">${keep}${rm}</div>`;
+      act = `<div class="ghook">${hook} <span class="muted">${v.kept ? 'Create your club to save it, or it' : 'Otherwise it'} is deleted in ${v.left} day${v.left === 1 ? '' : 's'}.</span></div>${v.oppKept && !v.kept ? `<div class="gwant"><b>${esc(v.opp)}</b> wants to keep this rivalry</div>` : ''}<div class="gbtns">${keep}${rm}</div>`;
     }
-    o.innerHTML = `<div class="box"><div class="gotitle ${kind}">${title}</div><div class="gosub">by ${esc(r.status.reason)}</div>
+    const f0 = o.contains(document.activeElement) && document.activeElement.dataset.g;
+    setHTML(o, `<div class="box"><div class="gotitle ${kind}">${title}</div><div class="gosub">by ${esc(r.status.reason)}</div>
       <div class="gscore">${esc(v.scoreText || '')}</div><ul class="glist">${rows}</ul>
-      <div class="gdel">This rivalry is deleted in ${v.left} day${v.left === 1 ? '' : 's'}.</div>${act}<div class="gfoot"><button class="link" data-g="share">Challenge another friend</button> · <button class="link" data-g="close">Look at the board</button></div></div>`;
+      ${v.member && !v.club ? `<div class="gdel">This rivalry is deleted in ${v.left} day${v.left === 1 ? '' : 's'}.</div>` : ''}${act}<div class="gfoot"><button class="link" data-g="share">Challenge another friend</button> · <button class="link" data-g="close">Look at the board</button></div></div>`);
+    if (f0 && !o.contains(document.activeElement)) { const b = o.querySelector(`[data-g="${f0}"]:not([disabled])`) || o.querySelector('button:not([disabled])'); if (b) b.focus(); }
     const f = $('#gJoin'); if (f) f.onsubmit = join;
   }
+  const shut = () => { G.closedFor = (G.last || snap).startedAt; G.hide(); };
   async function onClick(e) {
     const b = e.target.closest('[data-g]'); if (!b) return;
     const a = b.dataset.g;
-    if (a === 'close') { G.closedFor = (G.last || snap).startedAt; return G.hide(); }
+    if (a === 'close') return shut();
     if (a === 'rematch') { b.disabled = true; const r = await api('rematch', { code: G.code }); if (!r.ok) alert(r.error || 'No rematch.'); kick(); return G.refresh(); }
     if (a === 'keep') { b.disabled = true; const r = await api('guest_keep', { code: G.code }); if (!r.ok) { alert(r.error || 'Could not keep it.'); b.disabled = false; return; } G.v = r; return G.preview(); }
     if (a === 'preview') return G.preview();
@@ -192,10 +196,10 @@
       const c = { ...r.last.card, line: r.last.card.line || '' };
       rep = `<h2 class="gh2">Your last game, analysed</h2><div class="gdmg">${dmgCardHTML(c, true, 'Damage Report')}</div>`;
     } else if (r.last) rep = '<h2 class="gh2">Your last game</h2><p class="muted">That one was too short for a Damage Report. The next one will have one.</p>';
-    screen(`<div class="gpanel gwide"><div class="gtop">Your club, before it exists</div><h1 class="gh">${esc(r.clubName)}</h1><div class="gstand">${esc(v.scoreText)} · ${v.played} games already on the record</div>
+    screen(`<div class="gpanel gwide"><div class="gtop">Your club, before it exists</div><h1 class="gh">${esc(r.clubName)}</h1><div class="gstand">${esc(v.scoreText)} · ${v.played} game${v.played === 1 ? '' : 's'} already on the record</div>
       <table class="gtable"><thead><tr><th></th><th>Player</th><th>W</th><th>L</th></tr></thead><tbody>${board}</tbody></table>
       <h2 class="gh2">Match history</h2><ul class="glist">${hist}</ul>${rep}
-      <ul class="greasons"><li><b>Keep the record</b><span>Your ${esc(half(v.score.me))}–${esc(half(v.score.opp))} and all ${v.played} games, saved for good. Otherwise they are gone in ${v.left} day${v.left === 1 ? '' : 's'}.</span></li><li><b>Rematch in one tap</b><span>${esc(v.opp)}'s next game is already waiting for you${v.score.me < v.score.opp ? ', and so is your revenge' : ''}.</span></li><li><b>Bring friends with one code</b><span>One code puts anyone on your leaderboard, where you are playing for first place.</span></li></ul>
+      <ul class="greasons"><li><b>Keep the record</b><span>Your ${esc(half(v.score.me))}–${esc(half(v.score.opp))} and ${v.played === 1 ? 'your first game' : `all ${v.played} games`}, saved for good. Otherwise they are gone in ${v.left} day${v.left === 1 ? '' : 's'}.</span></li><li><b>Rematch in one tap</b><span>${esc(v.opp)}'s next game is already waiting for you${v.score.me < v.score.opp ? ', and so is your revenge' : ''}.</span></li><li><b>Bring friends with one code</b><span>One code puts anyone on your leaderboard, where you are playing for first place.</span></li></ul>
       <div class="grow"><button class="primary big" id="gMake">Create ${esc(r.clubName)}</button><button id="gBack" class="link">Back to the game</button></div></div>`);
     $('#gMake').onclick = G.form;
     $('#gBack').onclick = () => { show('game'); };

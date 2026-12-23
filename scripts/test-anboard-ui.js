@@ -12,6 +12,7 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   await sleep(300);
   const r = await api('signup', { email: 'ann@x.io', password: 'password1', username: 'ann' }); const A = { name: r.name, token: r.token };
   const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1400, height: 950 } }); const p = await ctx.newPage();
+  p.on('dialog', (d) => d.accept());                                   // "Replace the moves on the board?"
   p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); }, A);
   await p.goto(`http://localhost:${PORT}/`); await sleep(1200);

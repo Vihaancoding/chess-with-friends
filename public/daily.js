@@ -11,7 +11,7 @@
     paint();
   }
   function text(r) {
-    if (r.done) return r.next ? `Done for today. ${days(r.next - r.cur)} more to reach ${r.next}.` : 'Done for today. See you tomorrow.';
+    if (r.done) return r.next ? `Done for today. ${r.next - r.cur} more day${r.next - r.cur === 1 ? '' : 's'} to reach ${r.next}.` : 'Done for today. See you tomorrow.';
     if (r.cur && r.missed) return `A streak saver is holding your streak. Solve today's puzzle to make it ${r.cur + 1}.`;
     if (r.cur) return `Solve today's puzzle to make it ${r.cur + 1}.`;
     return r.lost ? `Your ${r.lost} day streak ended. Start a new one today.` : 'One puzzle a day, the same for everyone. Start your streak today.';

@@ -128,6 +128,7 @@
   function commentOf(n) {
     const parts = [];
     if (n.cls) parts.push(`[%cls ${n.cls}]`);
+    if (n.cmds) parts.push(n.cmds);
     if (n.comment) parts.push(n.comment.replace(/[{}]/g, ''));
     return parts.length ? ` {${parts.join(' ')}}` : '';
   }
@@ -136,7 +137,7 @@
     const keys = [...order.filter((k) => h[k] != null), ...Object.keys(h).filter((k) => !order.includes(k))];
     let out = keys.map((k) => `[${k} "${pgnEsc(h[k])}"]`).join('\n') + '\n\n';
     const words = [];
-    if (tree.root.comment) words.push(`{${tree.root.comment.replace(/[{}]/g, '')}}`);
+    const c0 = commentOf(tree.root); if (c0) words.push(c0.trim());
     const moveText = (n, forceNum) => {
       const st = n.parent.st, num = st.full || 1;
       return (st.turn === 'w' ? `${num}. ` : forceNum ? `${num}... ` : '') + n.san + n.nags.map((x) => ' $' + x).join('') + commentOf(n);
@@ -145,8 +146,8 @@
       while (n.children.length) {
         const [main, ...alts] = n.children;
         words.push(moveText(main, force));
-        force = !!(main.comment || main.cls);
-        for (const a of alts) { words.push('(' + moveText(a, true)); walk(a, !!(a.comment || a.cls)); words[words.length - 1] += ')'; force = true; }
+        force = !!commentOf(main);
+        for (const a of alts) { words.push('(' + moveText(a, true)); walk(a, !!commentOf(a)); words[words.length - 1] += ')'; force = true; }
         n = main;
       }
     };
@@ -166,8 +167,10 @@
     const toks = text.match(/\{[^}]*\}|;[^\n]*|\(|\)|\$\d+|[!?]{1,2}|\d+\.(?:\.\.)?|1-0|0-1|1\/2-1\/2|\*|[^\s(){};$]+/g) || [];
     let cur = tree.root; const stack = [];
     const attach = (n, c) => {
-      const m = c.match(/\[%cls (\w+)\]/); if (m) n.cls = m[1];
-      const t = c.replace(/\[%cls \w+\]/, '').trim(); if (t) n.comment = n.comment ? n.comment + ' ' + t : t;
+      // [%cls] is ours (line breaks from wrapping count as spaces); clocks, evals, arrows and such ([%clk], [%eval], [%cal]…) are kept for the export, not shown as notes
+      const m = c.match(/\[%cls\s+(\w+)\]/); if (m) n.cls = m[1];
+      const cmds = (c.replace(/\[%cls\s+\w+\]/g, '').match(/\[%[^\]]*\]/g) || []).map((x) => x.replace(/\s+/g, ' ')).join(' '); if (cmds) n.cmds = n.cmds ? n.cmds + ' ' + cmds : cmds;
+      const t = c.replace(/\[%[^\]]*\]/g, '').replace(/\s+/g, ' ').trim(); if (t) n.comment = n.comment ? n.comment + ' ' + t : t;
     };
     for (let t of toks) {
       if (t[0] === '{') { attach(cur, t.slice(1, -1).trim()); continue; }
