@@ -6,6 +6,7 @@ const os = require('os');
 const handler = require('./lib/app');
 const store = require('./lib/store');
 const realtime = require('./lib/realtime');
+const outage = require('./lib/outage');
 const DEV_LATENCY = +process.env.DEV_LATENCY_MS || 0;
 // One long-running process serves every game: a stray rejected promise in background work must be logged, not take the
 // whole server (and every game in progress) down with it, which is Node's default.
@@ -59,7 +60,8 @@ const server = http.createServer((req, res) => {
   if (url.pathname.startsWith('/d/')) return handler(req, res);                  // The Damage Report share page
   if (url.pathname === '/api') {
     if (DEV_LATENCY) return setTimeout(() => handler(req, res), DEV_LATENCY);   // simulate a slow network while developing
-    return handler(req, res);
+    const wait = outage.ready();                                                 // only until the first request after a start has been through
+    return wait ? wait.then(() => handler(req, res)) : handler(req, res);
   }
   const file = url.pathname === '/' || /^\/(puzzle|p\d{1,6}|learn-[a-z]{1,20})$/.test(url.pathname) ? '/index.html' : url.pathname;
   const full = path.join(PUBLIC, path.normalize(file));
@@ -83,7 +85,8 @@ server.listen(PORT, '0.0.0.0', () => {
 // competitive cycles: deadlines, reminders and new cycles on time even when nobody is browsing
 // (one sweep at a time: with a slow database a sweep can outlast the minute, and overlapping ones would pile up)
 let sweeping = false;
-if (handler.cycleSweep && !process.env.NO_CYCLE_SWEEP) setInterval(() => { if (sweeping) return; sweeping = true; handler.cycleSweep().catch(() => {}).finally(() => { sweeping = false; }); }, 60e3).unref();
+outage.start();
+if (handler.cycleSweep && !process.env.NO_CYCLE_SWEEP) setInterval(() => { if (sweeping) return; sweeping = true; Promise.resolve(outage.ready()).then(() => handler.cycleSweep()).catch(() => {}).finally(() => { sweeping = false; }); }, 60e3).unref();
 // a due reel is started from here too (lib/autopost.js tick), as GitHub's schedule skips runs: soon after waking up, then every 5 minutes
 const reelTick = () => handler.reelTick().catch((e) => console.error('reel timer failed:', e.message));
 if (handler.reelTick && process.env.AUTOPOST_GITHUB_TOKEN) { setTimeout(reelTick, 20e3).unref(); setInterval(reelTick, 5 * 60e3).unref(); }
