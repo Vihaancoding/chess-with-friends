@@ -68,12 +68,12 @@
   Z.mineDone = function (P, solved) {
     const M = P.meta.mine, st = M.pos, san = (y) => `<b>${esc(Chess.notate(st, y.m))}</b>`, top = M.moves[0], mine = P.found;
     const rows = [];
-    if (solved && mine && mine !== top) rows.push(`${san(mine)} is a good move: ${words(mine.s)}. Stockfish's first choice is ${san(top)}.`);
-    else rows.push(`${san(top)} is ${solved ? 'also ' : ''}Stockfish's first choice: ${words(top.s)}.`);
-    rows.push(`In the game you played ${san(M.played)}: after it, ${words(M.played.s)}. It cost you about ${Math.round(M.played.loss)} points of winning chance.`);
+    if (solved && mine && mine !== top) rows.push(`${san(mine)} is a good move. After it, ${words(mine.s)}. Stockfish's first choice is ${san(top)}.`);
+    else rows.push(`${san(top)} is Stockfish's first choice. After it, ${words(top.s)}.`);
+    rows.push(`In the game you played ${san(M.played)}. After it, ${words(M.played.s)}. It cost you about ${Math.round(M.played.loss)} points of winning chance.`);
     const others = M.moves.filter((y) => y !== top && y !== mine && y.loss <= GOOD).slice(0, 3);
     if (others.length) rows.push(`Also good: ${others.map(san).join(', ')}.`);
-    $('#pzResult').innerHTML = `<section class="pzcard pzresult"><div class="pzsect"><div class="pzsect-h"><span>What happened</span><span class="pzchipv eng">Stockfish</span></div><ul class="pzfactlist">${rows.map((r) => `<li>${r}</li>`).join('')}</ul></div>
+    $('#pzResult').innerHTML = `<section class="pzcard pzresult"><div><div class="pzsect-h"><span>What happened</span><span class="pzchipv eng">Stockfish</span></div><ul class="pzfactlist">${rows.map((r) => `<li>${r}</li>`).join('')}</ul></div>
       <button type="button" id="pzMineGame">See it in the game</button></section>`;
     $('#pzMineGame').onclick = () => enterArchive(M.game, { at: M.ply });
   };
