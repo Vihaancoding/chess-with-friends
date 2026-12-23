@@ -12,6 +12,7 @@
     ['4k1r1/1p1q4/p2p3R/2pN4/P3n2N/3Q4/1PP3rP/4R1K1 w - - 0 30', 'g1h1 g2g1 e1g1 e4f2', 1415],
   ];
   const L = (window.Landing = { mount, P }), KEY = 'chess:lp'; let kit = null, Z = null, n = 0, solved = 0, turn = 0;
+  const seen = () => { if (innerWidth <= 800) $('#lpFoot').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   const later = (ms, f) => { const t = turn; setTimeout(() => { if (t === turn && document.body.dataset.view === 'welcome') f(); }, ms); };
   const ply = (m) => { Z.st = Chess.apply(Z.st, m); Z.last = m; Z.k++; if (window.sfx) sfx(Chess.inCheck(Z.st, Z.st.turn) ? 'check' : 'move'); };
 
@@ -34,7 +35,7 @@
     if (!Z.tried) { Z.tried = true; track('lp'); }
     if (Chess.status(next).reason === 'checkmate') {                                        // any checkmate counts
       ply(m); Z.done = true; Z.hint = null; solved++; track('lpw'); try { localStorage.setItem(KEY, String((n + 1) % P.length)); } catch {}
-      say(n === P.length - 1 ? 'Checkmate. That was the last one here.' : ['Checkmate. Try a harder one?', 'Checkmate. Now show a friend.', 'Checkmate. Keep going?'][(solved - 1) % 3], 'good'); foot(); kit.paint(); return;
+      say(n === P.length - 1 ? 'Checkmate. That was the last one here.' : ['Checkmate. Try a harder one?', 'Checkmate. Now show a friend.', 'Checkmate. Keep going?'][(solved - 1) % 3], 'good'); foot(); kit.paint(); seen(); return;
     }
     if (m.from !== right.from || m.to !== right.to) {                                        // shown for a moment, then taken back
       const was = [Z.st, Z.last]; Z.st = next; Z.last = m; Z.wrong = m.to; Z.busy = true; say(Chess.inCheck(next, next.turn) ? 'Check, but they get away. Try again.' : 'Not that one. Try again.', 'bad'); kit.paint();
@@ -57,7 +58,6 @@
       '<div class="lpm lpking" aria-hidden="true"><span>👑</span><div><b>Tom</b><small>King of the Server · 6 wins in a row</small></div></div>'],
   ];
   const FAQ = [
-    ['Is it really free?', 'Yes. There’s nothing to buy and there are no ads.'],
     ['Do we both need an account?', 'No. Type a name, send your friend the link and play. You get up to three games together that way, and guest games are deleted after 7 days unless you keep them.'],
     ['What happens after three games?', 'You can turn them into your own private club. That takes an account, it’s free, and your score comes with you. Clubs also have tournaments, a leaderboard and a chat.'],
     ['Can strangers join our club?', 'Only people with your club’s code can sign up to it.'],
@@ -82,5 +82,6 @@
     kit = BoardKit.mount(b, { state: () => Z.st, last: () => Z.last, flip: () => Z.side === 'b', movable: (p) => !Z.done && !Z.busy && p[0] === Z.side && Z.st.turn === Z.side, onMove: play,
       marks: (sq) => (Z.hint === sq ? 'pzhintsq' : '') + (Z.wrong === sq ? ' pzwrong' : ''), label: (sq, p) => esc(Chess.sqName(sq)) + (p ? ` ${p[0] === 'w' ? 'white' : 'black'} ${NAMES[p[1]]}` : '') });
     open(i); below();
+    if (matchMedia('(pointer: fine)').matches && document.activeElement === document.body) $('#gName').focus({ preventScroll: true });   // not on a phone: the keyboard would cover the puzzle
   }
 })();

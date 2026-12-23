@@ -72,7 +72,7 @@
   main.content { min-width: 0; }
   @media (max-width: 900px) {
     .app { grid-template-columns: minmax(0, 1fr); }
-    .side { position: static; height: auto; flex-direction: row; align-items: center; padding: 6px 10px; gap: 4px; flex-wrap: wrap; }
+    .side { position: static; height: auto; flex-direction: row; align-items: center; padding: 6px 10px; gap: 4px; flex-wrap: wrap; margin: 8px 8px 0; border-radius: 18px; }
     .brand { padding: 0 8px; font-size: 1.25rem; } .brand img { width: 28px; height: 28px; }
     .navh { display: none; }
     .nav { flex-direction: row; order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; } .nav::-webkit-scrollbar { display: none; }   /* its own row, scrolls sideways instead of widening the page */
@@ -1908,6 +1908,14 @@
   .lpsolo h2 { margin-bottom: 8px !important; } .lpsolo p { margin: 0 0 20px; } .lpsolo > div { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .lpsolo a { display: grid; gap: 4px; padding: 20px; border-radius: 12px; background: var(--panel); color: var(--text); text-decoration: none; } .lpsolo a:hover { background: var(--btn); } .lpsolo a b { font-size: 1.1rem; } .lpsolo a span { color: #bdbcba; font-size: .92rem; }
   .lpfaq details { border-top: 1px solid var(--line); } .lpfaq details:last-child { border-bottom: 1px solid var(--line); } .lpfaq summary { padding: 16px 0; font-weight: 700; font-size: 1.05rem; cursor: pointer; } .lpfaq p { margin: 0 0 18px; max-width: 70ch; }
   .lpend { display: flex; align-items: center; justify-content: space-between; gap: 24px; } .lpend h2 { margin: 0 !important; } .lpend button { width: auto; padding: 0 32px; }
+  @media (max-width: 800px) {   /* a phone: the puzzle first, right under the headline, then the form */
+    #welcome { padding-top: 0; } .gland { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 14px 0 12px; } .gleft { display: contents; } .lpz { order: 2; } #gForm, #gOff { order: 3; margin-top: 14px; max-width: none; } .gsteps { order: 4; } .glinks { order: 5; margin-top: 10px; } .gfoot { order: 6; margin-top: 8px; }
+    .glogo { font-size: 1.35rem; } .glogo svg { width: 32px; height: 32px; } .gtag { margin: 8px 0 12px; font-size: 1.6rem; } #lpSay { margin-bottom: 8px; font-size: 1.08rem; } #lpFoot { margin-top: 6px; } #lpFoot button, .lpgo { min-height: 44px; }
+    #lpMore { padding-top: 0; } #lpMore section { padding: 34px 0; } #lpMore h2 { margin-bottom: 20px; font-size: 1.55rem; } .lppause section { inset: 16px 24px; }
+    .lphow li { grid-template-columns: 28px 1fr; } .lphow li span { grid-column: 2; }
+  }
+  @media (max-width: 1000px) { #game:has(#gCopy) .side-panel { display: contents; } #game:has(#gCopy) #gSide { order: -1; } }   /* waiting for a friend: the link to send comes before the board */
+  @media (pointer: coarse) { .lpboard .bkgrid, .pzboard .bkgrid { touch-action: pan-y; } .lpboard .bkgrid .sq.mine, .pzboard .bkgrid .sq.mine { touch-action: none; } }   /* a swipe over the board scrolls the page, unless it starts on a piece you can move */
   @media (max-width: 860px) { .lphow ol, .lprows article, .lpsolo > div { grid-template-columns: 1fr; gap: 20px; } .lpend { flex-direction: column; align-items: flex-start; } }
 
   /* the daily puzzle's streak card (public/daily.js) */
