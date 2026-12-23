@@ -5,28 +5,29 @@
 // Many tests time real clocks, so a busy machine can fail one that is fine. A test that fails is run once more by itself at
 // the end; if it passes then it counts as passed, and is listed as such so that it does not go unnoticed.
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
-const SLOW = { 'test-autopost': 25, 'test-clip-formats': 25 };              // minutes; these record real videos. Each gets a part to itself
-const LIMIT = 5, JOBS = +process.env.JOBS || 3, words = process.argv.slice(2);
+// these record real videos: too slow to run whole, and their sections expect a fresh start, so each section runs by itself
+const SECTIONS = {
+  'test-autopost': ['ONLY', 'reply,cliff,tip,crowd,rate,mix,pause,crown,auto,now,tick,swipe,yt'],
+  'test-clip-formats': ['FMT', 'ai,ui,parts,full,cold,puzzle,chat,shutup,watch,pause,rate,rival,clone,crown,cliff,tip,pause:mate,pause:again,pause:plays'],
+};
+const LIMIT = 8, JOBS = +process.env.JOBS || 3, words = process.argv.slice(2);
 const [part, parts] = (process.env.SHARD || '1/1').split('/').map(Number);
 if (!(part >= 1 && part <= parts)) { console.error('SHARD must look like 2/6'); process.exit(2); }
 
 const all = fs.readdirSync(__dirname).filter((f) => /^test-.*\.js$/.test(f)).map((f) => f.slice(0, -3)).sort();
-const slow = all.filter((t) => SLOW[t]), rest = all.filter((t) => !SLOW[t]);
-let mine;
-if (words.length) mine = all.filter((t) => words.some((w) => t.includes(w)));
-else if (parts <= slow.length) mine = [...slow, ...rest].filter((t, i) => i % parts === part - 1);
-else mine = part <= slow.length ? [slow[part - 1]] : rest.filter((t, i) => i % (parts - slow.length) === part - 1 - slow.length);
+const units = [...Object.keys(SECTIONS).flatMap((t) => SECTIONS[t][1].split(',').map((s) => `${t} ${s}`)), ...all.filter((t) => !SECTIONS[t])];
+const mine = units.filter((t) => !words.length || words.some((w) => t.includes(w))).filter((t, i) => i % parts === part - 1);
 if (!mine.length) { console.error('No test to run.'); process.exit(2); }
 
 function run(t) {
   return new Promise((done) => {
-    const t0 = Date.now(), env = { ...process.env, ...(/cycle/.test(t) ? { CYCLES: '1' } : {}) };   // competitive cycles are off unless asked for
-    const c = spawn(process.execPath, [path.join(__dirname, t + '.js')], { env, detached: true });
+    const t0 = Date.now(), [file, section] = t.split(' '), env = { ...process.env, ...(section ? { [SECTIONS[file][0]]: section } : {}), ...(/cycle/.test(file) ? { CYCLES: '1' } : {}) };   // competitive cycles are off unless asked for
+    const c = spawn(process.execPath, [path.join(__dirname, file + '.js')], { env, detached: true });
     let out = '', late = false;
     c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
     const kill = () => { try { process.kill(-c.pid, 'SIGKILL'); } catch {} };   // with the browsers it started
-    const timer = setTimeout(() => { late = true; kill(); }, (SLOW[t] || LIMIT) * 60e3);
-    c.on('exit', (code) => { clearTimeout(timer); kill(); setTimeout(() => done({ t, ok: code === 0 && !late, out: out + (late ? `\nStopped: still running after ${SLOW[t] || LIMIT} minutes.` : ''), s: Math.round((Date.now() - t0) / 1000) }), 100); });
+    const timer = setTimeout(() => { late = true; kill(); }, LIMIT * 60e3);
+    c.on('exit', (code) => { clearTimeout(timer); kill(); setTimeout(() => done({ t, ok: code === 0 && !late, out: out + (late ? `\nStopped: still running after ${LIMIT} minutes.` : ''), s: Math.round((Date.now() - t0) / 1000) }), 100); });
   });
 }
 const say = (r, more = '') => console.log(`${r.ok ? '✓' : '✗'} ${r.t} (${r.s} s)${more}`);

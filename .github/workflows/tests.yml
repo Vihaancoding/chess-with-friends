@@ -14,11 +14,11 @@ jobs:
   part:
     name: Part ${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]   # 1 and 2 are the two tests that record videos (see scripts/run-tests.js)
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,6 +33,7 @@ jobs:
         env:
           SHARD: ${{ matrix.part }}/8
           JOBS: 3
+          CHROME_CHANNEL: chrome   # its own browser on GitHub's machines; Chromium has no AAC sound
   all:
     name: All tests
     needs: part
