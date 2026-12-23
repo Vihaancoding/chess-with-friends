@@ -284,7 +284,7 @@ flowchart LR
 | `public/reelpuzzle.js` | 64 | The puzzle from a reel (/p12, the link in its caption; /puzzle opens the newest) on the site's own puzzle page: same board, panel  |
 | `public/sandbox.js` | 175 | Sandbox room: one blank board shared by a room. Put any pieces anywhere, then play from that position; notes and the |
 | `public/sfengine.js` | 184 | Stockfish as an alternative analysis engine (Stockfish 19 lite, single-threaded WebAssembly, in public/stockfish/; |
-| `public/slides.js` | 231 | Swipe posts for Instagram: 2 to 10 pictures (1080x1350, JPEG) people swipe through, drawn on a canvas. Slides.make(kind) makes |
+| `public/slides.js` | 309 | Swipe posts for Instagram: 2 to 10 pictures (1080x1350, JPEG) people swipe through, drawn on a canvas. Slides.make(kind) makes |
 | `public/study.js` | 241 | Study chat: ask about openings, endgames and positions, then play the suggested lines on a board. The answer comes from one |
 | `public/studysan.js` | 51 | Study chat helpers shared by the server (lib/studyai.js) and the browser (study.js): read a line of moves in SAN from a |
 | `public/style.js` | 507 | Play against a style: reads how someone plays from their archived games, and plays like them. |
