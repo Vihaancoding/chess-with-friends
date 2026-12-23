@@ -1510,8 +1510,8 @@ $('#mygamelist').addEventListener('click', async (e) => {
 });
 // ----- customize the home screen: show/hide and reorder the main page's cards (saved on this device) -----
 const HOME_CARDS = {
-  left: [['dailycard', 'Daily puzzle'], ['dmgcard', 'The Damage Report'], ['previewwrap', 'Board preview'], ['cyclecard', 'Competitive cycle'], ['rvwatch', 'Rivalries to watch'], ['tourcard', 'Tournaments'], ['livecard', 'Live games'], ['srvstats', 'Server stats']],
-  right: [['mygames', 'Your games'], ['onlinecard', 'Players'], ['chatcard', 'Lobby chat']],
+  left: [['dailycard', 'Daily puzzle'], ['previewwrap', 'Board preview'], ['dmgcard', 'The Damage Report'], ['cyclecard', 'Competitive cycle'], ['rvwatch', 'Rivalries to watch'], ['tourcard', 'Tournaments'], ['livecard', 'Live games'], ['chatcard', 'Lobby chat']],
+  right: [['mygames', 'Your games'], ['onlinecard', 'Players'], ['srvstats', 'Server stats']],
   bottom: [['lbcard', 'Leaderboard'], ['shcard', 'Streak hunt'], ['strkcard', 'Win streaks']],
 };
 const HOME_COLS = { left: 'Left column', right: 'Under Play Chess', bottom: 'Tables below (tabs)' };

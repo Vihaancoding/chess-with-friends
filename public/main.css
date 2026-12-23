@@ -250,7 +250,7 @@
   .lp.turn .pc { box-shadow: 0 0 0 2px var(--green); animation: tomove 2s ease-in-out infinite; }
   @keyframes tomove { 50% { box-shadow: 0 0 0 2px var(--green), 0 0 0 5px #81b64c33; } }
   @media (prefers-reduced-motion: reduce) { .lp.turn .pc { animation: none; } }
-  #chatlog { height: 250px; overflow-y: auto; background: #1f1e1b; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: .92rem; scrollbar-width: thin; }
+  #chatlog { min-height: 120px; max-height: 280px; overflow-y: auto; background: #1f1e1b; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: .92rem; scrollbar-width: thin; }
   .msg { padding: 2px 0; word-break: break-word; position: relative; padding-right: 22px; }
   .msg .mt { color: #6d6c6a; font-size: .72rem; margin-right: 4px; }
   .msg .mn { color: #8fc1ff; } .msg .mn.adm { color: var(--gold); }
@@ -258,7 +258,7 @@
   .msg.pending { opacity: .55; }
   .admtag { background: var(--gold); color: #302e2b; font-size: .6rem; font-weight: 800; text-transform: uppercase; border-radius: 3px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
   .msg .x { position: absolute; right: 0; top: 0; min-height: 20px; padding: 0 6px; background: none; box-shadow: none; color: var(--bad); font-size: 1rem; }
-  #chatErr { color: var(--bad); font-size: .82rem; min-height: 1.1em; margin-top: 6px; font-weight: 600; }
+  #chatErr { color: var(--bad); font-size: .82rem; margin-top: 6px; font-weight: 600; } #chatErr:empty { margin: 0; }
   #chatIn { text-align: left; }
   #onlinelist { max-height: 220px; overflow-y: auto; scrollbar-width: thin; }
   .orow { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }

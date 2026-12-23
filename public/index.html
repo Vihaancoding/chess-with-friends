@@ -174,7 +174,12 @@
       <div class="panel hidden" id="cyclecard"><div id="cycBody"><div class="cyhead"><div class="cywho">Competitive cycle<span>Loading…</span></div></div></div></div>
       <div class="panel" id="tourcard"><h2 class="ph"><span>Tournaments</span><button class="small" id="tcAll">See all</button></h2><div id="tourmini"><div class="muted">Loading…</div></div></div>
       <div class="panel" id="livecard"><h2 class="ph"><span>Live games<span class="rtdot" id="rtDot" title="Live updates"></span><span class="rtnote" id="rtNote"></span></span></h2><div id="livelist"><div class="liverow"><span class="lv"><span class="sk" style="width:220px"></span></span></div></div></div>
-      <div class="panel" id="srvstats" role="region" aria-label="Server stats"><h2 class="ph"><span>Server stats</span><span class="muted" id="ssAt" style="font-size:.75rem;font-weight:600"></span></h2><div id="ssBody"><div class="muted">Loading…</div></div></div>
+      <div class="panel" id="chatcard">
+        <h2 class="ph">Lobby chat</h2>
+        <div id="chatlog"><div class="msg"><span class="sk" style="width:200px;height:.85em"></span></div><div class="msg"><span class="sk" style="width:140px;height:.85em"></span></div><div class="msg"><span class="sk" style="width:240px;height:.85em"></span></div><div class="msg"><span class="sk" style="width:170px;height:.85em"></span></div></div>
+        <form id="chatForm" class="row"><input id="chatIn" aria-label="Message to the lobby" maxlength="200" placeholder="Say something…" autocomplete="off"><button class="primary" type="submit">Send</button></form>
+        <div id="chatErr" role="alert"></div>
+      </div>
     </div>
     <div class="rightcol">
     <div class="panel" id="playcard">
@@ -260,12 +265,7 @@
       <h2 class="ph"><span>Players <span class="muted" id="onlineN"></span></span></h2>
       <div id="onlinelist"><div class="orow"><span class="sk" style="width:160px"></span></div><div class="orow"><span class="sk" style="width:120px"></span></div></div>
     </div>
-    <div class="panel" id="chatcard">
-      <h2 class="ph">Lobby chat</h2>
-      <div id="chatlog"><div class="msg"><span class="sk" style="width:200px;height:.85em"></span></div><div class="msg"><span class="sk" style="width:140px;height:.85em"></span></div><div class="msg"><span class="sk" style="width:240px;height:.85em"></span></div><div class="msg"><span class="sk" style="width:170px;height:.85em"></span></div></div>
-      <form id="chatForm" class="row"><input id="chatIn" aria-label="Message to the lobby" maxlength="200" placeholder="Say something…" autocomplete="off"><button class="primary" type="submit">Send</button></form>
-      <div id="chatErr" role="alert"></div>
-    </div>
+    <div class="panel" id="srvstats" role="region" aria-label="Server stats"><h2 class="ph"><span>Server stats</span><span class="muted" id="ssAt" style="font-size:.75rem;font-weight:600"></span></h2><div id="ssBody"><div class="muted">Loading…</div></div></div>
     <div class="panel hidden" id="mygames"><h2 class="ph"><span>Your games</span></h2><div id="mygamelist"></div><div class="muted" style="font-size:.8rem;margin-top:8px">Unfinished games end in a draw a day after they start (no rating change).</div></div>
     <div class="panel hidden" id="roomcard"><h2 class="ph"><span>Rooms</span><button class="small" id="rmAll">See all</button></h2><div id="roomlist"><div class="muted">Private rooms for you and your friends: chat and play each other.</div></div></div>
     </div>
