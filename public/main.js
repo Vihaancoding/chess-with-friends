@@ -166,7 +166,7 @@ function wakePaint() {
   const head = off ? 'You are offline' : !slow ? 'Loading…' : s < 90 ? 'Waking up the server…' : 'Still no answer from the server';
   const sub = off ? 'This page carries on by itself when your connection is back.' : !slow ? '' : s < 90 ? 'It goes to sleep when nobody is playing. This can take up to a minute.' : 'Check your internet connection. This page keeps trying.';
   let el = $('#wake');
-  if (!el) { el = document.createElement('div'); el.id = 'wake'; el.setAttribute('role', 'status'); el.innerHTML = '<img src="/piece/cburnett/wN.svg" alt=""><div><b></b><span></span></div>'; document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'wake'; el.setAttribute('role', 'status'); el.innerHTML = `<div class="wktile" aria-hidden="true">${['wN', 'bB', 'wR', 'bQ', 'wK', 'bP'].map((p, i) => `<img src="/piece/cburnett/${p}.svg" alt="" style="--i:${i}">`).join('')}</div><div><b></b><span></span></div>`; document.body.appendChild(el); }
   if (slow || off) WAKE.shown = true;
   el.className = blank ? 'full' : 'note'; setText(el.querySelector('b'), head); setText(el.querySelector('span'), sub);
 }
