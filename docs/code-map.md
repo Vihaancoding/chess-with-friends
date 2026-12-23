@@ -210,9 +210,9 @@ flowchart LR
 |---|---|---|
 | `api/fairplay.js` | 29 | The fair-play check, in its own function so that Stockfish never runs where moves and chat are served. |
 | `api/index.js` | 2 |  |
-| `server.js` | 86 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
-| `lib/app.js` | 6959 | API handler shared by local server.js and the Vercel function (api/index.js). |
-| `lib/autopost.js` | 172 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
+| `server.js` | 89 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
+| `lib/app.js` | 6960 | API handler shared by local server.js and the Vercel function (api/index.js). |
+| `lib/autopost.js` | 190 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
 | `lib/browserjobs.js` | 126 | Engine work done in players' browsers instead of on the server (LITE hosts run no engine): the fair-play analysis of a finished |
 | `lib/bw.js` | 32 | Monthly data meter, for a host whose free plan stops the site once a month's data passes a cap (Render free). |
 | `lib/cdn.js` | 34 | Static files from jsDelivr instead of this server, to keep the host's outbound bandwidth down (the free plan has a |
