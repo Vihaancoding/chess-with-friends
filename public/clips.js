@@ -1309,5 +1309,5 @@
     return `${top}\n\n${where}\n\n#chess #chessmemes #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
   }
 
-  self.Clips = { make, caption, canRecord, positions, alias, formats, lastMoves, recordOf, storyOf, sceneOf, SCENES };
+  self.Clips = { KEYWORDS, CROWN, FONT, lines, fit, rrect, loadPieces, make, caption, canRecord, positions, alias, formats, lastMoves, recordOf, storyOf, sceneOf, SCENES };
 })();

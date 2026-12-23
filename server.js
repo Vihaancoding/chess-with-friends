@@ -55,6 +55,7 @@ const bw = require('./lib/bw');
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/api/events') return realtime.sseHandler(req, res);
+  if (url.pathname.startsWith('/post/')) { const b = handler.postPicture(url.pathname.slice(6)); res.writeHead(b ? 200 : 404, b ? { 'Content-Type': 'image/jpeg', 'Content-Length': b.length } : {}); return res.end(b || 'Not found'); }   // a swipe post's pictures, while Instagram fetches them
   if (url.pathname.startsWith('/d/')) return handler(req, res);                  // The Damage Report share page
   if (url.pathname === '/api') {
     if (DEV_LATENCY) return setTimeout(() => handler(req, res), DEV_LATENCY);   // simulate a slow network while developing
