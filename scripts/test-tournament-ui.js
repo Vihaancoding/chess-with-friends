@@ -147,7 +147,7 @@ process.on('exit', () => { if (srv) srv.kill(); });
   await A.waitForSelector('#tvHead .tcount');
   ok('the page counts down to the start', /Starts in 2h 0[01]m/.test(await A.textContent('#tvHead')), await A.textContent('#tvHead'));
   await A.click('#tvBack');
-  await A.waitForSelector('#tourList .tcount');
+  await A.waitForFunction(() => /Timed Cup/.test(document.querySelector('#tourList').textContent), null, { timeout: 8000 });   // the list as it is now, not the one from before
   ok('the list shows when it starts', /starts in 2h/.test(await A.textContent('#tourList')));
   await A.fill('#tnStart', '');
 
