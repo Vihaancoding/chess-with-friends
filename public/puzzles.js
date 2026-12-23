@@ -31,7 +31,7 @@
     if (opts.reel != null) { if (!Z.reel) await loadScript('/reelpuzzle.js'); if (user) DailyPz.load(); return Z.reel(opts.reel, opts.guest); }   // the puzzle from a reel
     stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); if (window.Lounge) Lounge.stop();
     view = 'puzzles'; gameCode = null; setUrl('/?puzzles'); show('puzzles');
-    document.title = 'Puzzles · Chess';
+    document.title = user ? 'Puzzles · Chess' : viewTitle();
     if (!$('#pzHome') || !$('#pzHome').childElementCount) {
       el().innerHTML = '<div id="pzHome"><div class="pzempty muted">Loading the puzzle trainer…</div></div><div id="pzPlay" class="hidden"></div>';
     }
@@ -279,7 +279,7 @@
     const P = Z.P = { ...pz, st: st0, step: 1, last: null, busy: true, status: 'ready', hintLevel: 0, hintSq: [], wrongSq: null, finished: false, flip: pz.side === 'b', epoch: ++Z.epoch, t0: Date.now(), meta: meta || {}, wrongs: 0, usedHelp: false, review: null };
     if (Z.session.ids[Z.session.ids.length - 1] !== pz.id) Z.session.ids.push(pz.id);
     $('#pzBoard').classList.remove('dim'); $('#pzResult').innerHTML = ''; $('#pzPromo').classList.add('hidden');
-    document.title = 'Puzzles · Chess';
+    document.title = user ? 'Puzzles · Chess' : viewTitle();
     Z.paintBoard(); Z.paintPlayers(); Z.paintPrompt(); Z.paintButtons();
     // the opponent's move comes first, on the board, so the position is understood
     const epoch = P.epoch;
