@@ -11,7 +11,7 @@
   const half = (v) => { v = +v || 0; const w = Math.floor(v); return v - w ? (w ? w + '½' : '½') : String(w); };
   const link = () => `${location.origin}/?play=${G.inv}`;
   const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const put = (t) => navigator.clipboard.writeText(t).catch(() => {});
+  const put = (t) => (track('share'), navigator.clipboard.writeText(t).catch(() => {}));
   const copyBtn = (b, t) => { put(t); const o = b.textContent; b.textContent = 'Copied!'; setTimeout(() => { b.textContent = o; }, 1300); };
   const box = () => $('#guest');
   const screen = (html) => { G.hide(); show('guest'); box().innerHTML = html; };
@@ -21,7 +21,7 @@
   G.start = async function (name, out) {                                    // out: where an error goes (the puzzle page has its own)
     const err = (t) => { (out || $('#gErr')).textContent = t || ''; };
     name = fixName(name);
-    if (!/^[A-Za-z0-9_-]{2,16}$/.test(name)) return err('Pick a name: 2-16 letters, numbers, _ or -.');
+    if (!/^[A-Za-z0-9_-]{2,16}$/.test(name)) return track('f_name'), err('Pick a name: 2-16 letters, numbers, _ or -.');
     err('');
     const r = await api('guest_start', { name });
     if (!r.ok) return err(r.error || 'Could not start a game.');
@@ -42,7 +42,7 @@
     $('#gjForm').onsubmit = async (e) => {
       e.preventDefault();
       const name = fixName($('#gjName').value);
-      if (!/^[A-Za-z0-9_-]{2,16}$/.test(name)) { $('#gjErr').textContent = 'Pick a name: 2-16 letters, numbers, _ or -.'; return; }
+      if (!/^[A-Za-z0-9_-]{2,16}$/.test(name)) { track('f_name'); $('#gjErr').textContent = 'Pick a name: 2-16 letters, numbers, _ or -.'; return; }
       const j = await api('guest_join', { inv, name });
       if (!j.ok) { $('#gjErr').textContent = j.error || 'Could not join.'; return; }
       finishAuth(j); history.replaceState(null, '', '/');

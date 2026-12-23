@@ -99,7 +99,8 @@ const TSTRIKE = { n: 0, ban: 0 };
 const fmtDue = (ts) => new Date(ts).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const SAME_OK = new Set(['me', 'sync', 'tour_list', 'tour_get', 'wc_get', 'wc_brief', 'live_feed', 'site_stats', 'streak_board', 'streak_hunt', 'cycle_get', 'presence', 'lounge_mine', 'lounge_get', 'lounge_msgs', 'records_get', 'poll_get', 'nudge_get', 'mentions', 'games', 'profile', 'game_chat', 'damage_feed', 'rivalry_community', 'stats_board', 'rivalries', 'fair_cases', 'mm_get', 'puzzle_stats', 'puzzle_meta', 'feat_list', 'admin_overview', 'admin_servers', 'admin_analysis', 'admin_cycles', 'admin_pause_reports', 'admin_fair', 'admin_access_list', 'admin_dmg_targets', 'admin_fair_phrases', 'admin_fair_exempt', 'admin_fair_inv', 'live_obs']);
 const SAME = new Map();   // route + body + who -> { tag, text }
-async function api(route, body, opts) {
+async function api(route, body, opts) { const r = await apiCall(route, body, opts); trackApi(route, r, opts); return r; }
+async function apiCall(route, body, opts) {
   const headers = { 'Content-Type': 'application/json' };
   if (user) { headers['x-name'] = user.name; headers['x-token'] = user.token; }
   const bodyText = JSON.stringify(body || {}), sameKey = SAME_OK.has(route) ? route + '|' + (user ? user.name : '') + '|' + bodyText : null, kept = sameKey && SAME.get(sameKey);
@@ -116,7 +117,7 @@ async function api(route, body, opts) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), (opts && opts.timeout) || API_TIMEOUT[route] || 10000);
   if (opts && opts.signal) { if (opts.signal.aborted) ctl.abort(); else opts.signal.addEventListener('abort', () => ctl.abort()); }
   try {
-    const r = await fetch('/api?r=' + route, { method: 'POST', headers, body: bodyText, signal: ctl.signal });
+    const r = await fetch('/api?r=' + route, { method: 'POST', headers, body: bodyText, signal: ctl.signal, ...(opts && opts.keepalive ? { keepalive: true } : {}) });
     let j;
     if (r.status === 204 && kept && r.headers.get('x-v') === kept.tag) {   // unchanged: the copy we have (with the server's clock now, if it sends one)
       SAME.delete(sameKey); SAME.set(sameKey, kept); j = JSON.parse(kept.text);
@@ -425,18 +426,57 @@ function finishAuth(r) {
 }
 // ----- visitor log (lib/visits.js): tells the server this page is open, for the admin page's Visitors panel -----
 // When it opens, after signing in, and every 2 minutes while it is on screen. The browser id is random and says nothing about the person.
-const VISIT = { at: 0, as: null, timer: 0 };
+// With it goes what was used since the last one: seconds on each page, how often each kind of thing was done, what went wrong, and
+// where they are now. Only the fixed words below are sent: never what anyone typed, a chat, a move or a name.
+const VISIT = { at: 0, as: null, timer: 0, input: Date.now(), pg: {}, did: {},
+  land: (() => { const p = location.pathname, q = new URLSearchParams(location.search); return /^\/(p\d+|puzzle)$/.test(p) ? 'puzzle' : /^\/learn-/.test(p) || q.has('learn') ? 'lesson' : q.has('play') ? 'invite' : q.has('join') ? 'join' : q.has('game') ? 'game' : 'home'; })() };
+const track = (k, n = 1) => { VISIT.did[k] = (VISIT.did[k] || 0) + n; };
+const TRACK = { guest_start: 'guest', guest_join: 'gjoin', guest_club_create: 'club', guest_club_join: 'club', signup: 'signup', login: 'login', signin_link: 'login', access_request: 'asked', create: 'newgame', join: 'joingame', challenge: 'challenge', accept: 'accept',
+  move: 'move', resign: 'resign', rematch: 'rematch', chat_send: 'chat', game_chat_send: 'chat', lounge_chat: 'chat', tour_chat_send: 'chat', puzzle_move: 'puzzle', reel_puzzle_try: 'puzzle', reel_puzzle_play: 'puzzle', study_ask: 'study', tour_join: 'tour', tour_create: 'tour', mm_join: 'anon', reel_react: 'react', poll_vote: 'vote', feat_vote: 'vote', feat_add: 'idea' };
+function trackApi(route, r, opts) {
+  if (route === 'visit' || !r) return;
+  if (r.ok) { if (TRACK[route]) track(TRACK[route]); return; }
+  if (!r.status) { if (!document.hidden && !(opts && opts.signal && opts.signal.aborted)) track('f_net'); return; }
+  const e = String(r.error || '');
+  if (r.status >= 500) track('f_busy');
+  else if (route === 'signup') track(/server code|enter the/i.test(e) ? 'f_code' : /taken|already/i.test(e) ? 'f_taken' : 'f_signup');
+  else if (route === 'login') track('f_login');
+  else if (route.startsWith('guest_') && TRACK[route]) track('f_guest');
+}
+// the page someone is on, in one word
+function visitPage() {
+  const v = document.body.dataset.view;
+  if (v === 'welcome') return !$('#reqBox').classList.contains('hidden') ? 'ask' : $('#authPanel').classList.contains('hidden') ? 'welcome' : authMode === 'up' ? 'signup' : 'login';
+  if (v !== 'game') return v;
+  if (isArchive()) return 'replay';
+  if (isBot()) return botGame.local ? 'local' : 'bot';
+  return !snap || !snap.players ? 'game' : !(snap.players.w && snap.players.b) ? 'waiting' : snap.you === 'w' || snap.you === 'b' ? 'game' : 'watch';
+}
+// ...and how their game ended, when they are looking at a finished one
+function visitState() {
+  const p = visitPage(), st = (p === 'game' || p === 'bot') && snap && snap.status;
+  return st && st.over ? (st.result === snap.you ? 'won' : st.result === 'w' || st.result === 'b' ? 'lost' : 'drew') : p;
+}
+['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach((ev) => addEventListener(ev, () => { VISIT.input = Date.now(); }, { passive: true, capture: true }));
+setInterval(() => { try { if (document.hidden) return; const p = visitPage(); if (p === 'waiting' || Date.now() - VISIT.input < 120e3) VISIT.pg[p] = (VISIT.pg[p] || 0) + 1; } catch {} }, 1000);   // two minutes without a touch is not using it
+addEventListener('error', (e) => { if (e.message && e.filename && !/extension:/.test(e.filename)) track('f_js'); });
+addEventListener('load', () => { if (performance.now() > 6000) track('f_slow'); });
+$('#authForm').addEventListener('input', () => { if (!VISIT.typed) { VISIT.typed = true; track('typed'); } });
 const visitId = () => { try { let v = localStorage.getItem('chess:vid'); if (!v) localStorage.setItem('chess:vid', (v = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => (x % 36).toString(36)).join(''))); return v; } catch { return ''; } };
 function visitPing(leaving) {
-  const v = visitId(), as = user ? user.name : '', gap = leaving ? 20e3 : as === VISIT.as ? 110e3 * SLOW : 0;
+  const v = visitId(), as = user ? user.name : '', gap = leaving ? 3e3 : as === VISIT.as ? 110e3 * SLOW : 0;
   if (!v || (document.hidden && !leaving) || Date.now() - VISIT.at < gap) return;
   VISIT.at = Date.now(); VISIT.as = as;
   const from = (() => { try { const u = new URL(document.referrer); return u.host === location.host ? '' : u.hostname; } catch { return ''; } })();
-  api('visit', { v, ...(from ? { from } : {}), ...(navigator.webdriver ? { auto: 1 } : {}) });
+  const pg = VISIT.pg, did = VISIT.did; VISIT.pg = {}; VISIT.did = {};
+  let st = ''; try { st = visitState(); } catch {}
+  api('visit', { v, pg, did, st, land: VISIT.land, ...(from ? { from } : {}), ...(navigator.webdriver ? { auto: 1 } : {}) }, { keepalive: true }).then((r) => {
+    if (!r.ok) for (const [to, was] of [[VISIT.pg, pg], [VISIT.did, did]]) for (const k in was) to[k] = (to[k] || 0) + was[k];   // not received: sent with the next one
+  });
 }
 function visitSoon() { clearTimeout(VISIT.timer); VISIT.timer = setTimeout(visitPing, 1200); }
 setInterval(() => visitPing(), 120e3);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) visitPing(); else if (VISIT.at) visitPing(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) visitPing(); else visitPing(true); });
 async function login(name, token) {
   const r = await api('resume', { name, token });
   if (r.ok) finishAuth(r);
@@ -5762,7 +5802,7 @@ function botLeave() {            // leaving the game screen: stop thinking, keep
 }
 function enterBot(b) {
   stopLobby(); stopAdmin(); stopGame(); resetAnalysis();
-  botGame = b; view = 'game'; gameCode = 'BOT';
+  botGame = b; view = 'game'; gameCode = 'BOT'; track(b.local ? 'local' : 'bot');
   snap = null; sig = ''; selected = null; legal = []; premoves = []; arrows = []; marks = [];
   viewPly = null; prevMoves = null; prevOver = false; prevCode = 'BOT'; pending = null; sending = false;
   $('#over').classList.add('hidden'); document.title = baseTitle;
