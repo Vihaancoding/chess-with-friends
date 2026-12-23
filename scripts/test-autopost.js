@@ -141,7 +141,7 @@ const local = (d) => d.toISOString().slice(0, 10);
     const d = await store.get('autopost'); await store.set('autopost', { ...d, done: {} }); const n = posts.length; out = await go(); ok('the mixed reel', posts.length === n + 1 && !/part 1|puzzle #/.test(last().caption), out);
   }
   if (ONLY.includes('auto')) {
-    const r = await api('admin_autopost', { plan: plan('tip'), tz, on: true, auto: 99 }, ann); await api('admin_autopost', { plan: plan('tip'), tz, on: true, auto: 3 }, ann); ok('auto is saved, 10 a day at most', r.auto === 10 && r.pick === null, r);
+    const r = await api('admin_autopost', { plan: plan('tip'), tz, on: true, auto: 99 }, ann); await api('admin_autopost', { plan: plan('tip'), tz, on: true, auto: 3 }, ann); ok('auto is saved, 10 a day at most', r.auto === 10, r); const day = new Date().toISOString().slice(0, 10), left = 22 * 60 - now.getUTCHours() * 60 - now.getUTCMinutes(); ok('today\'s times are there straight after saving', r.pick && r.pick.day === day && (left < 2 || r.pick.at.length > 0), r.pick);
     await run('check'); let d = await store.get('autopost'); const today = new Date().toISOString().slice(0, 10); ok('the timer picks today\'s times', d.pick && d.pick.day === today && Array.isArray(d.pick.at) && d.pick.at.length <= 3 && (!d.pick.at.length || d.pick.learning), d.pick);
     await store.set('autopost', { ...d, claim: null, done: {}, tries: {}, last: 0, pick: { day: today, at: [at] } }); const n = posts.length, out = await go(); ok('and posts one reel then', /Posted\./.test(out) && posts.length === n + 1 && /Nothing is due/.test(await run('check')), out);
   }
