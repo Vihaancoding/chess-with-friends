@@ -2,12 +2,16 @@
 // job (scripts/autopost.js) making and posting reels. ONLY=reply,cliff,tip,crowd,rate,mix,auto,swipe picks the reels; OUT=dir keeps them.
 // Run: node scripts/test-autopost.js (needs Playwright and ffmpeg)
 const { execFile, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
-const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'reply,cliff,tip,crowd,rate,mix,pause,crown,auto,now,tick,swipe').split(',');
+const K = 'k'.repeat(24), ONLY = (process.env.ONLY || 'reply,cliff,tip,crowd,rate,mix,pause,crown,auto,now,tick,swipe,yt').split(',');
 process.env.PORT = process.env.TEST_PORT || String(4900 + Math.floor(Math.random() * 90)); process.env.SUPABASE_URL = ''; process.env.SUPABASE_SERVICE_KEY = ''; process.env.ADMIN_KEY = 'k'; delete process.env.INSTAGRAM_TOKEN; delete process.env.AUTOPOST_KEY; delete process.env.AUTOPOST_GITHUB_TOKEN; delete process.env.ANTHROPIC_API_KEY;
 process.env.DAMAGE_MOVE_MS = '2000'; process.env.DAMAGE_BUDGET_MS = '60000'; process.env.AUTOPOST_WAIT_MS = '50'; process.env.REPLY_GAP_MS = '5';
-const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [], fake = null, hours = 1, account = '55', ghSays = 204, kids = []; const asks = [];
+const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch, posts = []; let box = null, polls = 0, breakAt = '', comments = [], fake = null, hours = 1, account = '55', ghSays = 204, kids = []; const asks = [], yts = []; let ytBad = '';
 global.fetch = async (u, o) => {
   u = String(u); if (u.startsWith('https://api.github.com/')) { asks.push({ u, ...o }); return { ok: ghSays === 204, status: ghSays }; }
+  if (/^https:\/\/[a-z0-9.]+\.googleapis\.com\//.test(u)) {
+    yts.push({ u, ...o }); const bad = ytBad && u.includes(ytBad), j = bad ? { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' } : u.includes('/token') ? { access_token: 'secret-at' } : o.method === 'PUT' ? { id: 'abcDEF12345', status: { privacyStatus: 'public' } } : {};
+    return { ok: !bad, status: bad ? 400 : 200, headers: new Headers({ location: 'https://www.googleapis.com/upload/x' }), json: async () => j };
+  }
   if (!/^https:\/\/(graph|rupload)\.facebook\.com\//.test(u)) return real(u, o);
   const p = new URL(u).pathname.replace(/^\/v[\d.]+/, ''), yes = (j) => ({ ok: true, json: async () => j }), no = (m) => ({ ok: false, status: 400, json: async () => ({ error: { message: m } }) }), f = o && o.body instanceof URLSearchParams ? Object.fromEntries(o.body) : {};
   if (breakAt && p.includes(breakAt)) return no('fake trouble');
@@ -145,6 +149,28 @@ const local = (d) => d.toISOString().slice(0, 10);
     await run('check'); let d = await store.get('autopost'); const today = new Date().toISOString().slice(0, 10); ok('the timer picks today\'s times', d.pick && d.pick.day === today && Array.isArray(d.pick.at) && d.pick.at.length <= 3 && (!d.pick.at.length || d.pick.learning), d.pick);
     await store.set('autopost', { ...d, claim: null, done: {}, tries: {}, last: 0, pick: { day: today, at: [at] } }); const n = posts.length, out = await go(); ok('and posts one reel then', /Posted\./.test(out) && posts.length === n + 1 && /Nothing is due/.test(await run('check')), out);
   }
+  if (ONLY.includes('yt')) {
+    const { words } = require('../lib/youtube'), w = words('a <b> ' + '♟'.repeat(120) + '\nline two'); ok('the title fits and has no < or >', Array.from(w.title).length <= 100 && w.title.endsWith('… #shorts') && !/[<>]/.test(w.title + w.description) && /line two/.test(w.description), w.title);
+    const on = async (k, yt) => { await set(k); await store.set('autopost', { ...(await store.get('autopost')), yt, done: {}, tries: {}, claim: null }); };
+    await on('tip', true); await go(); ok('no YouTube keys: only Instagram', posts.length === 1 && !yts.length);
+    Object.assign(process.env, { YOUTUBE_CLIENT_ID: 'id', YOUTUBE_CLIENT_SECRET: 'secret-cs', YOUTUBE_REFRESH_TOKEN: 'secret-rt' });
+    await on('tip', false); await go(); ok('switched off: only Instagram', posts.length === 2 && !yts.length);
+    await on('tip', true); let out = await go(); const b = JSON.parse((yts[1] || {}).body || '{}'), l = await logs();
+    ok('then the same video goes up as a public Short', /Posted\./.test(out) && posts.length === 3 && yts.length === 3 && b.status.privacyStatus === 'public' && b.status.selfDeclaredMadeForKids === false && /^chess tip: .* #shorts$/.test(b.snippet.title) && yts[2].body.equals(last().video) && l[0].yt && l[0].ok && l[0].link === 'https://www.youtube.com/shorts/abcDEF12345' && l[1].ok && !l[1].yt, { out, b, l: l.slice(0, 2) });
+    ytBad = '/token'; await on('tip', true); out = await go(); const f = await logs(), d = await store.get('autopost'); ok('YouTube fails: Instagram still counts, the reason is shown, no secrets', /Posted\./.test(out) && f[0].yt && !f[0].ok && /new YOUTUBE_REFRESH_TOKEN/.test(f[0].why) && f[1].ok && !!d.done.tip && !d.claim && !/secret-/.test(JSON.stringify(f) + out), f.slice(0, 2)); ytBad = '';
+    const n = yts.length; await on('crowd', true); await go(); ok('the comments game stays on Instagram', posts.length === 5 && yts.length === n);
+    process.env.APP_URL = 'https://chess.test'; await on('swtip', true); const m = posts.length; out = await go(); delete process.env.APP_URL; ok('swipe posts are pictures: Instagram only', posts.length === m + 1 && yts.length === n, out);
+    const a = await api('admin_autopost', { plan: plan('tip'), tz, on: false, yt: true }, ann); ok('the switch is saved', a.yt === true && a.ytReady === true, a.yt);
+    // YouTube only, with an Instagram that must not be asked anything
+    const token = process.env.INSTAGRAM_TOKEN; delete process.env.INSTAGRAM_TOKEN; const save = (o) => api('admin_autopost', { plan: plan('tip'), tz, on: true, ...o }, ann);
+    const none = await save({ noIg: true, yt: false }), only = async (k) => { const x = await store.get('autopost'); await store.set('autopost', { ...x, on: true, noIg: true, yt: true, auto: 0, plan: plan(k), done: {}, tries: {}, claim: null }); };
+    ok('neither place ticked: it does not start', !none.ok && /Instagram or YouTube/.test(none.error), none); ok('YouTube alone can start without an Instagram token', (await save({ noIg: true, yt: true })).noIg === true);
+    const p0 = posts.length, y0 = yts.length; await only('tip'); out = await go(); let e = await store.get('autopost'); ok('YouTube only: a Short, nothing on Instagram, the day is done', /Posted\./.test(out) && posts.length === p0 && yts.length === y0 + 3 && e.log[0].yt && e.log[0].ok && e.done.tip && !e.claim && /Nothing is due/.test(await run('check')), { out, l: e.log[0] });
+    ytBad = '/token'; await only('tip'); await go(); e = await store.get('autopost'); ok('refused before the video went: tried again later', !e.done.tip && e.tries.tip.n === 1 && !e.claim && e.log[0].yt && !e.log[0].ok, e.log[0]);
+    ytBad = '/upload/x'; await only('tip'); await go(); e = await store.get('autopost'); ok('lost while uploading: not posted twice', e.done.tip && !e.claim && /Check YouTube/.test(e.log[0].why) && /Nothing is due/.test(await run('check')), e.log[0]); ytBad = '';
+    await only('crowd'); ok('the comments game is not due', /Nothing is due/.test(await run('check'))); await only('swtip'); ok('nor are swipe posts', /Nothing is due/.test(await run('check')) && !(await api('admin_post_now', { op: 'start', kind: 'swtip' }, ann)).ok);
+    ok('Post now says it goes to YouTube only', (await api('admin_post_now', { op: 'start', kind: 'tip' }, ann)).only === true); process.env.INSTAGRAM_TOKEN = token;
+  }
   if (ONLY.includes('tick')) {
     const put = async (o) => store.set('autopost', { ...(await store.get('autopost')), claim: null, ...o }), day = new Date().toISOString().slice(0, 10); await set('tip');
     ok('no GitHub token: the second timer does nothing', !(await app.reelTick()) && !asks.length); process.env.AUTOPOST_GITHUB_TOKEN = 'secret-gh';
@@ -193,7 +219,10 @@ const local = (d) => d.toISOString().slice(0, 10);
     const press = async (k) => { await p.selectOption('#apKind', k); await p.click('#apNow'); await p.waitForFunction(() => /^(Posted|Not posted|Something)/.test($('#apMsg').textContent), null, { timeout: 90e3 }); return p.textContent('#apMsg'); };
     let msg = await press('cliff'); const d = await store.get('autopost'); ok('Post now makes a reel in the browser and posts it, also when the timer is off', /^Posted/.test(msg) && posts.length === n + 1 && /puzzle #/.test(last().caption) && /h264,1080,1920 aac/.test(probe(last().video)) && +last().h.file_size === last().video.length && !d.claim && !!d.done.cliff && d.log[0].ok, { msg, v: last().video && probe(last().video) });
     msg = await press('crowd'); const again = await press('crowd'); ok('comments vs the computer: once a day', /^Posted/.test(msg) && /already up today/.test(again) && posts.length === n + 2, { msg, again });
-    breakAt = 'ig-api-upload'; msg = await press('tip'); breakAt = ''; ok('when Instagram says no, it says so and lets go', /^Something.*fake trouble.*Check Instagram/.test(msg) && !(await store.get('autopost')).claim && posts.length === n + 2 && !errs.length, { msg, errs }); await br.close();
+    breakAt = 'ig-api-upload'; msg = await press('tip'); breakAt = ''; ok('when Instagram says no, it says so and lets go', /^Something.*fake trouble.*Check Instagram/.test(msg) && !(await store.get('autopost')).claim && posts.length === n + 2 && !errs.length, { msg, errs });
+    const token = process.env.INSTAGRAM_TOKEN; process.env.INSTAGRAM_TOKEN = ''; Object.assign(process.env, { YOUTUBE_CLIENT_ID: 'id', YOUTUBE_CLIENT_SECRET: 'cs', YOUTUBE_REFRESH_TOKEN: 'rt' }); await p.evaluate(() => Auto.panel());
+    await p.uncheck('#apIg'); await p.check('#apYt'); await p.click('#apSave'); await p.waitForFunction(() => $('#apMsg').textContent === 'Saved.'); const kept = !(await p.isChecked('#apIg')) && await p.isChecked('#apYt') && await p.isEnabled('#apOn'); if (process.env.SHOT) await (await p.$('#autoBox')).screenshot({ path: process.env.SHOT });
+    msg = await press('tip'); ok('Instagram unticked: Post now goes to YouTube only', kept && msg === 'Posted to YouTube.' && yts.length === 3 && posts.length === n + 2 && !errs.length, { kept, msg, errs }); process.env.INSTAGRAM_TOKEN = token; await br.close();
   }
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log('  ✗', e.stack); process.exit(1); });
