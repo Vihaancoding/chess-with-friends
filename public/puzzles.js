@@ -9,6 +9,15 @@
     epoch: 0, mixRel: 'same', session: { solved: 0, tried: 0, streak: 0, ids: [] }, run: null, P: null,
   };
   const BANDS = [['beginner', 'Beginner', '< 1000'], ['intermediate', 'Intermediate', '1000–1500'], ['advanced', 'Advanced', '1500–2000'], ['expert', 'Expert', '2000–2300'], ['master', 'Master', '2300+'], ['custom', 'Custom', 'your range']];
+  // the setup is remembered on this device
+  const keepSet = () => { try { localStorage.setItem('chess:pzset', JSON.stringify({ sel: Z.sel, mode: Z.mode, mixRel: Z.mixRel })); } catch {} };
+  try {
+    const k = JSON.parse(localStorage.getItem('chess:pzset'));
+    if (k && k.sel) { for (const x of Object.keys(Z.sel)) if (typeof k.sel[x] === typeof Z.sel[x]) Z.sel[x] = k.sel[x]; if (!Array.isArray(Z.sel.themes)) Z.sel.themes = []; if (!BANDS.some((b) => b[0] === Z.sel.band)) Z.sel.band = 'intermediate'; }
+    if (k && ['custom', 'weakness', 'mixed'].includes(k.mode)) Z.mode = k.mode;
+    if (k && ['easier', 'same', 'harder'].includes(k.mixRel)) Z.mixRel = k.mixRel;
+  } catch {}
+  const THEME_MAX = 6;
   const EXAMPLES = ['Difficult knight forks', 'Rook endgames under 1500', 'Checkmate in several moves', 'Defensive tactics', 'Sacrifices to win material', 'Zwischenzug puzzles'];
   const el = () => $('#puzzles');
   const SIDE = { w: 'White', b: 'Black' };
@@ -83,18 +92,25 @@
   const chip = (id, label, on, extra = '') => `<button type="button" class="pzth${on ? ' on' : ''}" data-pzth="${id}" aria-pressed="${on}" ${extra}>${esc(label)}</button>`;
   Z.paintMode = function () {
     const box = $('#pzModeBody'); if (!box) return;
+    const f = box.contains(document.activeElement) ? document.activeElement : null, d = f && Object.keys(f.dataset)[0];   // the controls are redrawn: keep the keyboard where it was
+    const at = f && (f.id ? '#' + f.id : d && `[data-${d}="${CSS.escape(f.dataset[d])}"]`);
+    paintSetup(box); keepSet();
+    const back = at && box.querySelector(at); if (back) back.focus({ preventScroll: true });
+  };
+  function paintSetup(box) {
     const S = Z.sel, m = Z.meta;
+    if (m.themes) S.themes = S.themes.filter((id) => m.themes.some((t) => t.id === id));
     if (Z.mode === 'custom') {
       const groups = {}; for (const t of m.themes) (groups[t.group] = groups[t.group] || []).push(t);
       const pop = m.popular.map((id) => m.themes.find((t) => t.id === id));
       box.innerHTML = `
         <div class="pzblock"><div class="pzlabel">Difficulty</div>
-          <div class="pzseg" role="radiogroup" aria-label="Difficulty">${BANDS.map(([id, l, r]) => `<button type="button" role="radio" aria-checked="${S.band === id}" class="${S.band === id ? 'on' : ''}" data-pzband="${id}"><b>${l}</b><small>${r}</small></button>`).join('')}</div>
-          <div class="pzrange ${S.band === 'custom' ? '' : 'hidden'}" id="pzRange"><label>From <input id="pzMin" type="number" min="400" max="3500" step="50" value="${S.min}"></label><label>to <input id="pzMax" type="number" min="400" max="3500" step="50" value="${S.max}"></label><span class="muted">puzzle rating</span></div>
+          <div class="pzseg" role="radiogroup" aria-label="Difficulty">${BANDS.map(([id, l, r]) => `<button type="button" role="radio" aria-checked="${!S.relative && S.band === id}" class="${!S.relative && S.band === id ? 'on' : ''}" data-pzband="${id}"><b>${l}</b><small>${r}</small></button>`).join('')}</div>
+          <div class="pzrange ${S.band === 'custom' && !S.relative ? '' : 'hidden'}" id="pzRange"><label>From <input id="pzMin" type="number" min="400" max="3500" step="50" value="${S.min}"></label><label>to <input id="pzMax" type="number" min="400" max="3500" step="50" value="${S.max}"></label><span class="muted">puzzle rating</span></div>
           <div class="pzrel"><label class="pzcheck"><input type="checkbox" id="pzRel" ${S.relative ? 'checked' : ''}> Relative to my rating (${Z.meta.rating})</label>
             <span class="pzseg small ${S.relative ? '' : 'hidden'}" id="pzRelSeg" role="radiogroup" aria-label="Relative difficulty">${[['easier', 'Easier'], ['same', 'Similar'], ['harder', 'Harder']].map(([id, l]) => `<button type="button" role="radio" aria-checked="${S.relative === id}" class="${S.relative === id ? 'on' : ''}" data-pzrel="${id}">${l}</button>`).join('')}</span></div>
         </div>
-        <div class="pzblock"><div class="pzlabel">Themes <span class="pzhint">Pick any number. ${S.themes.length ? `<button type="button" class="pzlink" data-pzclear>Clear</button>` : ''}</span></div>
+        <div class="pzblock"><div class="pzlabel">Themes <span class="pzhint">Pick up to ${THEME_MAX}. <span id="pzThMax" role="status"></span>${S.themes.length ? `<button type="button" class="pzlink" data-pzclear>Clear</button>` : ''}</span></div>
           <div class="pzths" id="pzThs">${pop.map((t) => chip(t.id, t.label, S.themes.includes(t.id), `title="${esc(t.meaning)}"`)).join('')}</div>
           <button type="button" class="pzlink" data-pzmore>${Z.showAll ? 'Fewer themes' : 'All Lichess themes'}</button>
           <div id="pzAllThs" class="${Z.showAll ? '' : 'hidden'}">${Object.entries(groups).map(([g, ts]) => `<div class="pzgroup"><div class="pzglabel">${esc(g)}</div><div class="pzths">${ts.filter((t) => !m.popular.includes(t.id)).map((t) => chip(t.id, t.label, S.themes.includes(t.id), `title="${esc(t.meaning)}"`)).join('')}</div></div>`).join('')}</div>
@@ -116,7 +132,7 @@
         <div class="pzseg small" role="radiogroup" aria-label="Difficulty compared with your rating">${[['easier', 'A little easier'], ['same', 'Around my rating'], ['harder', 'A little harder']].map(([id, l]) => `<button type="button" role="radio" aria-checked="${Z.mixRel === id}" class="${Z.mixRel === id ? 'on' : ''}" data-pzmix="${id}">${l}</button>`).join('')}</div>
         <div class="pzgo"><span></span><button class="primary" id="pzStart" data-pzstart="mixed">Start training</button></div></div>`;
     }
-  };
+  }
   // the filter the custom controls describe
   Z.customFilter = function () {
     const S = Z.sel, f = { themes: S.themes.slice(), match: S.match };
@@ -206,7 +222,7 @@
   };
   Z.loadFilter = function (f) {   // a looser filter from "Try:" suggestions becomes the custom setup
     const S = Z.sel; S.themes = (f.themes || []).slice(); S.match = f.match === 'any' ? 'any' : 'all'; S.relative = '';
-    S.band = 'custom'; S.min = f.min || 0; S.max = f.max >= 4000 ? 3500 : f.max || 3500; S.adaptive = false;
+    S.band = 'custom'; S.min = Math.max(400, f.min || 0); S.max = f.max >= 4000 ? 3500 : f.max || 3500; S.adaptive = false;
     Z.setMode('custom');
   };
 
@@ -285,7 +301,7 @@
     let h;
     if (P.status === 'solved') h = `<div class="pzmsg good"><b>${P.clean ? 'Solved' : 'Completed'}.</b> ${P.clean ? 'Clean, no mistakes or hints.' : P.meta.reel ? 'You got there in the end.' : 'Done, though it will not count as a clean solve.'}</div>`;
     else if (P.status === 'failed') h = '<div class="pzmsg bad"><b>Solution shown.</b> ' + (P.meta.reel ? 'Now play it yourself with "Retry this puzzle".' : 'This one counts as missed. ') + (P.meta.reel ? '' : P.meta.daily ? 'Now play it yourself with "Retry this puzzle" and today still counts for your streak.' : 'Study it, then retry it any time.') + '</div>';
-    else if (P.status === 'wrong') h = '<div class="pzmsg bad"><b>Not that one.</b> Try something else, or use a hint.</div>';
+    else if (P.status === 'wrong') h = '<div class="pzmsg bad"><b>Not that one.</b> Try something else, or use a hint.' + (P.cost ? ` <span class="muted">${P.cost}</span>` : '') + '</div>';
     else if (P.status === 'right') h = '<div class="pzmsg good"><b>Correct.</b> Keep going.</div>';
     else h = `<div class="pzmsg"><b>Your move.</b> <span class="muted">${P.steps > 1 ? `Find the best continuation (move ${n} of ${P.steps}).` : 'Find the best move.'}</span></div>`;
     box.innerHTML = `<div class="pzprompt-top"><span class="pzpc ${P.side}"></span><span class="pzwho">${SIDE[P.side]} to play</span>${P.meta.target ? '<span class="pzpill">Adaptive</span>' : ''}</div>${h}${P.meta.described && P.meta.described.length ? `<div class="pzfilterline">${P.meta.described.slice(0, 3).map((x) => `<span class="pzpill">${esc(x)}</span>`).join('')}</div>` : ''}${P.meta.weak && P.meta.weak.length ? `<div class="pznote">Weakness training: ${P.meta.weak.map((w) => esc(w.label) + ' ' + pct(w.rate)).join(', ')}</div>` : ''}`;
@@ -340,7 +356,7 @@
     if (!r.ok) { P.st = prev; P.last = null; P.busy = false; P.status = 'ready'; Z.paintBoard(); Z.paintPrompt(); setText($('#pzPrompt .pzmsg') || document.createElement('div'), ''); $('#pzPrompt').insertAdjacentHTML('beforeend', `<div class="pzmsg bad" role="alert">${esc(r.error || 'The move could not be checked. Try again.')}</div>`); Z.paintButtons(); return; }
     if (!r.correct) {                                                  // put the position back exactly as it was
       P.wrongs++; P.st = prev; P.last = P.lastBefore || null; P.status = 'wrong'; P.wrongSq = m.to; P.busy = false;
-      if (r.counted) { Z.session.tried++; Z.session.streak = 0; Z.paintSession(); }
+      if (r.counted) { Z.session.tried++; Z.session.streak = 0; Z.paintSession(); if (r.rating != null && Z.meta) Z.meta.rating = r.rating; if (r.delta) P.cost = `Your puzzle rating: ${r.rating} (${r.delta > 0 ? '+' : '−'}${Math.abs(r.delta)}). Only the first mistake counts.`; }
       Z.paintBoard(); flash('✗', false); Z.paintPrompt(); Z.paintButtons(); setTimeout(() => { if (Z.P === P && P.wrongSq === m.to) { P.wrongSq = null; Z.paintBoard(); } }, 700);
       return;
     }
@@ -373,7 +389,8 @@
     P.hintLevel = r.level; P.usedHelp = true; P.hintSq = [sq(r.hint.from)].concat(r.hint.to ? [sq(r.hint.to)] : []);
     Z.paintBoard(); Z.paintButtons();
     const msg = r.level === 1 ? `Look at the ${r.hint.piece}.` : `Move the ${r.hint.piece} to ${r.hint.to}.`;
-    $('#pzPrompt').insertAdjacentHTML('beforeend', `<div class="pzmsg"><b>Hint.</b> ${esc(msg)} <span class="muted">This puzzle will not count as a clean solve.</span></div>`);
+    const old = $('#pzPrompt .pzhintmsg'); if (old) old.remove();
+    $('#pzPrompt').insertAdjacentHTML('beforeend', `<div class="pzmsg pzhintmsg"><b>Hint.</b> ${esc(msg)} <span class="muted">This puzzle will not count as a clean solve.</span></div>`);
   };
   Z.reset = function () {
     const P = Z.P; if (!P) return;
@@ -476,7 +493,7 @@
       }
       // the natural-looking alternatives: captures and checks, scored by the engine
       const alts = legal.filter((m) => uciOf(m) !== sol.uci).map((m) => ({ m, s: scoreOf(m), cap: !!st.board[m.to] || m.enPassant, chk: Chess.inCheck(Chess.apply(st, m), st.turn === 'w' ? 'b' : 'w') })).filter((x) => x.s != null && (x.cap || x.chk)).sort((a, b) => b.s - a.s).slice(0, 3);
-      const altRows = solS == null ? [] : alts.map((x) => { const loss = clampS(solS) - clampS(x.s); return `<li><b>${esc(Chess.notate(st, x.m))}</b> ${x.cap ? 'takes' : 'gives check'} but scores ${fmt(x.s)}. ${loss >= 100 ? `It gives up ${(loss / 100).toFixed(1)} pawns compared with the solution.` : 'It is about as good as the solution here.'}</li>`; });
+      const altRows = solS == null ? [] : alts.map((x) => { const loss = clampS(solS) - clampS(x.s); return `<li><b>${esc(Chess.notate(st, x.m))}</b> ${x.cap ? 'takes' : 'gives check'} but scores ${fmt(x.s)}. ${solS >= 90000 && x.s < 90000 ? 'It misses the mate.' : loss >= 100 ? `It gives up ${(loss / 100).toFixed(1)} pawns compared with the solution.` : 'It is about as good as the solution here.'}</li>`; });
       // what the opponent was threatening: the same position with them to move (not possible when you are in check)
       let threat = '';
       if (!Chess.inCheck(st, me)) {
@@ -502,12 +519,12 @@
   document.addEventListener('submit', (e) => { if (e.target.id !== 'pzAskForm') return; e.preventDefault(); Z.ask($('#pzAsk').value); });
   document.addEventListener('input', (e) => {
     if (view !== 'puzzles') return;
-    if (e.target.id === 'pzMin' || e.target.id === 'pzMax') { Z.sel.min = +$('#pzMin').value || 0; Z.sel.max = +$('#pzMax').value || 3500; Z.count(); }
+    if (e.target.id === 'pzMin' || e.target.id === 'pzMax') { Z.sel.min = Math.max(400, +$('#pzMin').value || 0); Z.sel.max = +$('#pzMax').value || 3500; keepSet(); Z.count(); }
   });
   document.addEventListener('change', (e) => {
     if (view !== 'puzzles') return;
     if (e.target.id === 'pzRel') { Z.sel.relative = e.target.checked ? 'same' : ''; Z.paintMode(); }
-    if (e.target.id === 'pzAdaptive') Z.sel.adaptive = e.target.checked;
+    if (e.target.id === 'pzAdaptive') { Z.sel.adaptive = e.target.checked; keepSet(); }
   });
   document.addEventListener('click', (e) => {
     if (view !== 'puzzles') return;
@@ -516,7 +533,7 @@
     if ((b = q('[data-pzmode]'))) return Z.setMode(b.dataset.pzmode);
     if ((b = q('[data-pzband]'))) { Z.sel.band = b.dataset.pzband; Z.sel.relative = ''; return Z.paintMode(); }
     if ((b = q('[data-pzrel]'))) { Z.sel.relative = b.dataset.pzrel; return Z.paintMode(); }
-    if ((b = q('[data-pzth]'))) { const id = b.dataset.pzth, i = Z.sel.themes.indexOf(id); if (i >= 0) Z.sel.themes.splice(i, 1); else if (Z.sel.themes.length < 6) Z.sel.themes.push(id); return Z.paintMode(); }
+    if ((b = q('[data-pzth]'))) { const id = b.dataset.pzth, i = Z.sel.themes.indexOf(id); if (i >= 0) Z.sel.themes.splice(i, 1); else if (Z.sel.themes.length < THEME_MAX) Z.sel.themes.push(id); else { const w = $('#pzThMax'); if (w) w.textContent = `That is the most: take one off to add another. `; return; } return Z.paintMode(); }
     if (q('[data-pzclear]')) { Z.sel.themes = []; return Z.paintMode(); }
     if (q('[data-pzmore]')) { Z.showAll = !Z.showAll; return Z.paintMode(); }
     if ((b = q('[data-pzmatch]'))) { Z.sel.match = b.dataset.pzmatch; return Z.paintMode(); }

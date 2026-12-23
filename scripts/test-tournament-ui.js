@@ -43,7 +43,7 @@ process.on('exit', () => { if (srv) srv.kill(); });
   await A.goto(`http://localhost:${PORT}/`);
   await A.waitForSelector('#lobby:not(.hidden)');
   await A.click('#navTour');
-  await A.waitForSelector('#tourHome:not(.hidden)');
+  await A.waitForSelector('#tourHome:not(.hidden)'); await A.waitForSelector('#tourList .tl');
   // the World Championship opens its Candidates tournament by itself, so that is the only one listed at first
   ok('no tournaments but the Championship Candidates to start with', (await A.$$('#tourList .tl')).length === 1 && /World Championship Candidates/.test(await A.textContent('#tourList')), await A.textContent('#tourList'));
   await A.selectOption('#tnKind', 'gko'); await A.selectOption('#tnSize', '3');
@@ -91,7 +91,7 @@ process.on('exit', () => { if (srv) srv.kill(); });
   ok('the chat announces the start', /has started: 6 players/.test(await A.textContent('#tcLog')));
   { const tt = (await api('tour_get', { id }, P.ann)).tour, f = tt.groups[1].fixtures.find((x) => x.a !== 'ann' && x.b !== 'ann' && x.a !== 'bob' && x.b !== 'bob');
     if (f) {
-      await api('tour_play', { id, fx: f.id }, P[f.a]);
+      await api('tour_play', { id, fx: f.id }, P[f.a]); await api('tour_play', { id, fx: f.id }, P[f.b]);   // live once both are in the room
       await A.waitForSelector('#tvLive .tlive', { timeout: 8000 });
       ok('a game being played shows under Live now', new RegExp(`${f.a} vs ${f.b}`).test(await A.textContent('#tvLive')), await A.textContent('#tvLive'));
       await shot(A, 't2b-live-chat');
@@ -260,7 +260,7 @@ process.on('exit', () => { if (srv) srv.kill(); });
     tt = (await api('tour_get', { id: bid }, P.ann)).tour;
     const lv = tt.ko.rounds[0][3];
     const lvp = P[lv.a] || P3[lv.a];
-    await api('tour_play', { id: bid, fx: lv.id }, lvp);
+    await api('tour_play', { id: bid, fx: lv.id }, lvp); await api('tour_play', { id: bid, fx: lv.id }, P[lv.b] || P3[lv.b]);
     await A.goto(`http://localhost:${PORT}/?tour=${bid}`);
     await A.waitForSelector('.kb .km');
     ok('quarter-finals, semis, final and a champion slot', /Quarter-finals/.test(await A.textContent('.kb')) && /Semi-finals/.test(await A.textContent('.kb')) && /Final/.test(await A.textContent('.kb')) && !!(await A.$('.kchamp')));

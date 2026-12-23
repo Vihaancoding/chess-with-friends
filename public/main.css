@@ -149,6 +149,8 @@
   tbody td:first-child { color: var(--muted); font-weight: 800; width: 44px; }
   tbody tr:nth-child(1) td:first-child { color: var(--gold); } tbody tr:nth-child(2) td:first-child { color: #d6d6d6; } tbody tr:nth-child(3) td:first-child { color: #d29161; }
   tbody td:nth-child(2) { font-weight: 700; } tbody td:nth-child(3) { font-weight: 800; }
+  #lb td:first-child, #lb tr td:first-child { color: var(--muted); }
+  #lb tr td.m1 { color: var(--gold); } #lb tr td.m2 { color: #d6d6d6; } #lb tr td.m3 { color: #d29161; }   /* the ranked top three only: headings and unranked rows count as rows too */
   tr.you td { color: var(--green); }
 
   /* ---------- board ---------- */
@@ -714,8 +716,10 @@
   .anpage { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; } .anpage .ptitle { margin: 0; } .anpage .muted { font-weight: 600; font-size: .88rem; }
   .ancol { min-width: 0; }
   .anboardwrap { position: relative; flex: 1; min-width: 0; }
-  #anPromo { position: absolute; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; gap: 8px; z-index: 3; }
-  #anPromo button { width: 64px; height: 64px; padding: 4px; background: var(--panel); } #anPromo button .piece { width: 100%; }
+  #anPromo, #stPromo { position: absolute; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; gap: 8px; z-index: 3; }
+  .stboardwrap { position: relative; }
+  #anPromo.hidden, #stPromo.hidden { display: none; }
+  #anPromo button, #stPromo button { width: 64px; height: 64px; padding: 4px; background: var(--panel); } #anPromo button .piece, #stPromo button .piece { width: 100%; }
   .anevalbar { position: relative; width: 22px; flex: none; border-radius: 4px; overflow: hidden; background: #403d39; box-shadow: 0 8px 24px -10px #0009; }
   .anevalbar .anfill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #f1f1f1; transition: height .35s ease; }
   .anevalbar.flip .anfill { bottom: auto; top: 0; }

@@ -22,7 +22,8 @@
   Z.load = async function () {
     const r = await api('wc_get');
     if (view !== 'wcpage') return;
-    if (!r.ok) { ED.for = null; setHTML($('#wcpage'), `<h1 class="ptitle">World Championship</h1><div class="muted">${esc(r.error || 'Could not load the championship.')}</div>`); return; }
+    if (!r.ok && Z.data) return;                                         // a missed refresh: keep what is on the page, the next one is seconds away
+    if (!r.ok) { ED.for = null; setHTML($('#wcpage'), `<h1 class="ptitle">World Championship</h1><div class="muted">${esc(r.error || 'Could not load the championship.')} Trying again in a few seconds.</div>`); return; }
     Z.data = r; Z.paint();
   };
 

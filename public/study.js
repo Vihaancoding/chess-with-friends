@@ -15,7 +15,8 @@
   // ---------- engine: one Stockfish worker, one search at a time; it is started only when needed and ended when you leave ----------
   class Eng {
     constructor() {
-      this.w = self.Stockfish && Stockfish.worker ? Stockfish.worker() : new Worker(ENGINE_URL);   // Stockfish.worker: wasm from the CDN, with a fallback this.q = Promise.resolve(); this.cur = null;
+      this.w = self.Stockfish && Stockfish.worker ? Stockfish.worker() : new Worker(ENGINE_URL);   // Stockfish.worker: wasm from the CDN, with a fallback
+      this.q = Promise.resolve(); this.cur = null;
       this.ready = new Promise((ok) => { this.boot = ok; });
       this.w.onmessage = (e) => this.line(String(e.data));
       this.w.postMessage('uci');
@@ -87,7 +88,7 @@
       </div>
       <div class="stside">
         <div class="stlabel" id="stLabel"></div>
-        <div class="stboardwrap"><div id="stBoard"></div></div>
+        <div class="stboardwrap"><div id="stBoard"></div><div id="stPromo" class="hidden"></div></div>
         <div class="stnav"><button class="small" data-nav="first" title="Start">⏮</button><button class="small" data-nav="prev" title="Back">◀</button><button class="small" data-nav="next" title="Forward">▶</button><button class="small" data-nav="last" title="End">⏭</button><button class="small" data-nav="flip" title="Flip board">⇅</button><button class="small minor" data-nav="reset" title="Back to the starting position">Reset</button></div>
         <div id="stMoves" class="stmoves"></div>
         <div id="stCheck" class="stcheck muted"></div>
@@ -95,12 +96,13 @@
     $('#stForm').addEventListener('submit', (e) => { e.preventDefault(); if (S.busy) return; const q = $('#stQ').value; $('#stQ').value = ''; /* still answering: the text stays in the box */ ask(q); });
     $('#stAttach').addEventListener('change', (e) => { S.attach = e.target.checked; });
     $('#stLog').addEventListener('click', onLog);
+    $('#stPromo').addEventListener('click', (e) => { const b = e.target.closest('[data-pp]'); if (b) promoPick(b.dataset.pp); });
     $('#study').querySelector('.stnav').addEventListener('click', onNav);
     $('#stMoves').addEventListener('click', (e) => { const b = e.target.closest('[data-ply]'); if (b) { S.ply = +b.dataset.ply; paint(); } });
     if (kit) kit.destroy();
     kit = BoardKit.mount($('#stBoard'), { state: cur, last: lastMove, flip: () => S.flip, onMove: onKitMove }); shownKey = '';
   }
-  function paint() { paintBoard(); paintMoves(); }
+  function paint() { if (S.promo) { S.promo = null; $('#stPromo').classList.add('hidden'); } paintBoard(); paintMoves(); keep(); }
   // the board: the live-game board (public/boardkit.js); a new position drops the pick and any hand-drawn arrows
   let kit = null, shownKey = '';
   function lastMove() { if (!S.ply) return null; const u = S.moves[S.ply - 1].uci, sq = (x) => 'abcdefgh'.indexOf(x[0]) + (8 - +x[1]) * 8; return { from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) }; }
@@ -123,18 +125,34 @@
   }
   function onNav(e) {
     const b = e.target.closest('[data-nav]'); if (!b) return;
-    const k = b.dataset.nav;
+    nav(b.dataset.nav);
+  }
+  function nav(k) {
     if (k === 'first') S.ply = 0; else if (k === 'prev') S.ply = Math.max(0, S.ply - 1); else if (k === 'next') S.ply = Math.min(S.moves.length, S.ply + 1);
     else if (k === 'last') S.ply = S.moves.length; else if (k === 'flip') S.flip = !S.flip;
     else if (k === 'reset') { S.start = StudySan.START; S.moves = []; S.ply = 0; S.label = ''; setCheck(''); }
     paint();
   }
-  function onKitMove(ms) { const st = cur(), m = ms.find((x) => !x.promo || x.promo === 'Q'); kit.sound(st, m); play(st, m); }
+  function onKitMove(ms) {
+    const st = cur();
+    if (ms.length === 1) { kit.sound(st, ms[0]); return play(st, ms[0]); }
+    const box = $('#stPromo'); S.promo = ms;                             // a promotion: which piece?
+    box.innerHTML = ['Q', 'R', 'B', 'N'].map((p) => { const n = { Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight' }[p]; return `<button data-pp="${p}" title="${n}" aria-label="${n}">${pieceHTML(st.turn + p)}</button>`; }).join('') + '<button data-pp="" class="small" aria-label="Cancel">✕</button>';
+    box.classList.remove('hidden'); box.querySelector('button').focus();
+  }
+  function promoPick(p) {
+    const ms = S.promo; if (!ms) return; S.promo = null; $('#stPromo').classList.add('hidden');
+    const m = p && ms.find((x) => x.promo === p), st = cur(); if (m) { kit.sound(st, m); play(st, m); } else paintBoard();
+  }
+  // the chat and the board are kept for this tab, so a reload does not lose them
+  const keep = () => { try { sessionStorage.setItem('chess:study', JSON.stringify({ who: user && user.name, log: S.log.filter((t) => t.a), start: S.start, moves: S.moves, ply: S.ply, label: S.label, flip: S.flip })); } catch (e) {} };
+  function restore() { try { const k = JSON.parse(sessionStorage.getItem('chess:study')); if (k && k.who === (user && user.name)) { delete k.who; Object.assign(S, k); if (S.ply > states().length - 1) S.ply = 0; } } catch (e) {} }
   // a move on the board: continue the line if it is the next move, otherwise branch off here
   function play(st, m) {
     const u = uciOf(m), san = Chess.notate(st, m);
     if (S.moves[S.ply] && S.moves[S.ply].uci === u) S.ply++;
-    else { S.moves = S.moves.slice(0, S.ply).concat({ san, uci: u }); S.ply++; if (S.label && !/\(your moves\)$/.test(S.label)) S.label += ' (your moves)'; }
+    else { S.checkId = (S.checkId || 0) + 1; S.check = null; setCheck('');   // the check was about the old line
+      S.moves = S.moves.slice(0, S.ply).concat({ san, uci: u }); S.ply++; if (S.label && !/\(your moves\)$/.test(S.label)) S.label += ' (your moves)'; }
     paint();
   }
 
@@ -153,7 +171,7 @@
       if (vb == null) { setCheck('The line ends the game.'); return; }
       const swing = va == null ? 0 : vb - va, bad = Math.abs(swing) >= 250 && Math.abs(vb) >= 150;
       setCheck(`<b class="${bad ? 'stwarn' : 'stok'}">${bad ? 'Stockfish disagrees' : 'Stockfish agrees'}</b> · ${fmt(vb)} at the end of the line${bad ? ` (${swing > 0 ? 'White' : 'Black'} is doing much better than the line suggests)` : ''}${rb[0] && rb[0].pv ? ` · best next: ${esc(pvSan(toFEN(b), rb[0].pv.slice(0, 1)))}` : ''}`);
-    } catch (e) { setCheck(''); }
+    } catch (e) { if (S.checkId === id) setCheck('Stockfish could not check this line in your browser.'); }
   }
   function openLine(t, j) {
     const l = t.a.lines[j]; if (!l) return;
@@ -182,12 +200,13 @@
     S.busy = false;
     S.log[S.log.length - 1].a = a;
     if (S.log.length > 30) S.log.splice(0, S.log.length - 30);
-    paintLog();
+    paintLog(); keep();
     if (a.lines && a.lines.length) openLine(S.log[S.log.length - 1], 0);
   }
   // the built-in coach (no AI): lessons, opening trainers and short explanations
   async function fallback(q, why) {
-    const note = why === 'limit' ? "You've asked a lot today, so this answer comes from the built-in coach." : why === 'off' ? '' : 'The study AI did not answer, so this comes from the built-in coach.';
+    const blind = S.attach ? " It can't read the position on the board, so this is a general answer." : '';
+    const note = (why === 'limit' ? "You've asked a lot today, so this answer comes from the built-in coach." : why === 'off' ? (blind && 'This answer comes from the built-in coach.') : 'The study AI did not answer, so this comes from the built-in coach.') + blind;
     try {
       if (!window.COURSES) await loadScript('lessons.js');
       if (!self.OPENINGS_TSV) await loadScript('openings.js');
@@ -207,7 +226,7 @@
       ${t.a.dropped && !(t.a.lines || []).length ? '<div class="stnote muted">A suggested line had an illegal move, so it was left out.</div>' : ''}
       ${(t.a.actions || []).length ? `<div class="row">${t.a.actions.map((x, j) => `<button class="small ${j === 0 ? 'primary' : ''}" data-act="${i}:${j}">${esc(x.label)}</button>`).join('')}</div>` : ''}
       ${i === last && (t.a.follow || []).length ? `<div class="askchips">${t.a.follow.map((x) => `<button data-ask="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}</div>`)).join('');
-    if (!S.log.length) box.innerHTML = `<div class="askchips">${['Teach me the Caro-Kann', 'How do I win the Lucena position?', 'What should Black aim for in the Sicilian Najdorf?', 'Rook endgames: key rules', 'A solid repertoire against 1.d4'].map((x) => `<button data-ask="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+    if (!S.log.length) box.innerHTML = `<div class="askchips">${['Teach me the Caro-Kann', 'Teach me the Sicilian Najdorf', 'Which opening should I learn?', 'What is the opposition?', 'How do I checkmate with a queen?'].map((x) => `<button data-ask="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
     box.scrollTop = box.scrollHeight;
   }
   function onLog(e) {
@@ -225,7 +244,7 @@
       stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); if (window.Lounge) Lounge.stop();
       view = 'study'; gameCode = null; setUrl('/?study'); show('study');
       document.title = 'Study · Chess';
-      if (!$('#stLog')) frame();
+      if (!$('#stLog')) { if (!S.log.length && !S.moves.length) restore(); frame(); }
       paint(); paintLog();
       if (!self.OPENINGS_TSV) loadScript('openings.js').catch(() => {});
       $('#stQ').focus();
@@ -234,6 +253,13 @@
     leave() { if (S.eng) { S.eng.kill(); S.eng = null; } },
     ask, _S: S,
   };
+  document.addEventListener('keydown', (e) => {
+    if (view !== 'study') return;
+    if (e.key === 'Escape' && S.promo) return promoPick('');
+    const f = document.activeElement || {}, k = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last' }[e.key];
+    if (!k || e.altKey || e.ctrlKey || e.metaKey || S.promo || (/INPUT|TEXTAREA|SELECT/.test(f.tagName || '') && f.type !== 'checkbox' && f.value)) return;   // an empty question box does not need the arrows
+    e.preventDefault(); nav(k);
+  });
   document.addEventListener('visibilitychange', onWake);
   window.addEventListener('storage', (e) => { if (e.key === 'chess:playing' && S.eng && playing()) { S.eng.kill(); S.eng = null; } });
   setInterval(onWake, 3000);

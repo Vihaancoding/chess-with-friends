@@ -51,7 +51,8 @@ function setUrl(url) {
 }
 const VIEW_NAV = { lobby: 'navPlay', tours: 'navTour', wcpage: 'navWc', lounge: 'navLounge', sandbox: 'navLounge', rivals: 'navRivals', tune: 'navTune', reels: 'navReels', learn: 'navLearn', puzzles: 'navPuzzles', analysis: 'navAnalysis', study: 'navStudy', coach: 'navCoach', records: 'navRecords' };
 const VIEW_TITLE = { tours: 'Tournaments', rivals: 'Rivalries', lounge: 'Rooms', sandbox: 'Board room', tune: 'Live', reels: 'Reels', learn: 'Learn', coach: 'Coach', profile: 'Profile', admin: 'Admin', owner: 'My server' };
-const viewTitle = () => { const t = VIEW_TITLE[document.body.dataset.view]; return t ? `${t} · Chess` : 'Chess With Friends'; };
+const PAGE_NAME = {};   // the thing open on a page (a tournament's name), when it has one
+const viewTitle = () => { const v = document.body.dataset.view, t = PAGE_NAME[v] || VIEW_TITLE[v]; return t ? `${t} · Chess` : 'Chess With Friends'; };
 // another page: its title (pages with their own set it after this), the sidebar's highlight, the top of the page, and nothing left open over it
 function viewChanged(id) {
   document.body.dataset.view = id; document.title = viewTitle();
@@ -180,17 +181,19 @@ function openSheet(title, body, onMount) {
 function closeSheet() { const o = $('#sheet'); if (o) o.remove(); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 // Dialogs: the keyboard goes into the one that opens, stays inside it, and returns to where it was when it closes
-const DIALOGS = ['#splash', '#sheet', '#skinModal', '#homeModal', '#dmgModal'];
+const DIALOGS = ['#splash', '#sheet', '#skinModal', '#homeModal', '#dmgModal', '#promo', '#over', '#gOver'];
 const openDialog = () => DIALOGS.map((s) => $(s)).find((d) => d && !d.classList.contains('hidden')) || null;
 let dlgOpen = null, dlgFrom = null;
 function dialogFocus() {
   const d = openDialog(); if (d === dlgOpen) return;
   if (!dlgOpen) dlgFrom = document.activeElement;
   dlgOpen = d;
-  if (d) { if (!d.contains(document.activeElement)) { const b = d.firstElementChild || d; b.tabIndex = -1; b.style.outline = 'none'; b.focus({ preventScroll: true }); } }
+  if (d) { if (!d.contains(document.activeElement) && !(d.id === 'over' && /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName))) {   // a result never takes the keyboard from someone typing in the chat
+    const b = d.firstElementChild || d; b.tabIndex = -1; b.style.outline = 'none'; b.focus({ preventScroll: true }); } }
   else { const f = dlgFrom; dlgFrom = null; if (f && f.isConnected && f.offsetParent && (!document.activeElement || document.activeElement === document.body)) f.focus({ preventScroll: true }); }
 }
-{ const seen = new MutationObserver(dialogFocus); seen.observe(document.body, { childList: true }); DIALOGS.forEach((s) => { const d = $(s); if (d) seen.observe(d, { attributes: true, attributeFilter: ['class'] }); }); }
+const dialogSeen = new MutationObserver(dialogFocus);
+{ dialogSeen.observe(document.body, { childList: true }); DIALOGS.forEach((s) => { const d = $(s); if (d) dialogSeen.observe(d, { attributes: true, attributeFilter: ['class'] }); }); }
 document.addEventListener('keydown', (e) => {
   const d = e.key === 'Tab' && openDialog(); if (!d || $('#chatToast').contains(document.activeElement)) return;
   const all = [...d.querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent); if (!all.length) return;
@@ -315,6 +318,7 @@ function onUserPing(d) {
   if (d.why === 'loungeinv') { sfx('challenge'); showToast('🏠', `${esc(d.from)} invited you to ${esc(d.name)}`, 'See it under Rooms'); loungeBadge(); if (view === 'lounge' && window.Lounge && !Lounge.id) Lounge.loadHome(); return; }
   if (d.why === 'loungegone') { loungeBadge(); if (window.Lounge && Lounge.id === d.id && (view === 'lounge' || (view === 'sandbox' && window.Sandbox && Sandbox.room === d.id))) { if (window.Sandbox) Sandbox.leaveRoom(); showToast('🏠', 'You were removed from a room', ''); Lounge.enter(null); } return; }
   if (d.why === 'moved') return location.reload();                    // an admin moved this player to another server
+  if (d.why === 'rematch' && d.code) { if (view === 'game' && gameCode === d.code) return; sfx('challenge'); return showToast('♟', `<span class="ct-n">${esc(d.from)}</span> <span class="ct-t">wants a ${d.bo3 ? 'best of 3' : 'rematch'}</span>`, 'Tap to answer', d.code); }
   if (d.why === 'result' && view === 'lobby') return pollLobby(true);
   if (d.why === 'mention' && d.m) return onMention([d.m]);
   if (d.why === 'showdown' && d.sd) return showdownMine(d);
@@ -406,7 +410,7 @@ function onRtMove(ev) {
     hist: [...(s0.hist || []), m.promo ? { from: m.from, to: m.to, promo: m.promo } : { from: m.from, to: m.to }],
     last: { from: m.from, to: m.to }, status: st,
     clock: s0.clock && ev.k ? { w: ev.k[0], b: ev.k[1], running: s0.tc && n >= 2 && !st.over ? ns.turn : null } : s0.clock,
-    drawOffer: s0.drawOffer && s0.drawOffer !== mover ? null : s0.drawOffer,
+    drawOffer: s0.drawOffer && s0.drawOffer !== mover ? null : s0.drawOffer, pauseReq: s0.pauseReq && s0.pauseReq !== mover ? null : s0.pauseReq,
   });
   if (ev.e || st.over) kick();                                        // game over: fetch the final state (ratings follow)
   else if (document.hidden && ns.turn === s0.you) turnAlert((s0.players[mover] || {}).name || 'Your opponent');   // tab in the background
@@ -464,6 +468,7 @@ function setMode(m) {
   $('#passRow').classList.toggle('hidden', m === 'mail');
   $('#passLbl').textContent = recovering ? 'New password' : 'Password';
   $('#passIn').autocomplete = m === 'in' ? 'current-password' : 'new-password';
+  $('#passIn').placeholder = m === 'in' ? '' : 'At least 8 characters';
   $('#go').textContent = AUTH_GO[m];
   $('#forgotLink').classList.toggle('hidden', m !== 'in');
   $('#backLink').classList.toggle('hidden', !recovering);
@@ -502,6 +507,7 @@ $('#forgotLink').onclick = async () => {
 $('#authForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const m = authMode;
+  if (m === 'in') { const miss = ['#emailIn', '#passIn'].find((x) => !$(x).value.trim()); if (miss) { $('#werr').textContent = miss === '#emailIn' ? 'Type your email first.' : 'Type your password first.'; return $(miss).focus(); } }
   const body = { email: $('#emailIn').value, password: $('#passIn').value };
   if (m === 'up') { body.username = $('#nameIn').value; body.server = $('#srvIn').value; }
   if (m === 'forgot') body.code = $('#recIn').value;
@@ -553,7 +559,7 @@ $('#reqBox').addEventListener('submit', async (e) => {
   b.onclick = (e) => { e.stopPropagation(); set(m.classList.contains('hidden')); };
   m.addEventListener('click', () => set(false));
   document.addEventListener('click', (e) => { if (!m.contains(e.target) && e.target !== b) set(false); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || m.classList.contains('hidden')) return; const back = m.contains(document.activeElement); set(false); if (back) b.focus(); });
 })();
 $('#signout').onclick = () => { localStorage.removeItem('chess:user'); localStorage.removeItem('chess:me'); location.href = '/'; };
 
@@ -609,6 +615,7 @@ async function boot() {
   if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); $('#authPanel').classList.remove('hidden'); }
   show('welcome');
   if (new URLSearchParams(location.search).has('game')) { showAuth('in'); $('#authIntro').textContent = 'A friend sent you a game. Log in or sign up and you go straight to it.'; $('#authIntro').classList.remove('hidden'); }
+  if (new URLSearchParams(location.search).has('tour')) { showAuth('in'); $('#authIntro').textContent = 'You are invited to a tournament. Log in or sign up and you go straight to it.'; $('#authIntro').classList.remove('hidden'); }
 }
 const lessonPath = () => { const m = /^\/learn-([a-z]+)$/.exec(location.pathname); return m ? m[1] : new URLSearchParams(location.search).has('learn') ? '' : null; };   // the lesson a tip reel links to; '' is the list, null: neither
 const reelPath = () => { const m = /^\/(?:puzzle|p(\d{1,6}))$/.exec(location.pathname); return m ? +(m[1] || new URLSearchParams(location.search).get('n')) || 0 : null; };   // null: not a reel puzzle's address
@@ -652,22 +659,31 @@ async function openAddress() {   // the page this address stands for
 }
 
 // ---------- lobby ----------
-document.querySelectorAll('.colorpick button').forEach((b) => b.onclick = () => {
-  document.querySelectorAll('.colorpick button').forEach((x) => x.classList.remove('on'));
-  b.classList.add('on'); pickColor = b.dataset.c;
+// the Play card remembers the last mode, time control and colour on this device
+const PLAY = (() => { try { return JSON.parse(localStorage.getItem('chess:play')) || {}; } catch { return {}; } })();
+const playKeep = (o) => { Object.assign(PLAY, o); try { localStorage.setItem('chess:play', JSON.stringify(PLAY)); } catch {} };
+document.querySelectorAll('#colorRow .colorpick button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('#colorRow .colorpick button').forEach((x) => x.classList.toggle('on', x === b));
+  pickColor = b.dataset.c; playKeep({ color: pickColor });
 });
+{ const b = document.querySelector(`#colorRow [data-c="${PLAY.color === 'w' || PLAY.color === 'b' ? PLAY.color : 'r'}"]`); if (b && !b.classList.contains('on')) b.onclick(); }
+// what screen readers are told about the picked mode, time, colour and format
+{ const G = '#modeTabs button, #tcgrid button, #colorRow button, #fmtPick button, #levels button', say = () => document.querySelectorAll(G).forEach((b) => { const v = String(b.classList.contains('on')); if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v); });
+  say(); new MutationObserver(say).observe($('#playcard'), { subtree: true, attributes: true, attributeFilter: ['class'] }); }
+// an error on the Play card: under it, and as a pop-up when that is below the edge of the screen
+const playErr = (msg) => { $('#err').textContent = msg || 'Something went wrong.'; if (!onScreen('#err')) showToast('⚠', esc(msg || 'Something went wrong.'), ''); };
 $('#create').onclick = async () => {
   if ($('#create').disabled) return;                       // a double click makes one game
   $('#create').disabled = true; $('#err').textContent = '';
   const r = await api('create', { color: pickColor === 'r' ? null : pickColor, tc: tcOf(), match: fmtOf() });
   $('#create').disabled = false;
-  r.ok ? enterGame(r.code, r.snap) : ($('#err').textContent = r.error);
+  r.ok ? enterGame(r.code, r.snap) : playErr(r.error);
 };
 $('#join').onclick = async () => {
-  if (!$('#code').value.trim()) { $('#err').textContent = 'Type the game code first.'; return $('#code').focus(); }
+  if (!$('#code').value.trim()) { playErr('Type the game code first.'); return $('#code').focus(); }
   $('#err').textContent = '';
   const r = await api('join', { code: $('#code').value.trim().toUpperCase() });
-  r.ok ? enterGame(r.code, r.snap) : ($('#err').textContent = r.error);
+  r.ok ? enterGame(r.code, r.snap) : playErr(r.error);
 };
 $('#code').addEventListener('keydown', (e) => e.key === 'Enter' && $('#join').click());
 // ----- head-to-head match format: applies to Create game and to challenges -----
@@ -703,7 +719,7 @@ const onScreen = (s) => { const b = $(s).getBoundingClientRect(); return b.width
 async function challenge(name) {
   name = String(name || '').trim();
   if (challengeSending) return;                            // ignore repeat clicks
-  if (!name) { $('#err').textContent = 'Type a username first.'; return; }
+  if (!name) return playErr('Type a username first.');
   if (curOut && curOut.status === 'pending') { if (curOut.to.toLowerCase() !== name.toLowerCase()) showToast('⚔', `You are already waiting for <span class="ct-n">${esc(curOut.to)}</span>`, 'Cancel that challenge at the top of the main page first'); return; }
   if (!$('#chatToast').classList.contains('chmid')) hideChatToast();   // an earlier "no player with that name"
   challengeSending = true;
@@ -738,6 +754,8 @@ function syncChallenges(inbox, outbox) {
   if (o && o.id && hiddenOut.has(o.id)) o = null;
   if (o) { if (o.status !== 'pending' || !localOut || o.id === localOut.id || !localOut.id) localOut = null; }
   if (!o && localOut) { if (Date.now() - localOut.ts < 6000) o = { status: 'pending', to: localOut.to, local: true }; else localOut = null; }
+  if (curOut && curOut.status === 'pending' && !curOut.place && !o && Date.now() - (curOut.ts || Date.now()) > 9.5 * 60e3) { chExpired = curOut.to; bannerSig = ''; }   // gone by itself after 10 minutes
+  if (o) chExpired = '';
   curOut = o;
   const fresh = curInbox.filter((c) => !seenChIds.has(c.id));
   fresh.forEach((c) => seenChIds.add(c.id));
@@ -812,9 +830,10 @@ $('#notifyBtn').onclick = async () => {
   if (Notification.permission === 'granted') { try { new Notification('Alerts are on', { body: "You'll get a pop-up when someone challenges you or it's your move." }); } catch {} }
 };
 paintNotify();
+let chExpired = '', onlineNow = [];
 function renderBanners() {
-  const o = curOut;
-  const sig = JSON.stringify([curInbox.map((c) => c.id), o && [o.status, o.to], [...busyIds]]);
+  const o = curOut, them = o && o.status === 'pending' && onlineNow.find((p) => p.name.toLowerCase() === o.to.toLowerCase()), st = them ? them.st : '';
+  const sig = JSON.stringify([chExpired, st, curInbox.map((c) => c.id), o && [o.status, o.to], [...busyIds]]);
   if (sig === bannerSig) return;
   bannerSig = sig;
   let html = '';
@@ -826,7 +845,9 @@ function renderBanners() {
       <button class="small" data-a="decline" data-id="${c.id}" ${busy ? 'disabled' : ''}>Decline</button></span></div>`;
   }
   if (o && o.status === 'pending')
-    html += `<div class="banner"><span>Challenge sent — waiting for <b>${esc(o.to)}</b> to accept…</span><button class="small" data-a="cancel">Cancel</button></div>`;
+    html += `<div class="banner"><span>Challenge sent — waiting for <b>${esc(o.to)}</b> to accept…${st === 'offline' ? ` <span class="muted">${esc(o.to)} is offline and may not see it. It expires after 10 minutes.</span>` : st === 'playing' ? ` <span class="muted">${esc(o.to)} is in a game right now.</span>` : ''}</span><button class="small" data-a="cancel">Cancel</button></div>`;
+  if (chExpired && !o)
+    html += `<div class="banner warn"><span>No answer from <b>${esc(chExpired)}</b>: your challenge expired after 10 minutes.</span><span><button class="small" data-a="again">Challenge again</button> <button class="small" data-a="expired">OK</button></span></div>`;
   if (o && o.status === 'declined')
     html += `<div class="banner warn"><span><b>${esc(o.to)}</b> declined your challenge.</span><button class="small" data-a="dismiss">OK</button></div>`;
   $('#banners').innerHTML = html;
@@ -888,10 +909,11 @@ $('#resultBanners').addEventListener('click', async (e) => {
 function paintChallengeButtons() {
   const pending = !!(curOut && curOut.status === 'pending');
   $('#chBtn').disabled = pending;
-  document.querySelectorAll('#lb [data-ch], #onlinelist [data-ch]').forEach((b) => {
+  document.querySelectorAll('#lb [data-ch], #onlinelist [data-ch], #shLb [data-ch]').forEach((b) => {
     const mine = pending && b.dataset.ch.toLowerCase() === curOut.to.toLowerCase();
     b.disabled = pending; b.textContent = mine ? 'Sent' : 'Challenge';
   });
+  if (view === 'profile') $('#pfChallenge').textContent = pending && $('#pfName').textContent.toLowerCase() === curOut.to.toLowerCase() ? 'Challenge sent' : 'Challenge';
 }
 async function acceptChallenge(id) {
   if (busyIds.has(id)) return;
@@ -915,6 +937,7 @@ $('#banners').addEventListener('click', async (e) => {
   const a = b.dataset.a, id = b.dataset.id;
   if (a === 'accept') return acceptChallenge(id);
   else if (a === 'decline') return declineChallenge(id);
+  else if (a === 'again' || a === 'expired') { const who = chExpired; chExpired = ''; bannerSig = ''; renderBanners(); if (a === 'again') challenge(who); return; }
   else {                                                             // cancel (my pending challenge) or dismiss (declined notice)
     if (curOut && curOut.id) hiddenOut.add(curOut.id);
     const wasPlace = curOut && curOut.place;
@@ -925,10 +948,12 @@ $('#banners').addEventListener('click', async (e) => {
 
 // ----- lobby polling: a 1s cheap "ping" for challenges, a full refresh every 3s, never overlapping -----
 let lobbyBusy = false, lobbyRerun = false, lobbyTick = 0;
+let lobbyMode0 = false;
 function enterLobby() {
   stopGame(); stopAdmin(); stopLobby(); gameCode = null; view = 'lobby';
   setUrl('/');
-  show('lobby'); $('#err').textContent = ''; drawPreview(); paintBotResume(); paintLocalResume(); paintNotify(); resendResults();
+  show('lobby'); if (!lobbyMode0) { lobbyMode0 = true; if (['bot', 'local', 'clone'].includes(PLAY.mode) && $('#modeFriends').classList.contains('on')) setLobbyMode(PLAY.mode); }   // the mode used last time
+  $('#err').textContent = ''; drawPreview(); paintBotResume(); paintLocalResume(); paintNotify(); resendResults();
   if (!lobbyPainted) { const k = meKept(); if (k) try { paintLobby(k, true); } catch {} }
   lobbyTick = 0; pollLobby(true); ensureSessionSubs(); paintRtDot(); loungeBadge(); loadStreaks(); loadHunt(); loadSitePoll(); loadSiteStats(); loadDaily(); maybeWhatsNew();
   // with live updates on, polling is only a safety net
@@ -1033,15 +1058,15 @@ function paintLobby(r, cached) {
   $('#navOwner').classList.toggle('hidden', !r.user.owner); user.owner = !!r.user.owner;
   mcHelper(!!r.user.boost);
   dmgPrefs(r.user);
-  if (r.user.banUntil) $('#announce').textContent = `You are banned from playing ${r.user.banUntil > 8e15 ? 'for good' : 'until ' + new Date(r.user.banUntil).toLocaleString()}. You can still appeal in the Fair play tribunal.`, $('#announce').classList.remove('hidden');
+  const banNote = r.user.banUntil ? `You are banned from playing ${r.user.banUntil > 8e15 ? 'for good' : 'until ' + new Date(r.user.banUntil).toLocaleString()}. You can still appeal in the Fair play tribunal.` : '';
   if (!!user.admin !== !!r.user.admin) { user.admin = !!r.user.admin; try { localStorage.setItem('chess:user', JSON.stringify(user)); } catch {} }   // remembered, so a refresh on Admin stays there
   $('#claimForm').classList.toggle('hidden', !(wantAdmin && !r.user.admin));
   if (!cached) SLOW = r.slow || 1;
   applyOff(r.off || []);
   const bwNote = r.bw ? `Admins: this month the site has sent ${(r.bw.used / 1e9).toFixed(1)} GB of its ${(r.bw.limit / 1e9).toFixed(0)} GB free data${r.bw.level > 1 ? `, so pages now check in ${r.bw.level}x less often` : ''}. At the limit the host stops the site until next month.` : '';
   const pauseNote = r.user.srvPaused ? 'This server is paused by an admin: tournaments and the World Championship are on hold, and no deadlines run out. You can still play games.' : '';
-  $('#announce').textContent = [pauseNote, r.announce, bwNote].filter(Boolean).join(' · ');
-  $('#announce').classList.toggle('hidden', !pauseNote && !r.announce && !bwNote);
+  $('#announce').textContent = [banNote, pauseNote, r.announce, bwNote].filter(Boolean).join(' · ');
+  $('#announce').classList.toggle('hidden', !banNote && !pauseNote && !r.announce && !bwNote);
   if (r.wc) setWcs(r.wc);
   if (r.gold && JSON.stringify(r.gold) !== JSON.stringify(GOLD)) { GOLD = r.gold; paintKing(); }
   renderLive(r.live, r.user.name); renderMyGames(r.mine || []); if (!cached) { loadPlace(); loadCycles(); }
@@ -1089,7 +1114,7 @@ function renderBoardTable() {
   const firstIdle = rows.findIndex((p) => p.idle && !p.prov && !p.banned), firstProv = rows.findIndex((p) => p.prov && !p.banned);
   const head = (t) => `<tr class="lbprov"><td colspan="5" class="muted">${t}</td></tr>`;
   $('#lb').innerHTML = rows.length ? rows.map((p, i) => `${i === firstIdle ? head('Inactive · no rated game in 14 days. One game puts you back in your place.') : ''}${i === firstProv ? head('Provisional · not ranked until their rating settles (about 10 games)') : ''}<tr class="${p.name === user.name ? 'you' : ''}">
-      <td>${p.prov || p.idle || p.banned ? '–' : i + 1}</td><td><span class="who">${avImg(p.name, 28)}<span class="plink" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.banned ? ' <span class="badge red">Banned</span>' : ''}</span></td><td class="r">${ratingTxt(p.r, p.prov)}</td><td class="r muted">${p.n}</td>
+      <td${p.prov || p.idle || p.banned || i > 2 ? '' : ` class="m${i + 1}"`}>${p.prov || p.idle || p.banned ? '–' : i + 1}</td><td><span class="who">${avImg(p.name, 28)}<span class="plink" tabindex="0" role="link" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.banned ? ' <span class="badge red">Banned</span>' : ''}</span></td><td class="r">${ratingTxt(p.r, p.prov)}</td><td class="r muted">${p.n}</td>
       <td class="r">${p.name === user.name ? '' : `<button class="small" data-ch="${esc(p.name)}">Challenge</button>`}</td></tr>`).join('')
     : `<tr><td colspan="5" class="muted" style="padding:16px 10px">No rated ${CAT_NAME[lbCat].toLowerCase()} games yet.</td></tr>`;
   paintChallengeButtons();
@@ -1125,10 +1150,10 @@ function renderOnline(list) {
   presenceFeed(list.filter((p) => p.st !== 'offline').map((p) => p.name));
   const sig = JSON.stringify([list, Math.floor(Date.now() / 60e3)]);   // redraw each minute so "seen … ago" stays right
   if (sig === onlineSig) return;
-  onlineSig = sig;
+  onlineSig = sig; onlineNow = list; renderBanners();
   $('#onlineN').textContent = '· ' + list.filter((p) => p.st !== 'offline').length + ' online';
   $('#onlinelist').innerHTML = list.length ? list.map((p) => `<div class="orow ${p.st === 'offline' ? 'off' : ''}"><span class="odot ${esc(p.st)}" title="${p.st === 'offline' ? 'offline' : 'online'}"></span>
-      <span class="onm">${avImg(p.name, 28)}<span class="plink" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.name === user.name ? '<span class="muted">&nbsp;(you)</span>' : ''}</span>
+      <span class="onm">${avImg(p.name, 28)}<span class="plink" tabindex="0" role="link" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.name === user.name ? '<span class="muted">&nbsp;(you)</span>' : ''}</span>
       <span class="os">${p.st === 'offline' ? (p.seen ? 'offline · seen ' + ago(p.seen) : 'offline') : ONLINE_ST[p.st] || ''}</span>
       ${p.name === user.name || p.st === 'offline' ? '' : `<button class="small" data-ch="${esc(p.name)}">Challenge</button>`}</div>`).join('')
     : '<div class="muted empty">Nobody else is around yet.</div>';
@@ -1395,7 +1420,7 @@ function cycRanksHTML(c) {
   if (!tabs.length) return '';
   if (!tabs.some((t) => t[0] === cycRankTab)) cycRankTab = tabs[0][0];
   const me = (r) => (r.name === user.name ? ' class="me"' : '');
-  const who = (r) => `<span class="plink" data-name="${esc(r.name)}">${esc(r.name)}</span>`;
+  const who = (r) => `<span class="plink" tabindex="0" role="link" data-name="${esc(r.name)}">${esc(r.name)}</span>`;
   const place = (r, medals) => (medals && r.rank <= 3 && r.pts > 0 ? `<span class="cymedal" title="#${r.rank}">${MEDAL[r.rank - 1]}</span>` : `#${r.rank}`);
   const mine = R.cur && R.cur.rows.some((r) => r.pts > 0) && R.cur.rows.find((r) => r.name === user.name),   // nobody has a point yet: no places to speak of
     head = (x) => `<div class="cyrhead"><b>Standings${mine ? ` <span class="muted">you are #${mine.rank} of ${R.cur.rows.length}</span>` : ''}</b>${x}<button class="small" data-cyrshow aria-expanded="${cycRankOpen}">${cycRankOpen ? 'Hide' : 'Show'}</button></div>`;
@@ -1451,6 +1476,7 @@ const HOME_CARDS = {
 };
 const HOME_COLS = { left: 'Left column', right: 'Under Play Chess', bottom: 'Tables below (tabs)' };
 const homeHide = () => HOME.hide || [];
+let homeShow = '';   // a hidden table opened from the sidebar: shown for this visit only
 let homeTab = null;                                                    // which table below is open
 let HOME = (() => { try { return JSON.parse(localStorage.getItem('chess:home')) || {}; } catch { return {}; } })();
 const homeOrder = (col) => { const ids = HOME_CARDS[col].map((x) => x[0]), saved = ((HOME.order || {})[col] || []).filter((id) => ids.includes(id));
@@ -1458,7 +1484,7 @@ const homeOrder = (col) => { const ids = HOME_CARDS[col].map((x) => x[0]), saved
 const homeName = (id) => Object.values(HOME_CARDS).flat().find((x) => x[0] === id)[1];
 function homeSave() { try { localStorage.setItem('chess:home', JSON.stringify(HOME)); } catch {} }
 function applyHome() {
-  const hide = homeHide(), tabs = homeOrder('bottom').filter((id) => !hide.includes(id));
+  const hide = homeHide().filter((id) => id !== homeShow), tabs = homeOrder('bottom').filter((id) => !hide.includes(id));
   if (!tabs.includes(homeTab)) homeTab = tabs[0] || null;
   setHTML($('#homeTabs'), tabs.map((id) => `<button data-hb="${id}" class="${id === homeTab ? 'on' : ''}" aria-pressed="${id === homeTab}">${esc(homeName(id))}</button>`).join(''));
   HOME_CARDS.bottom.forEach(([id]) => $('#' + id).classList.toggle('tabhide', id !== homeTab));
@@ -1530,7 +1556,9 @@ function drawChat() {
   const log = $('#chatlog');
   const near = !chatDrawn || log.scrollHeight - log.scrollTop - log.clientHeight < 50;
   const all = curChat.concat(chatPending.filter((p) => !curChat.some((m) => m.id === p.realId)));
-  const html = (m) => `<span class="mt">${hhmm(m.ts)}</span>${avImg(m.name, 20)}<b class="mn ${m.admin ? 'adm' : ''}">${esc(m.name)}</b>${m.admin ? '<span class="admtag">admin</span>' : ''} <span class="mx">${chatBody(m.text)}</span>${(curAdmin || m.name === user.name) && !m.pending ? `<button class="x" data-del="${esc(m.id)}" title="Delete message">×</button>` : ''}`;
+  const today = new Date().toDateString(), yest = new Date(Date.now() - 864e5).toDateString();
+  const dayOf = (ts) => { const d = new Date(ts).toDateString(); return d === today ? '' : d === yest ? 'Yesterday' : new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric' }); };
+  const html = (m) => `<span class="mt" title="${esc(fmtWhen(m.ts))}">${dayOf(m.ts) || hhmm(m.ts)}</span>${avImg(m.name, 20)}<b class="mn ${m.admin ? 'adm' : ''}">${esc(m.name)}</b>${m.admin ? '<span class="admtag">admin</span>' : ''} <span class="mx">${chatBody(m.text)}</span>${(curAdmin || m.name === user.name) && !m.pending ? `<button class="x" data-del="${esc(m.id)}" title="Delete message">×</button>` : ''}`;
   // reuse the rows already on screen so nothing flickers; only new rows are built
   const old = new Map();
   for (const el of log.children) if (el.dataset.id) old.set(el.dataset.id, el);
@@ -1538,7 +1566,7 @@ function drawChat() {
   const keep = new Set(all.map((m) => m.id));
   for (const [id, el] of old) { if (keep.has(id)) seenKept = true; else if (!seenKept) lostAbove += el.offsetHeight; }
   const nodes = all.map((m) => {
-    const key = m.id + (curAdmin ? ':a' : '') + (m.pending ? ':p' : '');
+    const key = m.id + (curAdmin ? ':a' : '') + (m.pending ? ':p' : '') + dayOf(m.ts);
     let el = old.get(m.id);
     if (!el || el.dataset.key !== key) {
       el = document.createElement('div'); el.className = 'msg' + (m.pending ? ' pending' : '');
@@ -2193,7 +2221,7 @@ function enterOwner() {
 async function loadOwner() {
   const r = await api('owner_server');
   if (view !== 'owner') return;
-  if (!r.ok) { if (r.status === 403 || r.status === 401) enterLobby(); return; }
+  if (!r.ok) { if (r.status === 403 || r.status === 401) enterLobby(); else if (!$('#owSrv').childElementCount || $('#owSrv [data-owretry]')) { setHTML($('#owSrv'), `<div class="muted">${esc(r.error || 'Could not load your server.')} <button class="small" data-owretry>Try again</button></div>`); $('#owSrv [data-owretry]').onclick = loadOwner; } return; }
   const s = r.server, link = s.code ? location.origin + '/?join=' + s.code : '';
   setHTML($('#owSrv'), `<h2 class="ph">${esc(s.name)} <button class="small" data-ow="rename" data-v="${esc(s.name)}">Rename</button></h2>
     <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:10px">You own this server. You can rename it, manage its join code, mute players, delete chat messages, and run every tournament on it (start them, add players, set or reverse results, delete them). Only admins can ban players or change other servers.</div>
@@ -2412,7 +2440,7 @@ async function loadAdmin() {
   const bwGb = (n) => (n / 1e9).toFixed(n < 1e9 ? 2 : 1) + ' GB';
   $('#adstats').innerHTML = [['Players', r.stats.users], ['Live games', r.stats.live], ['Chat messages', r.stats.chat], ...(r.bw && r.bw.on ? [[`Data this month, of ${bwGb(r.bw.limit)}${r.bw.level > 1 ? ` · pages check in ${r.bw.level}x less often` : ''}`, bwGb(r.bw.used)]] : [])]
     .map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
-  if (document.activeElement !== $('#annIn')) $('#annIn').value = r.announce;
+  if (document.activeElement !== $('#annIn') && !$('#annIn').dataset.dirty) $('#annIn').value = r.announce;
   $('#adlive').innerHTML = r.live.length ? r.live.map((g) => `<tr><td>${esc(g.w.name)} <span class="muted">(${g.w.elo})</span></td><td>${esc(g.b.name)} <span class="muted">(${g.b.elo})</span></td>
       <td>${tcLabel(g.tc)}</td><td class="r">${Math.ceil(g.moves / 2)}</td>
       <td><div class="acts"><button class="small" data-act="watch" data-code="${g.code}">Watch</button><button class="small danger" data-act="abort" data-code="${g.code}">End game</button></div></td></tr>`).join('')
@@ -2532,10 +2560,11 @@ $('#admin').addEventListener('click', async (e) => {
   }
   if (act === 'avclear') { if (!confirm(`Remove ${name}'s profile picture?`)) return; const r = await api('admin_avatar_clear', { name }); if (!r.ok) alert(r.error || 'Could not clear it.'); }
   if (act === 'unban') { if (!confirm(`Lift ${name}'s ban now?`)) return; const r = await api('admin_unban', { name }); if (!r.ok) alert(r.error || 'Could not unban.'); }
-  if (act === 'mute') await api('admin_mute', { name, muted: b.dataset.v === '1' });
-  if (act === 'reset') { if (!confirm(`Reset ${name}'s rating and record to 1200?`)) return; await api('admin_reset', { name }); }
-  if (act === 'delete') { if (!confirm(`Permanently delete ${name}'s account?`)) return; await api('admin_delete', { name }); }
-  if (act === 'abort') { if (!confirm('End this game with no rating change?')) return; await api('admin_abort', { code }); }
+  const did = (r) => { if (!r.ok) alert(r.error || 'That did not work. Try again.'); };
+  if (act === 'mute') did(await api('admin_mute', { name, muted: b.dataset.v === '1' }));
+  if (act === 'reset') { if (!confirm(`Reset ${name}'s rating and record to 1200?`)) return; did(await api('admin_reset', { name })); }
+  if (act === 'delete') { if (!confirm(`Permanently delete ${name}'s account?`)) return; did(await api('admin_delete', { name })); }
+  if (act === 'abort') { if (!confirm('End this game with no rating change?')) return; did(await api('admin_abort', { code })); }
   if (act === 'resetlink') {
     if (!confirm(`Create a one-time password reset link for ${name}? Only give it to them once you're sure it's really them.`)) return;
     const r = await api('admin_reset_link', { name });
@@ -2545,7 +2574,7 @@ $('#admin').addEventListener('click', async (e) => {
   }
   loadAdmin();
 });
-$('#adClearChat').onclick = async () => { if (confirm('Delete every message in the lobby chat?')) { await api('admin_clear_chat'); loadAdmin(); } };
+$('#adClearChat').onclick = async () => { if (confirm('Delete every message in the lobby chat?')) { const r = await api('admin_clear_chat'); if (!r.ok) alert(r.error || 'Could not clear the chat.'); loadAdmin(); } };
 $('#ffForm').addEventListener('submit', async (e) => { e.preventDefault(); const r = await api('admin_fair_flag', { name: $('#ffName').value, game: $('#ffGame').value, note: $('#ffNote').value }); $('#ffMsg').textContent = r.ok ? 'Flagged. The vote is open in the Fair play tribunal.' : r.error || 'Failed.'; if (r.ok) { $('#ffName').value = $('#ffGame').value = $('#ffNote').value = ''; fpAt = 0; } });
 async function loadAccess() {
   const r = await api('admin_access_list'); if (!r.ok) return;
@@ -2800,7 +2829,8 @@ $('#adFarm').addEventListener('click', async (e) => {
   if (!r.ok) alert(r.error || 'Could not undo.'); loadAdmin();
 });
 $('#mailForm').addEventListener('submit', (e) => { e.preventDefault(); mailAll(false); });
-$('#annForm').addEventListener('submit', async (e) => { e.preventDefault(); await api('admin_announce', { text: $('#annIn').value }); loadAdmin(); });
+$('#annIn').addEventListener('input', (e) => { e.target.dataset.dirty = '1'; });   // written but not posted yet: the refresh leaves it alone
+$('#annForm').addEventListener('submit', async (e) => { e.preventDefault(); const r = await api('admin_announce', { text: $('#annIn').value }); if (!r.ok) return alert(r.error || 'Could not post it. Your text is still in the box.'); delete $('#annIn').dataset.dirty; loadAdmin(); });
 
 // ---------- game ----------
 function enterGame(code, seed) {
@@ -2870,7 +2900,16 @@ async function checkAway(code) {
   if (!awayGame || awayGame.code !== code || view === 'game') return;
   const f = r.full, o = f && f.players && (f.players[f.you === 'w' ? 'b' : 'w'] || {}).name;
   if (awayGame.wait && o && !f.status.over) { awayGame.wait = false; awayGame.opp = o; sfx('challenge'); return showToast('♟', `<span class="ct-n">${esc(o)}</span> <span class="ct-t">joined your game</span>`, 'Tap to go to your game', code); }
-  if (r.status === 404 || (f && f.status && f.status.over)) roomUnsubscribe();   // a network blip keeps watching
+  if (f && f.status && f.status.over) {
+    roomUnsubscribe();
+    const st = f.status, won = st.result === f.you, by = esc(st.reason);
+    if (f.you === 'w' || f.you === 'b') { sfx('end'); showToast(st.result === 'draw' ? '½' : won ? '🏆' : '♟', `<span class="ct-n">${st.result === 'draw' ? 'Draw' : won ? 'You won' : 'You lost'}</span> <span class="ct-t">against ${esc(o || 'your opponent')} (${by})</span>`, 'Tap to see the result', code); }
+    return;
+  }
+  if (r.status === 404) return roomUnsubscribe();                        // a network blip keeps watching
+  const them = f && (f.you === 'w' ? 'b' : 'w'), ask = !f || f.status.over ? '' : f.drawOffer === them ? 'offers a draw' : f.pauseReq === them && !f.paused ? 'wants to pause the game' : '';
+  if (ask && awayGame.ask !== ask) { sfx('challenge'); showToast(ask === 'offers a draw' ? '½' : '⏸', `<span class="ct-n">${esc(o)}</span> <span class="ct-t">${ask}</span>`, 'Tap to answer in your game', code); }
+  if (f) awayGame.ask = ask;
 }
 $('#leave').onclick = () => (isArchive() && archive.back === 'records' ? enterRecords() : isArchive() && archive.back && archive.back.startsWith('match:') ? enterGame(archive.back.slice(6)) : isArchive() && archive.back && archive.back.startsWith('lounge:') ? enterLounge(archive.back.slice(7)) : isArchive() && archive.back && archive.back.startsWith('rivalry:') ? enterRivals(null, { a: archive.back.slice(8).split('~')[0], b: archive.back.slice(8).split('~')[1] }) : isArchive() && archive.back && archive.back.startsWith('rival:') ? enterRivals(archive.back.slice(6) || null) : isArchive() ? enterProfile(archive.back || user.name, { archive: true }) : isCoach() ? enterCoach() : isBot() && botGame.local && botGame.local.back && botGame.local.back.startsWith('lounge:') ? enterLounge(botGame.local.back.slice(7)) : enterLobby());
 ['#top', '#bottom'].forEach((id) => $(id).addEventListener('click', (e) => { const n = e.target.closest('.plink'); if (n && n.dataset.name) enterProfile(n.dataset.name); }));
@@ -2883,7 +2922,7 @@ function copy(t, sel) { navigator.clipboard.writeText(t).then(() => { const b = 
 $('#resign').onclick = async () => { if (!confirm(isLocal() ? `Resign for ${snap.players[snap.state.turn].name}?` : 'Resign this game?')) return; if (isBot()) return botEnd(botGame.you === 'w' ? 'b' : 'w', 'resignation'); await api('resign', { code: gameCode }); kick(); };
 $('#rematch').onclick = async () => {
   if (snap && snap.tour && snap.match && snap.match.done) return enterTours(snap.tour.id);
-  if (isBot()) return botRematch(); mAuto.sent = true; await api('rematch', { code: gameCode }); kick(); };
+  if (isBot()) return botRematch(); return rematchPress(); };
 
 const sigOf = (r) => [r.moves.length, r.you, r.status.over, r.present.w, r.present.b, r.rematch.join(), r.players.w && r.players.w.name, r.players.b && r.players.b.name, r.delta && r.delta.w, r.watching, JSON.stringify(r.shut), (r.spec || []).join(), r.drawOffer, !!r.paused, r.pauseReq, (r.resumeReady || []).join(), r.pauseKind, r.pauseBy, JSON.stringify(r.emerg || {}), r.emergAsk ? r.emergAsk.at : 0, r.match ? [r.match.no, r.match.games.length, r.match.done].join(':') : ''].join('|');
 
@@ -3041,6 +3080,7 @@ function lowTimeCheck(age) {
 }
 let playBeat = 0;
 // replaying a finished game: both clocks as they stood after `ply` moves (from the clock recorded after each move)
+let pauseAsked = null;   // the game I asked to pause, to say so if the answer is no
 function clockAt(ply) {
   const ck = snap && snap.ck, tc = snap && snap.tc;
   if (!ck || !tc || ply == null || ply > ck.length) return null;
@@ -3049,7 +3089,7 @@ function clockAt(ply) {
 }
 function drawClocks() {
   if (!snap || !snap.clock) return;
-  const rc = snap.status.over ? clockAt(viewPly === null ? (snap.hist || []).length : viewPly) : null;
+  const rc = !snap.status.over ? null : viewPly === null ? { w: snap.clock.w, b: snap.clock.b } : clockAt(viewPly);   // the end shows what was really left
   if (rc) {                                                                 // a finished game: the clock replays with the moves
     for (const c of ['w', 'b']) { const el = document.querySelector(`.clock[data-c="${c}"]`); if (!el) continue; setText(el, fmt(rc[c])); if (el.className !== 'clock') el.className = 'clock'; }
     return;
@@ -3168,11 +3208,11 @@ function render() {
     t = `Waiting for ${specWait.join(' and ')} to join…`;
     s = "They haven't opened the game yet; it starts once both players have moved · You are spectating";
   }
-  if (snap.paused && !status.over) { t = 'Game paused'; s = snap.pauseKind === 'emerg' ? (snap.pauseBy === snap.you ? 'Emergency pause: press I\'m back to continue' : 'Emergency pause: the game goes on when your opponent is back') : 'Both players must press Resume to continue'; }
-  if (!live) { t = `Reviewing move ${viewPly}`; s = 'Use the arrows below, or press End, to return to the game'; }
+  if (snap.paused && !status.over) { t = 'Game paused'; s = snap.pauseKind === 'emerg' ? (snap.pauseBy === snap.you ? 'Emergency pause: press I\'m back to continue' : `Emergency pause: the game goes on when ${mine ? 'your opponent' : (players[snap.pauseBy] || {}).name || 'the player'} is back`) : 'Both players must press Resume to continue'; }
+  if (!live) { t = (mine && !status.over && !snap.paused && state.turn === you ? 'Your move · ' : '') + `Looking back at ${viewPly ? moveNo(viewPly).toLowerCase() : 'the start'}`; s = `${mine && !status.over ? 'Click the board' : 'Use the arrows below'}, or press End, to return to the ${status.over ? 'final position' : 'game'}`; }
   if (isArchive()) {
     const n = (snap.hist || []).length;
-    if (!live) t = viewPly ? `Move ${Math.ceil(viewPly / 2)}${viewPly % 2 ? '' : '…'} · ${viewPly} of ${n}` : 'Starting position';
+    if (!live) t = viewPly ? moveNo(viewPly) : 'Starting position';
     const res = status.result === 'draw' ? `Draw by ${status.reason}` : `${players[status.result].name} won by ${status.reason}`;
     s = `${live ? '' : res + ' · '}${CAT_NAME[snap.cat] || ''} · ${tcLabel(snap.tc)} · ${snap.unrated ? 'unrated · ' : ''}${fmtWhen(snap.endedAt)}`;
   }
@@ -3185,14 +3225,14 @@ function render() {
   rm.classList.toggle('hidden', !mine || !status.over || isArchive());
   const asked = snap.rematch.includes(you);
   setText(rm, nextLabel(snap));
-  if (rm.disabled !== asked) rm.disabled = asked;
+  { const off = asked && !canUnask(snap); if (rm.disabled !== off) rm.disabled = off; }
 
   const bothIn = !!(players.w && players.b);
   const canDraw = mine && !status.over && bothIn && moves.length >= 2 && (!isBot() || isLocal());
   const db = $('#drawBtn');
   db.classList.toggle('hidden', !canDraw);
   const offered = snap.drawOffer === you;
-  if (drawAsked && drawAsked.code === gameCode && moves.length >= drawAsked.n && !offered && !status.over && !isBot() && mine) showToast('½', 'Your draw offer was declined', 'Play on');
+  if (drawAsked && drawAsked.code === gameCode && moves.length >= drawAsked.n && !offered && !status.over && !isBot() && mine) showToast('½', 'Your draw offer was declined', '');
   drawAsked = offered ? { code: gameCode, n: moves.length } : null;
   if (db.disabled !== (snap.drawOffer === you)) db.disabled = snap.drawOffer === you;
   setText(db, isLocal() ? 'Draw' : snap.drawOffer === you ? 'Draw offered' : 'Offer draw');
@@ -3200,8 +3240,9 @@ function render() {
   const canPause = mine && !status.over && bothIn && !isBot();
   const pb = $('#pauseBtn'), reqMine = snap.pauseReq === you;
   pb.classList.toggle('hidden', !canPause || !!snap.paused);
-  if (pb.disabled !== reqMine) pb.disabled = reqMine;
-  setText(pb, reqMine ? 'Pause requested…' : 'Pause');
+  setText(pb, reqMine ? 'Cancel pause request' : 'Pause');
+  if (pauseAsked === gameCode && !reqMine && !snap.paused && canPause) showToast('⏸', 'Your pause request was declined', '');
+  pauseAsked = reqMine ? gameCode : null;
   $('#pausebox').classList.toggle('hidden', !(canPause && !snap.paused && snap.pauseReq && snap.pauseReq !== you));
   $('#pausedOv').classList.toggle('hidden', !snap.paused);
   $('#boardwrap').classList.toggle('paused', !!snap.paused);
@@ -3243,7 +3284,7 @@ function render() {
   if (cb.className !== cbCls) cb.className = cbCls;
   setHTML($('#cbIcon'), mine ? `<img src="${PIECE_CDN}${you}K.svg" alt="" ${pieceFallback(you + 'K')}>` : '');
   setHTML($('#cbText'), isLocal() ? '' : isArchive() && !mine ? 'Replay' : mine ? `${status.over || isArchive() ? 'You played' : 'You are playing'} <b>${side}</b>` : '');
-  setText($('#cbTurn'), !isArchive() ? '' : archive.note && archive.noteAt != null && upto === Math.min(archive.noteAt, (snap.hist || []).length) ? archive.note : live ? 'Final position' : `Move ${upto} of ${(snap.hist || []).length}`);
+  setText($('#cbTurn'), !isArchive() ? '' : archive.note && archive.noteAt != null && upto === Math.min(archive.noteAt, (snap.hist || []).length) ? archive.note : live ? 'Final position' : `Move ${Math.ceil(upto / 2)} of ${Math.ceil((snap.hist || []).length / 2)}`);
 
   renderMoves(moves, upto, live);
   paintOpening(H, upto);
@@ -3279,7 +3320,7 @@ function renderMoves(moves, upto, live) {
   }
   const prev = ml.querySelector('.cur'), want = upto ? ml.querySelector(`.mv[data-ply="${upto}"]:not(.ph)`) : null;
   if (prev !== want) { if (prev) prev.classList.remove('cur'); if (want) want.classList.add('cur'); }
-  if (live) { if (added) ml.scrollTop = ml.scrollHeight; } else if (want) want.scrollIntoView({ block: 'nearest' });
+  if (live) { if (added || prev !== want) ml.scrollTop = ml.scrollHeight; } else if (want) want.scrollIntoView({ block: 'nearest' });
 }
 
 // Premoves: on the opponent's turn moves are queued (chess.com style) and played one per turn when it comes back to me.
@@ -3340,7 +3381,10 @@ const movesFor = (sn, sq) => (sn.state.turn === sn.you ? Chess.legalMoves(sn.sta
 // the board the player is acting on: the real one on my turn, the premove board otherwise
 const actBoard = () => (premoveTurn() && premoves.length ? premoveBoard() : snap.state.board);
 
+// a half-move as the move list numbers it
+const moveNo = (ply) => `Move ${Math.ceil(ply / 2)} (${ply % 2 ? 'White' : 'Black'})`;
 function clickSquare(sq, dragged) {
+  if (snap && viewPly !== null && !snap.status.over && (snap.you === 'w' || snap.you === 'b')) return navTo(null);   // looking back in a game still going: a click returns to it
   if (!snap || snap.status.over || snap.paused || !snap.players.w || !snap.players.b || viewPly !== null) return;
   const { you } = snap;
   if (you !== 'w' && you !== 'b') return;
@@ -3591,10 +3635,11 @@ function askPromo(from, to) {
   for (const k of 'QRBN') {
     const b = document.createElement('button');
     b.innerHTML = pieceHTML(snap.you + k).replace('class="piece"', 'class="piece" style="width:64px;height:64px"');
+    b.type = 'button'; b.setAttribute('aria-label', { Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight' }[k]); b.title = b.getAttribute('aria-label');
     b.onclick = () => { $('#promo').classList.add('hidden'); send(from, to, k); };
     box.appendChild(b);
   }
-  $('#promo').classList.remove('hidden');
+  $('#promo').classList.remove('hidden'); box.firstChild.focus({ preventScroll: true });
 }
 const promoCancel = () => { if ($('#promo').classList.contains('hidden')) return; $('#promo').classList.add('hidden'); if (view === 'game' && snap) paintBoard(); };
 $('#promo').addEventListener('click', (e) => { if (e.target.id === 'promo') promoCancel(); });
@@ -3741,7 +3786,7 @@ function chatToast(m, awayCode) {
     const log = $('#gclog').getBoundingClientRect();
     if (!live || document.activeElement === $('#gcIn') || (CAM.tab !== 'cam' && log.height && log.top >= 0 && log.bottom <= innerHeight)) return;   // the chat is on screen: the message is already there to read
   }
-  showToast('💬', `<span class="ct-n">${esc(m.n)}</span>${m.s === 's' ? ' <span class="muted">(spectator)</span>' : ''}: <span class="ct-t">${esc(m.t)}</span>`, awayCode ? 'Tap to go back to your game' : 'Tap to reply', awayCode);
+  showToast('💬', `<span class="ct-n">${esc(m.n)}</span>${m.s === 's' ? ' <span class="muted">(spectator)</span>' : ''}${GIF_RE.test(String(m.t).trim()) ? ' <span class="ct-t">sent a GIF</span>' : `: <span class="ct-t">${esc(m.t)}</span>`}`, awayCode ? 'Tap to go back to your game' : 'Tap to reply', awayCode);
 }
 // Crunch time: you're playing and your clock is low (15 s or less up to 3-minute games, 30 s in longer ones). Nothing pops up
 // over the board then: toasts (records, challenges, anonymous games, ...) and their chimes wait until it's over (CRUNCH.q).
@@ -3758,6 +3803,7 @@ setInterval(() => {                                                    // over (
 function showToast(icon, html, more, awayCode) {
   if (crunch()) { CRUNCH.q = [...CRUNCH.q, [icon, html, more, awayCode]].slice(-5); return; }   // the latest few, shown after
   const t = $('#chatToast');
+  t.dataset.say = icon === '💬' ? '1' : '';
   t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.streaks = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.dataset.nudge = ''; t.dataset.mmcall = ''; t.classList.remove('shbig', 'chmid'); t.removeAttribute('role'); t.removeAttribute('aria-label');
   t.innerHTML = `<span class="ct-i">${icon}</span><div>${html}<div class="ct-more">${more}</div></div>`;
   t.classList.add('show');
@@ -3805,6 +3851,7 @@ $('#chatToast').onclick = (e) => {
   if (tt.tour) { enterTours(tt.tour); if (tt.chat) setTimeout(() => $('#tcIn').focus({ preventScroll: false }), 400); return; }
   if (tt.lobby) { enterLobby(); if (tt.chat) setTimeout(() => { $('#chatcard').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#chatIn').focus({ preventScroll: true }); }, 300); return; }
   if (code) { enterGame(code); setTimeout(() => $('#gcIn').focus({ preventScroll: true }), 300); return; }
+  if (!tt.say) return;                                                           // only a chat message leads to the chat box
   $('#gchat').scrollIntoView({ behavior: 'smooth', block: 'center' });
   $('#gcIn').focus({ preventScroll: true });
 };
@@ -4257,10 +4304,10 @@ function paintCourses() {
   const done = learnDone();
   $('#ccards').innerHTML = Object.entries(COURSES).map(([id, c]) => {
     const n = c.lessons.length, k = c.lessons.filter((l) => done[l.id]).length;
-    return `<div class="ccard ${id === learnCourse ? 'on' : ''}" data-course="${id}"><h3>${c.title}</h3><p>${c.blurb}</p><div class="pbar"><i style="width:${Math.round((100 * k) / n)}%"></i></div><div class="pnum">${k} / ${n} lessons</div></div>`;
+    return `<div class="ccard ${id === learnCourse ? 'on' : ''}" data-course="${id}" tabindex="0" role="button" aria-pressed="${id === learnCourse}"><h3>${c.title}</h3><p>${c.blurb}</p><div class="pbar"><i style="width:${Math.round((100 * k) / n)}%"></i></div><div class="pnum">${k} / ${n} lessons</div></div>`;
   }).join('');
   const c = COURSES[learnCourse];
-  $('#lessonList').innerHTML = c.lessons.map((l, i) => `<div class="lrow ${done[l.id] ? 'done' : ''}" data-lesson="${i}"><span class="lnum">${done[l.id] ? '✓' : i + 1}</span><span><b>${l.title}</b><span class="muted">${l.summary}</span></span><button class="small ${done[l.id] ? '' : 'primary'}">${done[l.id] ? 'Review' : 'Start'}</button></div>`).join('');
+  $('#lessonList').innerHTML = c.lessons.map((l, i) => `<div class="lrow ${done[l.id] ? 'done' : ''}" data-lesson="${i}" tabindex="0" role="button"><span class="lnum">${done[l.id] ? '✓' : i + 1}</span><span><b>${l.title}</b><span class="muted">${l.summary}</span></span><button class="small ${done[l.id] ? '' : 'primary'}">${done[l.id] ? 'Review' : 'Start'}</button></div>`).join('');
 }
 $('#ccards').addEventListener('click', (e) => { const c = e.target.closest('[data-course]'); if (c) { learnCourse = c.dataset.course; paintCourses(); } });
 $('#lessonList').addEventListener('click', (e) => { const r = e.target.closest('[data-lesson]'); if (r) openLesson(learnCourse, +r.dataset.lesson); });
@@ -4273,8 +4320,14 @@ function openLesson(cid, idx, L0) {   // cid 'ask': an opening trainer from Ask 
   $('#ltitle').textContent = L.title;
   $('#lBack').textContent = cid === 'ask' ? (trainFrom === 'study' ? 'Back to Study' : 'Back to coach') : 'Back to course';
   if (cid !== 'ask') setUrl('/learn-' + L.id.replace(/^\w+-/, ''));
-  startPart(0);
+  const k = cid === 'ask' ? null : lessonKept(), P = k && k.id === L.id && L.parts[k.part];
+  if (!P || !(k.step < P.steps.length) || !(k.part || k.step)) return startPart(0);
+  startPart(k.part);                                                    // back where they left off: play the finished steps on the board
+  for (; LS.step < k.step; LS.step++) { const m = lessonSolution(), S = lstep(); LS.st = Chess.apply(LS.st, m); LS.last = m; if (S.reply) { const r = Chess.findUci(LS.st, S.reply); LS.st = Chess.apply(LS.st, r); LS.last = r; } }
+  $('#lmsgs').innerHTML = ''; lsay('You are back where you left off. Press Restart to begin again.', ''); lsay(lstep().say, 'task'); paintLesson();
 }
+const lessonKept = () => { try { return JSON.parse(localStorage.getItem('chess:lstep')); } catch { return null; } };
+const lessonKeep = (part, step) => { if (LS.cid !== 'ask') try { part || step ? localStorage.setItem('chess:lstep', JSON.stringify({ id: LS.L.id, part, step })) : localStorage.removeItem('chess:lstep'); } catch {} };
 function startPart(pi) {
   const P = LS.L.parts[pi];
   Object.assign(LS, { part: pi, step: 0, sel: null, legal: [], last: null, tries: 0, busy: false, mark: [] });
@@ -4290,6 +4343,7 @@ const lstep = () => LS.L.parts[LS.part].steps[LS.step];
 function lsay(text, cls) {
   if (!text) return;
   const box = $('#lmsgs');
+  if (/bad|tip/.test(cls)) box.querySelectorAll('.lm.bad, .lm.tip').forEach((x) => x.remove());   // one hint at a time, not a pile
   box.insertAdjacentHTML('beforeend', `<div class="lm ${cls}">${esc(text)}</div>`);
   box.scrollTop = box.scrollHeight;
 }
@@ -4328,6 +4382,33 @@ $('#lboard').addEventListener('click', (e) => {
   else { LS.sel = null; LS.legal = []; }
   paintLesson();
 });
+// drag a piece too, as on the other boards
+let ldrag = null;
+$('#lboard').addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.sq'); if (e.button || !el || !LS || LS.busy || !lstep() || LS.st.turn !== LS.L.side) return;
+  const p = LS.st.board[+el.dataset.sq]; if (p && p[0] === LS.L.side) ldrag = { sq: +el.dataset.sq, p, x: e.clientX, y: e.clientY, w: el.offsetWidth, g: null };
+});
+document.addEventListener('pointermove', (e) => {
+  const d = ldrag; if (!d) return;
+  if (!d.g) {
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6 || !LS) return;
+    LS.sel = d.sq; LS.legal = Chess.legalMoves(LS.st); paintLesson();
+    const from = $(`#lboard .sq[data-sq="${d.sq}"]`); if (from) from.classList.add('dragging');
+    d.g = document.createElement('div'); d.g.className = 'dragghost'; d.g.style.width = d.g.style.height = d.w * 1.1 + 'px'; d.g.innerHTML = pieceHTML(d.p); document.body.appendChild(d.g); document.body.classList.add('grabbing');
+  }
+  d.g.style.left = e.clientX + 'px'; d.g.style.top = e.clientY + 'px'; d.g.style.transform = 'translate(-50%, -30%)';
+});
+const ldragEnd = (e) => {
+  const d = ldrag; ldrag = null; if (!d || !d.g) return;
+  d.g.remove(); document.body.classList.remove('grabbing');
+  if (!LS || view !== 'learn') return;
+  const at = e.type === 'pointerup' && document.elementFromPoint(e.clientX, e.clientY), el = at && at.closest('#lboard .sq'), to = el ? +el.dataset.sq : null;
+  const c = LS.legal.filter((m) => m.from === d.sq && m.to === to);
+  if (c.length) return lessonMove(c.find((m) => !m.promo || m.promo === 'Q') || c[0]);
+  if (to !== d.sq) { LS.sel = null; LS.legal = []; }
+  paintLesson();
+};
+document.addEventListener('pointerup', ldragEnd); document.addEventListener('pointercancel', ldragEnd);
 function lessonMove(m) {
   const S = lstep(), u = uciOf(m), after = Chess.apply(LS.st, m);
   const ok = S.accept === 'mate' ? Chess.status(after).reason === 'checkmate' : (S.move || []).includes(u);
@@ -4358,8 +4439,9 @@ function lessonMove(m) {
 function nextLessonStep() {
   LS.step++;
   const P = LS.L.parts[LS.part];
-  if (LS.step < P.steps.length) { lsay(lstep().say, 'task'); return paintLesson(); }
+  if (LS.step < P.steps.length) { lessonKeep(LS.part, LS.step); lsay(lstep().say, 'task'); return paintLesson(); }
   if (LS.part + 1 < LS.L.parts.length) {
+    lessonKeep(LS.part + 1, 0);
     $('#lNext').textContent = 'Next position'; $('#lNext').classList.remove('hidden'); $('#lNext').dataset.go = 'part';
     return paintLesson();
   }
@@ -4369,7 +4451,7 @@ function nextLessonStep() {
     $('#lNext').textContent = LS.L.trainer.memory ? 'Again from memory' : 'Now play it from memory'; $('#lNext').classList.remove('hidden'); $('#lNext').dataset.go = 'memory';
     return paintLesson();
   }
-  markLessonDone(LS.L.id);
+  markLessonDone(LS.L.id); lessonKeep(0, 0);
   lsay('Lesson complete! ' + (LS.L.outro || ''), 'done');
   if (document.body.classList.contains('visitor')) $('#lmsgs').insertAdjacentHTML('beforeend', `<div class="lm lmgo">${offFeat('guest') ? '' : 'Try it on a friend: <a class="pzlink" href="/">play one now, no account needed</a>. '}Or do a real puzzle: <button type="button" class="pzlink" data-vpz>open one</button></div>`), $('#lmsgs').scrollTop = 1e6;
   const more = LS.idx + 1 < COURSES[LS.cid].lessons.length;
@@ -4378,12 +4460,12 @@ function nextLessonStep() {
 }
 function lessonSolution() {
   const S = lstep(); if (!S) return null;
-  if (S.move && S.move.length) return Chess.findUci(LS.st, S.move[0]);
+  for (const u of S.move || []) { const m = Chess.findUci(LS.st, u); if (m) return m; }
   return Chess.legalMoves(LS.st).find((m) => Chess.status(Chess.apply(LS.st, m)).reason === 'checkmate');
 }
-$('#lHint').onclick = () => { if (!LS || LS.busy) return; const m = lessonSolution(); if (!m) return; LS.mark = [m.from]; lsay('Hint: move the highlighted piece.', ''); paintLesson(); };
-$('#lShow').onclick = () => { if (!LS || LS.busy) return; const m = lessonSolution(); if (!m) return; LS.mark = [m.from, m.to]; lsay('Play the highlighted move: from the first square to the second.', ''); paintLesson(); };
-$('#lRestart').onclick = () => { if (LS) startPart(0); };
+$('#lHint').onclick = () => { if (!LS || LS.busy) return; const m = lessonSolution(); if (!m) return; LS.mark = [m.from]; lsay('Hint: move the highlighted piece.', 'tip'); paintLesson(); };
+$('#lShow').onclick = () => { if (!LS || LS.busy) return; const m = lessonSolution(); if (!m) return; LS.mark = [m.from, m.to]; lsay('Play the highlighted move: from the first square to the second.', 'tip'); paintLesson(); };
+$('#lRestart').onclick = () => { if (LS) { lessonKeep(0, 0); startPart(0); } };
 $('#lBack').onclick = () => (LS && LS.cid === 'ask' ? (trainFrom === 'study' ? enterStudy() : enterCoach()) : enterLearn(LS ? LS.cid : learnCourse));
 $('#lNext').onclick = () => {
   const go = $('#lNext').dataset.go;
@@ -4466,8 +4548,8 @@ function paintWcGame() {
   const champ = WCS && WCS.champ && names.includes(WCS.champ.toLowerCase());
   const co = WCS && WCS.coron && WCS.coron.until > Date.now() ? WCS.coron : null;
   let king = null, tag = '', board = champ && WCS.board;
-  if (champ) { king = WCS.king; tag = `<b>${esc(board ? board.name : 'World Champion')}</b>: a game of the World Champion, <span class="plink" data-name="${esc(WCS.champ)}">${esc(WCS.champ)}</span>`; }
-  else if (co && SKIN.coron !== false) { king = co.king; tag = `<b>${co.defence ? 'Title defended' : 'Coronation'}</b>: <span class="plink" data-name="${esc(co.name)}">${esc(co.name)}</span>'s king is on every board for ${fmtLeft(co.until - Date.now())} more`; }
+  if (champ) { king = WCS.king; tag = `<b>${esc(board ? board.name : 'World Champion')}</b>: a game of the World Champion, <span class="plink" tabindex="0" role="link" data-name="${esc(WCS.champ)}">${esc(WCS.champ)}</span>`; }
+  else if (co && SKIN.coron !== false) { king = co.king; tag = `<b>${co.defence ? 'Title defended' : 'Coronation'}</b>: <span class="plink" tabindex="0" role="link" data-name="${esc(co.name)}">${esc(co.name)}</span>'s king is on every board for ${fmtLeft(co.until - Date.now())} more`; }
   const el = $('#board');
   if (board) { el.style.setProperty('--light', board.l); el.style.setProperty('--dark', board.d); } else { el.style.removeProperty('--light'); el.style.removeProperty('--dark'); }
   const src = king || null, sig = src ? JSON.stringify(src) : '';
@@ -4482,9 +4564,9 @@ function paintWcBanner() {
   let h = '';
   if (c && c.phase === 'qualify' && c.signupEnd > Date.now()) {
     const d = Math.max(1, Math.ceil((c.signupEnd - Date.now()) / 86400e3));
-    h = `<b>Title Race #${c.no}</b><span>The Candidates are open: win them to ${WCS.champ ? `challenge <span class="plink" data-name="${esc(WCS.champ)}">${esc(WCS.champ)}</span>` : 'play for the vacant title'}. Sign-ups close in ${d} day${d === 1 ? '' : 's'}.</span>`;
+    h = `<b>Title Race #${c.no}</b><span>The Candidates are open: win them to ${WCS.champ ? `challenge <span class="plink" tabindex="0" role="link" data-name="${esc(WCS.champ)}">${esc(WCS.champ)}</span>` : 'play for the vacant title'}. Sign-ups close in ${d} day${d === 1 ? '' : 's'}.</span>`;
   } else if (c && c.phase === 'qualify') h = `<b>Title Race #${c.no}</b><span>The Candidates are being played.</span>`;
-  else if (c && c.phase === 'match' && c.match) h = `<b>Title Race #${c.no}: title match</b><span><span class="plink" data-name="${esc(c.match.champ)}">${esc(c.match.champ)}</span> vs <span class="plink" data-name="${esc(c.match.challenger)}">${esc(c.match.challenger)}</span>, best of 8.</span>`;
+  else if (c && c.phase === 'match' && c.match) h = `<b>Title Race #${c.no}: title match</b><span><span class="plink" tabindex="0" role="link" data-name="${esc(c.match.champ)}">${esc(c.match.champ)}</span> vs <span class="plink" tabindex="0" role="link" data-name="${esc(c.match.challenger)}">${esc(c.match.challenger)}</span>, best of 8.</span>`;
   el.innerHTML = h ? `<div class="wcb-t">${h}</div><button class="small primary" type="button" data-wcopen="1">${c.phase === 'match' ? 'Watch' : 'Open'}</button>` : '';
   el.classList.toggle('hidden', !h);
   tourBanSig = ''; renderTourNext(tourLastNext, tourLastOpen);        // the Candidates invitation gives way to this row
@@ -5124,9 +5206,10 @@ let SND = (() => { try { return { pack: 'classic', vol: 1, ...(JSON.parse(localS
 const saveSnd = () => { try { localStorage.setItem('chess:sounds', JSON.stringify(SND)); } catch {} };
 const SPK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>';
 const SPK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
-function paintSound() { $('#sndBtn').innerHTML = soundOn ? SPK : SPK_OFF; $('#sndBtn').title = soundOn ? 'Sound on' : 'Sound off'; }
+function paintSound() { $('#sndBtn').innerHTML = soundOn ? SPK : SPK_OFF; $('#sndBtn').title = soundOn ? 'Sound on' : 'Sound off'; $('#sndToggle').checked = soundOn; }
 paintSound();
-$('#sndBtn').onclick = () => { soundOn = !soundOn; try { localStorage.setItem('chess:sound', soundOn ? '1' : '0'); } catch {} paintSound(); if (soundOn) sfx('move'); };
+const flipSound = () => { soundOn = !soundOn; try { localStorage.setItem('chess:sound', soundOn ? '1' : '0'); } catch {} paintSound(); if (soundOn) sfx('move'); };
+$('#sndBtn').onclick = flipSound; $('#sndToggle').onchange = flipSound;
 function ac() {
   if (!actx) {
     try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; }
@@ -5190,7 +5273,7 @@ const PACKS = {
     check: () => { tone(2093, 0.3, { vol: 0.06 }); tone(2637, 0.4, { vol: 0.05, delay: 0.1 }); },
     end: () => [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.7, { vol: 0.05, delay: i * 0.12 })),
   }],
-  silent: ['Silent', { move() {}, capture() {}, check() {}, end() {} }],
+  silent: ['No move sounds', { move() {}, capture() {}, check() {}, end() {} }],
 };
 if (!PACKS[SND.pack]) SND.pack = 'classic';
 try { if (window.indexedDB) indexedDB.deleteDatabase('chess-sounds'); } catch {}   // uploaded clips from an earlier version
@@ -5281,14 +5364,14 @@ function paintOver(r) {
   };
   $('#oMe').innerHTML = side(me); $('#oOpp').innerHTML = side(opp);
   { const n = Math.ceil(r.moves.length / 2); $('#oMoves').textContent = n; $('#oMoves').nextElementSibling.textContent = n === 1 ? 'Move' : 'Moves'; $('#oAnalyze').classList.toggle('hidden', !n); $('#oClose').textContent = n ? 'Review moves' : 'Close'; }
-  $('#oDur').textContent = fmtDur(r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0);
+  $('#oDur').textContent = fmtDur(r.endedAt && r.startedAt ? Math.max(0, r.endedAt - r.startedAt - (r.pms || 0)) : 0);
   $('#oCat').textContent = (isBot() ? (botGame.coach ? 'Coach' : botGame.local ? 'Pass & play' : botGame.clone ? 'Style clone' : 'Practice') : CAT_NAME[r.cat || catOfTc(r.tc)] || '') + ' · ' + tcLabel(r.tc).replace(/ \+ /, '\u00a0+\u00a0');
   $('#oRematch').classList.toggle('hidden', !mine || !!r.anon);
   const oa = $('#oanon'), reveal = r.anon === 'revealed' && mine && r.players[opp];
   oa.classList.toggle('hidden', !reveal);
   if (reveal) {
     const o = r.players[opp], rt = r.ratings && r.ratings[opp];
-    oa.innerHTML = `<div class="oak">Anonymous match · the reveal</div><div class="oaw">You played <b class="plink" data-name="${esc(o.name)}">${esc(o.name)}</b>, rated ${rt ? rt.before : o.elo}${o.prov ? '?' : ''}.</div><div class="oan muted">Accuracy, brilliant moves, mistakes and blunders are in the game review next to the board.</div><button class="small" id="oAnonAgain" type="button">Play another anonymous game</button>`;
+    oa.innerHTML = `<div class="oak">Anonymous match · the reveal</div><div class="oaw">You played <b class="plink" tabindex="0" role="link" data-name="${esc(o.name)}">${esc(o.name)}</b>, rated ${rt ? rt.before : o.elo}${o.prov ? '?' : ''}.</div><div class="oan muted">Accuracy, brilliant moves, mistakes and blunders are in the game review next to the board.</div><button class="small" id="oAnonAgain" type="button">Play another anonymous game</button>`;
     $('#oAnonAgain').onclick = () => { $('#over').classList.add('hidden'); enterAnon(); };
     if (anonRevKey !== r.code + r.startedAt) { anonRevKey = r.code + r.startedAt; setTimeout(() => { try { startAnalysis(false); } catch {} }, 600); }   // the summary: the engine review starts by itself
   }
@@ -5325,15 +5408,15 @@ function updateOver() {
   if (snap.status.over) paintOver(snap);
   const b = $('#oRematch'), asked = snap.rematch.includes(snap.you);
   b.textContent = nextLabel(snap);
-  b.disabled = asked;
+  b.disabled = asked && !canUnask(snap);
   paintOverMatch(snap);
   paintORival(snap);
 }
 $('#oRematch').onclick = async () => {
   if (snap && snap.tour && snap.match && snap.match.done) { $('#over').classList.add('hidden'); return enterTours(snap.tour.id); }
-  if (isBot()) { $('#over').classList.add('hidden'); return botRematch(); } mAuto.sent = true; await api('rematch', { code: gameCode }); kick(); };
+  if (isBot()) { $('#over').classList.add('hidden'); return botRematch(); } return rematchPress(); };
 $('#oClose').onclick = () => $('#over').classList.add('hidden');
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !openDialog()) $('#over').classList.add('hidden'); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (!openDialog() || openDialog().id === 'over')) $('#over').classList.add('hidden'); });
 $('#oLobby').onclick = () => { $('#over').classList.add('hidden'); enterLobby(); };
 
 // ---------- head-to-head match: scoreboard, next game countdown ----------
@@ -5342,15 +5425,22 @@ const AUTO_NEXT = 10000;                                       // ms before you'
 let mAuto = { key: '', at: 0, held: false, sent: false }, mTimer = null;
 const isMatch = () => !!(snap && snap.match && (!isBot() || isLocal()) && !isArchive());
 const meN = () => (isLocal() && !(botGame.local && botGame.local.rate) ? null : user.name);   // pass & play: both players are at this screen
+const canUnask = (r) => !(r.match && isMatch() && !r.match.done);   // between the games of a match there is nothing to take back
+async function rematchPress() {
+  if (snap && snap.rematch.includes(snap.you) && canUnask(snap)) { await api('rematch', { code: gameCode, cancel: true }); return kick(); }
+  mAuto.sent = true; await api('rematch', { code: gameCode }); kick();
+}
 function nextLabel(r) {
   const asked = r.rematch.includes(r.you), m = r.match;
   if (m && isMatch()) {
     if (m.done && r.tour) return 'Back to the tournament';
-    if (asked) return 'Waiting for opponent…';
-    if (m.done) return r.tour ? 'Back to the tournament' : r.rematch.length ? 'Accept new match' : 'New match';
-    return r.rematch.length ? 'Next game · they\'re ready' : 'Next game';
+    if (asked && !m.done) return 'Waiting for opponent…';
+    if (m.done && !asked) return r.tour ? 'Back to the tournament' : r.rematch.length ? 'Accept new match' : 'New match';
+    if (!m.done) return r.rematch.length ? 'Next game · they\'re ready' : 'Next game';
   }
-  if (r.rematchSeries) return r.rematch.includes(r.you) ? 'Best of 3 offered · waiting…' : 'Accept best of 3';
+  if (asked && isBot()) return 'Waiting for opponent…';
+  if (asked) { const o = r.players[r.you === 'w' ? 'b' : 'w']; return `${r.present && !r.present[r.you === 'w' ? 'b' : 'w'] ? `${o ? o.name : 'Opponent'} left` : r.rematchSeries ? 'Best of 3 offered' : 'Rematch offered'} · Cancel`; }
+  if (r.rematchSeries) return 'Accept best of 3';
   return asked ? 'Waiting for opponent…' : r.rematch.length ? 'Accept rematch' : rvContextLabel(r) || 'Rematch';
 }
 // names in display order (you first) and each one's colour in the current game
@@ -5471,7 +5561,7 @@ $('#mpEnd').onclick = async () => {
 
 // ---------- pause ----------
 const pauseCall = async (route, body) => { const r = await api(route, { code: gameCode, ...(body || {}) }); if (!r.ok) setText($('#sub'), r.error || 'Something went wrong.'); kick(); return r; };
-$('#pauseBtn').onclick = () => pauseCall('pause_request');
+$('#pauseBtn').onclick = () => { if (snap && snap.pauseReq === snap.you) { pauseAsked = null; return pauseCall('pause_respond', { cancel: true }); } return pauseCall('pause_request'); };
 $('#pauseYes').onclick = () => pauseCall('pause_respond', { accept: true });
 $('#pauseNo').onclick = () => pauseCall('pause_respond', { accept: false });
 $('#resumeBtn').onclick = () => pauseCall('unpause');
@@ -5717,6 +5807,7 @@ function botReplyDrop(b) { if (b && b.reply) { clearTimeout(b.reply.timer); b.re
 function botEnd(result, reason) {
   const b = botGame; if (!b) return;
   botReplyDrop(b);
+  if (b.clock && b.moves.length >= 2) { b.clock[b.state.turn] = Math.max(0, b.clock[b.state.turn] - (Date.now() - b.clock.ts)); b.clock.ts = Date.now(); }   // the clocks stop where they stood
   b.override = { result, reason }; botReq++; botCb = null; b.thinking = false;
   pushBot();
 }
@@ -5726,7 +5817,7 @@ function botTick() {
   const st = botStatusOf(b);
   if (st.over || b.moves.length < 2) return;
   const t = b.state.turn;
-  if (b.clock[t] - (Date.now() - b.clock.ts) <= 0) botEnd(t === 'w' ? 'b' : 'w', 'timeout');
+  if (b.clock[t] - (Date.now() - b.clock.ts) <= 0) { const f = Chess.flagged(b.state, t); botEnd(f.result, f.reason); }
 }
 const botKey = (b) => (b && b.coach ? 'chess:coachgame' : b && b.local ? 'chess:local' : b && b.clone ? 'chess:clone' : 'chess:bot');
 function botSave() {
@@ -5919,9 +6010,9 @@ function paintCloneDiff() {
 }
 document.querySelectorAll('#clDiff button').forEach((b) => b.onclick = () => { CL.diff = b.dataset.d; prefSet('chess:cloneDiff', CL.diff); paintCloneDiff(); });
 $('#clForm').onsubmit = (e) => { e.preventDefault(); cloneAnalyze($('#clName').value); };
-$('#modeClone').onclick = () => setLobbyMode('clone');
+$('#modeClone').onclick = () => { playKeep({ mode: 'clone' }); setLobbyMode('clone'); };
 $('#clStart').onclick = () => {
-  if (!CL.P) return;
+  if (!CL.P || !dropSaved('chess:clone')) return;
   const you = pickColor === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : pickColor;
   const b = makeBot(2, you, tcOf());
   b.clone = { name: CL.P.name, diff: CL.diff, speed: CL.speed, P: CL.P, gid: newGid() };      // in memory: works even if the cache couldn't be saved
@@ -6110,6 +6201,13 @@ function leaveArchive() {
 }
 // The saved game becomes an ordinary finished-game snapshot, so the board, move list, opening panel and review all
 // work exactly as they do at the end of a live game. The position is rebuilt from the saved moves with the engine.
+// what each clock showed when the game ended (older games: after each player's last move, and nothing for whoever ran out)
+function endClock(g, turn) {
+  if (g.ek) return { w: g.ek[0], b: g.ek[1], running: null };
+  const last = (i) => { for (let k = g.ck.length - 1; k >= 0; k--) if (k % 2 === i) return g.ck[k]; return g.tc.base * 1000; }, c = { w: last(0), b: last(1), running: null };
+  if (/^timeout/.test(g.reason)) c[turn] = 0;
+  return c;
+}
 function archiveSnap(g) {
   const you = g.players.w.name === user.name ? 'w' : g.players.b.name === user.name ? 'b' : 's';
   const H = buildStates(g.hist), n = H.states.length - 1, state = H.states[n];
@@ -6117,7 +6215,7 @@ function archiveSnap(g) {
     code: 'ARCHIVE', you, state, moves: g.moves.slice(0, n), last: n ? g.hist[n - 1] : null,
     status: { over: true, result: g.result, reason: g.reason, check: Chess.inCheck(state, state.turn) },
     players: g.players, present: { w: false, b: false }, tc: g.tc, ck: g.tc && g.ck && g.ck.length === g.hist.length ? g.ck : null,
-    clock: g.tc && g.ck && g.ck.length === g.hist.length ? { w: 0, b: 0, running: null } : null,
+    clock: g.tc && g.ck && g.ck.length === g.hist.length ? endClock(g, state.turn) : null,
     delta: g.ratings ? { w: g.ratings.w.delta, b: g.ratings.b.delta } : null, rematch: [], hist: g.hist.slice(0, n), drawOffer: null, watching: 0,
     cat: g.cat, ratings: g.ratings, unrated: !g.rated, startedAt: g.startedAt, endedAt: g.endedAt, v: 0, paused: false, pauseReq: null, resumeReady: [],
   };
@@ -6215,7 +6313,7 @@ function setLobbyMode(m) {
   $('#colorRow').classList.toggle('hidden', m === 'local');
   $('#fmtRow').classList.toggle('hidden', m !== 'friends' && m !== 'local');
   if (m === 'bot') paintBotResume();
-  if (m === 'clone') { paintCloneResume(); if (!$('#clName').value) $('#clName').value = user.name; }
+  if (m === 'clone') { paintCloneResume(); if (!$('#clName').value && user) $('#clName').value = user.name; }
   if (m === 'local') paintLocalResume();
 }
 function paintLevels() {
@@ -6225,9 +6323,15 @@ function paintLevels() {
 document.querySelectorAll('#levels button').forEach((b) => b.onclick = () => {
   botLevel = +b.dataset.l; try { localStorage.setItem('chess:botLevel', botLevel); } catch {} paintLevels();
 });
-$('#modeFriends').onclick = () => setLobbyMode('friends');
-$('#modeBot').onclick = () => setLobbyMode('bot');
+$('#modeFriends').onclick = () => { playKeep({ mode: '' }); setLobbyMode('friends'); };
+$('#modeBot').onclick = () => { playKeep({ mode: 'bot' }); setLobbyMode('bot'); };
+// one unfinished game is kept per kind: ask before a new one takes its place
+function dropSaved(key) {
+  let d = null; try { d = JSON.parse(localStorage.getItem(key)); } catch {}
+  return !(d && Array.isArray(d.hist) && d.hist.length > 1) || confirm('You have an unfinished game here. Start a new one and lose it?');
+}
 $('#botStart').onclick = () => {
+  if (!dropSaved('chess:bot')) return;
   const you = pickColor === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : pickColor;
   enterBot(makeBot(botLevel, you, tcOf()));
 };
@@ -6240,7 +6344,7 @@ function paintBotResume() {
 }
 $('#botResumeBtn').onclick = () => { const b = botLoad(); if (b) enterBot(b); else { botClear(); paintBotResume(); } };
 $('#botDiscardBtn').onclick = () => { botClear(); paintBotResume(); };
-$('#modeLocal').onclick = () => setLobbyMode('local');
+$('#modeLocal').onclick = () => { playKeep({ mode: 'local' }); setLobbyMode('local'); };
 let localSide = 'w';
 const paintLocalRated = () => { const on = $('#localRated').checked; $('#localRatedBox').classList.toggle('hidden', !on); $('#localNames').classList.toggle('hidden', on); };
 $('#localRated').onchange = paintLocalRated;
@@ -6656,7 +6760,8 @@ function enterProfile(name, opts = {}) {
   $('#pfSub').innerHTML = '<span class="sk" style="width:160px;height:.85em"></span>';
   $('#pfChallenge').classList.toggle('hidden', name === user.name); ['#pfGamesBtn', '#pfClone'].forEach((x) => { const b = $(x); if (b) b.classList.remove('hidden'); });
   paintPfFarm(null);                                                // hidden until the profile has loaded
-  $('#pfChallenge').disabled = false; $('#pfChallenge').textContent = 'Challenge';
+  $('#pfChallenge').disabled = false; paintChallengeButtons();
+  $('#pfClone').textContent = name === user.name ? 'Play my style' : 'Play their style'; $('#pfClone').title = name === user.name ? 'Play a bot that plays like you' : 'Play a bot that plays like this player';
   $('#pfAccount').classList.add('hidden'); $('#pfPhotoBox').classList.add('hidden'); $('#pfRecCode').classList.add('hidden');
   $('#pfCards').innerHTML = ['Bullet', 'Blitz', 'Rapid', 'Classical'].map((c) => `<div class="rcard"><div class="rc-l">${c}</div><div class="rc-r"><span class="sk" style="width:70px;height:.9em"></span></div><div class="rc-s"><span class="sk" style="width:90px;height:.8em"></span></div></div>`).join('');
   $('#pfCatName').textContent = CAT_NAME[pfCat];
@@ -6688,7 +6793,7 @@ function paintProfile() {
   paintPfWc(r.name);
   $('#pfCards').innerHTML = ['bullet', 'blitz', 'rapid', 'classical'].map((c) => {
     const x = r.ratings[c];
-    return `<div class="rcard ${c === pfCat ? 'on' : ''}" data-cat="${c}"><div class="rc-l">${CAT_NAME[c]}</div><div class="rc-r">${ratingTxt(x.r, x.prov)}</div><div class="rc-s">${x.n ? `${x.n} game${x.n === 1 ? '' : 's'} · best ${x.peak}` : 'No rated games'}</div></div>`;
+    return `<div class="rcard ${c === pfCat ? 'on' : ''}" data-cat="${c}" tabindex="0" role="button" aria-pressed="${c === pfCat}"><div class="rc-l">${CAT_NAME[c]}</div><div class="rc-r">${ratingTxt(x.r, x.prov)}</div><div class="rc-s">${x.n ? `${x.n} game${x.n === 1 ? '' : 's'} · best ${x.peak}` : 'No rated games'}</div></div>`;
   }).join('');
   $('#pfCatName').textContent = CAT_NAME[pfCat];
   drawGraph(r.ratings[pfCat].hist || []);
@@ -6719,6 +6824,7 @@ function gaSkeleton() {
 }
 function gaLoad(name, id) {
   const key = name.toLowerCase();
+  if (GA.name && GA.name.toLowerCase() !== key) Object.assign(GA.f, { q: '', res: '', cat: '', when: '', op: '' });   // another player: their own list, unfiltered
   GA.name = name; GA.shown = GA_PAGE;
   GA.rows = GA.lists.get(key) || null;              // show what we had straight away, refresh behind it
   if (GA.rows) paintArchive(); else gaSkeleton();
@@ -6750,7 +6856,7 @@ function gaRow(g) {
   const acts = g.id ? `<button class="small" data-act="replay">Replay</button><button class="small" data-act="analyze">Analyze</button>` : '<span class="muted" title="Played before the archive saved moves">No replay</span>';
   return `<div class="grow ga ${g.id ? '' : 'old'}" ${g.id ? `data-id="${esc(g.id)}" tabindex="0" role="link" aria-label="Replay ${esc(res)} against ${esc(g.opp)}"` : ''}>
     <span class="gres ${res}" title="${mine ? (res === 'win' ? 'Won' : res === 'loss' ? 'Lost' : 'Draw') : res}">${res === 'win' ? 'W' : res === 'loss' ? 'L' : 'D'}</span>
-    <span style="min-width:0"><div class="gopp"><i class="gcol ${g.color}" title="Played ${g.color === 'w' ? 'White' : 'Black'}"></i>vs <span class="plink" data-name="${esc(g.opp)}">${esc(g.opp)}</span> <span class="muted">(${g.oppRating})</span></div>
+    <span style="min-width:0"><div class="gopp"><i class="gcol ${g.color}" title="Played ${g.color === 'w' ? 'White' : 'Black'}"></i>vs <span class="plink" tabindex="0" role="link" data-name="${esc(g.opp)}">${esc(g.opp)}</span> <span class="muted">(${g.oppRating})</span></div>
     ${opening}<div class="gmeta">${CAT_NAME[g.cat] || ''} · ${tcLabel(g.tc)} · ${esc(g.reason)} · ${Math.ceil(g.moves / 2)} move${g.moves > 2 ? 's' : ''} · <span title="${timeAgo(g.at)}">${fmtWhen(g.at)}</span></div></span>
     <span class="grat">${rating}</span><span class="gact">${acts}</span></div>`;
 }
@@ -6795,16 +6901,21 @@ $('#pfGames').addEventListener('pointerover', (e) => { const row = e.target.clos
 $('#pfGames').addEventListener('focusin', (e) => { const row = e.target.closest('[data-id]'); if (row) gaFetch(row.dataset.id); });
 $('#pfGames').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-id]')) enterArchive(e.target.dataset.id, { back: GA.name }); });
 const timeAgo = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)}m ago` : s < 86400 ? `${Math.floor(s / 3600)}h ago` : `${Math.floor(s / 86400)}d ago`; };
+let graphAt = null;
+window.addEventListener('resize', () => { if (view === 'profile' && graphAt && Math.abs($('#pfGraph').clientWidth - graphAt.W) > 4 && $('#pfGraph svg')) drawGraph(graphAt.hist); });
 function drawGraph(hist) {
   const box = $('#pfGraph');
   if (hist.length < 2) { box.innerHTML = '<div class="muted empty">Play a couple of rated games in this time control to see a graph.</div>'; return; }
-  const W = 640, H = 220, P = { l: 44, r: 14, t: 14, b: 24 };
+  const W = Math.max(300, box.clientWidth || 640), H = box.clientHeight || 220, P = { l: 44, r: 14, t: 14, b: 24 };   // drawn at its real size, so nothing is stretched
+  graphAt = { hist, W };
+  const gday = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
   const ys = hist.map((h) => h[1]), lo = Math.min(...ys), hi = Math.max(...ys), pad = Math.max(20, (hi - lo) * 0.15);
   const y0 = Math.floor((lo - pad) / 10) * 10, y1 = Math.ceil((hi + pad) / 10) * 10;
   const X = (i) => P.l + (i / (hist.length - 1)) * (W - P.l - P.r), Y = (v) => P.t + (1 - (v - y0) / (y1 - y0)) * (H - P.t - P.b);
   const pts = hist.map((h, i) => `${X(i).toFixed(1)},${Y(h[1]).toFixed(1)}`).join(' ');
   const ticks = [y0, Math.round((y0 + y1) / 2), y1];
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">
+    <text x="${P.l}" y="${H - 6}" fill="#a09f9d" font-size="11">${gday(hist[0][0])}</text><text x="${W - P.r}" y="${H - 6}" fill="#a09f9d" font-size="11" text-anchor="end">${gday(hist[hist.length - 1][0])}</text>
     ${ticks.map((t) => `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="#ffffff14"/><text x="${P.l - 8}" y="${Y(t) + 4}" fill="#a09f9d" font-size="11" text-anchor="end">${t}</text>`).join('')}
     <polygon points="${X(0)},${H - P.b} ${pts} ${X(hist.length - 1)},${H - P.b}" fill="#81b64c22"/>
     <polyline points="${pts}" fill="none" stroke="#81b64c" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
@@ -6856,12 +6967,21 @@ $('#pfRecNew').onclick = async () => {
   $('#pfRecCode').textContent = r.recovery; $('#pfRecCode').classList.remove('hidden');
 };
 $('#meName').onclick = () => enterProfile(user.name);
+$('#meName').tabIndex = 0; $('#meName').setAttribute('role', 'link');
+// names and rating cards are not real buttons: Enter (or Space on a card) does what a click does
+document.addEventListener('keydown', (e) => {
+  const el = e.target; if (!el.matches || !(e.key === 'Enter' || (e.key === ' ' && el.matches('[role=button]')))) return;
+  if (!el.matches('.plink, #meName, #pfCards [data-cat], .ccard, .lrow')) return;
+  e.preventDefault(); e.stopPropagation(); const again0 = el.dataset.cat ? `#pfCards [data-cat="${el.dataset.cat}"]` : el.dataset.course ? `[data-course="${el.dataset.course}"]` : ''; el.click();
+  if (again0) { const again = document.querySelector(again0); if (again) again.focus(); }
+}, true);
 document.querySelectorAll('#tcgrid button').forEach((b) => b.onclick = () => {
-  $('#tc').value = b.dataset.v; paintMyRating();
+  $('#tc').value = b.dataset.v; paintMyRating(); playKeep({ tc: b.dataset.v });
   document.querySelectorAll('#tcgrid button').forEach((x) => x.classList.toggle('on', x === b));
 });
 $('#navPlay').onclick = () => (view === 'lobby' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : enterLobby());
 // ---------- tournaments (tournament.js holds the rules; the server stores them and plays fixtures in rooms) ----------
+let tourPainted = '', tourDues = {};
 let tourTimer = null, tourId = null, tourAdmin = false, tourBusy = false;
 const PHASE = { signup: 'Sign-ups open', groups: 'Group stage', ko: 'Knockout', done: 'Finished' };
 function stopTour() { clearInterval(tourTimer); tourTimer = null; }
@@ -6873,12 +6993,13 @@ function enterTours(id) {
   setUrl(id ? '/?tour=' + id : '/?tours');
   show('tours');
   $('#tourHome').classList.toggle('hidden', !!id); $('#tourView').classList.toggle('hidden', !id);
+  tourPainted = '';
   if (id) { setHTML($('#tvHead'), '<span class="sk" style="width:240px;height:1.4em"></span>'); setHTML($('#tvMine'), ''); setHTML($('#tvBody'), ''); }
   else paintTourForm();
   loadTours();
   let busy = false;                                                   // a slow answer: don't stack another request on it
   tourTimer = setInterval(() => { if (!document.hidden && !busy) { busy = true; loadTours().finally(() => { busy = false; }); } }, id ? 5000 : 30000);   // an open tournament: sign-ups and chat show within seconds
-  clearInterval(tourClock); tourClock = setInterval(tickCountdowns, 1000);
+  if (!id || (PAGE_NAME.tours && tourPainted !== id)) { PAGE_NAME.tours = ''; document.title = viewTitle(); }
   tcSig = ''; setHTML($('#tcLog'), ''); setText($('#tcErr'), '');
 }
 async function loadTours() {
@@ -6888,21 +7009,23 @@ async function loadTours() {
   if (view !== 'tours' || tourId !== id) return;
   if (!r.ok) {
     if (id && r.status === 404) { stopTour(); setHTML($('#tvHead'), '<div class="muted">This tournament no longer exists.</div>'); setHTML($('#tvBody'), ''); $('#tvChat').classList.add('hidden'); }
+    else if (tourPainted !== (id || 'list')) setHTML($(id ? '#tvHead' : '#tourList'), `<div class="muted">${esc(r.error || (id ? 'Could not load this tournament.' : 'Could not load the tournaments.'))} <button class="small" data-tretry>Try again</button></div>`);
     return;
   }
-  tourAdmin = !!r.admin;
+  tourAdmin = !!r.admin; tourPainted = id || 'list';
+  if (id) { tourDues = r.dues || {}; if (PAGE_NAME.tours !== r.tour.name) { PAGE_NAME.tours = r.tour.name; if (!curInbox.length) document.title = viewTitle(); } }
   if (id) { paintTour(r.tour); paintTourChat(r.chat || []); } else { $('#tourNew').classList.remove('hidden'); $('#tourAdminNote').classList.add('hidden'); paintTourList(r.tours); }
 }
 const tourVoting = (x) => (x.cfg ? !!(x.poll && x.poll.chosen == null) : !!x.poll);
 const tourKindLine = (x) => `${Tour.KINDS[x.kind || x.cfg.kind]} · ${tourVoting(x) ? 'time control by vote' : tcLabel(x.tc)}`;
 // "in 2h 05m": a countdown that the 1-second ticker keeps fresh
-let tourClock = null;
 const untilText = (at) => { const s = Math.max(0, Math.round((at - Date.now()) / 1000)); if (!s) return 'any moment now'; const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return 'in ' + (d ? `${d}d ${h}h` : h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}:${String(s % 60).padStart(2, '0')}`); };
-const countdownHTML = (at) => `<span class="tcount" data-at="${+at}">${untilText(at)}</span>`;
+// the time itself is never part of the HTML: with it, every refresh would look new and redraw the page (closing an open menu)
+const countdownHTML = (at) => `<span class="tcount" data-at="${+at}"></span>`;
 function tickCountdowns() {
-  if (view !== 'tours') { clearInterval(tourClock); tourClock = null; return; }
-  document.querySelectorAll('#tours .tcount').forEach((el) => { const t = untilText(+el.dataset.at); if (el.textContent !== t) el.textContent = t; });
+  document.querySelectorAll('.tcount').forEach((el) => { const t = untilText(+el.dataset.at); if (!el.firstChild) el.textContent = t; else if (el.firstChild.data !== t) el.firstChild.data = t; });
 }
+setInterval(() => { if (!document.hidden) tickCountdowns(); }, 1000);
 // tournament chat
 let tcSig = '';
 function paintTourChat(msgs) {
@@ -6946,7 +7069,7 @@ function paintTourList(list) {
     const sub = (x.phase === 'done' && x.champion ? `🏆 ${esc(x.champion)}` : `${x.n}${x.phase === 'signup' ? ' / ' + x.max : ''} players`) + (x.phase === 'signup' && x.startAt ? ` · starts ${countdownHTML(x.startAt)}` : '');
     return `<div class="tl"><span class="tbadge ${x.phase}">${PHASE[x.phase]}</span><span class="tn"><b>${esc(x.name)}</b><span class="muted">${tourKindLine(x)} · ${sub} · by ${esc(x.by)}${mine ? ' · <b style="display:inline;color:var(--green)">you\'re in</b>' : ''}</span></span>
       <button class="small ${x.phase === 'signup' && !mine ? 'primary' : ''}" data-topen="${esc(x.id)}">${x.phase === 'signup' && !mine ? 'View &amp; join' : 'Open'}</button></div>`;
-  }).join(''));
+  }).join('')); tickCountdowns();
 }
 $('#tourList').addEventListener('click', (e) => { const b = e.target.closest('[data-topen]'); if (b) enterTours(b.dataset.topen); });
 $('#tvBack').onclick = () => enterTours();
@@ -7037,7 +7160,7 @@ function paintStreaks() {
   const rows = strkRows.filter((r) => r.n > 0 && (strkTab !== 'rate' || r.n >= strkMin) && (strkTab !== 'cur' || r.cur > 0)).sort((a, b) => (!!a.banned - !!b.banned) || STRK_SORT[strkTab](a, b) || (a.name < b.name ? -1 : 1)).slice(0, 15);   // banned players last
   setHTML($('#strkTabs'), STRK_TABS.map(([k, l]) => `<button data-sk="${k}" class="${k === strkTab ? 'on' : ''}">${l}</button>`).join(''));
   const col = (k) => (k === strkTab ? ' class="r sel"' : ' class="r muted"');
-  setHTML($('#strkLb'), rows.length ? rows.map((r, i) => `<tr class="${r.name === user.name ? 'you' : ''}"><td>${i + 1}</td><td><span class="who">${avImg(r.name, 28)}<span class="plink" data-name="${esc(r.name)}">${esc(r.name)}</span>${r.banned ? ' <span class="badge red">Banned</span>' : ''}${r.cur >= 3 ? ` <span class="badge gold" title="${r.cur} wins in a row">${esc(r.tier)}</span>` : ''}</span></td><td${col('cur')}>${r.cur}</td><td${col('best')}>${r.best}</td><td${col('rate')}>${pctOf(r.rate)}</td><td${col('wins')}>${r.w}</td><td${col('games')}>${r.n}</td></tr>`).join('')
+  setHTML($('#strkLb'), rows.length ? rows.map((r, i) => `<tr class="${r.name === user.name ? 'you' : ''}"><td>${i + 1}</td><td><span class="who">${avImg(r.name, 28)}<span class="plink" tabindex="0" role="link" data-name="${esc(r.name)}">${esc(r.name)}</span>${r.banned ? ' <span class="badge red">Banned</span>' : ''}${r.cur >= 3 ? ` <span class="badge gold" title="${r.cur} wins in a row">${esc(r.tier)}</span>` : ''}</span></td><td${col('cur')}>${r.cur}</td><td${col('best')}>${r.best}</td><td${col('rate')}>${pctOf(r.rate)}</td><td${col('wins')}>${r.w}</td><td${col('games')}>${r.n}</td></tr>`).join('')
     : `<tr><td colspan="7" class="muted" style="padding:16px 10px">${strkTab === 'cur' ? 'Nobody is on a winning streak right now.' : strkTab === 'rate' ? `Needs at least ${strkMin} completed games.` : 'No games yet.'}</td></tr>`);
   setHTML($('#strkNote'), `<div class="muted strknote">${strkLine(rows)}</div>`);
 }
@@ -7129,7 +7252,7 @@ function tuneOrder(rows) {
   TN.order = list.map((r) => r.code);
   return list;
 }
-const tnPlayers = (r) => `<span class="plink" data-name="${esc(r.w.name)}">${esc(r.w.name)}</span> <span class="muted">${r.w.elo || ''}</span> <span class="muted">vs</span> <span class="plink" data-name="${esc(r.b.name)}">${esc(r.b.name)}</span> <span class="muted">${r.b.elo || ''}</span>`;
+const tnPlayers = (r) => `<span class="plink" tabindex="0" role="link" data-name="${esc(r.w.name)}">${esc(r.w.name)}</span> <span class="muted">${r.w.elo || ''}</span> <span class="muted">vs</span> <span class="plink" tabindex="0" role="link" data-name="${esc(r.b.name)}">${esc(r.b.name)}</span> <span class="muted">${r.b.elo || ''}</span>`;
 function paintTune() {
   const m = TN.motm && TN.motm.row;
   setHTML($('#tnMotm'), m ? `<div class="panel tnmotm"><div class="tnmb">${evBarHTML(m.ev)}<div class="tnboard">${miniBoardHTML(m.board || '')}</div></div>
@@ -7243,7 +7366,7 @@ function reelHTML(it, i) {
   const board = it.live ? miniBoardHTML(it.board || '', { flip }) : miniBoardHTML(reelStates(it)[Math.min(ply, reelStates(it).length - 1)].board, { flip, hl: reelHL(it, ply) });
   const cp = it.live ? it.evNow : it.ev ? it.ev[ply] : null;
   const pill = (p) => `<button class="rlpill" data-pf="${esc(p.name)}">${avImg(p.name, 28)}<span class="rlpn">${esc(p.name)}</span><span class="muted">${p.elo || ''}</span></button>`;
-  const status = it.live ? '<span class="badge red">Live</span>' : `<span class="badge">Completed · ${it.result === 'draw' ? 'Draw' : 'Decisive'}</span>`;
+  const status = it.live ? '<span class="badge red">Live</span>' : `<span class="badge">Completed · ${it.result === 'draw' ? 'Draw' : it.result === 'w' ? 'White won' : it.result === 'b' ? 'Black won' : 'Decisive'}</span>`;
   const date = it.at ? new Date(it.at).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : '';
   return `<section class="reel" data-i="${i}"><div class="rlboardrow">${evBarHTML(cp, flip)}<div class="rlboard" data-rb="${i}" title="${it.live ? 'Live position' : 'Tap to replay the moment'}">${board}</div></div>
     <div class="rlpills">${pill(it.w)}${pill(it.b)}</div>
@@ -7260,6 +7383,7 @@ function paintReels() {
 }
 const reelStep = () => { const r = $('#rlFeed .reel'); return r ? r.offsetHeight : 1; };
 function repaintReel(i) { const el = $(`#rlFeed .reel[data-i="${i}"]`); if (el) el.outerHTML = reelHTML(RL.items[i], i); observeReels(); if (i === RL.cur) paintSides(); }
+try { RL.flip = localStorage.getItem('chess:rlflip') === '1'; } catch {}
 let rlObs = null;
 function observeReels() {
   if (rlObs) rlObs.disconnect();
@@ -7340,7 +7464,7 @@ $('#reels').addEventListener('click', async (e) => {
   const it = RL.items[RL.cur];
   if (a.dataset.ra === 'up') return reelGo(-1);
   if (a.dataset.ra === 'down') return reelGo(1);
-  if (a.dataset.ra === 'flip') { RL.flip = !RL.flip; return repaintReel(RL.cur); }
+  if (a.dataset.ra === 'flip') { RL.flip = !RL.flip; try { localStorage.setItem('chess:rlflip', RL.flip ? '1' : ''); } catch {} document.querySelectorAll('#rlFeed .reel[data-i]').forEach((el) => repaintReel(+el.dataset.i)); return; }
   if (a.dataset.ra === 'share') {
     const url = location.origin + (it.live ? '/?game=' + it.code : '/?reel=' + encodeURIComponent(it.id));
     if (navigator.share) { try { await navigator.share({ title: it.head, text: it.text, url }); return; } catch (x) { if (x && x.name === 'AbortError') return; } }
@@ -7363,7 +7487,7 @@ let hunt = null, huntAt = 0;
 const HUNT_ACH = { first: 'First Blood', giant: 'Giant Slayer', legend: 'Legend Hunter', exec: 'Streak Executioner' }, HUNT_NEED = { first: 'break a 3+ streak', giant: 'end a 10+ streak', legend: 'end a 15+ streak', exec: 'end a 20+ streak' };
 const huntAgo = (t) => { if (!t) return ''; const d = Date.now() - t; return d < 86400e3 ? agoText(t) : `${Math.round(d / 86400e3)} d ago`; };
 function huntEvHTML(e) {
-  return `<div class="shev l${e.level || 0}"><div><span class="shk">${esc(e.head)}</span><span class="sht"><span class="plink" data-name="${esc(e.breaker)}">${esc(e.breaker)}</span> ended <span class="plink" data-name="${esc(e.victim)}">${esc(e.victim)}</span>'s <b>${e.len}</b>-game win streak.</span></div>
+  return `<div class="shev l${e.level || 0}"><div><span class="shk">${esc(e.head)}</span><span class="sht"><span class="plink" tabindex="0" role="link" data-name="${esc(e.breaker)}">${esc(e.breaker)}</span> ended <span class="plink" tabindex="0" role="link" data-name="${esc(e.victim)}">${esc(e.victim)}</span>'s <b>${e.len}</b>-game win streak.</span></div>
     <div class="shw muted">${esc(huntAgo(e.at))}${e.id && !e.hist ? `<br><button class="small" data-shg="${esc(e.id)}">Watch game</button>` : ''}</div></div>`;
 }
 function paintHunt() {
@@ -7375,10 +7499,10 @@ function paintHunt() {
   const mine = me.cur >= hunt.min ? `<span>You are on <b>${me.cur}</b>.${me.line ? ' Your streak is <b>on the line</b>.' : ' Willing to defend it?'}</span><button class="small${me.line ? '' : ' primary'}" data-shline="${me.line ? 0 : 1}">${me.line ? 'Take it off the line' : 'Put it on the line'}</button>` : '';
   const rec = st.total ? `<span>You have ended <b>${st.total}</b> streak${st.total === 1 ? '' : 's'}${st.biggest ? `, the biggest <b>${st.biggest}</b> (${esc(st.biggestOf.victim)})` : ''}.${st.title ? ` <span class="badge gold">${esc(st.title)}</span>` : ''}</span>` : '';
   setHTML($('#shMe'), mine || rec ? `<div class="shme">${mine || rec}</div>${mine && rec ? `<div class="shme">${rec}</div>` : ''}` : '');
-  setHTML($('#shLb'), h.length ? h.map((r, i) => `<tr class="${r.name === user.name ? 'you' : ''}"><td>${i + 1}</td><td><span class="who">${avImg(r.name, 28)}<span class="plink" data-name="${esc(r.name)}">${esc(r.name)}</span>${r.banned ? ' <span class="badge red">Banned</span>' : ''}<span class="badge gold">${esc(r.tier)}</span>${r.line ? '<span class="badge red" title="They put this streak on the line">On the line</span>' : ''}</span></td>
+  setHTML($('#shLb'), h.length ? h.map((r, i) => `<tr class="${r.name === user.name ? 'you' : ''}"><td>${i + 1}</td><td><span class="who">${avImg(r.name, 28)}<span class="plink" tabindex="0" role="link" data-name="${esc(r.name)}">${esc(r.name)}</span>${r.banned ? ' <span class="badge red">Banned</span>' : ''}<span class="badge gold">${esc(r.tier)}</span>${r.line ? '<span class="badge red" title="They put this streak on the line">On the line</span>' : ''}</span></td>
     <td class="r big">${r.cur}</td><td class="r muted sh-opt">${r.best}</td><td class="r muted sh-opt">${esc(huntAgo(r.lastTs))}</td><td class="r act">${r.name === user.name ? '' : `<button class="small" data-ch="${esc(r.name)}">Challenge</button>`}</td></tr>`).join('')
     : '');
-  $('#shTable').classList.toggle('hidden', !h.length);
+  $('#shTable').classList.toggle('hidden', !h.length); paintChallengeButtons();
   paintShowdowns();
   setHTML($('#shFeed'), kingPinHTML() + (hunt.feed.length ? hunt.feed.map(huntEvHTML).join('') : '<div class="muted" style="padding:6px 0">No streak has been broken yet. The first one is history.</div>'));
 }
@@ -7439,7 +7563,7 @@ function onShowdown(e) {
 }
 function paintShowdowns() {
   const s = hunt && hunt.showdowns; if (!s || (!s.on.length && !s.done.length && !(s.mine || []).length && !(s.called || []).length)) return setHTML($('#shShow'), '');
-  const row = (x, right, lvl) => `<div class="shev l${lvl}"><div><span class="shk">${esc(x.head)}</span><span class="sht"><span class="plink" data-name="${esc(x.a)}">${esc(x.a)}</span> <b>${x.n}</b> vs <b>${x.n}</b> <span class="plink" data-name="${esc(x.b)}">${esc(x.b)}</span></span></div><div class="shw muted">${right}</div></div>`;
+  const row = (x, right, lvl) => `<div class="shev l${lvl}"><div><span class="shk">${esc(x.head)}</span><span class="sht"><span class="plink" tabindex="0" role="link" data-name="${esc(x.a)}">${esc(x.a)}</span> <b>${x.n}</b> vs <b>${x.n}</b> <span class="plink" tabindex="0" role="link" data-name="${esc(x.b)}">${esc(x.b)}</span></span></div><div class="shw muted">${right}</div></div>`;
   setHTML($('#shShow'), `${(s.mine || []).length ? `<h3>Your showdown invitation</h3>${s.mine.map((x) => row(x, x.accepted ? `Waiting for ${esc(sdOpp(x))}` : `<button class="small primary" data-sdyes="${esc(x.id)}">Accept</button> <button class="small" data-sdno="${esc(x.id)}">Not now</button>`, x.crown ? 3 : 2)).join('')}` : ''}
     ${(s.called || []).length ? `<h3>Showdowns called</h3>${s.called.map((x) => row(x, (x.acc || []).length ? `${esc(x.acc[0])} accepted · waiting on ${esc(x.acc[0] === x.a ? x.b : x.a)}` : `Waiting for both · ${esc(huntAgo(x.at))}`, x.crown ? 3 : 2)).join('')}` : ''}
     ${s.on.length ? `<h3>Live showdowns</h3>${s.on.map((x) => row(x, x.code ? `<button class="small primary" data-sdgo="${esc(x.code)}">${sdMine(x) ? 'Play' : 'Watch live'}</button>` : esc(huntAgo(x.onAt || x.at)), x.crown ? 4 : 3)).join('')}` : ''}
@@ -7519,7 +7643,7 @@ function kingTick() {
 }
 function kingPinHTML() {
   const fr = KING.frenzy; if (!fr || fr.until <= kNow()) return '';
-  const e = fr.ev, ks = e.type === 'kingslayer', pl = (n) => `<span class="plink" data-name="${esc(n)}">${esc(n)}</span>`;
+  const e = fr.ev, ks = e.type === 'kingslayer', pl = (n) => `<span class="plink" tabindex="0" role="link" data-name="${esc(n)}">${esc(n)}</span>`;
   return `<div class="shev kpin${ks ? ' ks' : ''}"><div><span class="shk">${ks ? 'AN UPSET FOR THE AGES' : 'THE KING HAS FALLEN'}</span><span class="sht">${pl(e.by)}${ks ? ', THE KINGSLAYER,' : ''} dethroned ${pl(e.fallen)} and ended a <b>${e.streak}</b>-game reign.${e.heir ? ` ${pl(e.heir)} now wears the crown.` : ' The throne is empty.'}</span></div>
     <div class="shw muted">Pinned for the frenzy<br>${e.code ? `<button class="small" data-shg="${esc(e.game)}">Watch game</button> ` : ''}<button class="small" data-kfx="1">Replay</button></div></div>`;
 }
@@ -7576,7 +7700,7 @@ function paintPfStreak(r) {
   const ms = Object.keys(s.ms || {}).map(Number).sort((a, b) => a - b);
   const day = (t) => (t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '');
   box.innerHTML = `<div class="rcard static"><div class="rc-l">Win streak</div><div class="rc-r">${s.cur}</div><div class="rc-s">${s.cur >= 3 ? `${esc(s.tier)}. ${esc(quipFor(s.cur).replace(/^The heat is rising\./, 'Keep going.'))}` : s.cur ? 'One win. It starts somewhere.' : 'Back to zero. Go again.'}${s.cur && s.next ? ` ${s.next - s.cur} more win${s.next - s.cur === 1 ? '' : 's'} for ${s.next} in a row.` : ''}</div></div>
-    <div class="rcard static"><div class="rc-l">Longest streak</div><div class="rc-r">${s.best}</div><div class="rc-s">${s.best >= 2 ? `Your record${s.bestTs ? `, set ${esc(day(s.bestTs))}` : ''}${s.cur && s.cur === s.best ? '. Still going' : ''}` : 'Your record to beat'}</div></div>
+    <div class="rcard static"><div class="rc-l">Longest streak</div><div class="rc-r">${s.best}</div><div class="rc-s">${s.best >= 2 ? `${r.name === user.name ? 'Your' : 'Their'} record${s.bestTs ? `, set ${esc(day(s.bestTs))}` : ''}${s.cur && s.cur === s.best ? '. Still going' : ''}` : r.name === user.name ? 'Your record to beat' : 'No streak yet'}</div></div>
     <div class="rcard static"><div class="rc-l">Win rate</div><div class="rc-r">${pctOf(s.rate)}</div><div class="rc-s">${s.w} win${s.w === 1 ? '' : 's'} · ${s.l} loss${s.l === 1 ? '' : 'es'} · ${s.d} draw${s.d === 1 ? '' : 's'}</div></div>
     <div class="rcard static"><div class="rc-l">Milestones</div><div class="rc-r">${ms.length}<span class="prov" style="font-size:.9rem"> of 6</span></div><div class="rc-s">${ms.length ? ms.map((m) => m + ' in a row').join(' · ') : 'Win 3 in a row for the first'}${s.partial ? '. Counted from the latest 1000 games' : ''}</div></div>
     ${pfHuntCards(r.hunt)}${pfKingCards(r.king)}`;
@@ -7880,15 +8004,18 @@ function paintIdeas(feats) {
     ${ideasAdmin ? `<div class="acts" style="margin-top:8px"><select data-ist="${esc(f.id)}" aria-label="Status">${Object.entries(IDEA_ST).map(([k, v]) => `<option value="${k}"${k === f.st ? ' selected' : ''}>${v}</option>`).join('')}</select><input data-inote="${esc(f.id)}" value="${esc(f.note)}" maxlength="200" placeholder="Note for everyone (optional)" style="flex:1;min-width:120px"><button class="small" data-isave="${esc(f.id)}">Save</button><button class="small danger" data-idel="${esc(f.id)}">Delete</button></div>` : f.by === user.name ? `<div style="margin-top:6px"><button class="small" data-idel="${esc(f.id)}">Remove my idea</button></div>` : ''}</div></div>`).join('') : '<div class="muted" style="padding:8px 0">No ideas yet. Be the first.</div>');
 }
 async function ideasLoad() { const r = await api('feat_list'); if (!$('#ideasBody')) return; if (!r.ok) return setText($('#ideasErr'), r.error || 'Could not load the ideas.'); ideasAdmin = r.admin; paintIdeas(r.feats); }
+const ideaDraft = { t: '', d: '' };   // kept when the box is closed before sending
 function openIdeas() {
   openSheet('Request a feature', `<div class="muted" style="font-weight:600;margin-bottom:8px">Tell us what to build next, and vote for ideas you like. The ones with the most votes get looked at first.</div>
     <form id="ideaForm"><input id="ideaT" maxlength="80" placeholder="Your idea, in a few words" autocomplete="off" aria-label="Your idea"><textarea id="ideaD" maxlength="600" rows="3" placeholder="Details (optional): what should it do?" aria-label="Details" style="margin-top:6px;width:100%"></textarea><button class="primary" type="submit" style="width:100%;margin-top:6px">Send idea</button></form>
     <div id="ideasErr" class="muted" style="color:var(--bad,#c0392b);min-height:1.1em"></div><div id="ideasBody" style="margin-top:6px"><div class="muted">Loading…</div></div>`, (o) => {
     ideasLoad();
+    $('#ideaT').value = ideaDraft.t; $('#ideaD').value = ideaDraft.d;
+    $('#ideaForm').addEventListener('input', () => { ideaDraft.t = $('#ideaT').value; ideaDraft.d = $('#ideaD').value; });
     $('#ideaForm').addEventListener('submit', async (e) => {
       e.preventDefault(); $('#ideasErr').classList.remove('ok'); const r = await api('feat_add', { t: $('#ideaT').value, d: $('#ideaD').value });
       if (!r.ok) return setText($('#ideasErr'), r.error || 'Could not send it.');
-      $('#ideaT').value = ''; $('#ideaD').value = ''; setText($('#ideasErr'), 'Thanks! Your idea is on the list.'); $('#ideasErr').classList.add('ok'); ideasLoad();
+      $('#ideaT').value = $('#ideaD').value = ideaDraft.t = ideaDraft.d = ''; setText($('#ideasErr'), 'Thanks! Your idea is on the list.'); $('#ideasErr').classList.add('ok'); ideasLoad();
     });
     o.addEventListener('click', async (e) => {
       const v = e.target.closest('[data-ivote]'), sv = e.target.closest('[data-isave]'), dl = e.target.closest('[data-idel]');
@@ -7990,9 +8117,10 @@ $('#tourNew').addEventListener('submit', async (e) => {
 const fxScore = (f) => (f.by === 'noshow' && f.res === 'draw' ? '0–0' : f.by === 'bye' ? 'bye' : f.by === 'awarded' || f.by === 'inactive' || f.by === 'noshow' ? (f.res === 'draw' ? '½–½' : f.res === 'a' ? '1–0' : '0–1') : f.score ? `${half(f.score[0])}–${half(f.score[1])}` : f.room ? 'live' : 'vs');
 // organizers set results by hand only in "Edit results" mode, so the normal view stays clean
 let tourEdit = false;
+const fxLive = (f) => !!f.room && !f.res && (!!f.on || !f.wait);   // both players are in; a room with one player in it is still waiting
 function fxActions(t, f, next) {
   const me = f.a === user.name || f.b === user.name;
-  if (Tour.ready(f) && me) return f.id === next || f.room ? `<button class="small primary" data-tplay="${f.id}">${f.room ? 'Rejoin' : 'Play'}</button>`
+  if (Tour.ready(f) && me) return f.id === next || f.room ? `<button class="small primary" data-tplay="${f.id}">${fxLive(f) ? 'Rejoin' : f.room ? 'Join' : 'Play'}</button>`
     : `<button class="later" data-tplay="${f.id}" title="Your next game is in an earlier round. Play this one now if both of you are ready.">later</button>`;
   if (f.room) return `<button class="small" data-twatch="${f.room}">${f.res ? 'Replay' : 'Watch'}</button>`;
   return '';
@@ -8042,6 +8170,7 @@ function bracketHTML(t, run) {
     if (!f.a || !f.b) return '<span>Waiting for the winners</span>';
     if (mine) return `<span>${f.held ? 'Missed the deadline: play it, or the organizer decides' : f.id === next ? 'Your next game' : 'Your game'}</span>${fxActions(t, f, next)}`;
     if (f.held && !f.room) return '<span>Not played by the deadline: the organizer decides</span>';
+    if (f.room && !fxLive(f)) return `<span>${esc(f.wait.n)} is waiting to play</span>`;
     if (f.room) return '<span class="klive"><i></i>Live</span>' + `<button class="small" data-twatch="${f.room}">Watch</button>`;
     return '<span>Ready to play</span>';
   };
@@ -8051,7 +8180,7 @@ function bracketHTML(t, run) {
     const len = (playIn ? `${byes.size} through on a bye · ` : '') + (round[0] && round[0].fmt ? Tour.lengthText(round[0].fmt.n, true) : '');
     return `<div class="kround${playIn ? ' kplayin' : ''}"><h3>${name}<small>${esc(len)}</small></h3><div class="kmatches">${round.map((f, i) => {
       if (f.by === 'bye') return '<div class="kslot kbye"></div>';     // an empty place: the player is already in the next round
-      const live = f.room && !f.res, me = Tour.ready(f) && (f.a === user.name || f.b === user.name);
+      const live = fxLive(f), me = Tour.ready(f) && (f.a === user.name || f.b === user.name);
       return `<div class="kslot${f.res ? ' won' : ''}"><div class="km${me ? ' me' : ''}${live ? ' live' : ''}${r === R.length - 1 ? ' final' : ''}${r === 1 && [R[0][2 * i], R[0][2 * i + 1]].every((x) => x && x.by === 'bye') ? ' kbyein' : ''}">${row(f, 'a')}${row(f, 'b')}<div class="kfoot">${foot(f)}</div>${fxEdit(t, f, run).replace('fxedit', 'fxedit kedit')}</div></div>`;
     }).join('')}</div></div>`;
   }).join('');
@@ -8081,11 +8210,13 @@ function paintTour(t) {
     <div class="tvacts">${acts.join('')}</div><div id="tvErr" role="alert" style="color:var(--bad);font-weight:600"></div>`);
   if (t.champion) celebrate(t.id);
   t.players.forEach((p) => knownName(p.name));
-  const live = Tour.allFixtures(t).filter((f) => f.room && !f.res);
+  const live = Tour.allFixtures(t).filter(fxLive);
   setHTML($('#tvLive'), live.length ? `<div class="panel tlive"><b>Live now</b>${live.map((f) => `<span class="lv"><span class="dotlive"></span>${esc(f.a)} vs ${esc(f.b)} <span class="muted">· ${esc(Tour.stageOf(t, f))}</span><button class="small" data-twatch="${f.room}">${f.a === user.name || f.b === user.name ? 'Rejoin' : 'Watch'}</button></span>`).join('')}</div>` : '');
   const next = Tour.myFixtures(t, user.name);
+  const dueSafe = (f) => !!((f.ok && f.ok[user.name]) || (f.wait && f.wait.n === user.name));
+  const dueLine = (f) => { const d = tourDues[f.id]; return d ? ` · <span class="${dueSafe(f) ? 'muted' : 'tdue'}">Play it by ${esc(fmtDue(d))} (${countdownHTML(d)})${dueSafe(f) ? '' : ': press I\'ll play or open it, or you get a strike'}.</span>` : ''; };
   const waiting = (f) => f.wait && f.wait.n !== user.name && Date.now() - f.wait.ts < 20 * 60e3;
-  setHTML($('#tvMine'), next.slice(0, 1).map((f) => `<div class="banner${waiting(f) ? ' twait' : ''}"><span>${waiting(f) ? `🔔 <b>${esc(f.wait.n)}</b> is waiting for you in the game room (${esc(agoText(f.wait.ts))}) · ` : 'Your next game: '}<b>vs ${esc(f.a === user.name ? f.b : f.a)}</b> · ${esc(Tour.stageOf(t, f))}${f.id[0] === 'g' ? ` · round ${Tour.roundOf(t, f)}` : ''}${next.length > 1 ? ` <span class="muted">(${next.length - 1} more after this)</span>` : ''}</span><button class="primary small" data-tplay="${f.id}">${waiting(f) ? 'Join now' : f.room ? 'Rejoin' : 'Play now'}</button></div>`).join(''));
+  setHTML($('#tvMine'), next.slice(0, 1).map((f) => `<div class="banner${waiting(f) ? ' twait' : ''}"><span>${waiting(f) ? `🔔 <b>${esc(f.wait.n)}</b> is waiting for you in the game room (${esc(agoText(f.wait.ts))}) · ` : 'Your next game: '}<b>vs ${esc(f.a === user.name ? f.b : f.a)}</b> · ${esc(Tour.stageOf(t, f))}${f.id[0] === 'g' ? ` · round ${Tour.roundOf(t, f)}` : ''}${next.length > 1 ? ` <span class="muted">(${next.length - 1} more after this)</span>` : ''}${dueLine(f)}</span><span>${tourDues[f.id] && !dueSafe(f) ? `<button class="small" data-tok="${f.id}">I'll play</button> ` : ''}<button class="primary small" data-tplay="${f.id}">${waiting(f) ? 'Join now' : fxLive(f) ? 'Rejoin' : f.room ? 'Join' : 'Play now'}</button></span></div>`).join('')); tickCountdowns();
   let body = '';
   if (t.poll) {
     const c = Tour.pollCounts(t), total = c.reduce((a, b) => a + b, 0), my = t.poll.votes[user.name], open = t.poll.chosen == null && t.phase === 'signup';
@@ -8094,7 +8225,7 @@ function paintTour(t) {
       </div><div class="muted" style="font-size:.85rem;font-weight:600;margin-top:8px">${!open ? `${tcLabel(t.tc)} won the vote.` : mine ? 'Tap to vote; you can change it until the tournament starts. Most votes wins (a tie goes to the first listed).' : 'Join the tournament to vote.'}</div></div>`;
   }
   if (t.phase === 'signup') body += `<div class="panel"><h2 class="ph">Players</h2>${t.players.length ? `<div class="tplayers">${t.players.map((p) => `<div><span>${esc(p.name)}</span><span class="muted">${p.elo}</span></div>`).join('')}</div>` : '<div class="muted">Nobody has joined yet.</div>'}
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-top:10px">${run ? `Start it when everyone is in (at least ${Tour.MIN[cfg.kind]} players). Seeding goes by rating.` : 'The organizer starts it when everyone is in.'} Each match has a deadline (a day): press I'll play or play it in time, or you get a strike. 3 strikes and you can't join tournaments for a week.</div></div>`;
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-top:10px">${t.startAt ? `It starts by itself on ${new Date(t.startAt).toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' })} if at least ${Tour.MIN[cfg.kind]} players are in.${run ? ' You can also start it earlier. Seeding goes by rating.' : ''}` : run ? `Start it when everyone is in (at least ${Tour.MIN[cfg.kind]} players). Seeding goes by rating.` : 'The organizer starts it when everyone is in.'} Each match has a deadline (a day): press I'll play or play it in time, or you get a strike. 3 strikes and you can't join tournaments for a week.</div></div>`;
   if (t.ko) body += bracketHTML(t, run);
   const quali = t.groups && t.cfg.kind !== 'rr' ? (() => {
     const { P, per, extra } = Tour.qualifySpots(t), place = ['winner', 'runner-up', 'third-placed player', 'fourth-placed player'];
@@ -8123,6 +8254,9 @@ $('#tours').addEventListener('change', async (e) => {
   loadTours();
 });
 $('#tours').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-tretry]')) return loadTours();
+  const ok = e.target.closest('[data-tok]');
+  if (ok && tourId) { ok.disabled = true; const r = await api('tour_ok', { id: tourId, fx: ok.dataset.tok }); if (r.ok) paintTour(r.tour); else { ok.disabled = false; setText($('#tvErr'), r.error || 'Could not save that.'); } return; }
   const v = e.target.closest('[data-tvote]');
   if (v && !v.disabled && tourId) { const r = await api('tour_vote', { id: tourId, i: +v.dataset.tvote }); if (r.ok) { paintTour(r.tour); loadTours(); } else setText($('#tvErr'), r.error || 'Could not vote.'); return; }
   const b = e.target.closest('[data-tplay], [data-twatch], [data-taward], [data-trev], [data-tact]');
@@ -8160,10 +8294,10 @@ function renderTourNext(list, open = []) {
   const sig = JSON.stringify([list, open, TSTRIKE, Math.floor(Date.now() / 60e3)]);   // the minute: the time left moves on
   if (sig === tourBanSig) return;
   tourBanSig = sig;
-  setHTML($('#tourBanners'), list.map((x) => `<div class="banner${x.wait ? ' twait' : ''}"><span>🏆 <b>${esc(x.name)}</b> · ${esc(x.stage)}: ${x.wait ? `<b>${esc(x.opp)}</b> is waiting for you in the game room (${esc(agoText(x.wait))})` : `your next match vs <b>${esc(x.opp)}</b> is ready`}.${x.due ? ` <span class="${x.safe ? 'muted' : 'tdue'}">Play it by ${esc(fmtDue(x.due))} (${esc(untilText(x.due))})${x.safe ? '' : ': press I\'ll play or open it, or you get a strike'}.</span>` : ''}</span>
-    <span>${x.due && !x.safe ? `<button class="small" data-tbok="${esc(x.id)}" data-fx="${esc(x.fx)}">I'll play</button> ` : ''}<button class="primary small" data-tbplay="${esc(x.id)}" data-fx="${esc(x.fx)}">${x.room ? 'Rejoin' : 'Play now'}</button> <button class="small" data-tbopen="${esc(x.id)}">Tournament</button></span></div>`).join('') + open.map((x) => `<div class="banner tinvite"><span>🏆 You're invited: <b>${esc(x.name)}</b> · ${esc(Tour.KINDS[x.kind] || '')} · ${x.poll ? 'vote on the time control' : tcLabel(x.tc)} · ${x.n} / ${x.max} signed up${x.startAt ? ` · starts ${esc(untilText(x.startAt))}` : ''}</span>
+  setHTML($('#tourBanners'), list.map((x) => `<div class="banner${x.wait ? ' twait' : ''}"><span>🏆 <b>${esc(x.name)}</b> · ${esc(x.stage)}: ${x.wait ? `<b>${esc(x.opp)}</b> is waiting for you in the game room (${esc(agoText(x.wait))})` : `your next match vs <b>${esc(x.opp)}</b> is ready`}.${x.due ? ` <span class="${x.safe ? 'muted' : 'tdue'}">Play it by ${esc(fmtDue(x.due))} (${countdownHTML(x.due)})${x.safe ? '' : ': press I\'ll play or open it, or you get a strike'}.</span>` : ''}</span>
+    <span>${x.due && !x.safe ? `<button class="small" data-tbok="${esc(x.id)}" data-fx="${esc(x.fx)}">I'll play</button> ` : ''}<button class="primary small" data-tbplay="${esc(x.id)}" data-fx="${esc(x.fx)}">${x.room ? (x.on ? 'Rejoin' : 'Join') : 'Play now'}</button> <button class="small" data-tbopen="${esc(x.id)}">Tournament</button></span></div>`).join('') + open.map((x) => `<div class="banner tinvite"><span>🏆 You're invited: <b>${esc(x.name)}</b> · ${esc(Tour.KINDS[x.kind] || '')} · ${x.poll ? 'vote on the time control' : tcLabel(x.tc)} · ${x.n} / ${x.max} signed up${x.startAt ? ` · starts ${countdownHTML(x.startAt)}` : ''}</span>
     <span><button class="primary small" data-tbjoin="${esc(x.id)}">Join</button> <button class="small" data-tbopen="${esc(x.id)}">Details</button> <button class="small" data-tbhide="${esc(x.id)}">Not now</button></span></div>`).join('')
-    + (TSTRIKE.n ? `<div class="banner"><span>⚠ ${TSTRIKE.ban ? `You missed ${TSTRIKE.n} tournament matches: you can't join tournaments until ${esc(fmtDue(TSTRIKE.ban))}.` : `You have ${TSTRIKE.n} tournament strike${TSTRIKE.n === 1 ? '' : 's'} for missed matches. At 3 you can't join tournaments for a week. Strikes clear after 30 days.`}</span></div>` : ''));
+    + (TSTRIKE.n ? `<div class="banner"><span>⚠ ${TSTRIKE.ban ? `You missed ${TSTRIKE.n} tournament matches: you can't join tournaments until ${esc(fmtDue(TSTRIKE.ban))}.` : `You have ${TSTRIKE.n} tournament strike${TSTRIKE.n === 1 ? '' : 's'} for missed matches. At 3 you can't join tournaments for a week. Strikes clear after 30 days.`}</span></div>` : '')); tickCountdowns();
 }
 const agoText = (ts) => { const s = Math.max(0, Math.round((Date.now() - ts) / 1000)); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`; };
 // main page: the server's best matchups (not about you: the same for everyone), refreshed at most once a minute
@@ -8404,10 +8538,10 @@ function renderTourMini(list, admin) {
   tourMiniSig = sig;
   setHTML($('#tourmini'), list.length ? list.map((x) => {
     const join = x.phase === 'signup' && !x.in && x.n < x.max;
-    const info = x.phase === 'done' ? `🏆 ${esc(x.champion || '')}` : x.phase === 'signup' ? `${x.n} / ${x.max} signed up${x.startAt ? ` · starts ${esc(untilText(x.startAt))}` : ''}` : `${x.n} players · ${x.phase === 'groups' ? 'group stage' : 'knockout'}`;
+    const info = x.phase === 'done' ? `🏆 ${esc(x.champion || '')}` : x.phase === 'signup' ? `${x.n} / ${x.max} signed up${x.startAt ? ` · starts ${countdownHTML(x.startAt)}` : ''}` : `${x.n} players · ${x.phase === 'groups' ? 'group stage' : 'knockout'}`;
     return `<div class="tl"><span class="tbadge ${x.phase}">${PHASE[x.phase]}</span><span class="tn"><b>${esc(x.name)}</b><span class="muted">${tourKindLine(x)} · ${info}${x.in ? ' · <b style="display:inline;color:var(--green)">you\'re in</b>' : ''}</span></span>
       <button class="small ${join ? 'primary' : ''}" data-tm${join ? 'join' : 'open'}="${esc(x.id)}">${join ? 'Join' : x.phase === 'done' ? 'Results' : 'Open'}</button></div>`;
-  }).join('') : `<div class="muted">No tournaments right now.${admin ? ' <button class="small primary" data-tmnew="1">Create one</button>' : ' Start one yourself, or wait for another player to open one.'}</div>`);
+  }).join('') : `<div class="muted">No tournaments right now.${admin ? ' <button class="small primary" data-tmnew="1">Create one</button>' : ' Start one yourself, or wait for another player to open one.'}</div>`); tickCountdowns();
 }
 $('#tcAll').onclick = () => enterTours();
 $('#tourmini').addEventListener('click', async (e) => {
@@ -8423,7 +8557,7 @@ $('#tourmini').addEventListener('click', async (e) => {
 });
 $('#tourBanners').addEventListener('click', (e) => {
   const k = e.target.closest('[data-tbok]');
-  if (k) { k.disabled = true; api('tour_ok', { id: k.dataset.tbok, fx: k.dataset.fx }).then((r) => { if (!r.ok) { $('#err').textContent = r.error || 'Could not save that.'; k.disabled = false; } else pollLobby(true); }); return; }
+  if (k) { k.disabled = true; api('tour_ok', { id: k.dataset.tbok, fx: k.dataset.fx }).then((r) => { if (!r.ok) { playErr(r.error || 'Could not save that.'); k.disabled = false; } else pollLobby(true); }); return; }
   const p = e.target.closest('[data-tbplay]'), o = e.target.closest('[data-tbopen]'), j = e.target.closest('[data-tbjoin]'), h = e.target.closest('[data-tbhide]');
   if (p) tourPlay(p.dataset.tbplay, p.dataset.fx); else if (o) enterTours(o.dataset.tbopen);
   else if (h) {
@@ -8432,10 +8566,11 @@ $('#tourBanners').addEventListener('click', (e) => {
     tourBanSig = ''; renderTourNext(tourLastNext, tourLastOpen);
   } else if (j) {
     j.disabled = true;
-    api('tour_join', { id: j.dataset.tbjoin }).then((r) => { if (!r.ok) { $('#err').textContent = r.error || 'Could not join.'; j.disabled = false; } else enterTours(j.dataset.tbjoin); });
+    api('tour_join', { id: j.dataset.tbjoin }).then((r) => { if (!r.ok) { playErr(r.error || 'Could not join.'); j.disabled = false; } else enterTours(j.dataset.tbjoin); });
   }
 });
 
-$('#navLb').onclick = () => { if (view !== 'lobby') enterLobby(); homeTab = 'lbcard'; applyHome(); setTimeout(() => $('#lbcard').scrollIntoView({ behavior: 'smooth' }), 120); };
+{ const b = PLAY.tc && document.querySelector(`#tcgrid [data-v="${CSS.escape(PLAY.tc)}"]`); if (b && !b.classList.contains('on')) b.onclick(); }   // the time control used last time
+$('#navLb').onclick = () => { if (view !== 'lobby') enterLobby(); homeShow = homeTab = 'lbcard'; applyHome(); setTimeout(() => $('#lbcard').scrollIntoView({ behavior: 'smooth' }), 120); };
 boot();
 visitSoon();
