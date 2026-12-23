@@ -51,6 +51,23 @@ const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
   await p.click('#pzMineGame'); await p.waitForFunction(() => view === 'game' && snap && snap.hist.length === 7);
   ok('See it in the game opens the game at that move', await p.evaluate(() => curPly()) === 6, await p.evaluate(() => curPly()));
 
+  console.log('when things go wrong');
+  const log = await store.get('mlog:bob'), real = log.k.blunder[0];
+  await store.set('mlog:bob', { ...log, k: { ...log.k, blunder: [...Array.from({ length: 12 }, (_, n) => ({ ...real, g: 'GONE-' + n, t: real.t + 1000 + n })), real] } }); await store.del('pzmine:bob');
+  const far = await api('puzzle_mine', {}, C); ok('twelve games that are gone do not hide the one behind them, and are not counted', far.puzzle && far.puzzle.id === z.id && far.total === 1, far);
+  await store.set('mlog:bob', { ...log, v: 99 }); await store.del('pzmine:bob');
+  const start = async () => { await p.goto(`${B}/?puzzles`); await p.waitForSelector('.pzmine'); await p.click('[data-pzstart="mine"]'); };
+  await p.route(/r=puzzle_mine_done/, (x) => x.abort()); await start(); await status('ready'); await move('g7g6'); await status('solved'); await sleep(300);
+  ok('a solve the server never got is kept in the browser', !(await store.get('pzmine:bob')) && await p.evaluate((id) => JSON.parse(localStorage['chess:pzmine:bob'])[id], z.id) === 'ok');
+  await p.unroute(/r=puzzle_mine_done/); await p.goto(`${B}/?puzzles`); await p.waitForFunction(() => /All fixed/.test((document.querySelector('.pzmine') || {}).textContent), null, { timeout: 8000 });
+  ok('and sent the next time the tab opens', (await store.get('pzmine:bob')).k[z.id].r === 'ok' && await p.evaluate(() => localStorage['chess:pzmine:bob']) === '{}');
+  await store.del('pzmine:bob'); await p.goto(`${B}/?puzzles`); await p.waitForSelector('.pzmine');
+  const fake = (depth, all) => p.evaluate(([depth, all]) => { Puzzles.analyse = async (st) => { const l = Chess.legalMoves(st); return { depth, scores: l.slice(0, all ? l.length : 3).map((m) => ({ from: m.from, to: m.to, promo: m.promo, s: 0 })) }; }; }, [depth, all]);
+  const over = () => p.waitForFunction(() => /all for now|All fixed|Every mistake/.test(document.querySelector('#pzPrompt').textContent), null, { timeout: 8000 });
+  await fake(6, true); await p.click('[data-pzstart="mine"]'); await over(); ok('a shallow look does not write a mistake off', !(await store.get('pzmine:bob')));
+  await p.click('#pzPlay [data-pzback]'); await fake(16, false); await p.click('[data-pzstart="mine"]'); await over(); ok('nor does one that missed some moves', !(await store.get('pzmine:bob')));
+  await p.click('#pzPlay [data-pzback]'); await fake(16, true); await p.click('[data-pzstart="mine"]'); await over(); await sleep(200); ok('a deep, complete one does', (await store.get('pzmine:bob')).k[z.id].r === 'skip');
+
   console.log('hint and solution');
   await store.del('pzmine:bob'); await p.goto(`${B}/?puzzles`); await p.waitForSelector('.pzmine');
   await p.click('[data-pzstart="mine"]'); await status('ready'); await p.click('[data-pzhint]'); await p.waitForSelector('.pzhintmsg');

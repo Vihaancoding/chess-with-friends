@@ -218,7 +218,7 @@ flowchart LR
 | `api/fairplay.js` | 29 | The fair-play check, in its own function so that Stockfish never runs where moves and chat are served. |
 | `api/index.js` | 2 |  |
 | `server.js` | 93 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
-| `lib/app.js` | 7030 | API handler shared by local server.js and the Vercel function (api/index.js). |
+| `lib/app.js` | 7033 | API handler shared by local server.js and the Vercel function (api/index.js). |
 | `lib/autopost.js` | 216 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
 | `lib/browserjobs.js` | 126 | Engine work done in players' browsers instead of on the server (LITE hosts run no engine): the fair-play analysis of a finished |
 | `lib/bw.js` | 32 | Monthly data meter, for a host whose free plan stops the site once a month's data passes a cap (Render free). |
@@ -281,7 +281,7 @@ flowchart LR
 | `public/main.js` | 8685 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
 | `public/match.js` | 92 | Head-to-head matches: two players play game after game in the same room until the format decides who is better. |
 | `public/matchmaking.js` | 164 | ANONYMOUS MATCHMAKING: the page where you search for an anonymous opponent (loaded on demand by index.html). |
-| `public/mistakes.js` | 81 | "Your mistakes" on the puzzle page: the positions from your own games where a move cost you most, to find a better one. |
+| `public/mistakes.js` | 94 | "Your mistakes" on the puzzle page: the positions from your own games where a move cost you most, to find a better one. |
 | `public/mp4-muxer.js` | 1906 | mp4-muxer 5.2.2 by Vanilagy, MIT licence (https://github.com/Vanilagy/mp4-muxer). Used by the admin clip maker (clips.js) to write |
 | `public/msrules.js` | 71 | The move-stats rules, shared by the server (lib/damage.js, lib/movestats.js) and the game review in the browser, so the |
 | `public/opening.js` | 61 | Opening recognition shared by browser and server, over the Lichess opening list in openings.js. |
