@@ -39,6 +39,18 @@ const api = async (r, b, w) => (await fetch(`${B}/api?r=${r}`, { method: 'POST',
   let asked = 0; p.on('dialog', (d) => { asked++; d.dismiss(); });
   await p.evaluate(() => { document.querySelector('#over').classList.add('hidden'); document.querySelector('#anOpen').onclick(); }); await sleep(800);
   ok('moves tried there are kept when you say no', asked === 1 && (await p.evaluate(() => Analysis.toPGN(AnBoard.tree))) === before, asked);
+  // a game from a position of its own, Black to move first
+  await p.evaluate(() => {
+    const board = Array(64).fill(null); board[4] = 'bK'; board[60] = 'wK'; board[8] = 'bP'; board[55] = 'wP'; board[0] = 'bR';
+    let s = startState({ board, turn: 'b' }); const hist = [], moves = [];
+    for (const [from, to] of [[8, 16], [55, 47], [0, 8]]) { const m = Chess.legalMoves(s).find((x) => x.from === from && x.to === to); moves.push(Chess.notate(s, m)); s = Chess.apply(s, m); hist.push({ from, to }); }
+    AnBoard.tree = null; localStorage.removeItem('chess:anwork');
+    snap = { start: { board, turn: 'b' }, you: 'w', players: { w: { name: 'ann' }, b: { name: 'Computer' } }, status: { over: true, result: 'w' }, moves, hist, state: s }; viewPly = 2; view = 'game';
+    window.wantKey = Chess.key(buildStates(hist).states[2]); document.querySelector('#anOpen').onclick();
+  });
+  await sleep(800);
+  const c = await p.evaluate(() => [AnBoard.cur && Chess.key(AnBoard.cur.st), wantKey, AnBoard.tree && Analysis.mainline(AnBoard.tree.root).length]);
+  ok('a game from a custom position opens too', c[0] === c[1] && c[2] === 3, c);
   ok('no errors on the page', !errs.length, errs);
   await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

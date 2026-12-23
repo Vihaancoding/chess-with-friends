@@ -4952,7 +4952,7 @@ function gamePgn() {
   const tags = [['White', nm('w')], ['Black', nm('b')], ...(d ? [['Date', `${d.getFullYear()}.${two(d.getMonth() + 1)}.${two(d.getDate())}`]] : []), ['Result', res]];
   return tags.map(([k, v]) => `[${k} "${v}"]`).join('\n') + '\n\n' + snap.moves.map((m, i) => (i % 2 ? '' : i / 2 + 1 + '. ') + m).join(' ') + ' ' + res;
 }
-$('#anOpen').onclick = () => { if (snap && snap.status.over) enterAnalysis({ pgn: gamePgn(), ply: curPly(), black: snap.you === 'b' }); };
+$('#anOpen').onclick = () => { if (snap && snap.status.over) enterAnalysis({ pgn: gamePgn(), start: snap.start ? startState(snap.start) : null, ply: curPly(), black: snap.you === 'b' }); };
 $('#oAnalyze').onclick = () => { $('#over').classList.add('hidden'); if (snap && snap.status.over) { goPly(0); startAnalysis(); } };
 
 

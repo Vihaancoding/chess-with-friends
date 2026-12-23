@@ -78,8 +78,10 @@
     if (!$('#anBoard')) build();
     if (!AB.tree && opts.pgn) { const last = load('chess:anwork', null); if (last) { try { loadPGN(last); } catch {} } }   // work from an earlier visit is asked about too
     if (opts.pgn) {
-      if (okLose()) {
-        loadPGN(opts.pgn); AB.base = A.toPGN(AB.tree); work(); AB.flip = !!opts.black;
+      const pgn = opts.start ? `[SetUp "1"]\n[FEN "${A.toFEN(opts.start)}"]\n${opts.pgn}` : opts.pgn;   // a game from a position of its own (Sandbox)
+      let fits = true; try { A.parsePGN(pgn); } catch { fits = false; showToast('⚠', 'This game could not be opened in Analysis.', ''); }
+      if (fits && okLose()) {
+        loadPGN(pgn); AB.base = A.toPGN(AB.tree); work(); AB.flip = !!opts.black;
         for (let k = 0; k < (opts.ply || 0) && AB.cur.children[0]; k++) AB.cur = AB.cur.children[0];
       }
       if (!AB.tree) newTree();
