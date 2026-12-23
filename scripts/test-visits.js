@@ -53,13 +53,13 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
   const gs = await api('guest_start', { name: 'gus', color: 'w' });
   await api('visit', { v: vid('f') }, gs);
   const r = await api('admin_visits', { days: 1 }, A), get = (id) => (r.rows || []).find((x) => x.id === id) || {};
-  ok('a player is an account holder, online now', get('n:bob').kind === 'account' && get('n:bob').on && get('n:bob').joined > 0, r);
+  ok('account holders are not shown', !r.rows.some((x) => x.kind === 'account' || x.name === 'bob' || x.name === 'ann') && r.stats.account === undefined, r);
   ok('their browser signed out is linked to them', get('v:' + vid('b') + ':bob').kind === 'signedout' && get('v:' + vid('b') + ':bob').was === 'bob', get('v:' + vid('b') + ':bob'));
   ok('a stranger has no account, and where they came from shows', get('v:' + vid('c')).kind === 'none' && get('v:' + vid('c')).from === 'google.com', get('v:' + vid('c')));
   ok('a guest is a guest', get('n:gus').kind === 'guest', [gs, get('n:gus')]);
-  ok('a wrong token is not that player', get('v:' + vid('e')).kind === 'none' && get('n:ann').n === 1, get('v:' + vid('e')));
-  ok('crawlers and bad ids are left out', r.total === 6, r.total);
-  ok('search and tabs run on the server, over everyone', ((a) => a.rows.length === 2 && a.tabs.all === 6)(await api('admin_visits', { q: 'BOB' }, A)) && (await api('admin_visits', { kind: 'guest' }, A)).total === 1, null);
+  ok('a wrong token is not that player', get('v:' + vid('e')).kind === 'none', get('v:' + vid('e')));
+  ok('crawlers and bad ids are left out', r.total === 4, r.total);
+  ok('search and tabs run on the server, over everyone', ((a) => a.rows.length === 1 && a.tabs.all === 4)(await api('admin_visits', { q: 'BOB' }, A)) && (await api('admin_visits', { kind: 'guest' }, A)).total === 1, null);
   ok('no network addresses are stored', !/127\.0\.0\.1|::1/.test(JSON.stringify(await store.get(V.dayKey(Date.now())))), null);
   ok('only admins can read it', (await api('admin_visits', {}, B)).http === 403 && (await api('admin_visits', {})).http === 401, null);
 
@@ -77,14 +77,14 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
   }
   await open(null); await sleep(2200);
   const r2 = await api('admin_visits', { days: 7 }, A);
-  ok('opening the page signed out is logged by itself', r2.total === 9 && r2.stats.none === 5, r2.stats);
+  ok('opening the page signed out is logged by itself', r2.total === 7 && r2.stats.none === 5, r2.stats);
   const p = await open(A); await p.waitForFunction(() => user && !document.querySelector('#navAdmin').classList.contains('hidden'));
   await p.evaluate(() => enterAdmin()); await p.waitForSelector('#adVisList tbody tr');
   const txt = () => p.textContent('#adVisList');
   ok('the panel lists them', /bob/.test(await txt()) && /Same browser as bob/.test(await txt()) && /No account/.test(await txt()), await txt());
-  await p.click('[data-vkind="account"]'); await sleep(400);
-  ok('the Accounts filter shows only account holders', (await p.$$('#adVisList tbody tr')).length === 2, await txt());
-  await p.click('[data-vopen="n:bob"]'); ok('Details opens the visit times', (await p.$$('#adVisList .vtimes')).length === 1, null);
+  await p.click('[data-vkind="guest"]'); await sleep(400);
+  ok('the Guests filter shows only guests', (await p.$$('#adVisList tbody tr')).length === 1 && /gus/.test(await txt()), await txt());
+  await p.click('[data-vopen="n:gus"]'); ok('Details opens the visit times', (await p.$$('#adVisList .vtimes')).length === 1, null);
   { // visits that ended a while ago, to see the reasons
     const k = V.dayKey(Date.now()), d = await store.get(k), at = Date.now() - 10 * MIN; let i = 0;
     const old = [['waiting', { waiting: 95, welcome: 8 }, { guest: 1, share: 1 }], ['welcome', { welcome: 4 }], ['welcome', { welcome: 6 }], ['signup', { welcome: 12, signup: 48 }, { typed: 1, f_code: 2 }], ['puzzles', { puzzles: 70 }, { puzzle: 4 }, 'puzzle'], ['lost', { bot: 400, welcome: 9 }, { bot: 1 }]]
