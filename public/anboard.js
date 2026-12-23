@@ -76,7 +76,14 @@
     view = 'analysis'; gameCode = null; setUrl('/?analysis'); show('analysis');
     document.title = 'Analysis · Chess';
     if (!$('#anBoard')) build();
-    if (opts.pgn) { loadPGN(opts.pgn); AB.base = A.toPGN(AB.tree); } else if (!AB.tree) { const last = load('chess:anwork', null); if (last) { try { loadPGN(last); } catch { newTree(); } } else newTree(); }
+    if (!AB.tree && opts.pgn) { const last = load('chess:anwork', null); if (last) { try { loadPGN(last); } catch {} } }   // work from an earlier visit is asked about too
+    if (opts.pgn) {
+      if (okLose()) {
+        loadPGN(opts.pgn); AB.base = A.toPGN(AB.tree); work(); AB.flip = !!opts.black;
+        for (let k = 0; k < (opts.ply || 0) && AB.cur.children[0]; k++) AB.cur = AB.cur.children[0];
+      }
+      if (!AB.tree) newTree();
+    } else if (!AB.tree) { const last = load('chess:anwork', null); if (last) { try { loadPGN(last); } catch { newTree(); } } else newTree(); }
     if (!AB.openMap && self.OPENINGS_TSV) AB.openMap = Opening.index(self.OPENINGS_TSV);
     if (!self.OPENINGS_TSV) loadScript('openings.js').then(() => { AB.openMap = Opening.index(self.OPENINGS_TSV); paintInfo(); }).catch(() => {});
     paintAll(); think();

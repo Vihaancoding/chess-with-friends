@@ -3142,6 +3142,7 @@ function clockAt(ply) {
 function drawClocks() {
   if (!snap || !snap.clock) return;
   const rc = !snap.status.over ? null : viewPly === null ? { w: snap.clock.w, b: snap.clock.b } : clockAt(viewPly);   // the end shows what was really left
+  if (rc && playBeat && !isArchive()) { playBeat = 0; try { localStorage.removeItem('chess:playing'); } catch {} }   // over: the engines may start at once
   if (rc) {                                                                 // a finished game: the clock replays with the moves
     for (const c of ['w', 'b']) { const el = document.querySelector(`.clock[data-c="${c}"]`); if (!el) continue; setText(el, fmt(rc[c])); if (el.className !== 'clock') el.className = 'clock'; }
     return;
@@ -4944,6 +4945,14 @@ $('#anGraph').addEventListener('click', (e) => {
   navTo(Math.round(((e.clientX - rc.left) / rc.width) * AN.n));
 });
 $('#anBtn').onclick = startAnalysis;
+// the finished game on the Analysis board, at the move being looked at and from the same side
+function gamePgn() {
+  const nm = (c) => String((snap.players[c] || {}).name || '?').replace(/["\\]/g, ''), res = { w: '1-0', b: '0-1', draw: '1/2-1/2' }[snap.status.result] || '*';
+  const d = snap.startedAt ? new Date(snap.startedAt) : null, two = (n) => String(n).padStart(2, '0');
+  const tags = [['White', nm('w')], ['Black', nm('b')], ...(d ? [['Date', `${d.getFullYear()}.${two(d.getMonth() + 1)}.${two(d.getDate())}`]] : []), ['Result', res]];
+  return tags.map(([k, v]) => `[${k} "${v}"]`).join('\n') + '\n\n' + snap.moves.map((m, i) => (i % 2 ? '' : i / 2 + 1 + '. ') + m).join(' ') + ' ' + res;
+}
+$('#anOpen').onclick = () => { if (snap && snap.status.over) enterAnalysis({ pgn: gamePgn(), ply: curPly(), black: snap.you === 'b' }); };
 $('#oAnalyze').onclick = () => { $('#over').classList.add('hidden'); if (snap && snap.status.over) { goPly(0); startAnalysis(); } };
 
 
