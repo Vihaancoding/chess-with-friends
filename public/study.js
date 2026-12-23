@@ -232,7 +232,7 @@
   function onLog(e) {
     const c = e.target.closest('[data-ask]'); if (c) return ask(c.dataset.ask);
     const l = e.target.closest('[data-line]');
-    if (l) { const [i, j] = l.dataset.line.split(':').map(Number); return openLine(S.log[i], j); }
+    if (l) { const [i, j] = l.dataset.line.split(':').map(Number); openLine(S.log[i], j); if (matchMedia('(max-width: 1000px)').matches) $('#stBoard').scrollIntoView({ block: 'center' }); return; }   // phones: the board is under the chat
     const b = e.target.closest('[data-act]'); if (!b) return;
     const [i, j] = b.dataset.act.split(':').map(Number), t = S.log[i];
     if (t && t.a && t.a.actions[j] && typeof askAction === 'function') askAction(t.a.actions[j]);

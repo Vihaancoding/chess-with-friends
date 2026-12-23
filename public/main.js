@@ -57,6 +57,7 @@ const viewTitle = () => { const v = document.body.dataset.view, t = PAGE_NAME[v]
 function viewChanged(id) {
   document.body.dataset.view = id; document.title = viewTitle();
   document.querySelectorAll('.side .nav button').forEach((b) => { const on = b.id === VIEW_NAV[id]; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  { const n = document.querySelector('.side .nav'), on = n.querySelector('button.on'); if (on && n.scrollWidth > n.clientWidth) n.scrollLeft = on.offsetLeft - n.offsetLeft - (n.clientWidth - on.offsetWidth) / 2; }   // phones: the open page's button in view
   window.scrollTo(0, 0);
   closeSheet(); ['#skinModal', '#homeModal', '#dmgModal', '#promo'].forEach((x) => $(x).classList.add('hidden'));
 }
@@ -600,6 +601,13 @@ $('#reqBox').addEventListener('submit', async (e) => {
   m.addEventListener('click', () => set(false));
   document.addEventListener('click', (e) => { if (!m.contains(e.target) && e.target !== b) set(false); });
   document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || m.classList.contains('hidden')) return; const back = m.contains(document.activeElement); set(false); if (back) b.focus(); });
+})();
+// phones: the pages are one row that slides sideways; Menu opens it as a full list
+(() => { const b = $('#navMenu'), s = document.querySelector('.side'), n = s.querySelector('.nav');
+  const set = (o) => { s.classList.toggle('open', o); b.setAttribute('aria-expanded', o); };
+  b.onclick = () => set(!s.classList.contains('open'));
+  document.addEventListener('click', (e) => { if (!b.contains(e.target) && (!n.contains(e.target) || e.target.closest('button'))) set(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && s.classList.contains('open')) { set(false); b.focus(); } });
 })();
 $('#signout').onclick = () => { localStorage.removeItem('chess:user'); localStorage.removeItem('chess:me'); location.href = '/'; };
 
@@ -7325,8 +7333,7 @@ function paintTunePrefs() {
     <label class="tnopt"><input type="checkbox" data-tp="on" ${TP.on ? 'checked' : ''}> Tell me when something big happens in a live game</label>
     <div class="tncats">${TUNE_CATS.map(([k, l]) => `<label class="tnopt"><input type="checkbox" data-tpc="${k}" ${TP.cats[k] ? 'checked' : ''} ${TP.on ? '' : 'disabled'}> ${l}</label>`).join('')}</div>
     <div class="muted tnnote">Alerts show on the page wherever you are on the site${perm === 'granted' ? ', and as a system notification when this tab is in the background' : perm === 'default' ? '. <button class="small" data-tp="perm">Also notify me when the tab is in the background</button>' : ''}. Never while you're playing, never for a game you're already watching, at most one every 40 seconds.</div>
-    <label class="tnopt"><input type="checkbox" data-tp="help" ${HELP.on ? 'checked' : ''}> Help analyse live games and highlights with Stockfish in this browser (only while the tab is open and you're not playing)</label>
-    <div class="muted tnnote">Have a spare Windows laptop? <a class="dlbtn" href="/helpers/chess-helpers.bat" download="chess-helpers.bat">Download the Windows helper</a> and double-click it to keep it analysing (needs <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>).</div>`);
+    <label class="tnopt"><input type="checkbox" data-tp="help" ${HELP.on ? 'checked' : ''}> Help analyse live games and highlights with Stockfish in this browser (only while the tab is open and you're not playing)</label>`);
 }
 $('#tnPrefs').addEventListener('change', (e) => {
   const c = e.target.closest('[data-tpc]'); if (c) { TP.cats[c.dataset.tpc] = c.checked ? 1 : 0; saveTP(); return; }
