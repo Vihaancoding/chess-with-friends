@@ -1177,7 +1177,7 @@
   .pzfactlist { margin: 6px 0; padding-left: 18px; color: #d4d3d1; font-size: .9rem; } .pzfactlist li { margin: 5px 0; } .pzthemedefs { font-size: .84rem; display: grid; gap: 5px; margin-top: 10px; }
   .pzmini { margin-top: 12px; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; font-weight: 800; } .pzexplain { margin: 0; line-height: 1.55; } .pzsrc { margin-top: 18px; font-size: .78rem; color: var(--muted); }
   @media (max-width: 1000px) { .pzgrid { grid-template-columns: 1fr; } .pzside { position: static; } .pzplay { grid-template-columns: 1fr; gap: 16px; } .pzboardcol { width: 100%; } }
-  @media (max-width: 560px) { .pztabs button { padding: 14px 7px 12px; white-space: nowrap; font-size: .86rem; } .pztabs { gap: 0; }
+  @media (max-width: 560px) { .pztabs button { padding: 14px 7px 12px; white-space: nowrap; font-size: .86rem; } .pztabs { gap: 0; flex-wrap: wrap; }
     #puzzles { padding: 16px 12px 40px; } .pzhead h1 { font-size: 1.75rem; } .pzaskrow { flex-direction: column; } .pzaskrow button { min-height: 50px; } .pzseg button { flex: 1 1 calc(50% - 6px); } .pzmodes, .pzask { padding-left: 16px; padding-right: 16px; } .pztabs { margin: 0 -16px 16px; padding: 0 16px; } .pzbig { font-size: 2.6rem; } }
   @media (prefers-reduced-motion: reduce) { .pzflash.show, .pzres, .pzcard, .pzthink i { animation: none; } .pzbar i, .pzboard { transition: none; } }
   #sandbox { max-width: 1260px; margin: 0 auto; padding: 14px 18px 30px; } #sandbox.hidden { display: none; }
