@@ -11,15 +11,16 @@
   const words = (cp) => (cp >= 90000 ? 'you have a forced checkmate' : cp <= -90000 ? 'you get checkmated' : cp >= 300 ? 'you are winning' : cp >= 90 ? 'you are better' : cp > -90 ? 'it is about even' : cp > -300 ? 'you are worse' : 'you are losing');
 
   // A result is kept in this browser until the server has it, so a dropped connection doesn't bring a solved position back.
+  // One the server doesn't know may belong to another server the player has switched from: it waits there, for a month at most.
   const keepKey = () => 'chess:pzmine:' + (user ? user.name.toLowerCase() : '');
-  const kept = () => { try { return JSON.parse(localStorage.getItem(keepKey())) || {}; } catch { return {}; } };
-  const keep = (id, res) => { const k = kept(); if (res) k[id] = res; else delete k[id]; try { localStorage.setItem(keepKey(), JSON.stringify(k)); } catch {} };
+  const kept = () => { try { return Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(keepKey())) || {}).filter(([, x]) => x && Date.now() - x.at < 30 * 86400e3)); } catch { return {}; } };
+  const keep = (id, res) => { const k = kept(); if (res) k[id] = { r: res, at: Date.now() }; else delete k[id]; try { localStorage.setItem(keepKey(), JSON.stringify(k)); } catch {} };
   async function send(id, res) {
     const r = await api('puzzle_mine_done', { id, res });
-    if ((r.ok || (r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 429)) && kept()[id] === res) keep(id, null);   // stored, or refused for good
+    if ((r.ok || r.status === 400) && (kept()[id] || {}).r === res) keep(id, null);
   }
   const save = (id, res) => { keep(id, res); return send(id, res); };
-  const resend = () => Promise.all(Object.entries(kept()).slice(0, 20).map(([id, res]) => send(id, res)));
+  const resend = () => Promise.all(Object.entries(kept()).sort((a, b) => b[1].at - a[1].at).slice(0, 20).map(([id, x]) => send(id, x.r)));
 
   // ---------- the tab on the setup screen ----------
   Z.paintMine = async function (box) {
@@ -56,9 +57,9 @@
       const legal = Chess.legalMoves(st), best = Math.max(...A.scores.map((s) => s.s)), win = MSRules.winPct;
       const moves = A.scores.map((s) => ({ m: legal.find((m) => same(m, s)), s: s.s, loss: win(best) - win(s.s) })).filter((y) => y.m).sort((a, b) => b.s - a.s);
       const played = moves.find((y) => uciOf(y.m) === x.uci);
-      // not a mistake after all: passed over. The server is only told when the search was complete and as deep as its own; a slow
+      // not a mistake after all: passed over. The server is only told when every move was scored as deep as its own check; a slow
       // device's quick look just leaves it out for now.
-      if (!played || played.loss <= GOOD) { Z.session.ids.push(x.id); if (played && moves.length === legal.length && A.depth >= SURE) save(x.id, 'skip'); continue; }
+      if (!played || played.loss <= GOOD) { Z.session.ids.push(x.id); if (played && moves.length === legal.length && A.scores.every((s) => s.d >= SURE)) save(x.id, 'skip'); continue; }
       return Z.begin({ id: x.id, pos: st, side: st.turn, steps: 1, last: x.last }, { mine: { ...x, moves, played }, described: [`Against ${x.opp}`, when(x.at), `You played ${x.san}`] });
     }
     stop('<div class="pzmsg"><b>Nothing to show right now.</b> Try again in a moment.</div>', again);
