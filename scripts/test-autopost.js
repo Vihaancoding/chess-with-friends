@@ -125,7 +125,7 @@ const local = (d) => d.toISOString().slice(0, 10);
     comments = []; await yesterday(); out = await go(); ok('and the next day a new game starts', /Posted/.test(out) && /game 2, day 1\)/.test(last().caption), { out, cap: last().caption });
   }
   if (ONLY.includes('tip')) {
-    await set('tip'); const out = await go(); ok('a chess tip is made and posted, with its lesson', /Posted\./.test(out) && /learn more on the chess website/.test(last().caption) && /\/learn-fork/.test(last().caption), out);
+    await set('tip'); const out = await go(); ok('a chess tip is made and posted, with its lesson', /Posted\./.test(out) && /learn more on the chess website/.test(last().caption) && /\/learn-greek/.test(last().caption), out);
     await store.set('autopost', { on: true, tz: 'UTC', plan: { cliff: { every: 1, at } } }); const a = await api('admin_autopost', {}, ann); ok('a plan from before a kind of reel existed has it off', a.plan.tip.every === 0 && a.plan.pause.every === 0 && a.plan.crown.every === 0 && a.plan.cliff.every === 1, a.plan);
   }
   for (const k of ['pause', 'crown']) if (ONLY.includes(k)) {
