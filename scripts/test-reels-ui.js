@@ -40,7 +40,7 @@ const H = (ucis) => ucis.map((u) => ({ from: sq(u.slice(0, 2)), to: sq(u.slice(2
   ok('board is a correctly oriented 8x8 (a8 top-left, White at the bottom)', await p.evaluate(() => { const s = document.querySelectorAll('#rlFeed .reel[data-i="0"] .rlboard .sq'); return s.length === 64 && s[0].classList.contains('l') && s[63].classList.contains('l'); }));
   ok('evaluation bar flush against the board, player pills White then Black, and the card', await p.evaluate(() => { const r = $('#rlFeed .reel[data-i="0"]'); const pills = r.querySelectorAll('.rlpill'); return !!r.querySelector('.rlboardrow > .rlbar + .rlboard') && pills.length === 2 && /Morphy/.test(pills[0].textContent) && /Duke/.test(pills[1].textContent) && /VIEW FULL GAME/i.test(r.querySelector('.rlcard').textContent); }));
   const first = await p.evaluate(() => RL.items[0]);
-  ok('the card states the verified moment, its category, status and original date', /CHANGED EVERYTHING|MATE/.test(first.head) && /Completed · Decisive/.test(await p.textContent('#rlFeed .reel[data-i="0"] .rlcard')), first.head);
+  ok('the card states the verified moment, its category, status and original date', /CHANGED EVERYTHING|MATE/.test(first.head) && /Completed · (White|Black) won/.test(await p.textContent('#rlFeed .reel[data-i="0"] .rlcard')), first.head);
   ok('desktop side panels: moves with the current one marked, evaluation sparkline, up next, happening live', await p.evaluate(() => !!$('#rlLeft .rlmv button.on') && !!$('#rlLeft .rlspark') && /Up next/i.test($('#rlRight').textContent) && /Happening live/i.test($('#rlRight').textContent)));
 
   console.log('the action rail');

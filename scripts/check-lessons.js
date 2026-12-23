@@ -14,6 +14,7 @@ for (const [cid, course] of Object.entries(COURSES)) {
     L.parts.forEach((P, pi) => {
       const where = `${where0} part ${pi + 1}`;
       let st = P.fen ? C.fromFEN(P.fen) : C.initial();
+      if (C.inCheck(st, st.turn === 'w' ? 'b' : 'w')) bad(where, 'impossible position: the side that just moved is in check');
       for (const u of P.pre || []) { const m = C.findUci(st, u); if (!m) return bad(where, `pre-move ${u} illegal`); st = C.apply(st, m); }
       const line = [];
       P.steps.forEach((S, si) => {

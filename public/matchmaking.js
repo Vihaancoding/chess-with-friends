@@ -32,6 +32,7 @@
   Z.paint = function () {
     const el = $('#mm'); if (!el || view !== 'mm') return;
     const st = Z.st || { state: 'idle' };
+    document.title = st.state === 'picking' ? '● Opponent found · Chess' : st.state === 'searching' ? 'Searching… · Chess' : 'Anonymous · Chess';   // seen from another tab
     if (st.state === 'picking') {
       // paired: both pick a time control
       if (!$('#mmPickW')) el.innerHTML = `<div class="mmwrap" id="mmPickW"><div class="mmfound" aria-hidden="true">♞</div><h1 class="ptitle">Opponent found</h1>
@@ -144,7 +145,11 @@
   Z.matched = function (code) { if (Z.poll || (Z.st && Z.st.state !== 'idle')) Z.go(code); };
   document.addEventListener('click', async (e) => {
     const t = e.target.closest('#mmPick [data-mmtc]');
-    if (t) { const r = await api('mm_pick', { tc: t.dataset.mmtc }); if (r.ok) { Z.set(r); if (r.state === 'matched') return Z.go(r.code); Z.paint(); } return; }
+    if (t) {
+      document.querySelectorAll('#mmPick [data-mmtc]').forEach((b) => { b.classList.toggle('on', b === t); b.setAttribute('aria-pressed', b === t); });   // at once: the answer follows
+      const r = await api('mm_pick', { tc: t.dataset.mmtc });
+      if (!r.ok) { if (Z.st && Z.st.state === 'picking') { Z.paint(); if ($('#mmPickH')) $('#mmPickH').textContent = r.error || 'That did not reach the server. Pick again.'; } return; }
+      if (r.ok) { Z.set(r); if (r.state === 'matched') return Z.go(r.code); Z.paint(); } return; }
     if (e.target.closest('#mmGo')) return Z.search();
     if (e.target.closest('#mmMine')) return myGames.length ? enterGame(myGames[0].code) : enterLobby();
     if (e.target.closest('#mmCancel')) return Z.cancel();

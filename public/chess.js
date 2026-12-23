@@ -154,12 +154,29 @@
 
   const sqName = (i) => 'abcdefgh'[i & 7] + (8 - (i >> 3));
 
+  // Another piece of the same kind can reach that square too: the file, rank or square that tells them apart (Nbd2, R1e2)
+  function which(state, m) {
+    const piece = state.board[m.from];
+    if (piece[1] === 'K' || state.board.indexOf(piece) === state.board.lastIndexOf(piece)) return '';
+    const twins = legalMoves(state).filter((x) => x.to === m.to && x.from !== m.from && state.board[x.from] === piece);
+    if (!twins.length) return '';
+    if (!twins.some((x) => (x.from & 7) === (m.from & 7))) return sqName(m.from)[0];
+    return twins.some((x) => x.from >> 3 === m.from >> 3) ? sqName(m.from) : sqName(m.from)[1];
+  }
+
+  // Out of time: the other side wins, unless all they have left is a king, which can never give mate.
+  const LONE = 'timeout vs a lone king';
+  function flagged(state, loser) {
+    const them = loser === 'w' ? 'b' : 'w';
+    return state.board.some((p) => p && p[0] === them && p[1] !== 'K') ? { result: them, reason: 'timeout' } : { result: 'draw', reason: LONE };
+  }
+
   // Long-ish algebraic for the move list, computed BEFORE applying m.
   function notate(state, m) {
     if (m.castle) return m.castle === 'K' ? 'O-O' : 'O-O-O';
     const p = state.board[m.from][1];
     const cap = state.board[m.to] || m.enPassant;
-    let s = (p === 'P' ? (cap ? sqName(m.from)[0] : '') : p) + (cap ? 'x' : '') + sqName(m.to);
+    let s = (p === 'P' ? (cap ? sqName(m.from)[0] : '') : p + which(state, m)) + (cap ? 'x' : '') + sqName(m.to);
     if (m.promo) s += '=' + m.promo;
     const next = apply(state, m), st = status(next);
     return s + (st.reason === 'checkmate' ? '#' : st.check ? '+' : '');
@@ -192,5 +209,5 @@
     return legalMoves(state).find((m) => m.from === from && m.to === to && (m.promo || undefined) === (promo || (m.promo ? 'Q' : undefined)));
   }
 
-  return { initial, legalMoves, pseudoMoves, apply, status, inCheck, notate, sqName, key, fromFEN, findUci };
+  return { initial, legalMoves, pseudoMoves, apply, status, inCheck, notate, sqName, key, fromFEN, findUci, flagged, LONE };
 });
