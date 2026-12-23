@@ -21,7 +21,7 @@ if (!mine.length) { console.error('No test to run.'); process.exit(2); }
 
 function run(t) {
   return new Promise((done) => {
-    const t0 = Date.now(), [file, section] = t.split(' '), env = { ...process.env, ...(section ? { [SECTIONS[file][0]]: section } : {}), ...(/cycle/.test(file) ? { CYCLES: '1' } : {}) };   // competitive cycles are off unless asked for
+    const t0 = Date.now(), [file, section] = t.split(' '), env = { ...process.env, ...(section ? { [SECTIONS[file][0]]: section, TEST_PORT: String(6100 + units.indexOf(t)) } : {}), ...(/cycle/.test(file) ? { CYCLES: '1' } : {}) };   // competitive cycles are off unless asked for
     const c = spawn(process.execPath, [path.join(__dirname, file + '.js')], { env, detached: true });
     let out = '', late = false;
     c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
