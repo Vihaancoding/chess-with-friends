@@ -88,6 +88,17 @@ const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
     block = false; await p.unroute(/\/api\?r=move/);
     await p.evaluate(([f, t]) => { send(f, t); }, [sq('f8'), sq('e7')]); await until(10);
 
+    console.log('both players are on another page, and nobody moves');
+    const p2 = await ctx.newPage(); await p2.route(/cdn\.jsdelivr\.net/, (r) => r.abort());
+    await p2.addInitScript(([n, t]) => localStorage.setItem('chess:user', JSON.stringify({ name: n, token: t })), [a.name, a.token]);
+    await p2.goto(`${B}/?game=${g.code}`); await p2.waitForFunction(() => typeof snap !== 'undefined' && snap && snap.moves.length >= 10);
+    const shown = () => p2.evaluate(() => snap.clock.w - (Date.now() - snapAt)), s0 = await shown();
+    await down(); await sleep(6000); await up(); await sleep(4000);
+    const s1 = await shown(), real = (await room()).clock.w;
+    ok(`an open page shows the corrected clock without a move (${((s0 - s1) / 1000).toFixed(1)}s used)`, s0 - s1 < 7000 && Math.abs(s1 - real) < 1000, [s0, s1, real]);
+    await p2.close(); await p.goto(B + '/?learn'); await sleep(33000);
+    ok('a running clock still counts when its players have left the game page', db.get('alive').value.idle === false, db.get('alive').value);
+
     console.log('nobody was playing when the server stopped');
     db.set('alive', { value: { ts: Date.now() - 60000, idle: true, out: [] }, expires_at: null }); await p.close();
     await down(); db.set('alive', { value: { ts: Date.now() - 60000, idle: true, out: [] }, expires_at: null });

@@ -2978,6 +2978,7 @@ const sigOf = (r) => [r.moves.length, r.you, r.status.over, r.present.w, r.prese
 
 // kick() starts a fresh poll right now and retires any older loop, so loops never pile up.
 let lastKick = 0, syncNoDelta = false;
+let clockOld = false;                                       // the server was out of reach: its clocks may have been corrected since (lib/outage.js), so ask for the whole game
 // Connection health, shown only when something is wrong: the heartbeat is slow or failing, or live push is down
 const NET = { rtt: [], fails: 0, since: 0 };
 function netNote(ok, ms) {
@@ -3014,7 +3015,7 @@ async function pollGame(gen) {
   const lh = have && have.hist[have.hist.length - 1];
   // no live updates: the server can hold an up-to-date heartbeat open until something changes (w, at most 5 s), which
   // replaces asking every 0.5-1 s. It says so (lp); a server that can't wait answers at once and we poll as before.
-  const v = snap && !pending ? snap.v || 0 : null, wait = !rtRoomLive && v != null && LP.ok !== false && !document.hidden;
+  const v = snap && !pending && !clockOld ? snap.v || 0 : null, wait = !rtRoomLive && v != null && LP.ok !== false && !document.hidden;
   if (LP.ctl) LP.ctl.abort();                              // a newer heartbeat replaces one still waiting
   const ctl = LP.ctl = wait ? new AbortController() : null;
   const r = await api('sync', { code: gameCode, v, ...(have ? { n: have.hist.length, lm: `${lh.from},${lh.to},${lh.promo || ''}`, sa: have.startedAt || 0, ns: 1, ld: 1 } : {}), ...(wait ? { w: 1 } : {}) }, wait ? { timeout: 9000, signal: ctl.signal } : null);
@@ -3029,6 +3030,7 @@ async function pollGame(gen) {
     delete r.full.from; delete r.full.sk; delete r.full.ld;
   }
   syncNoDelta = false;
+  if (noAnswer(r)) clockOld = true; else if (r.ok && r.full && !pending) clockOld = false;
   if (!r.lp) netNote(r.ok || (r.status && r.status < 500), Math.round(performance.now() - t0));   // a held heartbeat's time is not the network's
   let delay = 1500;
   if (r.ok) {
@@ -3653,7 +3655,8 @@ async function send(from, to, promo) {
     return kick();                              // reconcile with the server
   }
   if (pending && snap && r.v > (snap.v || 0)) { snap.v = r.v; pending = null; paintPendingMove(); }   // acknowledged
-  if (!rtRoomLive) kick();                      // no push: poll quickly for the reply
+  if (tries) clockOld = true;
+  if (!rtRoomLive || tries) kick();                      // no push: poll quickly for the reply
 }
 // ---------- a move is never lost ----------
 // It is tried until the server gives a real answer (yes or no), also while the server restarts, on another page of the
