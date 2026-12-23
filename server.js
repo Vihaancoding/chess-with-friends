@@ -83,3 +83,6 @@ server.listen(PORT, '0.0.0.0', () => {
 // (one sweep at a time: with a slow database a sweep can outlast the minute, and overlapping ones would pile up)
 let sweeping = false;
 if (handler.cycleSweep && !process.env.NO_CYCLE_SWEEP) setInterval(() => { if (sweeping) return; sweeping = true; handler.cycleSweep().catch(() => {}).finally(() => { sweeping = false; }); }, 60e3).unref();
+// a due reel is started from here too (lib/autopost.js tick), as GitHub's schedule skips runs: soon after waking up, then every 5 minutes
+const reelTick = () => handler.reelTick().catch((e) => console.error('reel timer failed:', e.message));
+if (handler.reelTick && process.env.AUTOPOST_GITHUB_TOKEN) { setTimeout(reelTick, 20e3).unref(); setInterval(reelTick, 5 * 60e3).unref(); }
