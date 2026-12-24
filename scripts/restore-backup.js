@@ -14,6 +14,7 @@ const rest = async (path, o = {}) => {
   if (!r.ok) throw new Error(`Supabase ${r.status}: ${(await r.text()).slice(0, 300)}`);
   return r.status === 204 || o.method === 'POST' ? null : r.json();
 };
+const dead = (r) => !!r.expires_at && new Date(r.expires_at) < new Date(), exp = (r) => (r.expires_at ? Date.parse(r.expires_at) : 0);
 const same = (a, b) => JSON.stringify(sort(a)) === JSON.stringify(sort(b));
 const sort = (v) => (Array.isArray(v) ? v.map(sort) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])])) : v);
 (async () => {
@@ -21,14 +22,14 @@ const sort = (v) => (Array.isArray(v) ? v.map(sort) : v && typeof v === 'object'
   const flush = async () => {
     if (!batch.length) return;
     const list = batch.map((r) => '"' + r.key.replace(/["\\]/g, '\\$&') + '"').join(',');
-    const now = new Map((await rest(`?select=key,value&key=in.(${encodeURIComponent(list)})`)).map((r) => [r.key, r.value]));
-    const put = batch.filter((r) => { if (!now.has(r.key)) { n.missing++; return true; } if (same(now.get(r.key), r.value)) { n.same++; return false; } n.changed++; return true; });
+    const now = new Map((await rest(`?select=key,value,expires_at&key=in.(${encodeURIComponent(list)})`)).filter((r) => !dead(r)).map((r) => [r.key, r]));   // an expired row counts as missing, as on the site
+    const put = batch.filter((r) => { if (!now.has(r.key)) { n.missing++; return true; } if (same(now.get(r.key).value, r.value) && exp(now.get(r.key)) === exp(r)) { n.same++; return false; } n.changed++; return true; });
     if (write && put.length) await rest('', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(put) });
     batch = []; bytes = 0;
   };
   for (const f of args) for await (const line of readline.createInterface({ input: fs.createReadStream(f).pipe(zlib.createGunzip()), crlfDelay: Infinity })) {
     if (!line) continue;
-    const r = JSON.parse(line); if ((key && r.key !== key) || (prefix && !r.key.startsWith(prefix)) || (r.expires_at && new Date(r.expires_at) < new Date())) continue;
+    const r = JSON.parse(line); if ((key && r.key !== key) || (prefix && !r.key.startsWith(prefix)) || dead(r)) continue;
     n.rows++; batch.push(r); bytes += line.length + r.key.length; if (batch.length >= 50 || bytes > 2e6) await flush();
   }
   await flush();
