@@ -1,6 +1,7 @@
 // The Candidates start as soon as they are full (16 players), and sign-ups close in the cycle too (banner, page).
 // Also: Candidates started early by hand close sign-ups on the next check. Run: node scripts/test-wc-full.js
-process.env.PORT = String(4900 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k'; delete process.env.STATS_SERVER;
+process.env.PORT = String((process.argv[2] === 'hand' ? 4990 : 4900) + Math.floor(Math.random() * 9));   // the second copy, started below, has its own range
+process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k'; delete process.env.STATS_SERVER;
 const realNow = Date.now; let off = 0; Date.now = () => realNow() + off;
 const PORT = process.env.PORT, origLog = console.log; console.log = () => {};
 require('../server.js'); console.log = origLog;
@@ -37,6 +38,7 @@ const DAY = 86400e3;
   ok('the tournament chat says why it started', g.chat.some((m) => /full \(16 players\)/.test(m.t)), g.chat.map((m) => m.t));
   const hand = require('child_process').spawnSync(process.execPath, [__filename, 'hand'], { encoding: 'utf8' });
   const hl = (hand.stdout || '').split('\n').filter((l) => /✓|✗|got:/.test(l)); hl.forEach((l) => console.log(l));
+  if (hand.status && !hl.some((l) => /✗/.test(l))) console.log('  ✗ started by hand: it stopped early\n', (hand.stderr || '').slice(0, 800));
   passed += hl.filter((l) => /✓/.test(l)).length; failed += hl.filter((l) => /✗/.test(l)).length + (hand.status && !hl.some((l) => /✗/.test(l)) ? 1 : 0);
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
