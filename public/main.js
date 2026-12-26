@@ -173,7 +173,7 @@ function wakePaint() {
   const head = off ? 'You are offline' : !slow ? 'Loading…' : s < 90 ? 'Waking up the server…' : 'Still no answer from the server';
   const sub = off ? 'This page carries on by itself when your connection is back.' : !slow ? '' : s < 90 ? 'It goes to sleep when nobody is playing. This can take up to a minute.' : 'Check your internet connection. This page keeps trying.';
   let el = $('#wake');
-  if (!el) { el = document.createElement('div'); el.id = 'wake'; el.setAttribute('role', 'status'); el.innerHTML = `<div class="wktile" aria-hidden="true">${['wN', 'bB', 'wR', 'bQ', 'wK', 'bP'].map((p, i) => `<img src="/piece/cburnett/${p}.svg" alt="" style="--i:${i}">`).join('')}</div><div><b></b><span></span></div>`; document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'wake'; el.setAttribute('role', 'status'); el.innerHTML = `<div class="wktile" aria-hidden="true">${['wN', 'bB', 'wR', 'bQ', 'wK', 'bP'].map((p, i) => `<img src="${PIECE_HOME}${p}.svg" alt="" style="--i:${i}" ${pieceFallback(p)}>`).join('')}</div><div><b></b><span></span></div>`; document.body.appendChild(el); }
   el.className = blank ? 'full' : 'note'; setText(el.querySelector('b'), head); setText(el.querySelector('span'), sub);
 }
 WAKE.timer = setInterval(wakePaint, 500);
@@ -558,7 +558,7 @@ const showAuth = (m) => { $('#authPanel').classList.remove('hidden'); setMode(m)
 $('#ctaUp').onclick = () => showAuth('up'); $('#ctaIn').onclick = () => showAuth('in');
 (() => {   // the first front-page puzzle, still, until public/landing.js makes it playable
   const el = $('#gBoard'); if (!el) return;
-  '2r1r2k/1b1n3q/p3pNp1/1p1pP1P1/2pP1P2/2P1B3/P1P3K1/3B3R'.split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"></i>`); } else { el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"><img alt="" src="/piece/cburnett/${ch === ch.toUpperCase() ? 'w' : 'b'}${ch.toUpperCase()}.svg"></i>`); f++; } } });
+  '2r1r2k/1b1n3q/p3pNp1/1p1pP1P1/2pP1P2/2P1B3/P1P3K1/3B3R'.split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"></i>`); } else { const p = (ch === ch.toUpperCase() ? 'w' : 'b') + ch.toUpperCase(); el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"><img alt="" src="${PIECE_HOME}${p}.svg" ${pieceFallback(p)}></i>`); f++; } } });
 })();
 let guestLoad = null, clubInv;
 const guestJs = () => guestLoad || (guestLoad = loadScript('/guest.js').catch((e) => { guestLoad = null; throw e; }));

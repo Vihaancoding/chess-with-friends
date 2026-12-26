@@ -1,6 +1,7 @@
 // L-shaped knight arrows and the "What's new" splash screen. Run: node scripts/test-splash-arrows-ui.js (needs Playwright)
 const { chromium } = require('playwright');
 process.env.PORT = String(4220 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k';
+const real = Date.now, shift = Date.UTC(2026, 11, 10) - real(); Date.now = () => real() + shift;   // the server's clock: before the move, when accounts still got a gold name
 const PORT = process.env.PORT, origLog = console.log; console.log = () => {};
 require('../server.js'); console.log = origLog;
 let failed = 0, passed = 0;
@@ -44,8 +45,8 @@ const api = async (route, body) => { const r = await fetch(`http://localhost:${P
   await p.keyboard.press('Escape'); ok('Escape closes it', !(await p.$('#splash')), null);
   await p.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<span class="plink" data-name="ann" id="gtest">ann</span>'));
   await p.waitForFunction(() => GOLD.includes('ann'), null, { timeout: 8000 }).catch(() => {});
-  const col = await p.evaluate(() => getComputedStyle($('#gtest')).color);
-  ok('a player from before the move shows with a gold name', /247, 198, 49|f7c631/i.test(col) || col === getComputedStyle(document.documentElement).getPropertyValue('--gold'), col);
+  const [col, gold] = await p.evaluate(() => { const t = document.createElement('i'); t.style.color = 'var(--gold)'; document.body.append(t); return [getComputedStyle($('#gtest')).color, getComputedStyle(t).color]; });
+  ok('a player from before the move shows with a gold name', col === gold, [col, gold]);
   const ctx2 = await br.newContext({ viewport: { width: 1280, height: 900 } }); const q = await ctx2.newPage();
   await ctx2.addInitScript((x) => localStorage.setItem('chess:user', JSON.stringify(x)), U); await q.route(/cdn\.jsdelivr\.net|fonts\.g/, (r) => r.abort());
   await q.goto(`http://localhost:${PORT}/`); await sleep(1800);
