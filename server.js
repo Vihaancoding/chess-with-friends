@@ -92,3 +92,5 @@ if (handler.cycleSweep && !process.env.NO_CYCLE_SWEEP) setInterval(() => { if (s
 // a due reel is started from here too (lib/autopost.js tick), as GitHub's schedule skips runs: soon after waking up, then every 5 minutes
 const reelTick = () => handler.reelTick().catch((e) => console.error('reel timer failed:', e.message));
 if (handler.reelTick && process.env.AUTOPOST_GITHUB_TOKEN) { setTimeout(reelTick, 20e3).unref(); setInterval(reelTick, 5 * 60e3).unref(); }
+// a copy of the database about once a day (lib/backup.js), whenever the site is awake; not right at the start, when people are waiting for it
+if (handler.backupTick && store.persistent) { const t = () => handler.backupTick().catch((e) => console.error('backup timer failed:', e.message)); setTimeout(t, +process.env.BACKUP_FIRST_MS || 3 * 60e3).unref(); setInterval(t, 30 * 60e3).unref(); }

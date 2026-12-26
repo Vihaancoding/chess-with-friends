@@ -2477,6 +2477,22 @@ function paintAdCycles(c) {
 // a panel being filled in is left alone by the refresh: a box with the cursor in it, or one changed and not saved yet
 const adBusy = (sel) => { const el = $(sel); return !!el && (el.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)
   || [...el.querySelectorAll('input, select, textarea')].some((x) => x.type === 'checkbox' ? x.checked !== x.defaultChecked : x.tagName === 'SELECT' ? [...x.options].some((o) => o.selected !== o.defaultSelected) : x.value !== x.defaultValue)); };
+// copies of the database (lib/backup.js)
+async function loadBackups(ask) {
+  const r = await api('admin_backup', ask || {}), box = $('#bakBox'); if (view !== 'admin') return;
+  if (!r.ok) { setHTML(box, `<div class="muted">${esc(r.error || 'Could not load.')}</div>`); return; }
+  if (r.off) { setHTML(box, `<div class="muted">${r.off === 'host' ? 'Copies are only made where the site runs all the time (Render). This host stops it after every answer.' : 'There is no database here, so there is nothing to copy.'}</div>`); return; }
+  const mb = (n) => (n < 1e5 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : (n / 1e6).toFixed(1) + ' MB'), day = (d) => new Date(d + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  if (r.busy != null) { setHTML(box, `<b>Making a copy…</b> <span class="muted">${r.busy.toLocaleString()} records so far</span>`); clearTimeout(loadBackups.t); loadBackups.t = setTimeout(() => { if (view === 'admin') loadBackups(); }, 1500); return; }
+  const old = r.last && Date.now() - r.last.at > (r.weekly ? 9 : 3) * 86400e3;
+  setHTML(box, `<b>${r.err || old ? '⚠️ ' : ''}${r.last ? `Last copy: ${new Date(r.last.at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : 'No copy yet'}</b>${r.last ? ` <span class="muted">${r.last.rows.toLocaleString()} records, ${mb(r.last.size)}</span>` : ''}
+    ${r.err ? `<div style="margin-top:6px">The last try failed: ${esc(r.err)}. It tries again by itself.</div>` : ''}${r.shrunk ? '<div style="margin-top:6px">⚠️ This copy is much smaller than the one before. If you did not delete a lot, download an older one now. No old copies were removed.</div>' : ''}
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin:6px 0 8px">Everything on the site (accounts, games, ratings, chat) is copied by itself ${r.weekly ? 'once a week' : 'once a day'} while the site is awake. The last 7 days are kept, then one a week for 4 weeks. Copies sit with your database at Supabase, so download one now and then too. A copy has everyone's email address and sign-in data in it: never share it.</div>
+    <button type="button" class="small" id="bakNow">Make a copy now</button>
+    <div style="display:grid;gap:6px;margin-top:8px">${r.list.map((f) => `<div style="display:grid;grid-template-columns:230px auto;justify-content:start;align-items:center;gap:8px"><span>${day(f.day)}${`, ${f.id.slice(11, 13)}:${f.id.slice(13, 15)} UTC`}${/\.1\.gz$/.test(f.name) ? '' : `, part ${f.name.split('.')[1]}`} <span class="muted">${mb(f.size)}</span></span><button type="button" class="small" data-bak="${esc(f.name)}" aria-label="Download the copy of ${esc(f.name.slice(0, 10))}">Download</button></div>`).join('')}</div><div id="bakMsg" class="muted" role="status"></div>`);
+  $('#bakNow').onclick = () => { $('#bakNow').disabled = true; loadBackups({ now: 1 }); };
+  box.querySelectorAll('[data-bak]').forEach((b) => { b.onclick = async () => { b.disabled = true; const l = await api('admin_backup', { link: b.dataset.bak }); b.disabled = false; if (l.ok && l.url) location.href = l.url; else $('#bakMsg').textContent = l.error || 'Could not get that copy.'; }; });
+}
 async function loadAdmin() {
   loadDmgTargets(); loadFpPhrases(); loadFpExempt(); loadFairInv(); loadAccess();
   if (view !== 'admin') return;
@@ -2484,6 +2500,7 @@ async function loadAdmin() {
   const [r, sv] = await Promise.all([api('admin_overview'), api('admin_servers')]);
   api('admin_features').then(paintFeats);
   if (!CLIP.rows.length) { loadClipPicks(); loadReelPz(); }
+  if (!loadBackups.at || Date.now() - loadBackups.at > 60e3) { loadBackups.at = Date.now(); loadBackups(); }
   if (!self.Auto) loadScript('/autopost.js').then(() => Auto.panel()).catch(() => {});
   if (!self.Slides) loadScript('/slides.js').then(() => Slides.panel()).catch(() => {});
   if (!self.Crowd) loadScript('/crowd.js').then(() => Crowd.load()).catch(() => {});
