@@ -39,6 +39,10 @@ Results are cached in memory, and a player can make 20 AI searches an hour.
 - **Checked by Stockfish** (in the browser, the same engine the game review uses, `public/sfengine.js`): how the solution's first move scores against Stockfish's top choice, the most tempting captures and checks and what they score, and what the opponent threatens (the position analysed with them to move). Shown with the search depth.
 - **The idea**: a short explanation. With an AI key it is written from the verified facts only; the text is rejected (and the built-in explanation used) if it names a move that is not in the line, or gives an evaluation. It is labelled "AI, from the facts" or "built in".
 
+## Play it out
+
+When a puzzle is over and its last position is not mate, **Play it out** goes on from there against Stockfish in the browser, to mate or a draw (`public/playout.js`). Three levels, take back, start over. Nothing is sent to the server and nothing is rated.
+
 ## Progress
 
 One document per player, `pz:<name>`: puzzle rating (Elo-style against the puzzle's rating, K 40/24/16), attempts, solved, average solving time, results per theme, the last 300 puzzles, recent mistakes (each can be retried), days, and the rating history. No migration: the document is created on first use. Modes:

@@ -1188,6 +1188,11 @@
   .pzcard { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; animation: pzin .25s ease; }
   .pzprompt-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .pzwho { font-size: 1.45rem; font-weight: 700; }
   .pzmsg { margin-top: 6px; } .pzmsg.good b { color: #9ccc65; } .pzmsg.bad b { color: #fa7c6d; } .pzfilterline { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .pmnote { font-size: .85rem; font-weight: 600; margin: 0 0 12px; } .pmgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; } #pmForm { display: grid; gap: 10px; align-content: start; }
+  .pmf { display: grid; gap: 4px; font-size: .85rem; font-weight: 700; } .pmf input, .pmf select, .pmf textarea { width: 100%; text-align: left; font-weight: 500; } .pmtwo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #pm_text { font: inherit; font-weight: 500; line-height: 1.45; color: inherit; background: #21201d; border: 0; border-radius: 8px; padding: 11px 14px; resize: vertical; box-sizing: border-box; }
+  #pmView { border-radius: 10px; background: #ecebe8; overflow: hidden; align-self: start; pointer-events: none; } #pmOut, #pmWho { font-size: .85rem; font-weight: 600; } @media (max-width: 900px) { .pmgrid { grid-template-columns: 1fr; } }
+  .pzlvl { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: .9rem; font-weight: 600; } .pzlvl select { width: auto; }
   .pzpanel .pzbtns:not(:has(.primary)) button:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .pzpanel .pzbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .pzpanel .pzbtns button { min-height: 46px; } .pzpanel .pzbtns .primary, .pzpanel .pzbtns .primary + button:last-child { grid-column: 1 / -1; min-height: 52px; font-size: 1.05rem; }
   .pzresult .pzrow { display: flex; gap: 26px; flex-wrap: wrap; align-items: flex-end; } .pzdelta { font-size: 2rem; font-weight: 700; line-height: 1; } .pzdelta.up { color: #9ccc65; } .pzdelta.down { color: #fa7c6d; } .pzthemes { margin-top: 14px; margin-bottom: 0; }
