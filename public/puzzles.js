@@ -299,6 +299,7 @@
   };
   Z.paintPrompt = function () {
     const P = Z.P, box = $('#pzPrompt'); if (!P || !box) return;
+    if (P.play) return Z.playPaint();
     const n = Math.floor((P.step - 1) / 2) + 1;
     let h;
     if (P.status === 'solved') h = `<div class="pzmsg good"><b>${P.clean ? 'Solved' : 'Completed'}.</b> ${P.clean ? 'Clean, no mistakes or hints.' : P.meta.reel ? 'You got there in the end.' : 'Done, though it will not count as a clean solve.'}</div>`;
@@ -310,9 +311,10 @@
   };
   Z.paintButtons = function () {
     const P = Z.P, box = $('#pzBtns'); if (!P || !box) return;
+    if (P.play) return Z.playPaint();
     const dis = P.busy ? 'disabled' : '';
     if (P.finished) {
-      const was = !!box.querySelector('[data-pznext]'); box.innerHTML = '<button class="primary" data-pznext>Next puzzle</button><button data-pzreset>Retry this puzzle</button>';
+      const was = !!box.querySelector('[data-pznext]'); box.innerHTML = '<button class="primary" data-pznext>Next puzzle</button>' + (P.showing || Chess.status(P.st).over ? '' : '<button data-pzplay title="Play on from here against the computer, to the end of the game">Play it out</button>') + '<button data-pzreset>Retry this puzzle</button>';
       const b = box.firstChild; if (!was && innerWidth <= 800) setTimeout(() => { const y = b.isConnected && b.getBoundingClientRect().bottom + 12 - innerHeight; if (y > 0) scrollBy({ top: y, behavior: 'smooth' }); }, 350);   // a phone: bring "Next puzzle" into view
     }
     else box.innerHTML = `<button data-pzhint ${dis}>${P.hintLevel >= 1 ? 'Show the move' : 'Hint'}</button><button data-pzreset ${dis}>Restart</button><button data-pzsol ${dis}>Show solution</button>${P.meta.last || P.meta.daily ? '' : `<button data-pzskip ${dis}>Skip</button>`}`;
@@ -327,7 +329,7 @@
     const P = Z.P;
     if (!kit) return;
     if (kitFor !== (P && P.epoch)) { kitFor = P && P.epoch; kit.reset(); }   // a new puzzle or a restart: no old pick or arrows
-    if (!P || P.busy || P.finished) kit.clearSel();
+    if (!P || P.busy || (P.finished && !P.play)) kit.clearSel();
     kit.paint();
     if (opts.animate) kit.slide(opts.animate[0], opts.animate[1]);
   };
@@ -336,8 +338,8 @@
     kitFor = null;
     kit = BoardKit.mount($('#pzBoard'), {
       state: () => (Z.P ? Z.P.st : EMPTY), last: () => Z.P && Z.P.last, flip: () => !!(Z.P && Z.P.flip),
-      movable: (c) => { const P = Z.P; return !!P && c[0] === P.side && !P.busy && !P.finished && P.st.turn === P.side; },
-      onMove: (ms) => { const P = Z.P; if (!P || P.busy || P.finished) return; if (ms.length > 1) Z.askPromotion(ms); else Z.submit(ms[0]); },
+      movable: (c) => { const P = Z.P; return !!P && c[0] === P.side && !P.busy && (P.play ? !P.play.over : !P.finished) && P.st.turn === P.side; },
+      onMove: (ms) => { const P = Z.P; if (!P || P.busy || (P.finished && !P.play)) return; if (ms.length > 1) Z.askPromotion(ms); else Z.submit(ms[0]); },
       marks: (sq) => { const P = Z.P; if (!P) return ''; return (P.hintSq.includes(sq) ? 'pzhintsq' : '') + (P.wrongSq === sq ? ' pzwrong' : ''); },
       label: (sq, p) => esc(Chess.sqName(sq)) + (p ? ' ' + (p[0] === 'w' ? 'white ' : 'black ') + NAMES[p[1]] : ''),
     });
@@ -352,6 +354,7 @@
   };
   Z.submit = async function (m) {
     const P = Z.P; if (!P) return;
+    if (P.play) return Z.playMove(m);
     const epoch = P.epoch, step = P.step, prev = P.st, uci = uciOf(m);
     P.busy = true; P.hintSq = []; P.wrongSq = null;
     P.st = Chess.apply(prev, m); P.last = { from: m.from, to: m.to };
@@ -401,7 +404,7 @@
   Z.reset = function () {
     const P = Z.P; if (!P) return;
     const epoch = ++Z.epoch;                                           // answers still on their way are ignored
-    P.epoch = epoch; P.st = startState(P); P.step = 1; P.hintSq = []; P.wrongSq = null; P.hintLevel = 0; P.busy = false; P.finished = false; P.status = 'ready';
+    P.epoch = epoch; P.st = startState(P); P.step = 1; P.hintSq = []; P.wrongSq = null; P.hintLevel = 0; P.busy = false; P.finished = false; P.status = 'ready'; P.play = null; P.showing = false;
     const m = P.setup && Chess.findUci(Chess.fromFEN(P.fen), P.setup); P.last = m ? { from: m.from, to: m.to } : P.meta.reel ? P.meta.reel.puzzle.last || null : P.meta.mine ? P.meta.mine.last : null; P.lastBefore = P.last;
     $('#pzPromo').classList.add('hidden'); $('#pzResult').innerHTML = '';
     Z.paintBoard(); Z.paintPlayers(); Z.paintPrompt(); Z.paintButtons();
@@ -413,7 +416,7 @@
     if (Z.P !== P) return;
     if (!r.ok) { P.busy = false; Z.paintButtons(); return; }
     if (r.counted) { Z.session.tried++; Z.session.streak = 0; Z.paintSession(); }
-    P.status = 'failed'; P.finished = true; P.review = r.facts; Z.paintPrompt(); Z.paintButtons();
+    P.status = 'failed'; P.finished = P.showing = true; P.review = r.facts; Z.paintPrompt(); Z.paintButtons();
     if (P.meta.reel) Z.reelDone(r, P, false); else if (P.meta.mine) Z.mineDone(P, false); else Z.showResult({ solved: false, counted: r.counted, delta: r.delta, rating: r.rating, themes: r.facts.themes });
     if (Z.meta && !P.meta.reel && !P.meta.mine) Z.meta.rating = r.rating;
     // play the line out on the board from the start
@@ -424,7 +427,7 @@
       const m = Chess.findUci(P.st, mv.uci); if (!m) break;
       P.st = Chess.apply(P.st, m); P.last = { from: m.from, to: m.to }; Z.paintBoard({ animate: [m.from, m.to] });
     }
-    P.finished = true; if (!P.meta.mine) Z.review(P, r.facts);
+    P.showing = false; Z.paintButtons(); if (!P.meta.mine) Z.review(P, r.facts);
   };
 
   // ---------------------------------------------------------------- the result and the review
@@ -555,6 +558,9 @@
     if (q('[data-pzretrynext]')) return Z.next();
     if (q('[data-pzskip]')) return Z.next();
     if (q('[data-pzhint]')) return Z.hint();
+    if ((b = q('[data-pzplay]'))) { if (Z.playOut) return Z.playOut(); b.disabled = true; loadScript('/playout.js').then(() => Z.playOut(), () => { b.disabled = false; b.textContent = 'Could not load. Try again'; }); return; }
+    if (q('[data-pzundo]')) return Z.playBack();
+    if (q('[data-pzplayretry]')) return Z.playRetry();
     if (q('[data-pzreset]')) return Z.reset();
     if (q('[data-pzsol]')) return Z.solution();
     if ((b = q('[data-pzpromo]'))) {
