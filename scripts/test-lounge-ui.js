@@ -1,6 +1,6 @@
 // Rooms in the browser: make a room, invite, chat live, open a table, play, see the table. Run: node scripts/test-lounge-ui.js (needs Playwright)
 const { chromium } = require('playwright');
-process.env.PORT = String(4190 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k';
+process.env.PORT = String(4191 + Math.floor(Math.random() * 8)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k';
 const PORT = process.env.PORT, origLog = console.log; console.log = () => {};
 require('../server.js'); console.log = origLog;
 let failed = 0, passed = 0;

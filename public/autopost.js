@@ -9,7 +9,7 @@
     if (/^sw/.test(job.kind)) { if (!self.Slides) await loadScript('/slides.js'); return Slides.make(job.kind, { say }); }   // a swipe post: { pics, cap }
     $('#clipFmt').value = job.kind === 'crowd' ? 'mix' : job.kind;
     if (job.kind === 'crowd') { if (!self.Crowd) await loadScript('/crowd.js'); return Crowd.auto(job.test, say); }
-    if (job.kind === 'cliff' || job.kind === 'tip') { if (!self.Clips) await loadScript('clips.js'); const o = await clipOne(null, say); return { blob: o.blob, cap: o.cap, sound: o.sound }; }
+    if (NO_GAME(job.kind)) { if (!self.Clips) await loadScript('clips.js'); const o = await clipOne(null, say); return { blob: o.blob, cap: o.cap, sound: o.sound }; }
     if (job.part === 2) { const o = await clipOne({ id: job.id }, say, false, job); return { blob: o.blob, cap: o.cap, sound: o.sound }; }
     CLIP.skip = ['rate', 'cliff', 'tip', ...(job.skip || [])];                                   // the mix leaves out what has its own slot
     const [games, big] = [await rows('admin_clip_games'), await rows('admin_clip_moments')], list = job.kind === 'mix' && Math.random() < 0.5 ? [...big, ...games] : [...games, ...big]; let why = '';
