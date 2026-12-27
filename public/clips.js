@@ -329,7 +329,7 @@
     const T3 = T2 + (cr || tip || pz || soc || ep || st ? 0 : 2.6), TF = T3 + (feat ? (feat.id === 'tour' ? 2.9 : 2.2) : 0), TOTAL = TF + (cr ? 3.6 : cliff || tip ? 3.4 : pz || soc || ep || st ? 2.8 : 2);
     const landAt = (k) => { for (let i = steps.length - 1; i >= 0; i--) if (steps[i].k === k) return steps[i].t + steps[i].sl; return -9; };
     const endAt = steps.length ? steps[steps.length - 1].t + steps[steps.length - 1].sl : 0;
-    const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, ''), addr = host + (cliff ? '/p' + num : tip ? '/learn-' + tip.slug : '');
+    const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, ''), addr = host + (tip ? '/learn-' + tip.slug : '');
 
     // the captions, in the voice of someone posting their friend's game
     const secs = mo && mo.secs ? `${mo.secs} second${mo.secs === 1 ? '' : 's'}` : '', final = mo && /^final$/i.test(mo.stage);
@@ -372,7 +372,7 @@
       : fmt === 'rival' ? rvHook : crn ? pick([`${loser} won ${reign} in a row. nobody could take the crown`, `${loser} was king for ${reign} wins`, `${reign} wins in a row, and then this`]) : pick([`i practised against a copy of ${loser}`, `${loser} doesn’t know i cloned them`, `i kept losing to ${loser} so i cloned them 😭`]));
     const stEnd = L.end || (fmt === 'rival' ? rvEnd : pick([`${loser} still has no idea`, 'the clone was harder honestly', 'nobody tell them 😭']));
     const stCta = (part === 1 && pick(['A, B or C? answer in part 2', 'comment your guess. answer in part 2'])) || L.cta || (fmt === 'rate' ? pick(['find out your own rating 👇', 'what’s yours? 👇']) : fmt === 'rival' ? pick(['who’s your rival? 👇', 'who do you always play? 👇']) : crn ? pick(['go take your friend’s crown 👇', 'who’d be king in your group? 👇', 'how long would you keep it? 👇']) : pick(['clone your own friends 👇', 'who would you clone? 👇']));
-    const pzCta = cliff ? pick([`try puzzle #${num} yourself, link in the caption`, `think you’ve got it? puzzle #${num}, link in the caption`]) : pick(['would you see it in a real game? 👇', 'try it on a friend 👇']);
+    const pzCta = cliff ? pick(['comment your move. follow for a new puzzle every day', 'got it? comment it. follow for a new puzzle every day']) : pick(['would you see it in a real game? 👇', 'try it on a friend 👇']);
     const verdict = L.verdict || (mo ? pick(['it’s on the record now', 'the site saved it forever']) : null) || pick(['this is what the site said', 'the site was not kind', 'the report made it worse 😭']);
 
     // comments vs the computer: the captions, and the vote in an order that doesn't give the winner away
@@ -1038,11 +1038,14 @@
         const a = ease((t - TF) / 0.25);
         if (soc) { ctx.fillStyle = `rgba(0,0,0,${0.7 * a})`; wash(); }
         meme(ctx, soc ? socCta : ep ? epCta : st ? stCta : pz ? pzCta : tip ? 'learn more on the chess website. link in the caption' : cta, part === 1 || cliff || tip ? 285 : 310, { sizes: [88, 78, 68], alpha: a, age: t - TF });
-        ctx.save(); ctx.globalAlpha = a;
-        ctx.font = FONT(50, 800); const tw = Math.min(900, ctx.measureText(addr).width + 80);
-        rrect(ctx, (W - tw) / 2, 450, tw, 96, 48); ctx.fillStyle = '#fff'; ctx.fill();
-        ctx.fillStyle = '#1c1b19'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(addr, W / 2, 500, 840);
-        ctx.restore();
+        // a puzzle asks for the follow and nothing else: its link is in the caption
+        if (!cliff) {
+          ctx.save(); ctx.globalAlpha = a;
+          ctx.font = FONT(50, 800); const tw = Math.min(900, ctx.measureText(addr).width + 80);
+          rrect(ctx, (W - tw) / 2, 450, tw, 96, 48); ctx.fillStyle = '#fff'; ctx.fill();
+          ctx.fillStyle = '#1c1b19'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(addr, W / 2, 500, 840);
+          ctx.restore();
+        }
       }
     }
 
@@ -1299,7 +1302,7 @@
     const where = `${any(['we play here, it’s free and there’s no ads', 'if you want to play your own friends, it’s free', 'you just send your friend a link and play, it’s free'])}: ${url}`;
     if (card.crowd) { const c = card.crowd; return `${card.result || card.reason ? `day ${c.day}. it’s over, new game tomorrow` : c.votes.length ? `day ${c.day}. comment your move, the most requested one gets played` : c.day > 1 ? `day ${c.day}. nobody picked a move so the computer did it for you. comment the next one` : 'my comments vs the computer. comment the first move'}\n\n(comments vs the computer: game ${c.no}, day ${c.day})\n\nplay your friends free, no ads: ${url}\n\n#chess #chesstok #chessgame #reels\n.\n.\n.\n${KEYWORDS}`; }
     if (card.tip) return `chess tip: ${card.tip.rule}\n\nlearn more on the chess website, you don’t need an account:\n\n${url}/learn-${card.tip.slug}\n\n#chess #chesstips #learnchess #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
-    if (out && out.format === 'cliff') return `puzzle #${out.num}. have a go yourself, you don’t need an account:\n\n${url}/p${out.num}\n\n#chess #chesspuzzle #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
+    if (out && out.format === 'cliff') return `puzzle #${out.num}. ${card.puzzle.side === 'b' ? 'black' : 'white'} to move${card.puzzle.mateIn ? `, mate in ${card.puzzle.mateIn}` : ''}. comment your move 👇\n\nfollow for a new puzzle every day ♟️\n\nplay it free, no account needed:\n${url}/p${out.num}\n\n#chess #chesspuzzle #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
     const pk = f === 'puzzle' ? out.puzzle : null;
     const ptop = pk === 'mate' ? 'mate in 1. how long did it take you?' : pk ? 'pause before the answer and tell me what you’d play' : null;
     const stop = { shutup: any(['yes the shut up button is real. yes we needed it', 'we all have a friend who needs this']), chat: any(['the chat is honestly the best part', 'typing before you’ve won is always a mistake']), watch: any(['watching your friends play is more stressful than playing', 'nobody plays well with the whole group watching', 'we all watch each other’s games now. it’s a problem']),
