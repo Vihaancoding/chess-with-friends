@@ -251,7 +251,8 @@
     const s = Z.session, box = $('#pzSession'); if (!box) return;
     box.innerHTML = `<span><b>${s.solved}</b> solved of ${s.tried}</span>${s.streak > 1 ? `<span class="pzstreak">${s.streak} in a row</span>` : ''}${Z.run && Z.run.adaptive ? '<span class="pzpill">Adaptive</span>' : ''}`;
   };
-  const startState = (P) => { const st = P.pos || Chess.fromFEN(P.fen), m = P.setup && Chess.findUci(st, P.setup); return m ? Chess.apply(st, m) : st; };
+  const posOf = (P) => P.pos || { ...Chess.fromFEN(P.fen), half: +P.fen.split(' ')[4] || 0 };   // with its count towards the 50-move rule, for playing it out
+  const startState = (P) => { const st = posOf(P), m = P.setup && Chess.findUci(st, P.setup); return m ? Chess.apply(st, m) : st; };
 
   Z.next = async function () {
     const run = Z.run; if (!run) return;
@@ -275,7 +276,7 @@
   };
   // one puzzle on the board
   Z.begin = function (pz, meta) {
-    const st0 = pz.pos || Chess.fromFEN(pz.fen);
+    const st0 = posOf(pz);
     const P = Z.P = { ...pz, st: st0, step: 1, last: null, busy: true, status: 'ready', hintLevel: 0, hintSq: [], wrongSq: null, finished: false, flip: pz.side === 'b', epoch: ++Z.epoch, t0: Date.now(), meta: meta || {}, wrongs: 0, usedHelp: false, review: null };
     if (Z.session.ids[Z.session.ids.length - 1] !== pz.id) Z.session.ids.push(pz.id);
     $('#pzBoard').classList.remove('dim'); $('#pzResult').innerHTML = ''; $('#pzPromo').classList.add('hidden');
@@ -558,7 +559,7 @@
     if (q('[data-pzretrynext]')) return Z.next();
     if (q('[data-pzskip]')) return Z.next();
     if (q('[data-pzhint]')) return Z.hint();
-    if ((b = q('[data-pzplay]'))) { if (Z.playOut) return Z.playOut(); b.disabled = true; loadScript('/playout.js').then(() => Z.playOut(), () => { b.disabled = false; b.textContent = 'Could not load. Try again'; }); return; }
+    if ((b = q('[data-pzplay]'))) { if (Z.playOut) return Z.playOut(); const P = Z.P; b.disabled = true; loadScript('/playout.js').then(() => { if (Z.P === P) Z.playOut(); }, () => { b.disabled = false; b.textContent = 'Could not load. Try again'; }); return; }
     if (q('[data-pzundo]')) return Z.playBack();
     if (q('[data-pzplayretry]')) return Z.playRetry();
     if (q('[data-pzreset]')) return Z.reset();

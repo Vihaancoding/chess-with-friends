@@ -7,14 +7,13 @@
   const LEVELS = { easy: ['Easy', 220, 250], medium: ['Medium', 80, 500], strong: ['Strong', 0, 900] };   // name, how much worse than its best move it may play (centipawns), thinking time
   const level = () => { try { const l = localStorage.getItem('chess:pzlevel'); return LEVELS[l] ? l : 'medium'; } catch { return 'medium'; } };
   const top = (s) => Math.max(-3000, Math.min(3000, s));
-  const key = (st) => [st.board.map((p) => p || '-').join(''), st.turn, JSON.stringify(st.castle), st.ep].join('|');
   const now = (G) => G.states[G.states.length - 1];
   const live = (P, G) => Z.P === P && P.play === G;
 
   // how the game stands; the same position for the third time is a draw too
   function overOf(G) {
     const st = now(G).st, s = Chess.status(st); if (s.over) return s;
-    return G.states.filter((x) => key(x.st) === key(st)).length >= 3 ? { over: true, result: 'draw', reason: 'the same position three times' } : null;
+    return G.states.filter((x) => Chess.key(x.st) === Chess.key(st)).length >= 3 ? { over: true, result: 'draw', reason: 'the same position three times' } : null;
   }
   function put(P, G, st, m) {
     G.states.push({ st, last: { from: m.from, to: m.to } }); G.over = overOf(G);
