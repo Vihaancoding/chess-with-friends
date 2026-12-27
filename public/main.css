@@ -1188,6 +1188,7 @@
   .pzcard { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; animation: pzin .25s ease; }
   .pzprompt-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .pzwho { font-size: 1.45rem; font-weight: 700; }
   .pzmsg { margin-top: 6px; } .pzmsg.good b { color: #9ccc65; } .pzmsg.bad b { color: #fa7c6d; } .pzfilterline { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .pzlvl { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: .9rem; font-weight: 600; } .pzlvl select { width: auto; }
   .pzpanel .pzbtns:not(:has(.primary)) button:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .pzpanel .pzbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .pzpanel .pzbtns button { min-height: 46px; } .pzpanel .pzbtns .primary, .pzpanel .pzbtns .primary + button:last-child { grid-column: 1 / -1; min-height: 52px; font-size: 1.05rem; }
   .pzresult .pzrow { display: flex; gap: 26px; flex-wrap: wrap; align-items: flex-end; } .pzdelta { font-size: 2rem; font-weight: 700; line-height: 1; } .pzdelta.up { color: #9ccc65; } .pzdelta.down { color: #fa7c6d; } .pzthemes { margin-top: 14px; margin-bottom: 0; }
