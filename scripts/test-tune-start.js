@@ -4,7 +4,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const { chromium } = require('playwright');
 
-const PORT = 4040 + Math.floor(Math.random() * 9), BASE = `http://localhost:${PORT}`;
+const PORT = 4046 + Math.floor(Math.random() * 3), BASE = `http://localhost:${PORT}`;
 let failed = 0, passed = 0;
 const ok = (name, cond, got) => { if (cond) { passed++; console.log('  ✓', name); } else { failed++; console.log('  ✗', name, '\n      got:', JSON.stringify(got)); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

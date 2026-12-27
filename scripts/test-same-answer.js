@@ -2,7 +2,7 @@
 // be the same, and the full answer with a new tag (x-v) as soon as anything in it changes. No x-have: exactly as before.
 // Also: no Server-Timing header unless asked for (x-timing), so every answer is a little smaller.
 // Run: node scripts/test-same-answer.js
-process.env.PORT = 5030 + Math.floor(Math.random() * 40); process.env.NO_CYCLE_SWEEP = '1'; process.env.SUPABASE_URL = '';
+process.env.PORT = 5020 + Math.floor(Math.random() * 40); process.env.NO_CYCLE_SWEEP = '1'; process.env.SUPABASE_URL = '';
 require('../server.js');
 let pass = 0, fail = 0;
 const ok = (c, m, got) => { c ? pass++ : fail++; console.log((c ? '✓ ' : '✗ ') + m + (c || got === undefined ? '' : '  got: ' + JSON.stringify(got))); };
