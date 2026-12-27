@@ -26,6 +26,9 @@ const post = (r, b) => realFetch(`http://localhost:${PORT}/api?r=${r}`, { method
   await p.locator('#adPromo').scrollIntoViewIfNeeded(); if (SHOTS) await p.locator('#adPromo').screenshot({ path: SHOTS + '/promo.png' });
   await p.selectOption('#pmTpl', 'daily'); await p.fill('#pm_head', 'Puzzle time'); await p.waitForFunction(() => !document.querySelector('#pmSend').disabled);
   await p.waitForTimeout(700); ok('changes show in the preview', /Puzzle time/.test(await inFrame()), await inFrame());
+  // an answer to the old text that arrives after a change must not bring the button back
+  await p.route(/admin_promo/, async (x) => { await new Promise((r) => setTimeout(r, 400)); x.continue(); }); await p.fill('#pm_head', 'Puzzle tim'); await p.waitForTimeout(600); await p.fill('#pm_head', 'Puzzle time'); await p.waitForTimeout(400);
+  ok('while the count is out of date, Send is off', await p.isDisabled('#pmSend'), null); await p.unroute(/admin_promo/); await p.waitForFunction(() => !document.querySelector('#pmSend').disabled);
   let asked = ''; p.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await p.click('#pmSend'); await p.waitForTimeout(300);
   ok('it asks first, and "Cancel" sends nothing', /to 2 people/.test(asked) && !mails.length, [asked, mails.length]);
   p.once('dialog', (d) => d.accept()); await p.click('#pmSend'); await p.waitForFunction(() => /^Sent to 2 people/.test(document.querySelector('#pmOut').textContent), null, { timeout: 15000 });

@@ -31,7 +31,7 @@
     if (r.job && r.job.busy) follow();
   }
   function use(t) { for (const k of ['subject', 'head', 'text', 'button', 'to']) $('#pm_' + k).value = t[k]; preview(); }
-  const soon = () => { counts = null; $('#pmSend').disabled = true; clearTimeout(timer); timer = setTimeout(preview, 500); };
+  const soon = () => { seq++; counts = null; $('#pmSend').disabled = true; clearTimeout(timer); timer = setTimeout(preview, 500); };
   async function preview() {
     const n = ++seq; clearTimeout(timer); counts = null; $('#pmSend').disabled = true;
     const r = await api('admin_promo', { ...val(), preview: true }); if (n !== seq || !$('#pmView')) return;

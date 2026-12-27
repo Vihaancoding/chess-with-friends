@@ -30,7 +30,7 @@ const quiet = async (fn) => { const e = console.error; console.error = () => {};
   console.log('unsubscribing');
   const stopOf = (x) => /Stop these emails: (\S+)$/.exec(x.text)[1], path = (u) => u.replace('https://chess.example', '');
   const annStop = stopOf(sent[0]); sent.length = 0;
-  ok('the link holds no address or name', !/ann|x\.io/.test(annStop), annStop);
+  ok('the link holds no address or name, nor a hash someone could check a guess against', !/ann|x\.io/.test(annStop) && !annStop.includes(require('crypto').createHash('sha256').update('ann@x.io').digest('hex').slice(0, 20)), annStop);
   let pg = await raw('GET', path(annStop));
   ok('opening the link only asks: mail programs open links by themselves', pg.status === 200 && /html/.test(pg.type) && /Stop these emails\?/.test(pg.body) && (await call('admin_promo', { ...m, preview: true }, P.ann)).off === 0, pg.status);
   pg = await raw('GET', path(annStop).replace(/k=.{4}/, 'k=0000'));
@@ -57,5 +57,17 @@ const quiet = async (fn) => { const e = console.error; console.error = () => {};
   ok('changing your mind puts you back', (await call('admin_promo', { ...m, head: 'Other', preview: true }, P.ann)).to === 4, null);
   await store.set('user:dan', { ...(await store.get('user:dan')), banUntil: Date.now() + 1e8 });
   ok('banned players are left out', (await call('admin_promo', { ...m, head: 'Other', preview: true }, P.ann)).to === 3, null);
+  // the same address under a new name, and a name that every object "has"
+  await call('admin_promo', { ...m, head: 'Third', send: true }, P.ann); await handler.promoIdle();
+  await store.set('user:bob', { ...(await store.get('user:bob')), email: 'new@x.io' }); await store.set('user:cat', { ...(await store.get('user:cat')), name: 'constructor' });
+  r = await call('admin_promo', { ...m, head: 'Third', preview: true }, P.ann);
+  ok('who has had it goes by address: a new address gets it, a renamed account does not', r.to === 1 && r.had === 2, [r.to, r.had]);
+  ok('a player called "constructor" gets it too', (await call('admin_promo', { ...m, head: 'Fourth', preview: true }, P.ann)).to === 3, null);
+  // saving breaks while it sends: whoever got the email is not sent it again
+  const set = store.set; let saves = 0; sent.length = 0;
+  store.set = async (k, ...a) => { if (/^promo:/.test(k) && ++saves > 1) throw new Error('database down'); return set(k, ...a); }; broken = (to) => to === 'cat@x.io';
+  await quiet(async () => { await call('admin_promo', { ...m, head: 'Fifth', send: true }, P.ann); await handler.promoIdle(); }); store.set = set; broken = null;
+  r = await call('admin_promo', { ...m, head: 'Fifth', preview: true }, P.ann);
+  ok('if saving fails halfway, nobody gets it twice', sent.length === 2 && r.to === 0 && (await call('admin_promo', {}, P.ann)).job.stopped, [sent.length, r.to]);
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

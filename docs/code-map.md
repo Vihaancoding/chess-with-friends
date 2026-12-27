@@ -255,7 +255,7 @@ flowchart LR
 | `lib/movestats.js` | 76 | Move stats (brilliant moves, blunders, accuracy...) for EVERY finished game, judged by Stockfish. |
 | `lib/outage.js` | 52 | Time the server itself was down is given back to the player whose clock was running. |
 | `lib/placement.js` | 68 | Placement: a new account plays GAMES (3) placement games before it gets a rating: one against a top rated player, one |
-| `lib/promo.js` | 128 | Promotional email: a designed email to the players from the admin page ("bring people back", "what's new"…), with a button to a pa |
+| `lib/promo.js` | 133 | Promotional email: a designed email to the players from the admin page ("bring people back", "what's new"…), with a button to a pa |
 | `lib/puzzleai.js` | 116 | The AI side of the puzzle trainer. It only ever does two things, and application code checks both: |
 | `lib/puzzles.js` | 422 | Lichess puzzles: the local index, filters, verification, move checking, request parsing and the training maths. |
 | `lib/rating.js` | 91 | Ratings: Glicko-2 (Glickman, "Example of the Glicko-2 system"), one game per rating period like lichess. |
