@@ -2503,6 +2503,7 @@ async function loadAdmin() {
   if (!loadBackups.at || Date.now() - loadBackups.at > 60e3) { loadBackups.at = Date.now(); loadBackups(); }
   if (!self.Auto) loadScript('/autopost.js').then(() => Auto.panel()).catch(() => {});
   if (!self.Slides) loadScript('/slides.js').then(() => Slides.panel()).catch(() => {});
+  if (!self.Promo) loadScript('/promo.js').then(() => Promo.panel()).catch(() => {});
   if (!self.Crowd) loadScript('/crowd.js').then(() => Crowd.load()).catch(() => {});
   paintAdBoost();                                                     // the Count faster button has its own panel: it never waits on the analysis panel
   api('admin_analysis').then((a) => {
