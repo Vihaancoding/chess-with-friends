@@ -98,10 +98,15 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   ok('mixed makes mostly cold opens and teacher clips, and crowns', mix.cold > 170 && mix.pause > 120 && mix.crown > 60 && mix.rate > 30 && mix.rival > 40 && mix.watch > 40 && mix.clone > 5, mix);
 
   await p.evaluate((n) => { self.TIPN = n; }, +process.env.TIP || 1);
-  for (const f of ONLY ? ONLY.filter((x) => !/^(ai|ui|parts)$/.test(x)) : ['full', 'cold', 'puzzle', 'chat', 'shutup', 'watch', 'pause', 'rate', 'rival', 'clone', 'crown', 'cliff', 'tip', 'pause:mate', 'pause:again', 'pause:plays']) {
+  for (const f of ONLY ? ONLY.filter((x) => !/^(ai|ui|parts)$/.test(x)) : ['full', 'cold', 'puzzle', 'chat', 'shutup', 'watch', 'pause', 'rate', 'rival', 'clone', 'crown', 'cliff', 'tip', 'vs:1', 'vs:2', 'vs:3', 'pause:mate', 'pause:again', 'pause:plays']) {
     const o = await p.evaluate(async (f0) => {
       const [f, scene] = f0.split(':');
       try {
+        if (f === 'vs') {                                               // us against the big chess app: the three stories
+          await loadScript('versus.js'); const p = scene === '3' ? await api('admin_reel_puzzle', { make: true }) : {}, o = await Versus.make({ n: +scene, num: p.n, puzzle: p.puzzle, url: location.origin, pieces: PIECE_HOME }), cap = Versus.caption(o, location.origin);
+          const b64 = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(o.blob); });
+          return { story: /chess\.?com|lichess/i.test(cap) ? 'names another site' : String(Versus.KINDS.indexOf(o.story) + 1), fmt: o.format, secs: o.seconds, size: o.blob.size, cap: cap.split('\n')[0], b64 };
+        }
         if (f === 'tip') { await loadScript('lessons.js'); await loadScript('tips.js'); }
         const x = f === 'tip' ? { card: { id: 'tip', w: 'White', b: 'Black', result: null, reason: '', tip: ChessTips.tip(COURSES, self.TIPN) }, game: { hist: [], players: {} } } : f === 'cliff' ? { card: { id: 'pz', w: 'White', b: 'Black', result: null, reason: '', puzzle: (await api('admin_reel_puzzle', { make: true })).puzzle }, game: { hist: [], players: {} } } : f === 'puzzle' ? { card: { id: 'pz', w: 'James', b: 'Emma', result: 'w', reason: 'checkmate', headline: 'James mated Emma', line: 'Emma lost in four moves.' }, game: MATE } : T.find((y) => y.can.includes(f) && (y.card.low || f === 'rival')) || T.find((y) => y.can.includes(f));
         const o = await Clips.make({ card: x.card, game: x.game, url: location.origin, pieces: PIECE_HOME, format: f, story: scene, num: 12, feature: 'Tournaments', chat: f === 'chat' ? 'them: ez game\nme: check the board\nthem: oh no' : '' });

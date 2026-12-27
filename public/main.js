@@ -2751,7 +2751,7 @@ function clipMomentCard(m, game) {
 }
 // the clip's format (the setting under the clip maker): mixed picks one this game can be made in, puzzles and cold
 // opens most often (they hook in the first second); a format the game can't be made in falls back to the mix
-const NO_GAME = (f) => f === 'cliff' || f === 'tip';                                // made from a Lichess puzzle or a lesson: they need no game
+const NO_GAME = (f) => f === 'cliff' || f === 'tip' || f === 'vs';                                // made from a Lichess puzzle or a lesson: they need no game
 function clipFormat(card, game) {
   const can = Clips.formats(card, game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
   if (NO_GAME(want) || (want !== 'mix' && can.includes(want))) return want;
@@ -2810,6 +2810,14 @@ async function clipOne(row, say, only, again = {}) {
 // or a chess tip: the next one in public/tips.js, linking to its lesson (/learn-<name>)
 async function clipNoGame(fmt, say) {
   let card, num = 0, name;
+  if (fmt === 'vs') {                                                          // us against "the big chess app": the next of its three stories
+    if (!window.Versus) await loadScript('versus.js');
+    const r = await api('admin_reel_puzzle', { vs: true }); if (!r.ok) throw new Error(r.error || 'Could not pick a comparison.');
+    if (r.puzzle) loadReelPz();
+    const out = await Versus.make({ ...r, num: r.puzzle ? r.num : 0, n: r.vs, url: location.origin, pieces: PIECE_HOME, ac: CLIP.ac, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
+    if (out.sound) out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown';
+    return { ...out, by: '', url: URL.createObjectURL(out.blob), name: `chess-vs-${out.story}-${r.vs}.${out.ext}`, cap: Versus.caption(out, location.origin), part2: null, card: { id: 'vs-' + r.vs } };
+  }
   if (fmt === 'tip') {
     if (!window.COURSES) await loadScript('lessons.js'); if (!window.ChessTips) await loadScript('tips.js');
     const r = await api('admin_reel_puzzle', { tip: true }); if (!r.ok) throw new Error(r.error || 'Could not pick a tip.');
@@ -2837,7 +2845,7 @@ async function clipHeard(blob) {
     return n && Math.sqrt(e / n) > 1e-4 ? 'yes' : 'silent';
   } catch { return 'unknown'; }
 }
-const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', watch: 'Friends watching live', pause: 'Teacher in class', crown: 'I took the crown', rate: 'Guess the rating', rival: 'Rivalry story', clone: 'Clone', cliff: 'Puzzle cliffhanger', tip: 'Chess tip', crowd: 'Comments vs the computer' };
+const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', watch: 'Friends watching live', pause: 'Teacher in class', crown: 'I took the crown', rate: 'Guess the rating', rival: 'Rivalry story', clone: 'Clone', cliff: 'Puzzle cliffhanger', tip: 'Chess tip', vs: 'Us vs the big chess app', crowd: 'Comments vs the computer' };
 if ($('#clipFmt')) $('#clipFmt').onchange = () => $('#clipChatBox').classList.toggle('hidden', !/^(chat|shutup|watch)$/.test($('#clipFmt').value));
 const clipInfo = (o) => `${FMT_NAME[o.format] || 'Full game'}${o.part ? ` part ${o.part}` : ''}, ${o.by ? o.by + ', ' : ''}${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
 $('#clipMake').onclick = async () => {
