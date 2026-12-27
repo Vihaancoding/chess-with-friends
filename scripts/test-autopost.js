@@ -108,7 +108,7 @@ const local = (d) => d.toISOString().slice(0, 10);
     await set('cliff'); account = ''; let out = await go(); ok('a token without an account is explained, and nothing is posted', /no Instagram account/.test(out) && !posts.length, out); account = '55';
     out = await go({ TEST: 'cliff' }); ok('a test run makes the reel and posts nothing', /Test only: not posted/.test(out) && !posts.length, out);
     out = await go(); const x = last();
-    ok('the puzzle cliffhanger is made and posted, with its link', /Posted\./.test(out) && posts.length === 1 && /puzzle #\d+/.test(x.caption) && /\/p\d+/.test(x.caption) && x.media_type === 'REELS', { out, cap: x.caption && x.caption.slice(0, 90) });
+    ok('the puzzle cliffhanger is made and posted, with its link', /Posted\./.test(out) && posts.length === 1 && /puzzle #\d+\. (white|black) to move/.test(x.caption) && /follow for a new puzzle/.test(x.caption) && /\/p\d+/.test(x.caption) && x.media_type === 'REELS', { out, cap: x.caption && x.caption.slice(0, 90) });
     ok('as a 9:16 H.264 + AAC file, uploaded whole', x.video && /h264,1080,1920 aac/.test(probe(x.video)) && +x.h.file_size === x.video.length, x.video && probe(x.video));
     ok('no real names, token or key in the post or the public log', !/annzz|bobzz|secret-ig|kkkk/i.test(x.caption + out), out);
     ok('once a day', /Nothing is due/.test(await run('check')));

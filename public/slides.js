@@ -263,7 +263,7 @@
       out.push(() => { strip(`*${sanWords(s0, m)}*`, before || (end1 ? 'That’s the one.' : 'That’s the first move.'), end1 ? 'rgba(214,164,40,.45)' : ''); flat(s1, { last: l1, flip, arrows: [F.line[i].uci] }); });
     }
     out.push(() => { room(); floor(0, 1); stand(F.side + 'K', W / 2, 1310 + D, 420); end('Did you *see it?*', 'Send it to a friend who wouldn’t.'); });
-    return { draw: out, name: `chess-swipe-puzzle-${r.n}`, cap: `puzzle #${r.n}. ${side.toLowerCase()} to move${F.mateIn ? `, checkmate in ${F.mateIn}` : ''}. swipe for a hint, then the answer\n\nbe honest, did you see it?\n\nmore like this, you don’t need an account:\n\n${location.origin}/p${r.n}${tail('#chess #chesspuzzle #chesstactics #chesstok')}` };
+    return { draw: out, name: `chess-swipe-puzzle-${r.n}`, cap: `puzzle #${r.n}. ${side.toLowerCase()} to move${F.mateIn ? `, checkmate in ${F.mateIn}` : ''}. swipe for a hint, then the answer\n\nbe honest, did you see it?\n\nfollow for a new puzzle every day ♟️\n\nplay it free, no account needed:\n${location.origin}/p${r.n}${tail('#chess #chesspuzzle #chesstactics #chesstok')}` };
   }
   async function feature(pick) {
     let i = SETS.findIndex((s) => s.id === pick); if (i < 0) { let r = await api('admin_reel_puzzle', { feat: true }); if (!r.ok) throw new Error(r.error || 'Could not pick a feature.'); i = (r.feat - 1) % SETS.length;

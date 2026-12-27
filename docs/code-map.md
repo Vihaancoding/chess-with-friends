@@ -279,7 +279,7 @@ flowchart LR
 | `public/boardkit.js` | 190 | Board kit: the play board from live games (public/index.html's #board), packaged for the Analysis and Study boards. |
 | `public/bot.js` | 266 | Chess bot: alpha-beta search over the shared engine (chess.js) for the computer opponents, and the analysis engine |
 | `public/chess.js` | 214 | Chess engine shared by server (authoritative) and browser (move hints). |
-| `public/clips.js` | 1321 | Clip maker (admin page): turns a Damage Report card and its game into a short portrait video (1080x1920) for |
+| `public/clips.js` | 1324 | Clip maker (admin page): turns a Damage Report card and its game into a short portrait video (1080x1920) for |
 | `public/coachask.js` | 256 | "Ask the coach": answers questions like "teach me the Caro-Kann" or "what is a pin?" with a short explanation and |
 | `public/crowd.js` | 93 | Comments vs the computer (admin page, in the clip maker): count the moves people asked for under the last reel, play the most |
 | `public/daily.js` | 43 | The daily puzzle's streak card: on the home page (#dailycard) and at the top of the puzzle page (#pzDaily), and the message after  |
@@ -290,7 +290,7 @@ flowchart LR
 | `public/landing.js` | 88 | The front page for people who aren't signed in: the board beside the form is a real puzzle to play at once (no account, no server) |
 | `public/lessons.js` | 571 | Interactive lessons. Every move here is checked by scripts/check-lessons.js (legality + engine). |
 | `public/lounge.js` | 327 | Rooms (lounges): private rooms for a group of friends. Loaded the first time someone opens "Rooms". |
-| `public/main.js` | 8742 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
+| `public/main.js` | 8744 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
 | `public/match.js` | 92 | Head-to-head matches: two players play game after game in the same room until the format decides who is better. |
 | `public/matchmaking.js` | 164 | ANONYMOUS MATCHMAKING: the page where you search for an anonymous opponent (loaded on demand by index.html). |
 | `public/mistakes.js` | 95 | "Your mistakes" on the puzzle page: the positions from your own games where a move cost you most, to find a better one. |
