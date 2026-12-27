@@ -57,6 +57,7 @@ const push = (key, cap, row) => {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const header2 = '# Lichess puzzle database (https://database.lichess.org/#puzzles), CC0. id fen moves rating popularity plays themes game opening firstPiece\n';
   fs.writeFileSync(out, zlib.gzipSync(Buffer.from(header2 + rows.join('\n') + '\n'), { level: 9 }));
+  fs.writeFileSync(PZ.metaFile(out), JSON.stringify(PZ.makeMeta(out)));                     // the totals the puzzle page opens with
   console.log(`read ${total} puzzles, ${kept} passed the quality filter, kept ${rows.length} (${(fs.statSync(out).size / 1e6).toFixed(2)} MB)`, Object.keys(dropped).length ? 'dropped: ' + JSON.stringify(dropped) : '');
   const missing = [...freq.entries()].filter(([t]) => !themeIds.has(t) && !/^mateIn\d+$/.test(t)).sort((a, b) => b[1] - a[1]).slice(0, 12);
   if (missing.length) console.log('themes in the database not in the app list:', missing.map(([t, n]) => `${t} ${n}`).join(', '));

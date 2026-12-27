@@ -4650,7 +4650,13 @@ async function lazyOpen(load, open) {
   }
   if (s === showSeq) return open();
 }
-const enterPuzzles = (opts) => lazyOpen(() => puzzlesP || (puzzlesP = dailyJs().then(() => loadScript('/boardkit.js')).then(() => loadScript('/puzzles.js')).catch((e) => { puzzlesP = null; throw e; })), () => Puzzles.enter(opts));
+// everything the page needs is asked for at once, and already when the mouse reaches the button
+const puzzlesJs = () => puzzlesP || (puzzlesP = Promise.all([dailyJs(), loadScript('/boardkit.js'), loadScript('/puzzles.js')]).catch((e) => { puzzlesP = null; throw e; }));
+let pzMetaP = null;                                                    // { who, p }: puzzle_meta on its way, for Puzzles.enter
+const pzMetaSoon = () => { if (user && !(self.Puzzles && Puzzles.meta) && !(pzMetaP && pzMetaP.who === user.name)) pzMetaP = { who: user.name, p: api('puzzle_meta') }; };
+const pzMetaTake = () => { const x = pzMetaP; pzMetaP = null; return x && user && x.who === user.name ? x.p.then((r) => (r.ok ? r : api('puzzle_meta'))) : api('puzzle_meta'); };
+const enterPuzzles = (opts) => { if (!opts || opts.reel == null) pzMetaSoon(); return lazyOpen(puzzlesJs, () => Puzzles.enter(opts)); };
+$('#navPuzzles').addEventListener('pointerenter', () => { puzzlesJs().catch(() => {}); pzMetaSoon(); });
 $('#navPuzzles').onclick = () => enterPuzzles();
 // ----- server records: the Hall of Fame and the announcements (public/records.js, loaded when first needed) -----
 let recordsP = null;
