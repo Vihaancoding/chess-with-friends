@@ -61,6 +61,7 @@ process.on('exit', () => { if (srv) srv.kill(); });
 
   console.log('the person mentioned, busy in a game');
   await B.waitForSelector('#chatToast.show', { timeout: 20000 });
+  await B.waitForFunction(() => /mentioned you/.test(document.querySelector('#chatToast.show')?.textContent || ''), null, { timeout: 20000 }).catch(() => {});   // the World Championship may announce itself first
   const toast = await B.textContent('#chatToast');
   ok('a pop-up says who mentioned them and where', /ann mentioned you in the lobby chat/.test(toast) && /good luck @bob/.test(toast), toast);
   await shot(B, 'm2-toast-in-game');

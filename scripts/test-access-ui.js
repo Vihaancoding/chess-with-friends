@@ -15,10 +15,10 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   p.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); });
   await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (r) => r.abort());
   await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#welcome:not(.hidden)');
-  ok('the welcome page describes the product', /private chess club/.test(await p.textContent('.pitch')) && (await p.isVisible('.pitch')), null);
+  ok('the welcome page says what this is', /Play your friends/.test(await p.textContent('.gtag')) && (await p.isVisible('.gtag')), null);
   ok('fits a phone', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), null);
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-welcome.png', fullPage: true });
-  await p.click('[data-req="join"]');
+  await p.click('#ctaUp'); await p.click('[data-req="join"]');
   ok('request access opens a form', await p.isVisible('#reqBox') && !(await p.isVisible('#authForm')) && !(await p.isVisible('#reqSrvRow')), null);
   await p.fill('#reqName', 'Zed'); await p.fill('#reqEmail', 'zed@x.io'); await p.fill('#reqNote', 'friend of owner'); await p.click('#reqGo');
   await p.waitForFunction(() => /Request sent/.test(document.querySelector('#reqOk').textContent));

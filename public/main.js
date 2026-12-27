@@ -52,7 +52,8 @@ function setUrl(url) {
 const VIEW_NAV = { lobby: 'navPlay', tours: 'navTour', wcpage: 'navWc', lounge: 'navLounge', sandbox: 'navLounge', rivals: 'navRivals', tune: 'navTune', reels: 'navReels', learn: 'navLearn', puzzles: 'navPuzzles', analysis: 'navAnalysis', study: 'navStudy', coach: 'navCoach', records: 'navRecords' };
 const VIEW_TITLE = { tours: 'Tournaments', rivals: 'Rivalries', lounge: 'Rooms', sandbox: 'Board room', tune: 'Live', reels: 'Reels', learn: 'Learn', coach: 'Coach', profile: 'Profile', admin: 'Admin', owner: 'My server' };
 const PAGE_NAME = {};   // the thing open on a page (a tournament's name), when it has one
-const viewTitle = () => { const v = document.body.dataset.view, t = PAGE_NAME[v] || VIEW_TITLE[v]; return t ? `${t} · Chess` : 'Chess With Friends'; };
+const HEAD_TITLE = { welcome: 'Play Chess With Friends Online: Free, No Sign-Up', learn: 'Learn Chess: Free Interactive Lessons', puzzles: 'Free Chess Puzzles Online, No Sign-Up' };   // for visitors and search engines, the same as in lib/seo.js
+const viewTitle = () => { const v = document.body.dataset.view; if (!user && HEAD_TITLE[v]) return HEAD_TITLE[v]; const t = PAGE_NAME[v] || VIEW_TITLE[v]; return t ? `${t} · Chess` : 'Chess With Friends'; };
 // another page: its title (pages with their own set it after this), the sidebar's highlight, the top of the page, and nothing left open over it
 function viewChanged(id) {
   document.body.dataset.view = id; document.title = viewTitle();
@@ -78,7 +79,7 @@ let prevMoves = null, prevOver = false, prevCode = null;
 let drag = null, lastDragEnd = 0, myElo = 1200, myRatings = null, lbCat = 'blitz', curMuted = false;
 let pollGen = 0, sending = false, pending = null, sendSeq = 0;
 
-const QUIET = new Set(['visit', 'admin_visits', 'nudge_get', 'cam_signal', 'puzzle_move', 'puzzle_hint', 'puzzle_count', 'sync', 'ping', 'me', 'room', 'config', 'move', 'chat_send', 'profile', 'games', 'game_get', 'admin_overview', 'admin_servers', 'admin_fair', 'fair_report', 'game_chat', 'game_chat_send', 'rtc_signal', 'cam_poll', 'engine_job', 'engine_submit']);   // background work or already shown instantly
+const QUIET = new Set(['visit', 'admin_visits', 'nudge_get', 'cam_signal', 'puzzle_move', 'puzzle_hint', 'puzzle_count', 'puzzle_mine', 'puzzle_mine_done', 'sync', 'ping', 'me', 'room', 'config', 'move', 'chat_send', 'profile', 'games', 'game_get', 'admin_overview', 'admin_servers', 'admin_fair', 'fair_report', 'game_chat', 'game_chat_send', 'rtc_signal', 'cam_poll', 'engine_job', 'engine_submit']);   // background work or already shown instantly
 let busyCount = 0, busyTimer = null, lastBtn = null, lastBtnAt = 0;
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) { lastBtn = b; lastBtnAt = Date.now(); } }, true);
 const API_TIMEOUT = { sync: 5000, ping: 5000, move: 6000 };   // heartbeats are tiny and a move is quick: retry sooner (move retries are safe)
@@ -101,7 +102,7 @@ const TSTRIKE = { n: 0, ban: 0 };
 const fmtDue = (ts) => new Date(ts).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const SAME_OK = new Set(['me', 'sync', 'tour_list', 'tour_get', 'wc_get', 'wc_brief', 'live_feed', 'site_stats', 'streak_board', 'streak_hunt', 'cycle_get', 'presence', 'lounge_mine', 'lounge_get', 'lounge_msgs', 'records_get', 'poll_get', 'nudge_get', 'mentions', 'games', 'profile', 'game_chat', 'damage_feed', 'rivalry_community', 'stats_board', 'rivalries', 'fair_cases', 'mm_get', 'puzzle_stats', 'puzzle_meta', 'feat_list', 'admin_overview', 'admin_servers', 'admin_analysis', 'admin_cycles', 'admin_pause_reports', 'admin_fair', 'admin_access_list', 'admin_dmg_targets', 'admin_fair_phrases', 'admin_fair_exempt', 'admin_fair_inv', 'live_obs']);
 const SAME = new Map();   // route + body + who -> { tag, text }
-async function api(route, body, opts) { const r = await apiCall(route, body, opts); trackApi(route, r, opts); return r; }
+async function api(route, body, opts) { const r = await apiCall(route, body, opts); wakeHeard(route, r); trackApi(route, r, opts); return r; }
 async function apiCall(route, body, opts) {
   const headers = { 'Content-Type': 'application/json' };
   if (user) { headers['x-name'] = user.name; headers['x-token'] = user.token; }
@@ -142,6 +143,40 @@ async function apiCall(route, body, opts) {
     }
   }
 }
+// ---------- the server is still waking up ----------
+// Until the server answers this page for the first time: a card where the page would otherwise be empty, a note at the top
+// of a page that is already drawn. Once it answers, whatever failed meanwhile is opened again. Later drops are not shown
+// here (a game keeps its moves by itself, see keepMove).
+const WAKE = { up: false, failed: false, t0: Date.now(), waiting: [], timer: null, probe: false };
+function wakeHeard(route, r) {
+  if (WAKE.up) return;
+  if (noAnswer(r)) { if (!QUIET_WAKE.has(route)) WAKE.failed = true; return; }
+  WAKE.up = true; clearInterval(WAKE.timer);
+  const el = $('#wake'), again = WAKE.failed; if (el) el.remove();
+  const w = WAKE.waiting.splice(0); w.forEach((f) => f());
+  if (again && !w.length && user && !user.guest && view !== 'welcome' && !isBot()) start();   // the page's own calls had given up
+}
+const QUIET_WAKE = new Set(['config', 'visit', 'resume', 'cam_signal']);     // these look after themselves
+const wakeUp = () => (WAKE.up ? Promise.resolve() : new Promise((ok) => WAKE.waiting.push(ok)));
+// for what a page can't open without: asked again when the server is there, and a few more times if it stumbles as it starts
+async function patient(ask) {
+  let r = await ask();
+  for (let i = 0; i < 4 && (noAnswer(r) || r.status >= 500); i++) { const was = WAKE.up; await wakeUp(); if (was) await new Promise((ok) => setTimeout(ok, 1000 * 2 ** Math.min(i, 2))); r = await ask(); }
+  return r;
+}
+function wakePaint() {
+  if (WAKE.up) return;
+  const s = Math.round((Date.now() - WAKE.t0) / 1000), blank = view === 'welcome' && $('#welcome').classList.contains('hidden');
+  if (s >= 4 && !WAKE.probe) { WAKE.probe = true; api('config').then(() => setTimeout(() => { WAKE.probe = false; }, 2000)); }
+  if (s < (blank ? 1 : 4)) return;
+  const off = navigator.onLine === false, slow = s >= 4;
+  const head = off ? 'You are offline' : !slow ? 'Loading…' : s < 90 ? 'Waking up the server…' : 'Still no answer from the server';
+  const sub = off ? 'This page carries on by itself when your connection is back.' : !slow ? '' : s < 90 ? 'It goes to sleep when nobody is playing. This can take up to a minute.' : 'Check your internet connection. This page keeps trying.';
+  let el = $('#wake');
+  if (!el) { el = document.createElement('div'); el.id = 'wake'; el.setAttribute('role', 'status'); el.innerHTML = `<div class="wktile" aria-hidden="true">${['wN', 'bB', 'wR', 'bQ', 'wK', 'bP'].map((p, i) => `<img src="${PIECE_HOME}${p}.svg" alt="" style="--i:${i}" ${pieceFallback(p)}>`).join('')}</div><div><b></b><span></span></div>`; document.body.appendChild(el); }
+  el.className = blank ? 'full' : 'note'; setText(el.querySelector('b'), head); setText(el.querySelector('span'), sub);
+}
+WAKE.timer = setInterval(wakePaint, 500);
 const tcOf = () => { const [base, inc] = $('#tc').value.split(',').map(Number); return base ? { base, inc } : null; };
 const tcLabel = (tc) => (tc ? `${tc.base / 60} + ${tc.inc}${tc.stage ? `, then +${tc.stage.add / 60} min at move ${tc.stage.at}, +${tc.stage.inc} s a move` : ''}` : 'No clock');
 
@@ -523,7 +558,7 @@ const showAuth = (m) => { $('#authPanel').classList.remove('hidden'); setMode(m)
 $('#ctaUp').onclick = () => showAuth('up'); $('#ctaIn').onclick = () => showAuth('in');
 (() => {   // the first front-page puzzle, still, until public/landing.js makes it playable
   const el = $('#gBoard'); if (!el) return;
-  '2r1r2k/1b1n3q/p3pNp1/1p1pP1P1/2pP1P2/2P1B3/P1P3K1/3B3R'.split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"></i>`); } else { el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"><img alt="" src="/piece/cburnett/${ch === ch.toUpperCase() ? 'w' : 'b'}${ch.toUpperCase()}.svg"></i>`); f++; } } });
+  '2r1r2k/1b1n3q/p3pNp1/1p1pP1P1/2pP1P2/2P1B3/P1P3K1/3B3R'.split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"></i>`); } else { const p = (ch === ch.toUpperCase() ? 'w' : 'b') + ch.toUpperCase(); el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"><img alt="" src="${PIECE_HOME}${p}.svg" ${pieceFallback(p)}></i>`); f++; } } });
 })();
 let guestLoad = null, clubInv;
 const guestJs = () => guestLoad || (guestLoad = loadScript('/guest.js').catch((e) => { guestLoad = null; throw e; }));
@@ -652,12 +687,9 @@ async function boot() {
     return start();
   }
   if (saved) {
-    let r = await login(saved.name, saved.token);
-    for (let wait = 1000; !r.ok && !(r.status && r.status < 500) && wait <= 4000; wait *= 2) {   // no answer: the connection, not the account
-      await new Promise((ok) => setTimeout(ok, wait)); r = await login(saved.name, saved.token);
-    }
+    const r = await patient(() => login(saved.name, saved.token));   // no answer: the server is waking up (the page says so), not the account
     if (r.ok) return start();
-    if (!(r.status && r.status < 500)) $('#werr').textContent = "Couldn't reach the server. Check your connection, then reload the page.";
+    if (noAnswer(r) || r.status >= 500) $('#werr').textContent = "Couldn't reach the server. Check your connection, then reload the page.";
   }
   const join = new URLSearchParams(location.search).get('join');      // an invite link: ?join=<server code>
   if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); $('#authPanel').classList.remove('hidden'); }
@@ -670,7 +702,7 @@ const lessonPath = () => { const m = /^\/learn-([a-z]+)$/.exec(location.pathname
 const reelPath = () => { const m = /^\/(?:puzzle|p(\d{1,6}))$/.exec(location.pathname); return m ? +(m[1] || new URLSearchParams(location.search).get('n')) || 0 : null; };   // null: not a reel puzzle's address
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.addEventListener('popstate', () => { if (user && !user.guest && !document.body.classList.contains('visitor')) start(); });
-async function start() { const my = routing = {}; addrSeq++; try { await openAddress(); } finally { if (routing === my) routing = null; } }
+async function start() { resumeMoves(); const my = routing = {}; addrSeq++; try { await openAddress(); } finally { if (routing === my) routing = null; } }
 async function openAddress() {   // the page this address stands for
   try { const n = JSON.parse(sessionStorage.getItem('chess:newrec')); if (n && n[1] && n[0] === user.name) { show('welcome'); return showRecovery(n[1]); } } catch {}
   ensureSessionSubs();
@@ -703,7 +735,7 @@ async function openAddress() {   // the page this address stands for
   if (aid) return enterArchive(aid);
   if (params.has('bot')) { const b = botLoad(); if (b) return enterBot(b); }
   if (params.has('local')) { const b = botLoad('chess:local'); if (b) return enterBot(b); }
-  if (q) { const s = showSeq, a = addrSeq, r = await api('join', { code: q }); if (s !== showSeq || a !== addrSeq) return; if (r.ok) return enterGame(r.code, r.snap); }
+  if (q) { const s = showSeq, a = addrSeq, r = await patient(() => (s === showSeq && a === addrSeq ? api('join', { code: q }) : { status: 0, ok: false, error: 'left' })); if (s !== showSeq || a !== addrSeq) return; if (r.ok) return enterGame(r.code, r.snap); }
   enterLobby();
 }
 
@@ -2445,6 +2477,22 @@ function paintAdCycles(c) {
 // a panel being filled in is left alone by the refresh: a box with the cursor in it, or one changed and not saved yet
 const adBusy = (sel) => { const el = $(sel); return !!el && (el.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)
   || [...el.querySelectorAll('input, select, textarea')].some((x) => x.type === 'checkbox' ? x.checked !== x.defaultChecked : x.tagName === 'SELECT' ? [...x.options].some((o) => o.selected !== o.defaultSelected) : x.value !== x.defaultValue)); };
+// copies of the database (lib/backup.js)
+async function loadBackups(ask) {
+  const r = await api('admin_backup', ask || {}), box = $('#bakBox'); if (view !== 'admin') return;
+  if (!r.ok) { setHTML(box, `<div class="muted">${esc(r.error || 'Could not load.')}</div>`); return; }
+  if (r.off) { setHTML(box, `<div class="muted">${r.off === 'host' ? 'Copies are only made where the site runs all the time (Render). This host stops it after every answer.' : 'There is no database here, so there is nothing to copy.'}</div>`); return; }
+  const mb = (n) => (n < 1e5 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : (n / 1e6).toFixed(1) + ' MB'), day = (d) => new Date(d + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  if (r.busy != null) { setHTML(box, `<b>Making a copy…</b> <span class="muted">${r.busy.toLocaleString()} records so far</span>`); clearTimeout(loadBackups.t); loadBackups.t = setTimeout(() => { if (view === 'admin') loadBackups(); }, 1500); return; }
+  const old = r.last && Date.now() - r.last.at > (r.weekly ? 9 : 3) * 86400e3;
+  setHTML(box, `<b>${r.err || old ? '⚠️ ' : ''}${r.last ? `Last copy: ${new Date(r.last.at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : 'No copy yet'}</b>${r.last ? ` <span class="muted">${r.last.rows.toLocaleString()} records, ${mb(r.last.size)}</span>` : ''}
+    ${r.err ? `<div style="margin-top:6px">The last try failed: ${esc(r.err)}. It tries again by itself.</div>` : ''}${r.shrunk ? '<div style="margin-top:6px">⚠️ This copy is much smaller than the one before. If you did not delete a lot, download an older one now. No old copies were removed.</div>' : ''}
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin:6px 0 8px">Everything on the site (accounts, games, ratings, chat) is copied by itself ${r.weekly ? 'once a week' : 'once a day'} while the site is awake. The last 7 days are kept, then one a week for 4 weeks. Copies sit with your database at Supabase, so download one now and then too. A copy has everyone's email address and sign-in data in it: never share it.</div>
+    <button type="button" class="small" id="bakNow">Make a copy now</button>
+    <div style="display:grid;gap:6px;margin-top:8px">${r.list.map((f) => `<div style="display:grid;grid-template-columns:230px auto;justify-content:start;align-items:center;gap:8px"><span>${day(f.day)}${`, ${f.id.slice(11, 13)}:${f.id.slice(13, 15)} UTC`}${/\.1\.gz$/.test(f.name) ? '' : `, part ${f.name.split('.')[1]}`} <span class="muted">${mb(f.size)}</span></span><button type="button" class="small" data-bak="${esc(f.name)}" aria-label="Download the copy of ${esc(f.name.slice(0, 10))}">Download</button></div>`).join('')}</div><div id="bakMsg" class="muted" role="status"></div>`);
+  $('#bakNow').onclick = () => { $('#bakNow').disabled = true; loadBackups({ now: 1 }); };
+  box.querySelectorAll('[data-bak]').forEach((b) => { b.onclick = async () => { b.disabled = true; const l = await api('admin_backup', { link: b.dataset.bak }); b.disabled = false; if (l.ok && l.url) location.href = l.url; else $('#bakMsg').textContent = l.error || 'Could not get that copy.'; }; });
+}
 async function loadAdmin() {
   loadDmgTargets(); loadFpPhrases(); loadFpExempt(); loadFairInv(); loadAccess();
   if (view !== 'admin') return;
@@ -2452,6 +2500,7 @@ async function loadAdmin() {
   const [r, sv] = await Promise.all([api('admin_overview'), api('admin_servers')]);
   api('admin_features').then(paintFeats);
   if (!CLIP.rows.length) { loadClipPicks(); loadReelPz(); }
+  if (!loadBackups.at || Date.now() - loadBackups.at > 60e3) { loadBackups.at = Date.now(); loadBackups(); }
   if (!self.Auto) loadScript('/autopost.js').then(() => Auto.panel()).catch(() => {});
   if (!self.Slides) loadScript('/slides.js').then(() => Slides.panel()).catch(() => {});
   if (!self.Crowd) loadScript('/crowd.js').then(() => Crowd.load()).catch(() => {});
@@ -2886,7 +2935,7 @@ $('#annForm').addEventListener('submit', async (e) => { e.preventDefault(); cons
 function enterGame(code, seed) {
   NET.since = Date.now(); NET.fails = 0; NET.rtt = [];
   stopLobby(); stopAdmin(); botLeave(); leaveArchive(); view = 'game'; gameCode = code; snap = null; sig = ''; selected = null; legal = [];
-  viewPly = null; prevMoves = null; prevOver = false; prevCode = code; pending = null; sending = false; premoves = []; arrows = []; marks = []; $('#over').classList.add('hidden'); document.title = 'Chess With Friends';
+  viewPly = null; prevMoves = null; prevOver = false; prevCode = code; pending = null; sending = false; sendSeq++; premoves = []; arrows = []; marks = []; $('#over').classList.add('hidden'); moveWait(false); resumeMoves(); document.title = 'Chess With Friends';
   document.body.classList.toggle('guest', !!(user && user.guest));
   if (!(user && user.guest)) setUrl('/?game=' + code);   // a guest's address never shows the game code
   show('game');
@@ -2978,6 +3027,7 @@ const sigOf = (r) => [r.moves.length, r.you, r.status.over, r.present.w, r.prese
 
 // kick() starts a fresh poll right now and retires any older loop, so loops never pile up.
 let lastKick = 0, syncNoDelta = false;
+let clockOld = false;                                       // the server was out of reach: its clocks may have been corrected since (lib/outage.js), so ask for the whole game
 // Connection health, shown only when something is wrong: the heartbeat is slow or failing, or live push is down
 const NET = { rtt: [], fails: 0, since: 0 };
 function netNote(ok, ms) {
@@ -3014,7 +3064,7 @@ async function pollGame(gen) {
   const lh = have && have.hist[have.hist.length - 1];
   // no live updates: the server can hold an up-to-date heartbeat open until something changes (w, at most 5 s), which
   // replaces asking every 0.5-1 s. It says so (lp); a server that can't wait answers at once and we poll as before.
-  const v = snap && !pending ? snap.v || 0 : null, wait = !rtRoomLive && v != null && LP.ok !== false && !document.hidden;
+  const v = snap && !pending && !clockOld ? snap.v || 0 : null, wait = !rtRoomLive && v != null && LP.ok !== false && !document.hidden;
   if (LP.ctl) LP.ctl.abort();                              // a newer heartbeat replaces one still waiting
   const ctl = LP.ctl = wait ? new AbortController() : null;
   const r = await api('sync', { code: gameCode, v, ...(have ? { n: have.hist.length, lm: `${lh.from},${lh.to},${lh.promo || ''}`, sa: have.startedAt || 0, ns: 1, ld: 1 } : {}), ...(wait ? { w: 1 } : {}) }, wait ? { timeout: 9000, signal: ctl.signal } : null);
@@ -3029,13 +3079,14 @@ async function pollGame(gen) {
     delete r.full.from; delete r.full.sk; delete r.full.ld;
   }
   syncNoDelta = false;
+  if (noAnswer(r)) clockOld = true; else if (r.ok && r.full && !pending) clockOld = false;
   if (!r.lp) netNote(r.ok || (r.status && r.status < 500), Math.round(performance.now() - t0));   // a held heartbeat's time is not the network's
   let delay = 1500;
   if (r.ok) {
     if (r.full) {
       const f = r.full;
-      if (pending && Date.now() - pending.t > 5000) pending = null;
-      if (pending && f.moves.length >= pending.expect) pending = null;
+      if (pending && !sending && Date.now() - pending.t > 5000) pending = null;   // while it is still being sent, my move stays on the board
+      if (pending && (f.moves.length >= pending.expect || f.status.over)) pending = null;
       const stale = snap && snap.code === f.code && (f.v || 0) < (snap.v || 0);   // a live update already brought something newer
       if (!stale && !(pending && f.moves.length < pending.expect)) applySnapshot(f);   // ignore a state that predates my move
       paintPendingMove();
@@ -3046,7 +3097,7 @@ async function pollGame(gen) {
     if (r.lp && !rtRoomLive) delay = 30;                       // the server already waited: ask again right away
     if (document.hidden) delay = Math.max(delay, 2500);
     if (r.c && Date.now() - gchatLoad > 1500 && gchatMissing(r.c)) loadGameChat(gameCode);   // a chat message never arrived: fetch it
-  } else if (r.status === 404 || r.status === 401) { return enterLobby(); }
+  } else if ((r.status === 404 || r.status === 401) && !noAnswer(r)) { return enterLobby(); }   // not the host's own "not found" page while the server restarts
   gameTimer = setTimeout(() => pollGame(gen), delay);
 }
 // the position after playing these moves on st, if it matches the server's fingerprint sk (stateKey in lib/app.js); else null
@@ -3140,6 +3191,7 @@ function clockAt(ply) {
 function drawClocks() {
   if (!snap || !snap.clock) return;
   const rc = !snap.status.over ? null : viewPly === null ? { w: snap.clock.w, b: snap.clock.b } : clockAt(viewPly);   // the end shows what was really left
+  if (rc && playBeat && !isArchive()) { playBeat = 0; try { localStorage.removeItem('chess:playing'); } catch {} }   // over: the engines may start at once
   if (rc) {                                                                 // a finished game: the clock replays with the moves
     for (const c of ['w', 'b']) { const el = document.querySelector(`.clock[data-c="${c}"]`); if (!el) continue; setText(el, fmt(rc[c])); if (el.className !== 'clock') el.className = 'clock'; }
     return;
@@ -3640,15 +3692,11 @@ async function send(from, to, promo) {
   // the request goes out before the board repaints (a premove reaches the server a render sooner), then the board moves.
   // Network blips are retried (the server's ply check makes retries safe).
   const body = { code: gameCode, from, to, promo, ply: base.moves.length, cl };
-  let first = api('move', body);
+  const first = api('move', body);
   applyOptimistic(m);
-  let r, tries = 0;
-  for (;;) {
-    r = await (first || api('move', body)); first = null;
-    if (r.status !== undefined || tries >= 8 || view !== 'game') break;
-    await new Promise((ok) => setTimeout(ok, Math.min(250 * 2 ** tries++, 2000)));
-  }
-  if (id !== sendSeq) { if (!r.ok) kick(); return; }   // a newer move has been sent since: it owns the board now
+  keepMove(body, stateKey(base.state));
+  const { r, tries } = await deliverMove(body, first, () => id === sendSeq && view === 'game' && gameCode === body.code);
+  if (id !== sendSeq || view !== 'game' || gameCode !== body.code) { if ((!r.ok || !pending) && view === 'game' && gameCode === body.code) kick(); return; }   // a newer move has been sent since, or another page is open: it owns the board now
   sending = false;
   if (!r.ok) {
     if (tries && r.status !== undefined) { pending = null; return kick(); }   // an earlier attempt may have landed: let the server decide
@@ -3657,7 +3705,59 @@ async function send(from, to, promo) {
     return kick();                              // reconcile with the server
   }
   if (pending && snap && r.v > (snap.v || 0)) { snap.v = r.v; pending = null; paintPendingMove(); }   // acknowledged
-  if (!rtRoomLive) kick();                      // no push: poll quickly for the reply
+  if (tries) clockOld = true;
+  if (!rtRoomLive || tries) kick();                      // no push: poll quickly for the reply
+}
+// ---------- a move is never lost ----------
+// It is tried until the server gives a real answer (yes or no), also while the server restarts, on another page of the
+// site, and after a reload: until then it is kept in this browser, with a fingerprint of the position it was made in.
+const MOVE_KEEP = 10 * 60e3, moveKey = (code) => 'chess:move:' + code, DELIVERING = new Set();
+function keepMove(body, k) { try { localStorage.setItem(moveKey(body.code), JSON.stringify({ n: user.name, at: Date.now(), k, body })); } catch {} }
+function dropMove(body) {
+  try { const x = JSON.parse(localStorage.getItem(moveKey(body.code)) || 'null'); if (x && x.body.ply === body.ply && x.n === (user && user.name)) localStorage.removeItem(moveKey(body.code)); } catch {}
+}
+// no answer: nothing came back, or a page from the host in place of the server's own answer
+const noAnswer = (r) => r.status === undefined || r.status >= 502 || r.error === 'Bad response.';
+let wakeMove = null;
+window.addEventListener('online', () => { if (wakeMove) wakeMove(); });
+async function deliverMove(body, first, shown) {
+  const who = user, t0 = Date.now(), id = body.code + '|' + body.ply;
+  let r, tries = 0;
+  DELIVERING.add(id);
+  try {
+    for (;;) {
+      r = await (first || api('move', body)); first = null;
+      if (user !== who && (!user || user.name !== who.name)) break;               // signed out: not this player's move any more
+      if (!noAnswer(r) && !(r.status === 500 && tries < 8)) { dropMove(body); break; }
+      if (Date.now() - t0 > MOVE_KEEP) break;
+      if (shown()) moveWait(true);
+      await new Promise((ok) => { wakeMove = ok; setTimeout(ok, Math.min(250 * 2 ** tries, Date.now() - t0 > 60e3 ? 5000 : 2000)); });
+      tries++;
+    }
+  } finally { DELIVERING.delete(id); if (shown()) moveWait(false); }
+  return { r, tries };
+}
+let moveWaitT = null;
+function moveWait(on) {
+  if (on) { if (!moveWaitT) moveWaitT = setTimeout(() => $('#moveWait').classList.remove('hidden'), 1500); return; }
+  clearTimeout(moveWaitT); moveWaitT = null; $('#moveWait').classList.add('hidden');
+}
+// after a reload: moves still waiting are sent, if the game is still in the very position they were made in
+let resuming = false;
+async function resumeMoves() { if (resuming) return; resuming = true; try { await resumeKept(); } finally { resuming = false; } }
+async function resumeKept() {
+  let keys = []; try { keys = Object.keys(localStorage).filter((k) => k.startsWith('chess:move:')); } catch {}
+  for (const k of keys) {
+    let x = null; try { x = JSON.parse(localStorage.getItem(k)); } catch {}
+    if (!x || !x.body || Date.now() - x.at > MOVE_KEEP) { localStorage.removeItem(k); continue; }
+    if (!user || x.n !== user.name || DELIVERING.has(x.body.code + '|' + x.body.ply)) continue;
+    const g = await api('sync', { code: x.body.code, v: null });
+    if (noAnswer(g)) { setTimeout(resumeMoves, 3000); return; }
+    const f = g.full;
+    if (!g.ok || !f || f.status.over || f.you !== f.state.turn || f.moves.length !== x.body.ply || stateKey(f.state) !== x.k) { dropMove(x.body); continue; }
+    await deliverMove(x.body, null, () => false);
+    if (view === 'game' && gameCode === x.body.code) kick();
+  }
 }
 function applyOptimistic(m) {
   const s0 = snap, you = s0.you, opp = you === 'w' ? 'b' : 'w';
@@ -4357,10 +4457,10 @@ function paintCourses() {
     return `<div class="ccard ${id === learnCourse ? 'on' : ''}" data-course="${id}" tabindex="0" role="button" aria-pressed="${id === learnCourse}"><h3>${c.title}</h3><p>${c.blurb}</p><div class="pbar"><i style="width:${Math.round((100 * k) / n)}%"></i></div><div class="pnum">${k} / ${n} lessons</div></div>`;
   }).join('');
   const c = COURSES[learnCourse];
-  $('#lessonList').innerHTML = c.lessons.map((l, i) => `<div class="lrow ${done[l.id] ? 'done' : ''}" data-lesson="${i}" tabindex="0" role="button"><span class="lnum">${done[l.id] ? '✓' : i + 1}</span><span><b>${l.title}</b><span class="muted">${l.summary}</span></span><button class="small ${done[l.id] ? '' : 'primary'}">${done[l.id] ? 'Review' : 'Start'}</button></div>`).join('');
+  $('#lessonList').innerHTML = c.lessons.map((l, i) => `<div class="lrow ${done[l.id] ? 'done' : ''}" data-lesson="${i}" tabindex="0" role="button"><span class="lnum">${done[l.id] ? '✓' : i + 1}</span><span><b><a href="/learn-${l.id.replace(/^\w+-/, '')}" tabindex="-1" style="color:inherit;text-decoration:none">${l.title}</a></b><span class="muted">${l.summary}</span></span><button class="small ${done[l.id] ? '' : 'primary'}">${done[l.id] ? 'Review' : 'Start'}</button></div>`).join('');
 }
 $('#ccards').addEventListener('click', (e) => { const c = e.target.closest('[data-course]'); if (c) { learnCourse = c.dataset.course; paintCourses(); } });
-$('#lessonList').addEventListener('click', (e) => { const r = e.target.closest('[data-lesson]'); if (r) openLesson(learnCourse, +r.dataset.lesson); });
+$('#lessonList').addEventListener('click', (e) => { if (e.target.closest('a')) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); } const r = e.target.closest('[data-lesson]'); if (r) openLesson(learnCourse, +r.dataset.lesson); });
 
 function openLesson(cid, idx, L0) {   // cid 'ask': an opening trainer from Ask the coach, passed in as L0
   const L = L0 || COURSES[cid].lessons[idx];
@@ -4369,7 +4469,7 @@ function openLesson(cid, idx, L0) {   // cid 'ask': an opening trainer from Ask 
   $('#lcrumb').textContent = cid === 'ask' ? `Coach · opening trainer${L.trainer.memory ? ' · from memory' : ''}` : `${COURSES[cid].title} · lesson ${idx + 1} of ${COURSES[cid].lessons.length}`;
   $('#ltitle').textContent = L.title;
   $('#lBack').textContent = cid === 'ask' ? (trainFrom === 'study' ? 'Back to Study' : 'Back to coach') : 'Back to course';
-  if (cid !== 'ask') setUrl('/learn-' + L.id.replace(/^\w+-/, ''));
+  if (cid !== 'ask') { setUrl('/learn-' + L.id.replace(/^\w+-/, '')); if (!user) document.title = `${L.title}: Free Interactive Chess Lesson`; }
   const k = cid === 'ask' ? null : lessonKept(), P = k && k.id === L.id && L.parts[k.part];
   if (!P || !(k.step < P.steps.length) || !(k.part || k.step)) return startPart(0);
   startPart(k.part);                                                    // back where they left off: play the finished steps on the board
@@ -4894,6 +4994,14 @@ $('#anGraph').addEventListener('click', (e) => {
   navTo(Math.round(((e.clientX - rc.left) / rc.width) * AN.n));
 });
 $('#anBtn').onclick = startAnalysis;
+// the finished game on the Analysis board, at the move being looked at and from the same side
+function gamePgn() {
+  const nm = (c) => String((snap.players[c] || {}).name || '?').replace(/["\\]/g, ''), res = { w: '1-0', b: '0-1', draw: '1/2-1/2' }[snap.status.result] || '*';
+  const d = snap.startedAt ? new Date(snap.startedAt) : null, two = (n) => String(n).padStart(2, '0');
+  const tags = [['White', nm('w')], ['Black', nm('b')], ...(d ? [['Date', `${d.getFullYear()}.${two(d.getMonth() + 1)}.${two(d.getDate())}`]] : []), ['Result', res]];
+  return tags.map(([k, v]) => `[${k} "${v}"]`).join('\n') + '\n\n' + snap.moves.map((m, i) => (i % 2 ? '' : i / 2 + 1 + '. ') + m).join(' ') + ' ' + res;
+}
+$('#anOpen').onclick = () => { if (snap && snap.status.over) enterAnalysis({ pgn: gamePgn(), start: snap.start ? startState(snap.start) : null, ply: curPly(), black: snap.you === 'b' }); };
 $('#oAnalyze').onclick = () => { $('#over').classList.add('hidden'); if (snap && snap.status.over) { goPly(0); startAnalysis(); } };
 
 

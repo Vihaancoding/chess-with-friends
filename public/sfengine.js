@@ -174,7 +174,7 @@
       const best = byUci.get(lines[0].uci) || legal[0];
       return {
         best: plain(best), bestScore: lines[0].s, second: lines[1] ? lines[1].s : null, played, legal: legal.length, depth: lines[0].depth, terminal: false,
-        scores: all ? lines.filter((x) => byUci.has(x.uci)).map((x) => ({ ...plain(byUci.get(x.uci)), s: x.s })) : undefined,
+        scores: all ? lines.filter((x) => byUci.has(x.uci)).map((x) => ({ ...plain(byUci.get(x.uci)), s: x.s, d: x.depth })) : undefined,
       };
     }
   }

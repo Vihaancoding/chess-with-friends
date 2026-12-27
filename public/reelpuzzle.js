@@ -15,7 +15,7 @@
   Z.reel = async function (n, hasGame) {
     if (hasGame !== undefined) guest = !!hasGame;
     if (!user) { if (!window.Gate) await loadScript('/gate.js'); Gate.close(); Gate.puzzle = resume; }
-    stopLobby(); stopGame(); stopAdmin(); view = 'puzzles'; gameCode = null; show('puzzles'); document.title = 'Puzzle · Chess With Friends'; if (!user) Gate.shell();
+    stopLobby(); stopGame(); stopAdmin(); view = 'puzzles'; gameCode = null; show('puzzles'); if (user) document.title = 'Puzzle · Chess With Friends'; else Gate.shell();
     if (!$('#pzHome')) $('#puzzles').innerHTML = '<div id="pzHome" class="hidden"></div><div id="pzPlay"></div>';
     Z.run = { mode: 'reel', filter: null, adaptive: false }; Z.session = { solved: 0, tried: 0, streak: 0, ids: [] };
     Z.buildPlay(); $('#pzSession').innerHTML = ''; const back = $('#pzPlay [data-pzback]'); if (user) back.textContent = '← All puzzles'; else back.classList.add('hidden');

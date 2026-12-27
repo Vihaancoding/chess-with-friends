@@ -27,11 +27,13 @@ for (const g of ['Entry points', 'Server (lib)', 'Browser (public)']) {
 for (const [a, b] of edges) md += `  ${id(a)} --> ${id(b)}\n`;
 md += '```\n\n## Files\n\n| File | Lines | What it is |\n|---|---|---|\n';
 for (const f of files) md += `| \`${f}\` | ${info[f].lines} | ${info[f].about.replace(/\|/g, '/')} |\n`;
-// API routes: handlers declared as `  async name(req` inside lib/app.js
+// API routes: handlers declared as `  async name(req` inside lib/app.js, or `    async name(req` in the lib files it adds with Object.assign(routes, …)
 const app = fs.readFileSync(path.join(root, 'lib/app.js'), 'utf8');
 const routes = [...app.matchAll(/^  async ([a-z_0-9]+)\(req/gm)].map((m) => m[1]);
+for (const f of fs.readdirSync(path.join(root, 'lib')).filter((x) => x.endsWith('.js') && x !== 'app.js').sort())
+  for (const m of fs.readFileSync(path.join(root, 'lib', f), 'utf8').matchAll(/^    async ([a-z_0-9]+)\(req/gm)) routes.push(`${m[1]} (lib/${f})`);
 const by = {}; for (const r of routes) { const k = r.split('_')[0]; (by[k] = by[k] || []).push(r); }
-md += `\n## API routes (${routes.length}, all in lib/app.js, called as POST /api?r=<name>)\n\n`;
+md += `\n## API routes (${routes.length}, in lib/app.js unless a file is named, called as POST /api?r=<name>)\n\n`;
 for (const [k, v] of Object.entries(by).sort((a, b) => b[1].length - a[1].length)) md += `- **${k}** (${v.length}): ${v.map((x) => '`' + x + '`').join(', ')}\n`;
 const tests = list('scripts', /^test-.*\.js$/);
 md += `\n## Tests (${tests.length})\n\n${tests.map((t) => '`' + t.split('/').pop() + '`').join(', ')}\n`;

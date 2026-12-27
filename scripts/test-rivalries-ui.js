@@ -206,8 +206,8 @@ async function seed(a, b, results, { start, gapDays = 1, tc = { base: 300, inc: 
   await A.waitForFunction(() => typeof isArchive === 'function' && isArchive() && snap && snap.hist && snap.hist.length === 7, null, { timeout: 10000 });
   ok('Replay opens the real game', true);
   await A.click('#leave');
-  await A.waitForSelector('.rvhero');
-  ok('…and Back returns to the rivalry', /dan/.test(await A.textContent('.rvhero')));
+  await A.waitForFunction(() => /dan/.test(document.querySelector('.rvhero')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  ok('…and Back returns to the rivalry', /dan/.test(await A.textContent('.rvhero')), await A.textContent('.rvhero'));
 
   console.log('after a game: the result card');
   const g2 = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, P.ann);

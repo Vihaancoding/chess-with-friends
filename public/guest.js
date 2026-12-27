@@ -30,9 +30,11 @@
     return true;
   };
 
+  const noServer = () => screen('<div class="gpanel"><h1 class="gh">Could not reach the server</h1><p class="muted">Check your connection, then reload the page.</p></div>');
   // the friend opens the link: "<name> invited you", pick a name, play at once
   G.invite = async function (inv) {
-    const r = await api('guest_invite', { inv });
+    const r = await patient(() => api('guest_invite', { inv }));
+    if (noAnswer(r) || r.status >= 500) return noServer();
     if (!r.ok) { screen(`<div class="gpanel"><h1 class="gh">This link has expired</h1><p class="muted">${esc(r.error || 'Ask your friend for a new one.')}</p><div class="grow"><a class="gbtn" href="/">Play your own game</a></div></div>`); return; }
     if (!r.on || r.full) { screen(`<div class="gpanel"><h1 class="gh">${esc(r.host)} already has someone to play</h1><p class="muted">${r.on ? 'Ask for a new link, or start your own game.' : 'Guest play is switched off right now.'}</p><div class="grow"><a class="gbtn" href="/">Back</a></div></div>`); return; }
     screen(`<div class="gpanel"><h1 class="gh"><b>${esc(r.host)}</b> invited you</h1><p class="muted">Pick a name and play. No account needed.</p>
@@ -53,10 +55,10 @@
   // a guest coming back (their rivalry lasts a week)
   G.resume = async function (saved) {
     user = saved;
-    const r = await api('guest_rivalry');
+    const r = await patient(() => api('guest_rivalry'));
     if (!r.ok) {
       if (r.status === 401 || r.status === 404 || r.status === 403) { localStorage.removeItem('chess:user'); localStorage.removeItem('chess:ginv'); location.href = '/'; return; }
-      return screen('<div class="gpanel"><h1 class="gh">Could not reach the server</h1><p class="muted">Check your connection, then reload the page.</p></div>');
+      return noServer();
     }
     G.inv = r.invite || localStorage.getItem('chess:ginv'); G.v = r;
     history.replaceState(null, '', '/');
