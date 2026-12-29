@@ -218,7 +218,7 @@ function openSheet(title, body, onMount) {
 function closeSheet() { const o = $('#sheet'); if (o) o.remove(); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 // Dialogs: the keyboard goes into the one that opens, stays inside it, and returns to where it was when it closes
-const DIALOGS = ['#splash', '#sheet', '#skinModal', '#homeModal', '#dmgModal', '#promo', '#over', '#gOver'];
+const DIALOGS = ['#wrapped', '#splash', '#sheet', '#skinModal', '#homeModal', '#dmgModal', '#promo', '#over', '#gOver'];
 const openDialog = () => DIALOGS.map((s) => $(s)).find((d) => d && !d.classList.contains('hidden')) || null;
 let dlgOpen = null, dlgFrom = null;
 function dialogFocus() {
@@ -1036,7 +1036,7 @@ function enterLobby() {
   show('lobby'); if (!lobbyMode0) { lobbyMode0 = true; if (['bot', 'local', 'clone'].includes(PLAY.mode) && $('#modeFriends').classList.contains('on')) setLobbyMode(PLAY.mode); }   // the mode used last time
   $('#err').textContent = ''; drawPreview(); paintBotResume(); paintLocalResume(); paintNotify(); resendResults();
   if (!lobbyPainted) { const k = meKept(); if (k) try { paintLobby(k, true); } catch {} }
-  lobbyTick = 0; pollLobby(true); ensureSessionSubs(); paintRtDot(); loungeBadge(); loadStreaks(); loadHunt(); loadSitePoll(); loadSiteStats(); loadDaily(); maybeWhatsNew();
+  lobbyTick = 0; pollLobby(true); ensureSessionSubs(); paintRtDot(); loungeBadge(); loadStreaks(); loadHunt(); loadSitePoll(); loadSiteStats(); loadDaily(); maybeWrapped().then((on) => { if (!on) maybeWhatsNew(); });
   // with live updates on, polling is only a safety net
   lobbyTimer = setInterval(() => {
     if (document.hidden) return;
@@ -8217,6 +8217,31 @@ function avRefresh() {
   }
 }
 setInterval(() => { if (!document.hidden && view === 'game') avRefresh(); }, 120000);
+// Your 2026, wrapped (public/wrapped.js): by itself the first time someone is on the home page in 2027, then never again. The server
+// keeps the mark (one per account, any device); this browser keeps a copy, so it only asks once. Resolves to true when it is showing.
+const myTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return 'UTC'; } };
+const loadWrapped = () => (self.Wrapped ? Promise.resolve() : loadScript('/wrapped.js'));
+let wrapBusy = false;
+async function maybeWrapped() {
+  if (self.Wrapped && Wrapped.paused) return Wrapped.resume();
+  if (!user || user.guest || new Date().getFullYear() !== 2027 || offFeat('wrapped') || wrapBusy || $('#wrapped')) return !!$('#wrapped');
+  const k = 'chess:wrap26', me = user.name, done = () => { try { localStorage.setItem(k, me); } catch {} };
+  try { if (localStorage.getItem(k) === me) return false; } catch {}
+  wrapBusy = true;
+  try {
+    const r = await api('wrapped', { tz: myTz() }); if (!r.ok) return false;
+    if (r.done) done(); if (!r.wrap) return false;
+    await loadWrapped(); if (view !== 'lobby' || !user || user.name !== me || openDialog()) return false;   // a game began meanwhile: next time on the home page
+    Wrapped.open(r.wrap); done(); api('wrapped', { seen: true, tz: myTz() }); return true;
+  } catch { return false; } finally { wrapBusy = false; }
+}
+setInterval(() => { if ($('#wrapped') && view !== 'lobby' && view !== 'admin') Wrapped.pause(); }, 300);   // a game started: never in its way
+async function previewWrapped() {
+  const m = $('#wrapMsg'); setText(m, 'Adding up your year…'); const r = await api('wrapped', { preview: true, tz: myTz() });
+  if (!r.ok) return setText(m, r.error || 'Could not make it.'); if (!r.wrap) return setText(m, 'You need at least 3 finished games in 2026 on this server.');
+  try { await loadWrapped(); } catch { return setText(m, 'Could not load it. Check your connection.'); } setText(m, ''); Wrapped.open(r.wrap, { preview: true });
+}
+$('#wrapPreview').onclick = previewWrapped;
 // after an update, once per browser, on the main page (not for automated browsers, unless asked with ?whatsnew)
 function maybeWhatsNew() { if (!user || whatsNewSeen() || (navigator.webdriver && !FORCE_WN)) return; setTimeout(() => { if (view === 'lobby' && !whatsNewSeen()) showWhatsNew(); }, 700); }
 document.addEventListener('click', async (e) => {
