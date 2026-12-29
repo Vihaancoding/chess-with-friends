@@ -88,10 +88,21 @@ const tabs = await p.$$eval('.side .nav button', (b) => b.filter((x) => x.offset
   ok('"Next puzzle" goes on with the site\'s puzzles', !/\/p\d/.test(q.url()), q.url());
   await ready(q); await q.click('[data-pzback]').catch(() => {}); await q.waitForSelector('#pzHome:not(.hidden) *', { timeout: 10000 }); ok('and back to the puzzles page', await q.isVisible('#pzDaily'));
   await q.goto(BASE + '/learn-pin', { waitUntil: 'domcontentloaded' }); await q.waitForSelector('#lboard .sq'); ok('a member gets the lesson in their own site', /The pin/.test(await q.textContent('#ltitle')) && await q.isVisible('.side .userbox'));
+  // easy, hard and A, B or C puzzles
+  const lvl = async (level) => (await api('admin_reel_puzzle', { make: true, level }, ann)), mix = []; for (let i = 0; i < 12; i++) mix.push(await lvl('mix'));
+  ok('the mix takes turns between easy, A, B or C, and hard', mix.map((x) => x.puzzle.lv).join() === 'easy,abc,hard,easy,abc,hard,easy,abc,hard,easy,abc,hard', mix.map((x) => x.puzzle.lv));
+  ok('easy is a mate in 1, hard is rated 1500 or more', mix.every((x) => (x.puzzle.lv !== 'easy' || x.puzzle.mateIn === 1) && (x.puzzle.lv !== 'hard' || x.puzzle.rating >= 1500)) && (await lvl('hard')).puzzle.rating >= 1500);
+  const abc = [...mix.filter((x) => x.puzzle.abc), await lvl('abc'), await lvl('abc'), await lvl('abc'), await lvl('abc')], bad = [];
+  for (const x of abc) {
+    const r = PZ.load().byId.get((await store.get('reelpz')).list.find((y) => y.n === x.n).id), st = PZ.stateAfter(r, 1), a = await api('reel_puzzle_show', { n: x.n }), o = x.puzzle.abc, wrong = o.filter((_, i) => 'ABC'[i] !== a.pick);
+    if (o.length !== 3 || new Set(o.map((m) => m.u.slice(2, 4))).size !== 3 || o['ABC'.indexOf(a.pick)].u !== r.mv[1] || o.some((m) => /[+#]/.test(m.san) || !Chess.findUci(st, m.u)) || wrong.some((m) => PZ.checkMove(r, 1, m.u).ok)) bad.push({ o, a: a.pick, mv: r.mv });
+  }
+  ok('A, B or C: three legal moves, one right, nothing that gives it away, and the answer has its letter', abc.length === 8 && !bad.length, bad);
+  ok('a visitor does not get the letters with the puzzle', !/abc|pick/.test(JSON.stringify(await api('reel_puzzle', { n: abc[0].n }))));
   // the admin copies a puzzle's answer, to post as a comment
   const ad = await open(ann); await ad.goto(BASE + '/?admin=1', { waitUntil: 'domcontentloaded' }); await ad.waitForSelector('#onlinelist'); await ad.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.copied = t; }; enterAdmin(); });
-  await ad.waitForSelector(`[data-rpzans="13"]`, { state: 'attached', timeout: 15000 }); await ad.evaluate(() => document.querySelector('[data-rpzans="13"]').click()); await ad.waitForFunction(() => window.copied);
-  const f = (await api('reel_puzzle_show', { n: 13 })).facts.line, said1 = await ad.evaluate(() => window.copied);
-  ok('the admin can copy the answer, without the opponent\'s first move', said1 === `answer to puzzle #13: ${f.slice(1).map((m) => m.san).join(' ')}`, said1);
+  await api('admin_reel_puzzle', { pin: 0 }, ann); const top = abc[7].n; await ad.waitForSelector(`[data-rpzans="${top}"]`, { state: 'attached', timeout: 15000 }); await ad.evaluate(() => document.querySelector('[data-rpzans]').click()); await ad.waitForFunction(() => window.copied);
+  const f = (await api('reel_puzzle_show', { n: top })), said1 = await ad.evaluate(() => window.copied);
+  ok('the admin can copy the answer, without the opponent\'s first move', said1 === `answer to puzzle #${top}: ${f.pick}, ${f.facts.line.slice(1).map((m) => m.san).join(' ')}`, said1);
   await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log('  ✗', e.stack); process.exit(1); });
