@@ -26,7 +26,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   ok('one column per game: opponent, rating, colour, and a You / opponent showed-up panel', (await p.$$('.cycol')).length === 3 && (await p.$$('.cycol .cyrr')).length === 6 && /Not yet/.test(await p.textContent('.cygrille')) && /(White|Black)/.test(await p.textContent('.cygrille')) && /\d{4}/.test(await p.textContent('.cyopp')));
   await fx[0].click(); await sleep(1200);
   ok('Play opens the fixture game', await p.evaluate(() => view === 'game'), await p.evaluate(() => view));
-  await p.evaluate(() => enterAdmin()); await sleep(1200);
+  await p.evaluate(() => enterAdmin('servers')); await sleep(1200);
   ok('admin panel shows Running and a Pause button', /Running/.test(await p.textContent('#adCyc')) && (await p.textContent('#adCycBtn')) === 'Pause');
   await p.click('#adCycBtn'); await sleep(600);
   ok('Pause records who and when', /Paused by ann/.test(await p.textContent('#adCyc')) && (await p.textContent('#adCycBtn')) === 'Resume' && /ann\s*Paused/.test(await p.textContent('#adCyc table')), await p.textContent('#adCyc'));
@@ -34,7 +34,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   ok('lobby shows the paused notice and a frozen deadline', /Paused by an admin/.test(await p.textContent('#cycBody')) && /frozen/.test(await p.textContent('.cyte')));
   const dis = await p.$$eval('#cycBody [data-cyc]', (b) => b.map((x) => [x.textContent, x.disabled]));
   ok('unstarted fixtures cannot be started while paused; the started one can be joined', dis.filter((d) => d[1]).length === 2 && dis.some((d) => d[0] === 'Join game' && !d[1]), dis);
-  await p.evaluate(() => enterAdmin()); await sleep(1000); await p.click('#adCycBtn'); await sleep(600);
+  await p.evaluate(() => enterAdmin('servers')); await sleep(1000); await p.click('#adCycBtn'); await sleep(600);
   ok('Resume is logged too', /Running/.test(await p.textContent('#adCyc')) && /Resumed/.test(await p.textContent('#adCyc table')));
   await p.selectOption('#adCyTc', '600,0'); await p.uncheck('#adCyPen'); await p.click('#adCySave'); await sleep(600);
   ok('admin settings: time control and penalties, logged', /Settings: 10\+0, penalties off/.test(await p.textContent('#adCyc table')) && !(await p.isChecked('#adCyPen')));
@@ -46,7 +46,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await p.click(`[data-cyprop="${free[1]}"]`); await sleep(600);
   ok('proposing a time shows it on the fixture', /You proposed/.test(await p.textContent('#cycBody')));
   p.once('dialog', (d) => d.accept('lag spike')); await p.click(`[data-cyrep="${free[1]}"]`); await sleep(600);
-  await p.evaluate(() => enterAdmin()); await sleep(1200);
+  await p.evaluate(() => enterAdmin('servers')); await sleep(1200);
   ok('the report reaches the admin panel', /lag spike/.test(await p.textContent('#adCyc')));
   await p.evaluate(() => enterLobby()); await sleep(500); await p.evaluate(() => loadCycles(true)); await sleep(800);
   await p.selectOption('#cyFrom', '19'); await p.selectOption('#cyTo', '23'); await p.click('#cyHrs'); await sleep(600);

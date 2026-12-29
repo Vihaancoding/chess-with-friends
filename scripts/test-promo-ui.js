@@ -20,7 +20,7 @@ const post = (r, b) => realFetch(`http://localhost:${PORT}/api?r=${r}`, { method
   const shot = (n) => SHOTS && p.screenshot({ path: `${SHOTS}/${n}.png` }), P = (f) => p.evaluate(f);
 
   console.log('the promotional email panel');
-  await p.goto(`http://localhost:${PORT}/?admin`); await p.waitForFunction(() => view === 'admin' && /Send to 2 people/.test((document.querySelector('#pmSend') || {}).textContent), null, { timeout: 15000 });
+  await p.goto(`http://localhost:${PORT}/?admin=emails`); await p.waitForFunction(() => view === 'admin' && /Send to 2 people/.test((document.querySelector('#pmSend') || {}).textContent), null, { timeout: 15000 });
   const inFrame = () => P(() => document.querySelector('#pmView').shadowRoot.textContent);
   ok('it shows the email as it will arrive, and how many people get it', /Fancy a game/.test(await inFrame()) && /Goes to 2 people/.test(await p.textContent('#pmWho')), null);
   await p.locator('#adPromo').scrollIntoViewIfNeeded(); if (SHOTS) await p.locator('#adPromo').screenshot({ path: SHOTS + '/promo.png' });

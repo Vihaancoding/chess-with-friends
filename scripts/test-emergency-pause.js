@@ -64,7 +64,7 @@ const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
     const pd = await br.newPage({ viewport: { width: 1366, height: 860 } });
     await pd.addInitScript((u) => localStorage.setItem('chess:user', JSON.stringify(u)), ADM);
     await pd.goto(`http://localhost:${PORT}/`); await pd.waitForSelector('#lobby:not(.hidden)');
-    await pd.click('#userMenuBtn'); await pd.click('#navAdmin'); await pd.waitForSelector('#adPrep [data-prclose]');
+    await pd.click('#userMenuBtn'); await pd.click('#navAdmin'); await pd.click('#adt-fair'); await pd.waitForSelector('#adPrep [data-prclose]');
     ok('the admin page lists the report', /ann.*paused for.*on their own move.*Reported by bob/.test((await pd.textContent('#adPrep')).replace(/\s+/g, ' ')), await pd.textContent('#adPrep'));
     await pd.click('#adPrep [data-prclose]'); await pd.waitForSelector('#adPrep [data-prclose]', { state: 'detached' });
     ok('and closing it removes it', ((await api('admin_pause_reports', {}, ADM)).reports || []).length === 0, null);

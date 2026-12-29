@@ -35,7 +35,7 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:whatsnew', 'x'); localStorage.setItem('chess:help', '0'); }, P.ann);
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`http://localhost:${PORT}/?admin=1`); await p.waitForSelector('#onlinelist');
-  await p.evaluate(() => (typeof enterAdmin === 'function' ? enterAdmin() : null));
+  await p.evaluate(() => (typeof enterAdmin === 'function' ? enterAdmin('videos') : null));
   await p.waitForFunction(() => document.querySelector('#clipPick option[value="0"]'), null, { timeout: 15000 });
   ok('the clip maker offers the game', /ann vs bob|bob vs ann/.test(await p.textContent('#clipPick')), await p.textContent('#clipPick'));
   await p.selectOption('#clipFmt', 'full');
