@@ -13,10 +13,20 @@ const nf = (raw) => PZ.normalizeFilter(raw).filter;
   const t0 = performance.now(); let worst = 0, last = t0, on = true; (function beat() { const n = performance.now(); worst = Math.max(worst, n - last); last = n; if (on) setImmediate(beat); })();
   const R = await PZ.ready(), took = performance.now() - t0; on = false;
   ok('the index is read in small steps, so other requests get through', worst < took / 2, [Math.round(worst), Math.round(took)]);
-  const { bytes, ...kept } = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../data/puzzles-meta.json'), 'utf8')), real = PZ.makeMeta();
-  ok('the totals kept beside the index are those of the index (after a new index: scripts/build-puzzles.js writes both)', bytes === real.bytes && JSON.stringify(kept) === JSON.stringify({ total: real.total, counts: real.counts, bands: real.bands }), kept.total);
-  ok('and they are what the page gets', JSON.stringify(PZ.meta()) === JSON.stringify(real) && Object.entries(PZ.BANDS).every(([id, b]) => real.bands[id] === PZ.count(PZ.normalizeFilter({ band: id }).filter)), real.bands);
+  const kept = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../data/puzzles-meta.json'), 'utf8')), real = PZ.makeMeta();
+  ok('the totals kept beside the index are those of the index (after a new index: scripts/build-puzzles.js writes both)', JSON.stringify(kept) === JSON.stringify(real), kept.total);
+  ok('and they are what the page gets', JSON.stringify(await PZ.meta()) === JSON.stringify(real) && Object.entries(PZ.BANDS).every(([id, b]) => real.bands[id] === PZ.count(PZ.normalizeFilter({ band: id }).filter)), real.bands);
   const D = PZ.load(); ok('the index is read once', D === R, null);
+  // the script that makes the index, on a few puzzles: it writes both files, and they load (an opening with an accent included)
+  const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'pz-')), out = path.join(dir, 'few.tsv.gz');
+  const few = D.rows.slice(0, 40).map((r) => [r.id, r.fen, r.moves, r.rating, 80, 95, 5000, r.themes.join(' '), 'https://lichess.org/abc', 'R\u00e9ti_Opening'].join(','));
+  fs.writeFileSync(path.join(dir, 'in.csv'), ['PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags', ...few].join('\n') + '\n');
+  execFileSync(process.execPath, [path.join(__dirname, 'build-puzzles.js'), path.join(dir, 'in.csv'), out], { stdio: 'pipe' });
+  const look = () => JSON.parse(execFileSync(process.execPath, ['-e', `const P = require(${JSON.stringify(path.join(__dirname, '../lib/puzzles'))}); P.meta().then(async (m) => console.log(JSON.stringify({ m, op: (await P.ready()).rows[0].opening })))`], { env: { ...process.env, PUZZLE_DATA: out } }).toString());
+  const made = JSON.parse(fs.readFileSync(path.join(dir, 'few-meta.json'), 'utf8')), one = look();
+  ok('building an index writes its totals too, and accents survive', made.total === 40 && one.m.total === 40 && one.op === 'R\u00e9ti_Opening', [made.total, one]);
+  fs.writeFileSync(path.join(dir, 'few-meta.json'), JSON.stringify({ ...made, of: 'other', total: 7 }));
+  ok('totals that belong to another index are not used', look().m.total === 40, null); fs.rmSync(dir, { recursive: true });
 
   console.log('the data: authentic Lichess puzzles, all verified');
   ok('the index holds tens of thousands of puzzles', D.rows.length > 40000, D.rows.length);

@@ -258,11 +258,11 @@ flowchart LR
 | `lib/placement.js` | 68 | Placement: a new account plays GAMES (3) placement games before it gets a rating: one against a top rated player, one |
 | `lib/promo.js` | 133 | Promotional email: a designed email to the players from the admin page ("bring people back", "what's new"…), with a button to a pa |
 | `lib/puzzleai.js` | 116 | The AI side of the puzzle trainer. It only ever does two things, and application code checks both: |
-| `lib/puzzles.js` | 449 | Lichess puzzles: the local index, filters, verification, move checking, request parsing and the training maths. |
+| `lib/puzzles.js` | 453 | Lichess puzzles: the local index, filters, verification, move checking, request parsing and the training maths. |
 | `lib/rating.js` | 91 | Ratings: Glicko-2 (Glickman, "Example of the Glicko-2 system"), one game per rating period like lichess. |
 | `lib/realtime.js` | 91 | Push events to browsers so opponents see moves immediately instead of waiting for a poll. |
 | `lib/records.js` | 191 | Server records (pure rules; lib/app.js stores the document and announces). Every value comes from the server's own |
-| `lib/reelpuz.js` | 118 | Reel puzzles: the numbered puzzle behind each cliffhanger reel (public/clips.js 'cliff'), solved by anyone at /p<number> on the si |
+| `lib/reelpuz.js` | 119 | Reel puzzles: the numbered puzzle behind each cliffhanger reel (public/clips.js 'cliff'), solved by anyone at /p<number> on the si |
 | `lib/reels.js` | 154 | REELS: the remarkable moments of finished games, for the vertical highlight feed. Pure functions. |
 | `lib/reelstory.js` | 124 | REELS commentary: what actually happened in the moment, in plain words. "THE ROOK SACRIFICE CHANGED EVERYTHING" says |
 | `lib/replies.js` | 68 | Replies to the comments on "guess the rating" part 1 reels: each one gets a short line that sends them to part 2 for the answer. |
