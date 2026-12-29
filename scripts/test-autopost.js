@@ -104,7 +104,7 @@ const local = (d) => d.toISOString().slice(0, 10);
     // the best times: two older reels at each time; the 13:00 ones have many comments, but they are the site's own replies
     const h = new Date().getUTCHours(), zone = h <= 12 ? `Etc/GMT+${h}` : `Etc/GMT-${24 - h}`, zero = Math.floor(Date.now() / H) * H;   // a time zone where the day has just begun
     fake = (p, u, o) => (p === '/55/media' && !(o && o.method) ? { data: ['19', '17', '21', '13', '08'].flatMap((t) => [2, 3].map((d) => ({ id: t + d, timestamp: new Date(zero - d * 864e5 + (+t + 0.2) * H).toISOString(), like_count: t === '17' ? 50 : 5, comments_count: t === '13' ? 100 : 0 }))) } : null);
-    const best = async (by) => { await store.set('autoreply', { v: 1, off: true, by }); await store.set('autopost', { on: true, auto: 1, tz: zone, plan: plan('tip') }); await run('check'); return (await store.get('autopost')).pick; };
+    const best = async (by) => { await store.set('autoreply', { v: 1, off: true, by }); await store.set('autopost', { pz: 1, on: true, auto: 1, tz: zone, plan: plan('tip') }); await run('check'); return (await store.get('autopost')).pick; };
     const b1 = await best({}), b2 = await best({ 132: 100, 133: 100 }); ok('our own replies do not make a time look good', b1.at.join() === '13:00' && b2.at.join() === '17:00', { b1, b2 });
     fake = null; await store.set('autopost', { on: false }); await store.set('autoreply', { v: 1, off: true });
   }
