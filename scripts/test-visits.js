@@ -79,7 +79,7 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
   const r2 = await api('admin_visits', { days: 7 }, A);
   ok('opening the page signed out is logged by itself', r2.total === 7 && r2.stats.none === 5, r2.stats);
   const p = await open(A); await p.waitForFunction(() => user && !document.querySelector('#navAdmin').classList.contains('hidden'));
-  await p.evaluate(() => enterAdmin()); await p.waitForSelector('#adVisList tbody tr');
+  await p.evaluate(() => enterAdmin('visitors')); await p.waitForSelector('#adVisList tbody tr');
   const txt = () => p.textContent('#adVisList');
   ok('the panel lists them', /bob/.test(await txt()) && /Same browser as bob/.test(await txt()) && /No account/.test(await txt()), await txt());
   await p.click('[data-vkind="guest"]'); await sleep(400);

@@ -463,16 +463,105 @@
 <!-- admin -->
 <div id="owner" class="hidden">
   <h1 class="ptitle">My server</h1>
-  <div class="panel" id="owSrv"><div class="muted">Loading…</div></div>
+  <div class="panel" id="owSrv" style="margin-top:14px"><div class="muted">Loading…</div></div>
   <div class="panel">
-    <h2 class="ph">Players</h2>
-    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:8px">A muted player can still play, but can't write in the chats.</div>
+    <div class="vhead" style="margin-bottom:8px"><h2 class="ph">Players</h2><input id="owFind" maxlength="16" placeholder="Find a player" aria-label="Find a player" autocomplete="off"></div>
+    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:8px">Muted: can play, but can't write in the chats. Time-out: can't start games or write, but can finish the game they're in, watch and do puzzles; it counts on this server only.</div>
     <div id="owPlayers"><div class="muted">Loading…</div></div>
   </div>
+  <div class="panel"><h2 class="ph">Live games</h2><div id="owLive"><div class="muted">Loading…</div></div></div>
+  <div class="panel">
+    <h2 class="ph">Announcement</h2>
+    <form id="owAnn" class="row"><input id="owAnnIn" aria-label="Announcement" maxlength="200" placeholder="Shown on this server's home page (leave empty to take it down)" autocomplete="off" style="text-align:left"><button class="primary" type="submit">Post</button></form>
+  </div>
+  <div class="panel"><h2 class="ph">Settings</h2><div id="owSet"><div class="muted">Loading…</div></div></div>
+  <div class="panel"><h2 class="ph">What was done here</h2><div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:8px">The owner's actions on this server. Admins can see this list too.</div><div id="owLog"></div></div>
 </div>
 <div id="admin" class="hidden">
-  <h1 class="ptitle">Admin panel</h1>
+  <h1 class="ptitle">Admin</h1>
+  <div id="adTabs" role="tablist" aria-label="Admin sections"><button type="button" role="tab" id="adt-home" data-adtab="home" aria-controls="ads-home">Overview</button><button type="button" role="tab" id="adt-players" data-adtab="players" aria-controls="ads-players">Players</button><button type="button" role="tab" id="adt-servers" data-adtab="servers" aria-controls="ads-servers">Servers</button><button type="button" role="tab" id="adt-fair" data-adtab="fair" aria-controls="ads-fair">Fair play</button><button type="button" role="tab" id="adt-visitors" data-adtab="visitors" aria-controls="ads-visitors">Visitors</button><button type="button" role="tab" id="adt-videos" data-adtab="videos" aria-controls="ads-videos">Videos</button><button type="button" role="tab" id="adt-emails" data-adtab="emails" aria-controls="ads-emails">Emails</button><button type="button" role="tab" id="adt-site" data-adtab="site" aria-controls="ads-site">Site</button></div>
+  <section id="ads-home" role="tabpanel" aria-labelledby="adt-home" class="hidden">
   <div class="statrow" id="adstats"></div>
+  <div class="panel">
+    <h2 class="ph">Access requests</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">People asking to join, or asking for a server. You choose which server they go to; approved people can then sign up with that email without a code.</div>
+    <div id="areqList"></div>
+  </div>
+  <div class="panel">
+    <h2 class="ph">Live games</h2>
+    <table><thead><tr><th>White</th><th>Black</th><th>Time</th><th class="r">Moves</th><th></th></tr></thead><tbody id="adlive"></tbody></table>
+  </div>
+  <div class="panel">
+    <h2 class="ph">Announcement</h2>
+    <form id="annForm" class="row"><input id="annIn" maxlength="200" placeholder="Message shown to everyone in the lobby (leave empty to clear)" style="text-align:left"><button class="primary" type="submit">Post</button></form>
+  </div>
+  </section>
+  <section id="ads-players" role="tabpanel" aria-labelledby="adt-players" class="hidden">
+  <div class="panel">
+    <h2 class="ph">Players <button class="small" id="adClearChat">Clear lobby chat</button></h2>
+    <table><thead><tr><th>Player</th><th>Email</th><th class="r">Rating</th><th class="r">W / L / D</th><th>Server</th><th></th></tr></thead><tbody id="adusers"></tbody></table>
+  </div>
+  <div class="panel">
+    <h2 class="ph">Sign-in links (no email needed)</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Each player's own link that opens this site already signed in, to send them yourself on WhatsApp, Discord or anywhere. Each works once, for 14 days. Keep them private: a link signs in as that player.</div>
+    <div class="row" style="gap:8px;align-items:center"><select id="slScope"><option value="server">Players on this server</option><option value="all">Players on every server</option></select><button type="button" id="slMake">Make links</button><button type="button" id="slCopyAll" class="hidden">Copy all</button></div>
+    <div class="muted" id="slOut" style="font-size:.85rem;font-weight:600;margin-top:6px"></div>
+    <div id="slList" style="display:grid;gap:6px;margin-top:8px"></div>
+  </div>
+  <div class="panel">
+    <h2 class="ph">Farming re-placements</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Players reported for farming by enough other players play their 3 placement games again. Undo one if the reports were unfair (only before they finish).</div>
+    <div id="adFarm"><div class="muted">Loading…</div></div>
+  </div>
+  <div class="panel">
+    <h2 class="ph">Damage Report target</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">When a marked player loses, the Damage Report line about them gets extra mean (chess only). They can still opt out of being featured.</div>
+    <form id="dtForm" class="row"><input id="dtIn" maxlength="16" placeholder="Username" autocomplete="off" style="text-align:left"><button class="primary" type="submit">Mark</button></form>
+    <div id="dtList" style="margin-top:8px"></div>
+    <div id="dtErr" role="alert" class="muted"></div>
+  </div>
+  </section>
+  <section id="ads-servers" role="tabpanel" aria-labelledby="adt-servers" class="hidden">
+  <div class="panel">
+    <h2 class="ph">Servers <button class="small" id="adNewSrv">New server</button></h2>
+    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:8px">Each server has its own players, games, chat and leaderboard. New players sign up with a server's code, or with its invite link, which fills the code in for them. Server 1 has no code, so nobody new can join it. You see the server you're on below; switch to manage another.</div>
+    <table><thead><tr><th>Server</th><th>Code</th><th class="r">Players</th><th></th></tr></thead><tbody id="adsrv"></tbody></table>
+  </div>
+  <div class="panel hidden" id="adCyc"><h2 class="ph">Competitive cycles</h2><div class="muted">Loading…</div></div>
+  </section>
+  <section id="ads-fair" role="tabpanel" aria-labelledby="adt-fair" class="hidden">
+  <div class="panel">
+    <h2 class="ph">Fair play investigations</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Games the detector rated Suspicious. Only admins see this. Nothing happens to the player unless you open a vote.</div>
+    <div id="finvList"></div>
+  </div>
+  <div class="panel" id="adPrep"><h2 class="ph">Emergency pause reports</h2><div class="muted">Loading…</div></div>
+  <div class="panel">
+    <h2 class="ph">Fair play</h2>
+    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:8px">Flags only: nothing here changes a game or an account. <b>Engine check</b>: recent games are replayed through the analysis engine while this page is open; people usually play its top move about half the time and lose 30+ centipawns a move on average. <b>Board reports</b>: a player's browser saw something drawing on the board during an online game, as engine extensions do (other extensions can too, so look at what it was).</div>
+    <table><thead><tr><th>Player</th><th>Engine check</th><th class="r">Board reports</th><th></th></tr></thead><tbody id="adfair"></tbody></table>
+  </div>
+  <div class="panel">
+    <h2 class="ph">Flag a player for fair play</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Opens a community vote on them right away (no forfeit). Optionally add a game id and a short note.</div>
+    <form id="ffForm" class="row" style="flex-wrap:wrap"><input id="ffName" maxlength="16" placeholder="Username" autocomplete="off" style="text-align:left"><input id="ffGame" maxlength="30" placeholder="Game id (optional)" autocomplete="off" style="text-align:left"><input id="ffNote" maxlength="200" placeholder="Note (optional)" autocomplete="off" style="text-align:left;flex:1;min-width:140px"><button class="primary" type="submit">Flag</button></form>
+    <div id="ffMsg" role="status" class="muted"></div>
+  </div>
+  <div class="panel">
+    <h2 class="ph">Fair play exceptions</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Exempt players are never engine-checked. Silent: they and everyone else are not told.</div>
+    <form id="feForm" class="row"><input id="feIn" maxlength="16" placeholder="Username" autocomplete="off" style="text-align:left"><button class="primary" type="submit">Exempt</button></form>
+    <div id="feList" style="margin-top:8px"></div>
+    <div id="feErr" role="alert" class="muted"></div>
+  </div>
+  <div class="panel">
+    <h2 class="ph">Fair play announcements</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">One phrase per line, each with {name}. No threats, slurs or harassment (checked). Empty uses the built-in ones.</div>
+    <textarea id="fpPhrases" aria-label="Fair play announcements" rows="4" style="width:100%"></textarea>
+    <div class="row" style="margin-top:6px"><button class="primary" id="fpPhrasesSave" type="button">Save</button><span id="fpPhrasesMsg" class="muted" role="status"></span></div>
+  </div>
+  </section>
+  <section id="ads-visitors" role="tabpanel" aria-labelledby="adt-visitors" class="hidden">
   <div class="panel" id="adVis">
     <div class="vhead"><h2 class="ph">Visitors</h2><input id="adVisQ" maxlength="16" placeholder="Find a guest" aria-label="Find a guest" autocomplete="off"><select id="adVisDays" aria-label="Period"></select></div>
     <div class="muted" style="font-size:.85rem;font-weight:600">People without an account, or not signed in, who opened the site. Account holders are not shown. Kept for 30 days.</div>
@@ -481,26 +570,41 @@
     <div id="adVisTabs" role="group" aria-label="Show"></div>
     <div id="adVisList"><div class="muted">Loading…</div></div>
   </div>
-  <div class="panel hidden" id="adCyc"><h2 class="ph">Competitive cycles</h2><div class="muted">Loading…</div></div>
-  <div class="panel" id="adPoll"><h2 class="ph">Site poll</h2><div class="muted">Loading…</div></div>
-  <div class="panel"><div id="adBoost"></div><div id="adBoostAcc"></div></div>
-  <div class="panel" id="adPrep"><h2 class="ph">Emergency pause reports</h2><div class="muted">Loading…</div></div>
-  <div class="panel" id="adBak"><h2 class="ph">Backups</h2><div id="bakBox"><div class="muted">Loading…</div></div></div>
-  <div class="panel" id="adAna"><h2 class="ph">Game analysis</h2><div class="muted">Loading…</div></div>
-  <div class="panel">
-    <h2 class="ph">Servers <button class="small" id="adNewSrv">New server</button></h2>
-    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:8px">Each server has its own players, games, chat and leaderboard. New players sign up with a server's code, or with its invite link, which fills the code in for them. Server 1 has no code, so nobody new can join it. You see the server you're on below; switch to manage another.</div>
-    <table><thead><tr><th>Server</th><th>Code</th><th class="r">Players</th><th></th></tr></thead><tbody id="adsrv"></tbody></table>
+  </section>
+  <section id="ads-videos" role="tabpanel" aria-labelledby="adt-videos" class="hidden">
+  <div class="panel" id="clipPanel">
+    <h2 class="ph">Clip maker (Shorts, Reels, TikTok)</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Turns a Damage Report game into a short portrait video with your link at the end. Made in this browser (nothing for the server to do): you can switch to other tabs while it works (in Chrome or Edge). Only players who allow the Damage Report to feature them are offered.</div>
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><select id="clipPick" style="max-width:100%"><option>Loading the best games…</option></select><button type="button" class="primary" id="clipMake">Make the clip</button></div>
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span style="font-weight:600">Or let it pick:</span> make <input type="number" id="clipN" aria-label="How many clips" min="1" max="20" value="5" style="flex:0 0 80px;width:80px;text-align:center"> clips from <select id="clipKind" style="width:auto;max-width:100%" title="Big moments: streak breaks, upsets, tournament games, last-second wins"><option value="games">Damage Report games</option><option value="moments">big moments</option></select> not clipped yet <button type="button" class="primary" id="clipBatch">Make them</button></div>
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button type="button" class="primary" id="clipPz">Make 10 puzzle reels</button> <span class="muted" style="font-size:.8rem;font-weight:600">New puzzles, each with its caption and its answer. Post one a day, and the answer as a comment the day after.</span></div>
+    <div class="muted" id="clipMsg" role="status" style="font-size:.85rem;font-weight:600;margin-top:6px"></div>
+    <div id="clipOut" class="hidden" style="margin-top:10px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start">
+      <video id="clipVid" controls playsinline style="width:220px;border-radius:10px;background:#000"></video>
+      <div style="display:grid;gap:8px"><a id="clipDl" download style="display:inline-block;text-align:center;padding:10px 14px;border-radius:8px;background:#81b64c;color:#fff;font-weight:700;text-decoration:none">Download the video</a>
+        <textarea id="clipCap" rows="8" style="width:100%"></textarea><button type="button" id="clipCopy">Copy the caption</button>
+        <div class="muted" style="font-size:.8rem;font-weight:600">Post it as a YouTube Short, an Instagram Reel and a TikTok. Add a trending sound in the app. To post a week at once, queue them in Buffer (free).</div></div>
+    </div>
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span style="font-weight:600">Format:</span> <select id="clipFmt" style="width:auto"><option value="mix" selected>mixed</option><option value="puzzle">puzzle challenge</option><option value="cliff">puzzle cliffhanger (asks for a follow)</option><option value="tip">chess tip (link to the lesson)</option><option value="vs">us vs the big chess app</option><option value="cold">cold open</option><option value="rate">guess the rating (2 parts)</option><option value="rival">rivalry story</option><option value="clone">I cloned my friend</option><option value="full">highlight</option><option value="chat">social: game chat</option><option value="shutup">social: SHUT UP button</option><option value="watch">social: friends watching live</option><option value="pause">school: the teacher (emergency pause)</option><option value="crown">the crown changes hands (King of the Server)</option></select> <span class="muted" style="font-size:.8rem;font-weight:600;flex-basis:100%">All clips are under 30 seconds. Mixed makes mostly cold opens, with some guess the rating, rivalry, clone, puzzle and highlight clips; the social and school ones are only made when you choose them. Guess the rating makes two videos: part 1 asks, part 2 has the answer. The puzzle cliffhanger stops before the answer and asks for a comment and a follow; the link to solve it is in the caption. A chess tip shows one idea on the board and links to the full lesson. Us vs the big chess app takes turns between game reviews, ads and puzzles, and never shows their name or logo. These three don't need a game.</span></div>
+    <div id="reelPz" class="hidden" style="margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--panel2)"></div>
+    <div id="clipChatBox" class="hidden" style="margin-top:8px"><textarea id="clipChat" rows="4" maxlength="500" style="width:100%" placeholder="Your own chat (optional), one message per line:&#10;me: you sure about that?&#10;them: yes&#10;fan: terrible move"></textarea><div class="muted" style="font-size:.8rem;font-weight:600">me = the winner, them = the loser, fan = a spectator (the one who gets told to SHUT UP). Leave it empty and the AI writes one for that game (a ready-made one if the server has no AI key). The messages are staged: players' real chats are never used.</div></div>
+    <button type="button" id="clipAll" class="hidden" style="margin-top:10px">Download all</button>
+    <div id="clipList" style="display:grid;gap:10px;margin-top:10px"></div>
   </div>
   <div class="panel">
-    <h2 class="ph">Announcement</h2>
-    <form id="annForm" class="row"><input id="annIn" maxlength="200" placeholder="Message shown to everyone in the lobby (leave empty to clear)" style="text-align:left"><button class="primary" type="submit">Post</button></form>
+    <h2 class="ph">Post to Instagram by itself</h2>
+    <div id="autoBox" style="padding:10px 12px;border-radius:8px;background:var(--panel2)"></div>
   </div>
   <div class="panel">
-    <h2 class="ph">Farming re-placements</h2>
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Players reported for farming by enough other players play their 3 placement games again. Undo one if the reports were unfair (only before they finish).</div>
-    <div id="adFarm"><div class="muted">Loading…</div></div>
+    <h2 class="ph">Swipe posts</h2>
+    <div id="swipeBox" style="padding:10px 12px;border-radius:8px;background:var(--panel2)"></div>
   </div>
+  <div class="panel">
+    <h2 class="ph">Comments vs the computer</h2>
+    <div id="crowdBox" style="padding:10px 12px;border-radius:8px;background:var(--panel2)"></div>
+  </div>
+  </section>
+  <section id="ads-emails" role="tabpanel" aria-labelledby="adt-emails" class="hidden">
   <div class="panel">
     <h2 class="ph">Email everyone</h2>
     <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Send an email to every player's sign-up email, for example when the site moves to a new link. {name} becomes each player's name, and {link} a personal link that opens this site already signed in (works once, for 14 days). Send yourself a test first.</div>
@@ -520,97 +624,23 @@ Your account, games and ratings are all there. Bookmark the new site. After this
     </form>
   </div>
   <div class="panel" id="adPromo"><h2 class="ph">Promotional email</h2><div id="promoBox"><div class="muted">Loading…</div></div></div>
-  <div class="panel">
-    <h2 class="ph">Sign-in links (no email needed)</h2>
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Each player's own link that opens this site already signed in, to send them yourself on WhatsApp, Discord or anywhere. Each works once, for 14 days. Keep them private: a link signs in as that player.</div>
-    <div class="row" style="gap:8px;align-items:center"><select id="slScope"><option value="server">Players on this server</option><option value="all">Players on every server</option></select><button type="button" id="slMake">Make links</button><button type="button" id="slCopyAll" class="hidden">Copy all</button></div>
-    <div class="muted" id="slOut" style="font-size:.85rem;font-weight:600;margin-top:6px"></div>
-    <div id="slList" style="display:grid;gap:6px;margin-top:8px"></div>
-  </div>
-  <div class="panel" id="clipPanel">
-    <h2 class="ph">Clip maker (Shorts, Reels, TikTok)</h2>
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Turns a Damage Report game into a short portrait video with your link at the end. Made in this browser (nothing for the server to do): you can switch to other tabs while it works (in Chrome or Edge). Only players who allow the Damage Report to feature them are offered.</div>
-    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><select id="clipPick" style="max-width:100%"><option>Loading the best games…</option></select><button type="button" class="primary" id="clipMake">Make the clip</button></div>
-    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span style="font-weight:600">Or let it pick:</span> make <input type="number" id="clipN" aria-label="How many clips" min="1" max="20" value="5" style="flex:0 0 80px;width:80px;text-align:center"> clips from <select id="clipKind" style="width:auto;max-width:100%" title="Big moments: streak breaks, upsets, tournament games, last-second wins"><option value="games">Damage Report games</option><option value="moments">big moments</option></select> not clipped yet <button type="button" class="primary" id="clipBatch">Make them</button></div>
-    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button type="button" class="primary" id="clipPz">Make 10 puzzle reels</button> <span class="muted" style="font-size:.8rem;font-weight:600">New puzzles, each with its caption and its answer. Post one a day, and the answer as a comment the day after.</span></div>
-    <div class="muted" id="clipMsg" role="status" style="font-size:.85rem;font-weight:600;margin-top:6px"></div>
-    <div id="clipOut" class="hidden" style="margin-top:10px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start">
-      <video id="clipVid" controls playsinline style="width:220px;border-radius:10px;background:#000"></video>
-      <div style="display:grid;gap:8px"><a id="clipDl" download style="display:inline-block;text-align:center;padding:10px 14px;border-radius:8px;background:#81b64c;color:#fff;font-weight:700;text-decoration:none">Download the video</a>
-        <textarea id="clipCap" rows="8" style="width:100%"></textarea><button type="button" id="clipCopy">Copy the caption</button>
-        <div class="muted" style="font-size:.8rem;font-weight:600">Post it as a YouTube Short, an Instagram Reel and a TikTok. Add a trending sound in the app. To post a week at once, queue them in Buffer (free).</div></div>
-    </div>
-    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span style="font-weight:600">Format:</span> <select id="clipFmt" style="width:auto"><option value="mix" selected>mixed</option><option value="puzzle">puzzle challenge</option><option value="cliff">puzzle cliffhanger (asks for a follow)</option><option value="tip">chess tip (link to the lesson)</option><option value="vs">us vs the big chess app</option><option value="cold">cold open</option><option value="rate">guess the rating (2 parts)</option><option value="rival">rivalry story</option><option value="clone">I cloned my friend</option><option value="full">highlight</option><option value="chat">social: game chat</option><option value="shutup">social: SHUT UP button</option><option value="watch">social: friends watching live</option><option value="pause">school: the teacher (emergency pause)</option><option value="crown">the crown changes hands (King of the Server)</option></select> <span class="muted" style="font-size:.8rem;font-weight:600;flex-basis:100%">All clips are under 30 seconds. Mixed makes mostly cold opens, with some guess the rating, rivalry, clone, puzzle and highlight clips; the social and school ones are only made when you choose them. Guess the rating makes two videos: part 1 asks, part 2 has the answer. The puzzle cliffhanger stops before the answer and asks for a comment and a follow; the link to solve it is in the caption. A chess tip shows one idea on the board and links to the full lesson. Us vs the big chess app takes turns between game reviews, ads and puzzles, and never shows their name or logo. These three don't need a game.</span></div>
-    <div id="reelPz" class="hidden" style="margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--panel2)"></div>
-    <div id="clipChatBox" class="hidden" style="margin-top:8px"><textarea id="clipChat" rows="4" maxlength="500" style="width:100%" placeholder="Your own chat (optional), one message per line:&#10;me: you sure about that?&#10;them: yes&#10;fan: terrible move"></textarea><div class="muted" style="font-size:.8rem;font-weight:600">me = the winner, them = the loser, fan = a spectator (the one who gets told to SHUT UP). Leave it empty and the AI writes one for that game (a ready-made one if the server has no AI key). The messages are staged: players' real chats are never used.</div></div>
-    <h3 style="margin:16px 0 6px;font-size:1rem">Post to Instagram by itself</h3>
-    <div id="autoBox" style="padding:10px 12px;border-radius:8px;background:var(--panel2)"></div>
-    <h3 style="margin:16px 0 6px;font-size:1rem">Swipe posts</h3>
-    <div id="swipeBox" style="padding:10px 12px;border-radius:8px;background:var(--panel2)"></div>
-    <h3 style="margin:16px 0 6px;font-size:1rem">Comments vs the computer</h3>
-    <div id="crowdBox" style="padding:10px 12px;border-radius:8px;background:var(--panel2)"></div>
-    <button type="button" id="clipAll" class="hidden" style="margin-top:10px">Download all</button>
-    <div id="clipList" style="display:grid;gap:10px;margin-top:10px"></div>
-  </div>
-  <div class="panel">
-    <h2 class="ph">Your 2026, wrapped</h2>
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Opens by itself, once, the first time each player is on the home page in 2027. Players with fewer than 3 games in 2026 don't get one. Your preview doesn't use up your own.</div>
-    <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><button type="button" id="wrapPreview">Preview mine</button><span class="muted" id="wrapMsg" role="status" style="font-size:.85rem;font-weight:600"></span></div>
-  </div>
+  </section>
+  <section id="ads-site" role="tabpanel" aria-labelledby="adt-site" class="hidden">
   <div class="panel">
     <h2 class="ph">Features</h2>
     <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Switch features off for everyone to save data (the host's monthly cap). A switched-off feature disappears and stops loading; turn it back on any time.</div>
     <div id="featList" style="display:grid;gap:6px"></div>
   </div>
   <div class="panel">
-    <h2 class="ph">Access requests</h2>
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">People asking to join, or asking for a server. You choose which server they go to; approved people can then sign up with that email without a code.</div>
-    <div id="areqList"></div>
+    <h2 class="ph">Your 2026, wrapped</h2>
+    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Opens by itself, once, the first time each player is on the home page in 2027. Players with fewer than 3 games in 2026 don't get one. Your preview doesn't use up your own.</div>
+    <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><button type="button" id="wrapPreview">Preview mine</button><span class="muted" id="wrapMsg" role="status" style="font-size:.85rem;font-weight:600"></span></div>
   </div>
-  <div class="panel">
-    <h2 class="ph">Fair play investigations</h2>
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Games the detector rated Suspicious. Only admins see this. Nothing happens to the player unless you open a vote.</div>
-    <div id="finvList"></div>
-  </div>
-  <div class="panel">
-    <h2 class="ph">Flag a player for fair play</h2>
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Opens a community vote on them right away (no forfeit). Optionally add a game id and a short note.</div>
-    <form id="ffForm" class="row" style="flex-wrap:wrap"><input id="ffName" maxlength="16" placeholder="Username" autocomplete="off" style="text-align:left"><input id="ffGame" maxlength="30" placeholder="Game id (optional)" autocomplete="off" style="text-align:left"><input id="ffNote" maxlength="200" placeholder="Note (optional)" autocomplete="off" style="text-align:left;flex:1;min-width:140px"><button class="primary" type="submit">Flag</button></form>
-    <div id="ffMsg" role="status" class="muted"></div>
-  </div>
-  <div class="panel">
-    <h2 class="ph">Fair play announcements</h2>
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">One phrase per line, each with {name}. No threats, slurs or harassment (checked). Empty uses the built-in ones.</div>
-    <textarea id="fpPhrases" aria-label="Fair play announcements" rows="4" style="width:100%"></textarea>
-    <div class="row" style="margin-top:6px"><button class="primary" id="fpPhrasesSave" type="button">Save</button><span id="fpPhrasesMsg" class="muted" role="status"></span></div>
-  </div>
-  <div class="panel">
-    <h2 class="ph">Fair play exceptions</h2>
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">Exempt players are never engine-checked. Silent: they and everyone else are not told.</div>
-    <form id="feForm" class="row"><input id="feIn" maxlength="16" placeholder="Username" autocomplete="off" style="text-align:left"><button class="primary" type="submit">Exempt</button></form>
-    <div id="feList" style="margin-top:8px"></div>
-    <div id="feErr" role="alert" class="muted"></div>
-  </div>
-  <div class="panel">
-    <h2 class="ph">Damage Report target</h2>
-    <div class="muted" style="font-size:.85rem;font-weight:600;margin-bottom:8px">When a marked player loses, the Damage Report line about them gets extra mean (chess only). They can still opt out of being featured.</div>
-    <form id="dtForm" class="row"><input id="dtIn" maxlength="16" placeholder="Username" autocomplete="off" style="text-align:left"><button class="primary" type="submit">Mark</button></form>
-    <div id="dtList" style="margin-top:8px"></div>
-    <div id="dtErr" role="alert" class="muted"></div>
-  </div>
-  <div class="panel">
-    <h2 class="ph">Live games</h2>
-    <table><thead><tr><th>White</th><th>Black</th><th>Time</th><th class="r">Moves</th><th></th></tr></thead><tbody id="adlive"></tbody></table>
-  </div>
-  <div class="panel">
-    <h2 class="ph">Fair play</h2>
-    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:8px">Flags only: nothing here changes a game or an account. <b>Engine check</b>: recent games are replayed through the analysis engine while this page is open; people usually play its top move about half the time and lose 30+ centipawns a move on average. <b>Board reports</b>: a player's browser saw something drawing on the board during an online game, as engine extensions do (other extensions can too, so look at what it was).</div>
-    <table><thead><tr><th>Player</th><th>Engine check</th><th class="r">Board reports</th><th></th></tr></thead><tbody id="adfair"></tbody></table>
-  </div>
-  <div class="panel">
-    <h2 class="ph">Players <button class="small" id="adClearChat">Clear lobby chat</button></h2>
-    <table><thead><tr><th>Player</th><th>Email</th><th class="r">Rating</th><th class="r">W / L / D</th><th>Server</th><th></th></tr></thead><tbody id="adusers"></tbody></table>
-  </div>
+  <div class="panel" id="adPoll"><h2 class="ph">Site poll</h2><div class="muted">Loading…</div></div>
+  <div class="panel"><div id="adBoost"></div><div id="adBoostAcc"></div></div>
+  <div class="panel" id="adAna"><h2 class="ph">Game analysis</h2><div class="muted">Loading…</div></div>
+  <div class="panel" id="adBak"><h2 class="ph">Backups</h2><div id="bakBox"><div class="muted">Loading…</div></div></div>
+  </section>
 </div>
 
 <!-- game -->

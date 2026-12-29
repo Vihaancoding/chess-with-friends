@@ -35,7 +35,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   if (process.env.SHOT) await (await p.$('#sitePoll')).screenshot({ path: process.env.SHOT + '-2.png' });
   ok('a bad answer is refused', (await api('poll_vote', { id: 'rooms-2026-12', opt: 9 }, B)).status === 400);
   await api('admin_claim', { key: 'k' }, A);
-  await p.evaluate(() => enterAdmin()); await sleep(1500);
+  await p.evaluate(() => enterAdmin('site')); await sleep(1500);
   ok('admins see the totals in the Admin panel', /2 votes/.test(await p.textContent('#adPoll')) && /I use Rooms, please keep it/.test(await p.textContent('#adPoll')), await p.textContent('#adPoll'));
   // the live poll (Proving Week proposal): shown, five answers, votes recorded under its own id
   app.setSitePoll('proving');
@@ -64,7 +64,7 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   ok('too short is refused', (await api('poll_idea', { id: 'pause-limit-2026-12', t: 'no' }, B)).status === 400);
   ok('an idea for an old poll is refused', (await api('poll_idea', { id: 'rooms-2026-12', t: 'something long enough' }, B)).status === 404);
   await api('poll_idea', { id: 'pause-limit-2026-12', t: 'Ban people who abandon paused games' }, B);
-  await p.evaluate(() => enterAdmin()); await sleep(1500);
+  await p.evaluate(() => enterAdmin('site')); await sleep(1500);
   const ad = await p.textContent('#adPoll');
   ok('admins read every idea, with who wrote it and how they voted', /Players' ideas \(2\)/.test(ad) && /bob/.test(ad) && /Ban people who abandon/.test(ad) && /voted: Fix it another way/.test(ad), ad);
   // ideas are options: everyone sees them and backs them; not your own; new wording starts again; admins can remove

@@ -34,7 +34,7 @@ const LINES = ['d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8', 'e2e4 c7c5 g
   };
   // the admin adds helen on the admin page
   const pa = await page(ADM);
-  await pa.evaluate(() => enterAdmin()); await pa.waitForSelector('#adBoostAdd', { timeout: 10000 });
+  await pa.evaluate(() => enterAdmin('site')); await pa.waitForSelector('#adBoostAdd', { timeout: 10000 });
   await pa.fill('#adBoostName', 'helen'); await pa.click('#adBoostAdd');
   await pa.waitForFunction(() => /helen/.test($('#adBoostAcc').textContent), null, { timeout: 5000 }).catch(() => {});
   ok('the admin page lists helen as a helper', /helen/.test(await pa.textContent('#adBoostAcc')), await pa.textContent('#adBoostAcc'));

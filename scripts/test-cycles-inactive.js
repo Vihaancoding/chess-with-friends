@@ -140,7 +140,7 @@ const H = 3600e3, D = 24 * H;
     p.on('dialog', (x) => x.accept());
     await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:help', '0'); localStorage.setItem('chess:whatsnew', 'x'); }, ADM);
     await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#lobby:not(.hidden)', { timeout: 8000 });
-    await p.evaluate(() => enterAdmin()); await p.waitForSelector('#adCyIn', { timeout: 8000 });
+    await p.evaluate(() => enterAdmin('servers')); await p.waitForSelector('#adCyIn', { timeout: 8000 });
     ok('the admin page lists inactive accounts with why, and a Mark active button', /dov · by root/.test(await p.textContent('#adCyc')) && !!(await p.$('[data-adcyact="dov"]')), null);
     await p.fill('#adCyInName', 'ann'); await p.click('#adCyIn');
     await p.waitForSelector('[data-adcyact="ann"]', { timeout: 8000 }).catch(() => {});

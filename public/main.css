@@ -276,12 +276,19 @@
   #admin, #owner { max-width: 1060px; margin: 0 auto; padding: 22px 18px 50px; }
   #analysis { max-width: 1400px; margin: 0 auto; padding: 22px 20px 40px; }
   #admin .panel, #owner .panel { margin-bottom: 16px; overflow-x: auto; }
+  #adTabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 4px; flex-wrap: wrap; margin: 12px 0 16px; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+  #adTabs button { min-height: 40px; padding: 8px 14px; font-size: .95rem; background: none; box-shadow: none; color: var(--muted); }
+  #adTabs button:hover { background: var(--row); color: var(--text); } #adTabs button[aria-selected="true"] { background: var(--btn); color: var(--text); }
+  .adn { display: inline-block; min-width: 20px; margin-left: 7px; padding: 0 6px; border-radius: 10px; background: #c93424; color: #fff; font-size: .75rem; line-height: 20px; text-align: center; }
   .statrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 14px 0 16px; }
   .stat { background: var(--panel); border-radius: 10px; padding: 16px 18px; }
   .stat b { display: block; font-size: 2rem; line-height: 1.1; font-weight: 800; }
   .stat span { color: var(--muted); font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
-  #admin td .acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; } #adusers td.r { white-space: nowrap; } #adusers .acts .danger { margin-left: 10px; }
-  .badge { font-size: .62rem; font-weight: 800; text-transform: uppercase; border-radius: 4px; padding: 1px 6px; margin-left: 6px; background: #ffffff1a; vertical-align: 1px; }
+  #admin td .acts, #owner td .acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; } #adusers td.r { white-space: nowrap; } #adusers .acts .danger { margin-left: 10px; }
+  .owset { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 0; border-top: 1px solid var(--line); } .owset:first-child { border-top: 0; padding-top: 2px; } .owset .muted { font-size: .88rem; font-weight: 600; } .owset button { flex: none; }
+  .owlog { display: flex; gap: 14px; padding: 5px 0; font-size: .9rem; } .owlog .muted { flex: none; width: 130px; } #owFind { flex: 0 0 190px; width: 190px; text-align: left; } #owner td select { width: auto; } #owSrv .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #admin .fpc .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .badge { white-space: nowrap; font-size: .62rem; font-weight: 800; text-transform: uppercase; border-radius: 4px; padding: 1px 6px; margin-left: 6px; background: #ffffff1a; vertical-align: 1px; }
   .badge.gold { background: var(--gold); color: #302e2b; } .badge.red { background: var(--bad); color: #fff; }
   .vhead { display: flex; gap: 8px; align-items: center; } .vhead h2 { flex: 1; } .vhead #adVisQ { flex: 0 0 190px; width: 190px; text-align: left; } .vhead select { flex: none; width: auto; }
   #adVisStats { grid-template-columns: repeat(4, 1fr); } #adVisStats .stat { background: var(--panel2); padding: 12px 14px; } #adVisStats .stat b { font-size: 1.5rem; } #adVisStats .stat span { font-size: .7rem; }
@@ -293,8 +300,8 @@
   .vchp { display: inline-block; background: #ffffff12; border-radius: 6px; padding: 1px 8px; margin: 2px 6px 2px 0; } .vchp.bad { color: #ff8a7a; }
   .vsub { font-size: .78rem; } .von { color: var(--green); font-weight: 800; } #adVisList .vtimes td { font-size: .85rem; line-height: 1.7; background: var(--panel2); }
   button.danger { background: #6b2a24; box-shadow: 0 2px 0 #3d1815; }
-  #admin tbody td:first-child { width: auto; color: inherit; }
-  #admin tbody tr:nth-child(1) td:first-child, #admin tbody tr:nth-child(2) td:first-child, #admin tbody tr:nth-child(3) td:first-child { color: inherit; }
+  #admin tbody td:first-child, #owner tbody td:first-child { width: auto; color: inherit; }
+  #owner tbody tr:nth-child(-n+3) td:first-child, #admin tbody tr:nth-child(1) td:first-child, #admin tbody tr:nth-child(2) td:first-child, #admin tbody tr:nth-child(3) td:first-child { color: inherit; }
 
   #board { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
   .sq.dragging img.piece, .sq.dragging svg.piece { opacity: .3; }

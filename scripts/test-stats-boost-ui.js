@@ -41,7 +41,7 @@ const LINES = ['d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8', 'e2e4 c7c5 g
   await p.goto(`http://localhost:${PORT}/`); await p.waitForSelector('#lobby:not(.hidden)', { timeout: 15000 });
   await p.evaluate(() => { MC.stop++; mcCount = async () => {}; });                // only the button counts in this test
   await p.route(/r=(stats_board|admin_analysis)$/, () => {});                                  // slow analysis routes must not hide the button
-  await p.evaluate(() => enterAdmin()); await p.waitForSelector('#adBoostBtn', { timeout: 5000 }).catch(() => {});
+  await p.evaluate(() => enterAdmin('site')); await p.waitForSelector('#adBoostBtn', { timeout: 5000 }).catch(() => {});
   ok('the button shows even while admin_analysis and stats_board hang', !!(await p.$('#adBoostBtn')), null);
   await p.unroute(/r=(stats_board|admin_analysis)$/);
   await p.evaluate(() => loadAdmin()); await p.waitForFunction(() => /8 games waiting/.test($('#adBoost').textContent), null, { timeout: 10000 }).catch(() => {});

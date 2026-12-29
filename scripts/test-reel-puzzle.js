@@ -89,7 +89,7 @@ const tabs = await p.$$eval('.side .nav button', (b) => b.filter((x) => x.offset
   await ready(q); await q.click('[data-pzback]').catch(() => {}); await q.waitForSelector('#pzHome:not(.hidden) *', { timeout: 10000 }); ok('and back to the puzzles page', await q.isVisible('#pzDaily'));
   await q.goto(BASE + '/learn-pin', { waitUntil: 'domcontentloaded' }); await q.waitForSelector('#lboard .sq'); ok('a member gets the lesson in their own site', /The pin/.test(await q.textContent('#ltitle')) && await q.isVisible('.side .userbox'));
   // the admin copies a puzzle's answer, to post as a comment
-  const ad = await open(ann); await ad.goto(BASE + '/?admin=1', { waitUntil: 'domcontentloaded' }); await ad.waitForSelector('#onlinelist'); await ad.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.copied = t; }; enterAdmin(); });
+  const ad = await open(ann); await ad.goto(BASE + '/?admin=1', { waitUntil: 'domcontentloaded' }); await ad.waitForSelector('#onlinelist'); await ad.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.copied = t; }; enterAdmin('videos'); });
   await ad.waitForSelector(`[data-rpzans="13"]`, { state: 'attached', timeout: 15000 }); await ad.evaluate(() => document.querySelector('[data-rpzans="13"]').click()); await ad.waitForFunction(() => window.copied);
   const f = (await api('reel_puzzle_show', { n: 13 })).facts.line, said1 = await ad.evaluate(() => window.copied);
   ok('the admin can copy the answer, without the opponent\'s first move', said1 === `answer to puzzle #13: ${f.slice(1).map((m) => m.san).join(' ')}`, said1);
