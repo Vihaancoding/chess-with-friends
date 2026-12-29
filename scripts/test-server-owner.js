@@ -70,6 +70,7 @@ const tc = { base: 300, inc: 0 };
   r = await call('create', { tc }, pl); ok('he cannot start a game', r.status === 403 && /suspended you on this server until/.test(r.error), r);
   ok('or write in the chat', (await call('chat_send', { text: 'hey' }, pl)).status === 403, null);
   const g2 = await call('create', { tc }, pl2); ok('or join one', (await call('join', { code: g2.code }, pl)).status === 403, null); await call('game_cancel', { code: g2.code }, pl2);
+  { const st = await call('result_send', { opp: 'quinn', color: 'w' }, pl); ok('or send in a pass and play result', st.status === 403 && /suspended/.test(st.error), st); }
   ok('but he finishes the game he is in', (await call('move', { code: g.code, from: 52, to: 36, n: 0 }, pl)).status === 200, null);
   ok('and still sees the page, with the suspension on it', (await call('me', {}, pl)).user.outUntil > Date.now(), null);
   await call('admin_move', { name: 'pete', to: '1' }, adm);
@@ -77,6 +78,19 @@ const tc = { base: 300, inc: 0 };
   await call('admin_move', { name: 'pete', to: mk.id }, adm); ok('and waits for him here', (await call('chat_send', { text: 'hello' }, pl)).status === 403, null);
   { const a = await call('owner_suspend', { name: 'pete', hours: 0 }, own), b = await call('create', { tc }, pl); ok('she lifts it', a.ok && a.until === 0 && b.code, [a, b.error]); if (b.code) await call('game_cancel', { code: b.code }, pl); }
   r = await call('owner_suspend', { name: 'pete', hours: -1 }, own); ok('or suspends him until she lifts it', r.until > 8e15 && /until they lift it/.test((await call('create', { tc }, pl)).error), r); await call('owner_suspend', { name: 'pete', hours: 0 }, own);
+  { // what he had open before it
+    const op = await call('create', { tc }, pl), ch = await call('challenge', { to: 'quinn', tc }, pl); await call('mm_join', { tc: { base: 300, inc: 0 } }, pl);
+    await call('owner_suspend', { name: 'pete', hours: 1 }, own);
+    ok('his open challenge is taken back', ch.ok && (await call('accept', { id: ch.id }, pl2)).status === 404, ch);
+    ok('nobody can join the game he had open', (r = await call('join', { code: op.code }, pl2)).status === 409, r);
+    ok('and he is out of the search for an opponent', (await call('mm_poll', {}, pl)).state === 'idle', await call('mm_poll', {}, pl));
+    await call('owner_suspend', { name: 'pete', hours: 0 }, own); ok('lifted: the game he had open works again', (await call('join', { code: op.code }, pl2)).status === 200); await call('resign', { code: op.code }, pl);
+    const S = require('../lib/store'); for (const [k, v] of [['tour', { id: 't', name: 'Cup' }], ['wc', true], ['place', { who: 'pete' }], ['cycle', 'c1']]) {
+      const c = await call('create', { tc }, pl); await call('join', { code: c.code }, pl2); await S.inServer(mk.id, async () => { const x = await S.get('room:' + c.code); await S.set('room:' + c.code, { ...x, v: x.v + 1, [k]: v }); });
+      r = await call('owner_abort', { code: c.code }, own); ok(`she can't end a game that something waits for (${k})`, r.status === 403, r);
+      await S.inServer(mk.id, async () => { const x = await S.get('room:' + c.code); delete x[k]; x.v++; await S.set('room:' + c.code, x); }); await call('owner_abort', { code: c.code }, own);
+    }
+  }
   for (const n of ['olivia', 'oneplayer']) ok(`no suspending ${n}`, (await call('owner_suspend', { name: n, hours: 1 }, own)).status >= 400, null);
   ok('she ends a stuck game', (await call('owner_abort', { code: g.code }, own)).ok && !(await call('owner_server', {}, own)).live.length, null);
   const g3 = await call('create', { tc }, own); await call('join', { code: g3.code }, pl);
