@@ -67,6 +67,10 @@ const local = (d) => d.toISOString().slice(0, 10);
   process.env.INSTAGRAM_TOKEN = 'secret-ig'; process.env.AUTOPOST_KEY = K;
   const s = [await post('auto_next', {}, { 'x-reel-key': 'wrong'.repeat(6) }), await post('admin_overview', {}, { 'x-reel-key': K }), await post('admin_autopost', {}, { 'x-reel-key': K }), await api('auto_next', {}, ann), await api('admin_autopost', {}, bob), await api('auto_publish', {}, ann)].map((x) => x.status);
   ok('the key opens only the posting routes, and only the key does', s.every((x) => x === 403), s);
+  { const was = await store.get('autopost'); await store.set('autopost', { v: 5, on: true, auto: 8, tz: 'UTC', noIg: true, plan: Object.fromEntries(Object.keys(START.plan).map((k) => [k, { every: 1, at: '09:30' }])) }); const a = await api('admin_autopost', {}, ann), only = Object.entries(a.plan).filter(([, x]) => x.every).map(([k]) => k).join();
+    ok('an older plan becomes one puzzle a day, switched off, and keeps the rest', only === 'cliff' && a.plan.cliff.at === '09:30' && !a.on && a.auto === 1 && a.noIg, a);
+    const b = await api('admin_autopost', { plan: { ...a.plan, tip: { every: 2, at: '10:00' } }, tz: 'UTC', on: false, noIg: true }, ann), c = await api('admin_autopost', {}, ann); ok('and what the admin picks after that stays', b.plan.tip.every === 2 && c.plan.tip.every === 2, c.plan);
+    if (was) await store.set('autopost', was); else await store.del('autopost'); }
   ok('nothing is posted while it is off', /Nothing is due/.test(await run('check')));
   const set = async (k) => { await store.set('clipdone', []); return api('admin_autopost', { plan: plan(k), tz, on: true }, ann); }, go = async (env) => { const c = await run('check', env); return c + (!/^Due/m.test(c) ? '' : await run('make', { OUT: process.env.OUT || '', ...env })); };
   const probe = (v) => { const f = path.join(os.tmpdir(), `ap-${PORT}.mp4`); fs.writeFileSync(f, v); return execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height', '-of', 'csv=p=0', f]).toString().replace(/\s+/g, ' ').trim(); };
@@ -131,7 +135,7 @@ const local = (d) => d.toISOString().slice(0, 10);
   }
   if (ONLY.includes('tip')) {
     await set('tip'); const out = await go(); ok('a chess tip is made and posted, with its lesson', /Posted\./.test(out) && /learn more on the chess website/.test(last().caption) && /\/learn-greek/.test(last().caption), out);
-    await store.set('autopost', { on: true, tz: 'UTC', plan: { cliff: { every: 1, at } } }); const a = await api('admin_autopost', {}, ann); ok('a plan from before a kind of reel existed has it off', a.plan.tip.every === 0 && a.plan.pause.every === 0 && a.plan.crown.every === 0 && a.plan.cliff.every === 1, a.plan);
+    await store.set('autopost', { pz: 1, on: true, tz: 'UTC', plan: { cliff: { every: 1, at } } }); const a = await api('admin_autopost', {}, ann); ok('a plan from before a kind of reel existed has it off', a.plan.tip.every === 0 && a.plan.pause.every === 0 && a.plan.crown.every === 0 && a.plan.cliff.every === 1, a.plan);
   }
   if (ONLY.includes('vs')) {
     await set('vs'); const out = await go(); ok('us vs the big chess app is made and posted, without naming them', /Posted\./.test(out) && /the big chess app gives you one free game review/.test(last().caption) && !/chess\.?com/i.test(last().caption), out);

@@ -98,6 +98,7 @@
 
   // the keywords at the end of every post caption, for search
   const KEYWORDS = 'play chess with friends online, free chess game, chess no sign up, chess link game, browser chess, chess memes, funny chess, chess with friends, online chess free, chess challenge, beat your friends at chess, chess for beginners, unblocked chess, chess unblocked, unblocked games, unblocked games for school, school games, games to play in class, games to play at school, games to play when bored, 2 player games unblocked, online games to play with friends, chromebook games, no download games, study hall games';
+  const ABC = ['#e8590c', '#1c7ed6', '#9c36b5'];                                // the arrows of an A, B or C puzzle
   const STYLES = [{ kind: 'trap', bpms: [140, 145, 150], mpb: 2 }, { kind: 'phonk', bpms: [128, 132, 136], mpb: 2 }, { kind: 'lofi', bpms: [84, 88, 92], mpb: 1 }];
   const rand = (i) => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };   // the same "random" every frame
   // parts of the site a clip can show off now and then (only what the site really has)
@@ -347,7 +348,8 @@
     const endCap = L.end || (MO ? pick(MO.end) : how === 'mate' ? pick(['checkmate', 'and that’s mate']) : how === 'resign' ? `${loser} resigned` : how === 'time' ? `${loser} ran out of time` : how === 'left' ? `${loser} just left 😭` : 'good game');
     const roast = card.line || `${winner} beat ${loser}.`;
     const side = pz ? (pz.key % 2 ? 'white' : 'black') : '', ans = pz && !cliff ? all[pz.key].san : '';
-    const pzHook = cliff ? (card.puzzle.mateIn ? pick([`${side} to move. mate in ${card.puzzle.mateIn}`, `there’s a mate in ${card.puzzle.mateIn} here. see it?`, `${side} can force checkmate. how?`]) : pick([`${side} to move. what would you play?`, `only one move wins here. ${side} to move`])) : pz ? (pz.kind === 'mate' ? pick([`${side} to move. mate in 1`, 'there’s a mate in 1 here. see it?', `${side} has checkmate. where?`])
+    const lv = cliff ? card.puzzle.lv : '', abc = (cliff && card.puzzle.abc) || null;
+    const pzHook = abc ? `${side} to move. A, B or C?` : lv === 'hard' ? `rated ${card.puzzle.rating}. ${side} to move. can you solve it?` : cliff ? (card.puzzle.mateIn ? pick([`${side} to move. mate in ${card.puzzle.mateIn}`, `there’s a mate in ${card.puzzle.mateIn} here. see it?`, `${side} can force checkmate. how?`]) : pick([`${side} to move. what would you play?`, `only one move wins here. ${side} to move`])) : pz ? (pz.kind === 'mate' ? pick([`${side} to move. mate in 1`, 'there’s a mate in 1 here. see it?', `${side} has checkmate. where?`])
       : pz.kind === 'punish' ? pick([`${side} to move. win the ${pz.piece}`, `${loser} just blundered. what now?`]) : pick([`${side} to move. what would you play?`])) : '';
     const pzAns = pz ? (pz.kind === 'mate' ? `${ans}. checkmate` : `${ans}. did you get it?`) : '';
     const rewind = pick(['ok so how did this happen', 'let me go back a bit', 'so here’s what happened']), again = pick(['there. that one', 'still hurts', 'yep']);
@@ -372,7 +374,7 @@
       : fmt === 'rival' ? rvHook : crn ? pick([`${loser} won ${reign} in a row. nobody could take the crown`, `${loser} was king for ${reign} wins`, `${reign} wins in a row, and then this`]) : pick([`i practised against a copy of ${loser}`, `${loser} doesn’t know i cloned them`, `i kept losing to ${loser} so i cloned them 😭`]));
     const stEnd = L.end || (fmt === 'rival' ? rvEnd : pick([`${loser} still has no idea`, 'the clone was harder honestly', 'nobody tell them 😭']));
     const stCta = (part === 1 && pick(['A, B or C? answer in part 2', 'comment your guess. answer in part 2'])) || L.cta || (fmt === 'rate' ? pick(['find out your own rating 👇', 'what’s yours? 👇']) : fmt === 'rival' ? pick(['who’s your rival? 👇', 'who do you always play? 👇']) : crn ? pick(['go take your friend’s crown 👇', 'who’d be king in your group? 👇', 'how long would you keep it? 👇']) : pick(['clone your own friends 👇', 'who would you clone? 👇']));
-    const pzCta = cliff ? pick(['comment your move. follow for a new puzzle every day', 'got it? comment it. follow for a new puzzle every day']) : pick(['would you see it in a real game? 👇', 'try it on a friend 👇']);
+    const pzCta = abc ? 'comment A, B or C. follow for a new puzzle every day' : cliff ? pick(['comment your move. follow for a new puzzle every day', 'got it? comment it. follow for a new puzzle every day']) : pick(['would you see it in a real game? 👇', 'try it on a friend 👇']);
     const verdict = L.verdict || (mo ? pick(['it’s on the record now', 'the site saved it forever']) : null) || pick(['this is what the site said', 'the site was not kind', 'the report made it worse 😭']);
 
     // comments vs the computer: the captions, and the vote in an order that doesn't give the winner away
@@ -930,6 +932,7 @@
       bar(bot, BY + BOARD + 20, r.k, (!over || cliff) && turn === bot);
       if (hid) pausedBoard(t); else drawBoard(pos, prev, r.s);
       if (crT && r.k === k0) for (const v of cr.votes.slice().reverse()) { const top = v === crT; if (t < VW || top) arrow(v.from, v.to, (0.35 + (0.5 * v.n) / crT.n) * ease((t + 0.25) / 0.6), top && t >= VW ? '#81b64c' : '#f7a531'); }   // the asked-for moves, drawn on the board
+      if (abc && t >= QT) abc.forEach((o, i) => { const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8, a = ease((t - QT - i * 0.25) / 0.25); if (a > 0) { arrow(sq(o.u), sq(o.u.slice(2)), 0.8 * a, ABC[i]); badge(sq(o.u.slice(2)), 'ABC'[i], ABC[i], 1.6 * a); } });   // three moves to pick from
       if (tip && !done && tip.show && tip.show[r.k]) for (const u of tip.show[r.k]) { const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8, a = ease((t - landAt(r.k) - 0.15) / 0.25); if (a > 0) arrow(sq(u), sq(u.slice(2)), 0.85 * a, '#f7a531'); }   // what the move does
       if (low && !gold && r.k === low.ply && r.lowT >= 0) arrow(pos.last.from, pos.last.to, clamp01((r.lowT - 0.15) / 0.15));
       if (low && !plain && (!mo || good) && r.k === low.ply && pos.last) badge(pos.last.to, pz ? (pz.kind === 'mate' ? '#' : '!!') : good ? '!!' : '??', pz || good ? '#26c2a3' : BLUNDER, r.lowT >= 0 ? pop(r.lowT / 0.3) : 1);
@@ -1307,7 +1310,7 @@
     const where = `${any(['we play here, it’s free and there’s no ads', 'if you want to play your own friends, it’s free', 'you just send your friend a link and play, it’s free'])}: ${url}`;
     if (card.crowd) { const c = card.crowd; return `${card.result || card.reason ? `day ${c.day}. it’s over, new game tomorrow` : c.votes.length ? `day ${c.day}. comment your move, the most requested one gets played` : c.day > 1 ? `day ${c.day}. nobody picked a move so the computer did it for you. comment the next one` : 'my comments vs the computer. comment the first move'}\n\n(comments vs the computer: game ${c.no}, day ${c.day})\n\nplay your friends free, no ads: ${url}\n\n#chess #chesstok #chessgame #reels\n.\n.\n.\n${KEYWORDS}`; }
     if (card.tip) return `chess tip: ${card.tip.rule}\n\nlearn more on the chess website, you don’t need an account:\n\n${url}/learn-${card.tip.slug}\n\n#chess #chesstips #learnchess #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
-    if (out && out.format === 'cliff') return `puzzle #${out.num}. ${card.puzzle.side === 'b' ? 'black' : 'white'} to move${card.puzzle.mateIn ? `, mate in ${card.puzzle.mateIn}` : ''}. comment your move 👇\n\nfollow for a new puzzle every day ♟️\n\nplay it free, no account needed:\n${url}/p${out.num}\n\n#chess #chesspuzzle #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
+    if (out && out.format === 'cliff') return `puzzle #${out.num}. ${card.puzzle.side === 'b' ? 'black' : 'white'} to move${card.puzzle.mateIn ? `, mate in ${card.puzzle.mateIn}` : ''}. ${card.puzzle.abc ? `${card.puzzle.abc.map((o, i) => `${'ABC'[i]}: ${o.san}`).join(', ')}. comment A, B or C 👇` : `${card.puzzle.lv === 'hard' ? `it’s rated ${card.puzzle.rating}, can you solve it? ` : ''}comment your move 👇`}\n\nfollow for a new puzzle every day ♟️\n\nplay it free, no account needed:\n${url}/p${out.num}\n\n#chess #chesspuzzle #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
     const pk = f === 'puzzle' ? out.puzzle : null;
     const ptop = pk === 'mate' ? 'mate in 1. how long did it take you?' : pk ? 'pause before the answer and tell me what you’d play' : null;
     const stop = { shutup: any(['yes the shut up button is real. yes we needed it', 'we all have a friend who needs this']), chat: any(['the chat is honestly the best part', 'typing before you’ve won is always a mistake']), watch: any(['watching your friends play is more stressful than playing', 'nobody plays well with the whole group watching', 'we all watch each other’s games now. it’s a problem']),
