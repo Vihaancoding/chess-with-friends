@@ -1,4 +1,4 @@
-// Emergency pause: once per game each, no agreement, no time limit, only the player who took it ends it; the opponent reviews it and reports go to the admins.
+// Emergency pause: once per game each, no agreement, 10 minutes at most, only the player who took it ends it; the opponent reviews it and reports go to the admins.
 // Run: node scripts/test-emergency-pause.js (~20 s, needs Playwright)
 process.env.PORT = String(4860 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k'; delete process.env.STATS_SERVER;
 const PORT = process.env.PORT, origLog = console.log; console.log = () => {};

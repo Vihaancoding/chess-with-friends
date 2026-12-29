@@ -82,11 +82,11 @@
   };
   Z.announce = function (e) {
     if ($('#recfx')) { q = [...q.filter((x) => x.cat !== e.cat), e].slice(-3); return; }
-    const o = document.createElement('div'); o.id = 'recfx'; o.className = `recfx fx-${e.fx}`; o.setAttribute('role', 'alert'); o.setAttribute('aria-live', 'assertive');
+    const o = document.createElement('div'); o.id = 'recfx'; o.className = `recfx fx-${String(e.fx).replace(/\W/g, '')}`; o.setAttribute('role', 'alert'); o.setAttribute('aria-live', 'assertive');
     const prev = e.prev ? `Previous record: ${esc(nm(e.prev))}, ${esc(UNIT[e.cat](e.prev.val).join(' '))}` : 'The first record in this category';
     o.innerHTML = `<div class="rcbits" aria-hidden="true">${bits(e.fx)}</div>
       <div class="rcbox"><div class="rchd">${esc(e.head)}</div><div class="rctt">${esc(e.title)}</div>
-        <div class="rcbig">${e.fx === 'fire' ? `<b class="rcv" id="rcCount">${e.prev ? e.prev.val : 0}</b><span class="rcu">${esc(UNIT[e.cat](e.val)[1])}</span>` : valHTML(e.cat, e.val)}</div>
+        <div class="rcbig">${e.fx === 'fire' ? `<b class="rcv" id="rcCount">${e.prev ? +e.prev.val || 0 : 0}</b><span class="rcu">${esc(UNIT[e.cat](e.val)[1])}</span>` : valHTML(e.cat, e.val)}</div>
         <div class="rcname">${avImg(e.name, 32)}<b>${esc(e.name)}</b>${e.vs ? `<span class="muted">vs</span>${avImg(e.vs, 32)}<b>${esc(e.vs)}</b>` : ''}</div>
         ${e.fx === 'blunder' ? `<div class="rcjoke">${esc(e.text.split('. ').slice(-1)[0])}</div>` : ''}
         <div class="rcmeta">${prev} · ${esc(when(e.at))}</div>

@@ -159,7 +159,7 @@
       ['How to play chess *in class*', '', () => scene(mate(), { cy: 850, k: 0.9 })],
       ['The teacher *walks over*', '', () => arcade('EMERGENCY|PAUSE', W / 2, 890, 370), RL],
       ['Boom. Board *gone*', '', () => { scene(null, { cy: 850, k: 0.9, bare: true }); paused(640); }, 'rgba(90,100,80,.35)'],
-      ['The *rules*', '', (y) => rules(y, [['You get one per game', 'so don’t waste it'], ['Only you can unpause it', 'take as long as you need'], ['Don’t fake it', 'your friend can report you']])]], end: ['Who are you playing *in class?*', 'Send them this.'] },
+      ['The *rules*', '', (y) => rules(y, [['You get one per game', 'so don’t waste it'], ['Only you can unpause it', 'or it ends after 10 minutes'], ['Don’t fake it', 'your friend can report you']])]], end: ['Who are you playing *in class?*', 'Send them this.'] },
     { id: 'crown', acct: 1, name: 'the crown', post: 'five wins in a row and you’re king. then everyone wants to beat you', between: ['bP', null, 'bQ', 'wP'], pics: [
       ['Win 5 in a row. Wear the *crown*', '', () => crowned('wK', W / 2 - 40, 1270, 640), GL],
       ['Now *everyone* wants you out', '', () => { crowned('wK', W / 2, 1120, 460); [['bR', 150, 1190, 330], ['bB', W - 150, 1190, 330], ['bN', 330, 1290, 380], ['bQ', W - 330, 1290, 380]].forEach((p) => stand(...p)); }, RL],
