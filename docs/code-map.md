@@ -295,7 +295,7 @@ flowchart LR
 | `public/landing.js` | 88 | The front page for people who aren't signed in: the board beside the form is a real puzzle to play at once (no account, no server) |
 | `public/lessons.js` | 571 | Interactive lessons. Every move here is checked by scripts/check-lessons.js (legality + engine). |
 | `public/lounge.js` | 327 | Rooms (lounges): private rooms for a group of friends. Loaded the first time someone opens "Rooms". |
-| `public/main.js` | 8745 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
+| `public/main.js` | 8751 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
 | `public/match.js` | 92 | Head-to-head matches: two players play game after game in the same room until the format decides who is better. |
 | `public/matchmaking.js` | 164 | ANONYMOUS MATCHMAKING: the page where you search for an anonymous opponent (loaded on demand by index.html). |
 | `public/mistakes.js` | 95 | "Your mistakes" on the puzzle page: the positions from your own games where a move cost you most, to find a better one. |
@@ -319,7 +319,7 @@ flowchart LR
 | `public/versus.js` | 123 | "The big chess app" against this site, side by side (the 'vs' format in the clip maker). Three stories, one after the other: revie |
 | `public/visits.js` | 64 | VISITORS: the admin page's panel of the people without an account, or not signed in, who opened the site: when, what they used and |
 | `public/wc.js` | 178 | WORLD CHAMPIONSHIP: the page (current cycle, title match, Champions wall). Loaded on demand by index.html. |
-| `public/index.html` | 782 |  |
+| `public/index.html` | 783 |  |
 
 ## API routes (247, in lib/app.js unless a file is named, called as POST /api?r=<name>)
 

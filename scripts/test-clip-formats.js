@@ -76,6 +76,17 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
     ok('guess the rating makes two videos: part 1 asks, part 2 has the answer', /Guess the rating part 1/.test(two.m) && /answer in part 2/.test(two.cap1) && /part-1/.test(two.n1) && two.list.length === 1 && /part-2/.test(two.list[0].n) && /^part 2/.test(two.list[0].cap), two);
     if (OUT) for (const [n, sel] of [['part1', '#clipDl'], ['part2', '#clipList a']]) fs.writeFileSync(path.join(OUT, n + '.mp4'), Buffer.from(await p.evaluate(async (q) => { const b = await (await fetch(document.querySelector(q).href)).blob(); return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(b); }); }, sel), 'base64'));
   }
+  if (!ONLY || ONLY.includes('pack')) {                                        // the video itself is stood in for unless REAL=1: ten real ones are slow
+    if (!process.env.REAL) await p.evaluate(() => { window.realMake = Clips.make; Clips.make = async (o) => ({ blob: new Blob(['x']), ext: 'mp4', sound: 'aac', heard: 'yes', seconds: 10, format: o.format, num: o.num }); });
+    await p.evaluate(() => { window.realWrite = navigator.clipboard.writeText; navigator.clipboard.writeText = async (t) => { window.copied = t; }; });
+    await p.click('#clipPz'); await p.waitForFunction(() => /^Made/.test(document.querySelector('#clipMsg').textContent), null, { timeout: 280000 });
+    const pk = await p.evaluate(async () => { const all = [...document.querySelectorAll('#clipList .clipItem')], rows = all.map((x) => ({ n: +x.querySelector('[data-clipans]').dataset.clipans, dl: x.querySelector('a').download, cap: x.querySelector('textarea').value })), b = all[0].querySelector('[data-clipans]'); b.click(); for (let i = 0; i < 100 && !window.copied; i++) await new Promise((ok) => setTimeout(ok, 50)); return { m: $('#clipMsg').textContent, rows, copied: window.copied }; });
+    ok('one press makes 10 different puzzle reels, each with its own caption', /^Made 10 of 10/.test(pk.m) && new Set(pk.rows.map((x) => x.n)).size === 10 && pk.rows.every((x) => x.dl === `chess-puzzle-${x.n}.mp4` && x.cap.startsWith(`puzzle #${x.n}. `) && /follow for a new puzzle/.test(x.cap) && x.cap.includes(`/p${x.n}\n`)), pk);
+    const line = await p.evaluate(async (n) => (await api('reel_puzzle_show', { n })).facts.line.slice(1).map((m) => m.san).join(' '), pk.rows[0].n);
+    ok('and its answer to copy, which is not in the caption', pk.copied === `answer to puzzle #${pk.rows[0].n}: ${line}` && pk.rows.every((x) => !/answer/.test(x.cap)), { c: pk.copied, line });
+    if (OUT) await (await p.$('#clipPanel')).screenshot({ path: path.join(OUT, 'pack.png') });
+    await p.evaluate(() => { if (window.realMake) Clips.make = window.realMake; navigator.clipboard.writeText = window.realWrite; document.querySelector('#clipList').innerHTML = ''; });
+  }
   if (!ONLY || ONLY.includes('ui')) {
     await p.selectOption('#clipFmt', 'rival'); await p.click('#clipMake'); await p.waitForFunction(() => /^Done/.test(document.querySelector('#clipMsg').textContent), null, { timeout: 90000 });
     const m = await p.textContent('#clipMsg');
@@ -98,7 +109,7 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   ok('mixed makes mostly cold opens and teacher clips, and crowns', mix.cold > 170 && mix.pause > 120 && mix.crown > 60 && mix.rate > 30 && mix.rival > 40 && mix.watch > 40 && mix.clone > 5, mix);
 
   await p.evaluate((n) => { self.TIPN = n; }, +process.env.TIP || 1);
-  for (const f of ONLY ? ONLY.filter((x) => !/^(ai|ui|parts)$/.test(x)) : ['full', 'cold', 'puzzle', 'chat', 'shutup', 'watch', 'pause', 'rate', 'rival', 'clone', 'crown', 'cliff', 'tip', 'vs:1', 'vs:2', 'vs:3', 'pause:mate', 'pause:again', 'pause:plays']) {
+  for (const f of ONLY ? ONLY.filter((x) => !/^(ai|ui|parts|pack)$/.test(x)) : ['full', 'cold', 'puzzle', 'chat', 'shutup', 'watch', 'pause', 'rate', 'rival', 'clone', 'crown', 'cliff', 'tip', 'vs:1', 'vs:2', 'vs:3', 'pause:mate', 'pause:again', 'pause:plays']) {
     const o = await p.evaluate(async (f0) => {
       const [f, scene] = f0.split(':');
       try {
