@@ -1,4 +1,4 @@
-// The mascots (public/pals.js), two squares acting out what is happening: waiting for a friend, winning, losing, the streak card,
+// The mascots (public/pals.js), two squares acting out what is happening: waiting for a friend, winning, losing, a rematch offer, challenges, the empty throne, dead links, locked tabs, the streak card,
 // empty lists and the logo in the corner; hidden from screen readers and still for people who ask for less motion. SHOTS=folder saves pictures. Run: node scripts/test-pals.js
 const { chromium } = require('playwright');
 process.env.PORT = process.env.TEST_PORT || String(4540 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = '';
@@ -31,6 +31,16 @@ const api = async (route, body, who) => { const r = await fetch(`${BASE}/api?r=$
   const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8; for (const [i, m] of ['f2f3', 'e7e5', 'g2g4', 'd8h4'].entries()) await api('move', { code: g.code, from: sq(m.slice(0, 2)), to: sq(m.slice(2)) }, i % 2 ? bob : ann);
   await A.waitForSelector('#over:not(.hidden)'); await B.waitForSelector('#over:not(.hidden)'); await A.waitForTimeout(1500);
   ok('you lost: your friend is on top; you won: you are', (await pal(A, '#opals')) === 'lost' && (await pal(B, '#opals')) === 'won', [await pal(A, '#opals'), await pal(B, '#opals')]); await shot(A, 'p-lost'); await shot(B, 'p-won');
+  await api('rematch', { code: g.code }, bob); await A.waitForSelector('#opals [data-pals="poke"]'); ok('a rematch offer: your friend pokes you', (await pal(A, '#opals')) === 'poke' && (await pal(B, '#opals')) === 'won', await pal(B, '#opals')); await shot(A, 'p-poke');
   ok('less motion: they stand still', await B.$$eval('#opals .pals *', (l) => l.every((x) => getComputedStyle(x).animationName === 'none')) && !(await B.evaluate(() => Pals.act())), null);
+  // the places around the games
+  const C = await open(ann, '/'); await C.waitForSelector('#dailycard .pals'); await C.waitForTimeout(400);
+  await api('challenge', { to: 'ann', tc: { base: 300, inc: 0 } }, bob); await C.waitForSelector('#banners .bpal .pals'); ok('a challenge comes in: a poke, and the tab icon wakes up', (await pal(C, '#banners')) === 'poke' && await C.evaluate(() => new Promise((q) => { document.title = '● Your move · Chess'; setTimeout(() => { const on = document.querySelector('link[rel=icon]').href.startsWith('data:'); document.title = 'Chess'; setTimeout(() => q(on && document.querySelector('link[rel=icon]').href.endsWith('/logo.svg')), 60); }, 60); })), await pal(C, '#banners')); await shot(C, 'p-challenge');
+  await C.click('#navWc'); await C.waitForSelector('.wc-champ'); ok('an empty throne: both look up at the crown', (await pal(C, '.wc-champ')) === 'crown', await pal(C, '.wc-champ')); await shot(C, 'p-throne');
+  const V = await br.newContext({ viewport: { width: 1366, height: 768 } }), v = await V.newPage(); v.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await v.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
+  await v.goto(BASE + '/'); await v.waitForSelector('#gland .glogo svg'); ok('the front page logo moves too', await v.evaluate(() => Pals.act('hop')) && !!(await v.$('#gland .glogo svg .lgeyes'))); await shot(v, 'p-front');
+  await v.goto(BASE + '/?play=nope12345'); await v.waitForSelector('.gpanel .pals'); ok('a dead invite link: one of them is down', (await pal(v, '.gpanel')) === 'oops', await pal(v, '.gpanel')); await shot(v, 'p-badlink');
+  await v.goto(BASE + '/learn-fork'); await v.waitForSelector('#navTour'); await v.click('#navTour'); await v.waitForSelector('#gate .pals'); ok('a tab that needs a server: knocking on the door', (await pal(v, '#gate')) === 'knock', await pal(v, '#gate')); await shot(v, 'p-gate');
+  if (SHOTS) { await v.setContent(`<body style="background:#302e2b;color:#fff;font:600 15px sans-serif;margin:30px;display:grid;grid-template-columns:repeat(5,190px);gap:34px"></body>`); await v.addScriptTag({ path: 'public/pals.js' }); await v.evaluate(() => { document.body.innerHTML = ['search', 'knock', 'crown', 'champ', 'saved', 'poke', 'oops', 'hello', 'wait', 'danger', 'won', 'lost', 'draw', 'happy', 'asleep'].map((k) => `<div>${Pals.svg(k, 130)}<p>${k}</p></div>`).join(''); }); await v.waitForTimeout(200); await v.screenshot({ path: SHOTS + '/p-sheet.png' }); }
   await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

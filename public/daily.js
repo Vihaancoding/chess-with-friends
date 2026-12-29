@@ -19,7 +19,7 @@
   const LET = ['S', 'M', 'T', 'W', 'T', 'F', 'S'], SAY = { done: 'done', saved: 'covered by a streak saver', today: 'today, not done yet', none: 'not done' };
   function card(r) {
     return `<div class="dly${r.done ? ' done' : ''}">
-      <div class="dlypals">${Pals.svg(r.done ? 'happy' : r.cur ? 'danger' : 'hello', 84)}</div>
+      <div class="dlypals">${Pals.svg(r.done ? 'happy' : r.cur ? (r.missed ? 'saved' : 'danger') : r.lost ? 'oops' : 'hello', 84)}</div>
       <div class="dlymid"><div class="dlyttl">${r.cur ? `${r.cur} day streak` : 'Daily puzzle'}</div><div class="dlytxt">${esc(text(r))}</div>
         <div class="dlyweek">${r.week.map((x) => { const d = LET[new Date(x.d + 'T00:00:00Z').getUTCDay()]; return `<span class="${x.s}" role="img" title="${esc(x.d)}: ${SAY[x.s]}" aria-label="${esc(x.d)}: ${SAY[x.s]}">${x.s === 'done' ? '✓' : x.s === 'saved' ? '❄' : d}</span>`; }).join('')}
           <em title="A streak saver covers one missed day by itself. You earn one every ${r.earn} days in a row, and can hold ${r.maxSaves}.">❄ ${r.saves} streak saver${r.saves === 1 ? '' : 's'}</em></div></div>

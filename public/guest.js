@@ -30,14 +30,14 @@
     return true;
   };
 
-  const noServer = () => screen('<div class="gpanel"><h1 class="gh">Could not reach the server</h1><p class="muted">Check your connection, then reload the page.</p></div>');
+  const noServer = () => screen(`<div class="gpanel"><div class="gpals">${Pals.svg('asleep', 92)}</div><h1 class="gh">Could not reach the server</h1><p class="muted">Check your connection, then reload the page.</p></div>`);
   // the friend opens the link: "<name> invited you", pick a name, play at once
   G.invite = async function (inv) {
     const r = await patient(() => api('guest_invite', { inv }));
     if (noAnswer(r) || r.status >= 500) return noServer();
-    if (!r.ok) { screen(`<div class="gpanel"><h1 class="gh">This link has expired</h1><p class="muted">${esc(r.error || 'Ask your friend for a new one.')}</p><div class="grow"><a class="gbtn" href="/">Play your own game</a></div></div>`); return; }
-    if (!r.on || r.full) { screen(`<div class="gpanel"><h1 class="gh">${esc(r.host)} already has someone to play</h1><p class="muted">${r.on ? 'Ask for a new link, or start your own game.' : 'Guest play is switched off right now.'}</p><div class="grow"><a class="gbtn" href="/">Back</a></div></div>`); return; }
-    screen(`<div class="gpanel"><h1 class="gh"><b>${esc(r.host)}</b> invited you</h1><p class="muted">Pick a name and play. No account needed.</p>
+    if (!r.ok) { screen(`<div class="gpanel"><div class="gpals">${Pals.svg('oops', 92)}</div><h1 class="gh">This link has expired</h1><p class="muted">${esc(r.error || 'Ask your friend for a new one.')}</p><div class="grow"><a class="gbtn" href="/">Play your own game</a></div></div>`); return; }
+    if (!r.on || r.full) { screen(`<div class="gpanel"><div class="gpals">${Pals.svg('look', 92)}</div><h1 class="gh">${esc(r.host)} already has someone to play</h1><p class="muted">${r.on ? 'Ask for a new link, or start your own game.' : 'Guest play is switched off right now.'}</p><div class="grow"><a class="gbtn" href="/">Back</a></div></div>`); return; }
+    screen(`<div class="gpanel"><div class="gpals">${Pals.svg('hello', 104)}</div><h1 class="gh"><b>${esc(r.host)}</b> invited you</h1><p class="muted">Pick a name and play. No account needed.</p>
       <form id="gjForm" novalidate><label class="gsr" for="gjName">Your name</label><input id="gjName" maxlength="16" placeholder="Your name" autocomplete="nickname" spellcheck="false" autofocus>
       <button class="primary big" type="submit">Play now</button><div id="gjErr" class="gerr" role="alert"></div></form></div>`);
     $('#gjName').focus();
@@ -148,7 +148,7 @@
       act = `<div class="ghook">${hook} <span class="muted">${v.kept ? 'Create your club to save it, or it' : 'Otherwise it'} is deleted in ${v.left} day${v.left === 1 ? '' : 's'}.</span></div>${v.oppKept && !v.kept ? `<div class="gwant"><b>${esc(v.opp)}</b> wants to keep this rivalry</div>` : ''}<div class="gbtns">${keep}${rm}</div>`;
     }
     const f0 = o.contains(document.activeElement) && document.activeElement.dataset.g;
-    setHTML(o, `<div class="box"><div class="gpals">${Pals.svg({ win: 'won', loss: 'lost' }[kind] || 'draw', 92)}</div><div class="gotitle ${kind}">${title}</div><div class="gosub">by ${esc(r.status.reason)}</div>
+    setHTML(o, `<div class="box"><div class="gpals">${Pals.svg(theyAsked && !asked ? 'poke' : { win: 'won', loss: 'lost' }[kind] || 'draw', 92)}</div><div class="gotitle ${kind}">${title}</div><div class="gosub">by ${esc(r.status.reason)}</div>
       <div class="gscore">${esc(v.scoreText || '')}</div><ul class="glist">${rows}</ul>
       ${v.member && !v.club ? `<div class="gdel">This rivalry is deleted in ${v.left} day${v.left === 1 ? '' : 's'}.</div>` : ''}${act}<div class="gfoot"><button class="link" data-g="share">Challenge another friend</button> · <button class="link" data-g="close">Look at the board</button></div></div>`);
     if (f0 && !o.contains(document.activeElement)) { const b = o.querySelector(`[data-g="${f0}"]:not([disabled])`) || o.querySelector('button:not([disabled])'); if (b) b.focus(); }

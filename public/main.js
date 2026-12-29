@@ -922,17 +922,17 @@ function renderBanners() {
   let html = '';
   for (const c of curInbox) {
     const busy = busyIds.has(c.id);
-    html += `<div class="banner"><span>${c.place ? `<b>${esc(c.from)}</b> is new and needs placement game ${c.place.k} of ${c.place.of} — ${tcLabel(c.tc)}. Your rating can't drop in it; first to accept plays.`
-      : `<b>${esc(c.from)}</b> (${c.fromElo}) challenges you — ${tcLabel(c.tc)}${c.match ? ` · <b>${Match.label(c.match)}</b> match` : ''}`}</span>
+    html += `<div class="banner"><span class="bpal">${Pals.svg('poke', 46)}<span>${c.place ? `<b>${esc(c.from)}</b> is new and needs placement game ${c.place.k} of ${c.place.of} — ${tcLabel(c.tc)}. Your rating can't drop in it; first to accept plays.`
+      : `<b>${esc(c.from)}</b> (${c.fromElo}) challenges you — ${tcLabel(c.tc)}${c.match ? ` · <b>${Match.label(c.match)}</b> match` : ''}`}</span></span>
       <span><button class="primary small" data-a="accept" data-id="${c.id}" ${busy ? 'disabled' : ''}>${busy ? 'Joining…' : 'Accept'}</button>
       <button class="small" data-a="decline" data-id="${c.id}" ${busy ? 'disabled' : ''}>Decline</button></span></div>`;
   }
   if (o && o.status === 'pending')
-    html += `<div class="banner"><span>Challenge sent — waiting for <b>${esc(o.to)}</b> to accept…${st === 'offline' ? ` <span class="muted">${esc(o.to)} is offline and may not see it. It expires after 10 minutes.</span>` : st === 'playing' ? ` <span class="muted">${esc(o.to)} is in a game right now.</span>` : ''}</span><button class="small" data-a="cancel">Cancel</button></div>`;
+    html += `<div class="banner"><span class="bpal">${Pals.svg('wait', 46)}<span>Challenge sent — waiting for <b>${esc(o.to)}</b> to accept…${st === 'offline' ? ` <span class="muted">${esc(o.to)} is offline and may not see it. It expires after 10 minutes.</span>` : st === 'playing' ? ` <span class="muted">${esc(o.to)} is in a game right now.</span>` : ''}</span></span><button class="small" data-a="cancel">Cancel</button></div>`;
   if (chExpired && !o)
-    html += `<div class="banner warn"><span>No answer from <b>${esc(chExpired)}</b>: your challenge expired after 10 minutes.</span><span><button class="small" data-a="again">Challenge again</button> <button class="small" data-a="expired">OK</button></span></div>`;
+    html += `<div class="banner warn"><span class="bpal">${Pals.svg('asleep', 46)}<span>No answer from <b>${esc(chExpired)}</b>: your challenge expired after 10 minutes.</span></span><span><button class="small" data-a="again">Challenge again</button> <button class="small" data-a="expired">OK</button></span></div>`;
   if (o && o.status === 'declined')
-    html += `<div class="banner warn"><span><b>${esc(o.to)}</b> declined your challenge.</span><button class="small" data-a="dismiss">OK</button></div>`;
+    html += `<div class="banner warn"><span class="bpal">${Pals.svg('oops', 46)}<span><b>${esc(o.to)}</b> declined your challenge.</span></span><button class="small" data-a="dismiss">OK</button></div>`;
   $('#banners').innerHTML = html;
   paintPlace();                                                     // its button turns into "waiting" while a placement request is out
 }
@@ -1200,7 +1200,7 @@ function renderBoardTable() {
   $('#lb').innerHTML = rows.length ? rows.map((p, i) => `${i === firstIdle ? head('Inactive · no rated game in 14 days. One game puts you back in your place.') : ''}${i === firstProv ? head('Provisional · not ranked until their rating settles (about 10 games)') : ''}<tr class="${p.name === user.name ? 'you' : ''}">
       <td${p.prov || p.idle || p.banned || i > 2 ? '' : ` class="m${i + 1}"`}>${p.prov || p.idle || p.banned ? '–' : i + 1}</td><td><span class="who">${avImg(p.name, 28)}<span class="plink" tabindex="0" role="link" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.banned ? ' <span class="badge red">Banned</span>' : ''}</span></td><td class="r">${ratingTxt(p.r, p.prov)}</td><td class="r muted">${p.n}</td>
       <td class="r">${p.name === user.name ? '' : `<button class="small" data-ch="${esc(p.name)}">Challenge</button>`}</td></tr>`).join('')
-    : `<tr><td colspan="5" class="muted" style="padding:16px 10px">No rated ${CAT_NAME[lbCat].toLowerCase()} games yet.</td></tr>`;
+    : `<tr><td colspan="5" style="padding:16px 10px">${Pals.empty('look', `No rated ${CAT_NAME[lbCat].toLowerCase()} games yet.`)}</td></tr>`;
   paintChallengeButtons();
 }
 $('#lbtabs').addEventListener('click', (e) => {
@@ -1719,15 +1719,15 @@ async function rvLoad() {
     if (user && [pub.a, pub.b].some((x) => rvKey(x) === rvKey(user.name))) return enterRivals(rvKey(pub.a) === rvKey(user.name) ? pub.b : pub.a);   // it's yours
     const r = await api('rivalry_public', pub);
     if (view !== 'rivals' || RV.pub !== pub) return;
-    if (!r.ok) return setHTML($('#rvDetail'), `<button class="small rvback" data-rvhome>← Rivalries</button><div class="rvempty"><h2>This rivalry isn't available</h2><p>${esc(r.error || 'Try again in a moment.')}</p></div>`);
+    if (!r.ok) return setHTML($('#rvDetail'), `<button class="small rvback" data-rvhome>← Rivalries</button><div class="rvempty">${Pals.svg('look', 92)}<h2>This rivalry isn't available</h2><p>${esc(r.error || 'Try again in a moment.')}</p></div>`);
     RV.pubData = r; return paintPublicRivalry();
   }
   if (!name) api('rivalry_community').then((c) => { if (c.ok && view === 'rivals' && !RV.name && !RV.pub) { RV.comm = c; paintCommunity(); } });
   const r = name ? await api('rivalry', { name }) : await api('rivalries');
   if (view !== 'rivals' || RV.name !== name || RV.pub) return;
   if (!r.ok) {
-    if (name) setHTML($('#rvDetail'), `<button class="small rvback" data-rvhome>← Rivalries</button><div class="rvempty"><h2>${r.status === 404 ? 'No games yet' : 'Could not load this rivalry'}</h2><p>${esc(r.error || 'Try again in a moment.')}</p></div>`);
-    else if (!RV.data) setHTML($('#rvFeat'), `<div class="rvempty"><h2>Could not load your rivalries</h2><p>${esc(r.error || 'Try again in a moment.')}</p><div class="row"><button class="primary" data-rvretry>Try again</button></div></div>`);
+    if (name) setHTML($('#rvDetail'), `<button class="small rvback" data-rvhome>← Rivalries</button><div class="rvempty">${Pals.svg(r.status === 404 ? 'wait' : 'oops', 92)}<h2>${r.status === 404 ? 'No games yet' : 'Could not load this rivalry'}</h2><p>${esc(r.error || 'Try again in a moment.')}</p></div>`);
+    else if (!RV.data) setHTML($('#rvFeat'), `<div class="rvempty">${Pals.svg('oops', 92)}<h2>Could not load your rivalries</h2><p>${esc(r.error || 'Try again in a moment.')}</p><div class="row"><button class="primary" data-rvretry>Try again</button></div></div>`);
     return;
   }
   if (name) { RV.detail = r; paintRivalDetail(); } else { RV.data = r; paintRivals(); }
@@ -5585,7 +5585,7 @@ function paintOver(r) {
   const kind = res === 'draw' ? 'draw' : r.local ? 'win' : mine ? (res === r.you ? 'win' : 'loss') : '';
   $('#otitle').textContent = res === 'draw' ? 'Draw' : r.local ? `${r.players[res].name} won` : mine ? (kind === 'win' ? 'You won' : 'You lost') : `${res === 'w' ? 'White' : 'Black'} won`;
   $('#otitle').className = kind;
-  $('#opals').classList.toggle('hidden', !mine || !!r.local); if (mine && !r.local) setHTML($('#opals'), Pals.svg({ win: 'won', loss: 'lost' }[kind] || 'draw', 92));
+  $('#opals').classList.toggle('hidden', !mine || !!r.local); if (mine && !r.local) setHTML($('#opals'), Pals.svg(r.rematch.length && !r.rematch.includes(r.you) && (!r.match || r.match.done) ? 'poke' : { win: 'won', loss: 'lost' }[kind] || 'draw', 92));   // poke: they want another game
   $('#osub').textContent = r.fp ? `${r.fp.name} was forfeited for engine assistance (${Math.round(r.fp.conf * 100)}% sure)` : 'by ' + r.status.reason;
   $('#osub').style.textTransform = '';
   const M = r.match;
@@ -7249,7 +7249,7 @@ async function loadTours() {
   const r = id ? await api('tour_get', { id }) : await api('tour_list');
   if (view !== 'tours' || tourId !== id) return;
   if (!r.ok) {
-    if (id && r.status === 404) { stopTour(); setHTML($('#tvHead'), '<div class="muted">This tournament no longer exists.</div>'); setHTML($('#tvBody'), ''); $('#tvChat').classList.add('hidden'); }
+    if (id && r.status === 404) { stopTour(); setHTML($('#tvHead'), Pals.empty('look', 'This tournament no longer exists.')); setHTML($('#tvBody'), ''); $('#tvChat').classList.add('hidden'); }
     else if (tourPainted !== (id || 'list')) setHTML($(id ? '#tvHead' : '#tourList'), `<div class="muted">${esc(r.error || (id ? 'Could not load this tournament.' : 'Could not load the tournaments.'))} <button class="small" data-tretry>Try again</button></div>`);
     return;
   }
@@ -8470,7 +8470,7 @@ function paintTour(t) {
   if (run && (t.phase === 'signup' || t.phase === 'done' || tourAdmin)) acts.push('<button class="danger tvdel" data-tact="delete">Delete</button>');
   setHTML($('#tvHead'), `<div class="tvtop"><h1 class="ptitle">${esc(t.name)}</h1><span class="tbadge ${t.phase}">${t.phase === 'groups' && t.cfg.kind === 'ko' ? 'Qualifying' : PHASE[t.phase]}</span></div>
     <div class="muted" style="font-weight:600">${tourKindLine(t)} · ${fmts} · ${t.players.length}${t.phase === 'signup' ? ' / ' + cfg.max : ''} players · organized by ${esc(t.by)}</div>
-    ${t.champion ? `<div class="tchamp">🏆 Champion: <b>${esc(t.champion)}</b></div>` : ''}
+    ${t.champion ? `<div class="tchamp">${Pals.svg('champ', 64)}<span>Champion: <b>${esc(t.champion)}</b></span></div>` : ''}
     ${t.phase === 'signup' && t.startAt ? `<div style="font-weight:700">⏰ Starts ${countdownHTML(t.startAt)} <span class="muted">(${new Date(t.startAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })})</span></div>` : ''}
     <div class="tvacts">${acts.join('')}</div><div id="tvErr" role="alert" style="color:var(--bad);font-weight:600"></div>`);
   if (t.champion) celebrate(t.id);

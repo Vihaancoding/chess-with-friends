@@ -11,6 +11,7 @@
     const y = by - h, e = y + h / 2 + fy;
     return `<g${cls ? ` class="${cls}"` : ''}><g transform="rotate(${rot} ${cx} ${by})"><rect x="${cx - w / 2}" y="${y}" width="${w}" height="${h}" rx="${Math.min(8.5, h / 3)}" fill="${c}"/>${eye(cx + fx - gap, e, k)}${eye(cx + fx + gap, e, k)}${more}</g></g>`;
   }
+  const CROWN = (x, y, cls = '') => `<path${cls ? ` class="${cls}"` : ''} d="M${x - 15} ${y} L${x - 18} ${y - 17} L${x - 8} ${y - 9} L${x} ${y - 22} L${x + 8} ${y - 9} L${x + 18} ${y - 17} L${x + 15} ${y} Z" fill="#f7c631" stroke="#f7c631" stroke-width="2" stroke-linejoin="round"/>`;
   const on = (top, under) => sq(under, 50, 98, { w: 62, h: 25, k: 'out', gap: 10 }) + top;
   const SCENES = {
     hello: () => sq(G, 38, 78, { fx: -9, fy: -10, gap: 7 }) + sq(C, 64, 98),
@@ -21,11 +22,24 @@
     draw: () => sq(G, 27, 98, { k: 'shut', rot: 5 }) + sq(C, 77, 98, { k: 'shut', rot: -5 }),
     happy: () => sq(G, 27, 98, { k: 'happy', rot: -4, cls: 'palhop' }) + sq(C, 77, 98, { k: 'happy', rot: 4, cls: 'palhop two' }),
     asleep: () => sq(ZG, 28, 98, { k: 'shut' }) + sq(ZC, 76, 98, { k: 'shut', rot: -9 }) + line('M84 34 h9 l-9 11 h9', 3, '#7d7b77') + line('M98 16 h6 l-6 8 h6', 2.4, '#7d7b77'),
+    // an opponent nobody knows yet
+    search: () => sq(C, 25, 98, { fx: 5, fy: -1 }) + `<g class="palnudge"><rect x="56" y="52" width="46" height="46" rx="8.5" fill="${G}"/>` + line('M72 69 q0 -8 7.5 -8 q7.5 0 7.5 7 q0 5 -7.5 8 v3', 4.4, C) + `<circle cx="79.5" cy="87.5" r="2.8" fill="${C}"/></g>`,
+    // knocking on a closed door
+    knock: () => `<path d="M59 98 V38 a21 21 0 0 1 42 0 V98 Z" fill="#33312d" stroke="#7d7b77" stroke-width="2.6" stroke-linejoin="round"/><circle cx="93" cy="72" r="2.8" fill="#f7c631"/>` + sq(C, 28, 98, { fx: 6, fy: -3, cls: 'palnudge' }) + line('M53 62 l5 -5 M55 71 l7 -1', 2.8, '#f7c631'),
+    // both looking up at a crown nobody wears
+    crown: () => CROWN(52, 38, 'palfloat') + sq(G, 27, 98, { fx: 5, fy: -10 }) + sq(C, 77, 98, { fx: -5, fy: -10 }),
+    champ: () => sq(G, 25, 98, { k: 'happy', w: 40, h: 40, cls: 'palhop two' }) + `<g class="palhop">${sq(C, 74, 98, { k: 'happy', w: 52, h: 52 })}${CROWN(74, 45)}</g>`,
+    // your friend holds an umbrella over you
+    saved: () => sq(G, 28, 98, { fx: 6, fy: -2 }) + sq(C, 78, 98, { k: 'shut' }) + line('M53 82 V38', 3, '#7d7b77') + `<path d="M8 47 a45 32 0 0 1 90 0 q-7.5 -7 -15 0 q-7.5 -7 -15 0 q-7.5 -7 -15 0 q-7.5 -7 -15 0 q-7.5 -7 -15 0 q-7.5 -7 -15 0 Z" fill="#f7c631"/>`,
+    // your friend pokes you: another one?
+    poke: () => sq(G, 28, 98, { k: 'happy', rot: 7, cls: 'palnudge' }) + sq(C, 80, 98, { k: 'wide', rot: 4, fx: -3 }),
+    // that did not work: one is down, the other looks
+    oops: () => sq(G, 27, 98, { fx: 6, fy: 4 }) + sq(C, 78, 98, { w: 52, h: 34, k: 'out' }),
     look: () => sq(G, 27, 98, { fx: -9, fy: -3 }) + sq(C, 77, 98, { fx: 9, fy: -3 }),
   };
-  const TOP = { wait: 48, danger: 26, draw: 46, happy: 40, asleep: 12, look: 48, hello: 28, won: 22, lost: 22 };   // where the drawing starts: no empty space above it
+  const TOP = { wait: 48, danger: 26, draw: 46, happy: 40, asleep: 12, look: 48, hello: 28, won: 22, lost: 22, search: 48, knock: 14, crown: 10, champ: 12, saved: 13, poke: 46, oops: 48 };   // where the drawing starts: no empty space above it
   const svg = (scene, size = 84) => { const s = SCENES[scene] ? scene : 'hello', h = 102 - TOP[s]; return `<svg class="pals" data-pals="${s}" viewBox="0 ${TOP[s]} 106 ${h}" width="${size}" height="${Math.round(size * h / 106)}" aria-hidden="true">${SCENES[s]()}</svg>`; };
-  // The logo at the top of the side menu: now and then the two squares open their eyes and look around, hop or bump each other (also
+  // The logo at the top of the side menu and on the front page: now and then the two squares open their eyes and look around, hop or bump each other (also
   // when the mouse comes over them). Still during a live game, in a tab nobody looks at, and for people who ask for less motion.
   const EASE = 'cubic-bezier(.3,.7,.3,1)', less = matchMedia('(prefers-reduced-motion: reduce)');
   const busy = () => less.matches || document.hidden || (typeof view !== 'undefined' && view === 'game' && !(typeof snap !== 'undefined' && snap && snap.status && snap.status.over));
@@ -36,7 +50,7 @@
   };
   let acting = false;
   function act(name) {
-    const el = document.querySelector('.side .brand svg'); if (!el || acting || busy()) return false;
+    const el = [...document.querySelectorAll('.side .brand svg, #gland .glogo svg')].find((x) => x.getBoundingClientRect().width); if (!el || acting || busy()) return false;
     if (!el.querySelector('.lgeyes')) {
       const [g, c] = el.querySelectorAll('rect'), pair = (x, y) => `<g class="lgeyes" opacity="0"><ellipse cx="${x}" cy="${y}" rx="2.6" ry="4" fill="${I}"/><ellipse cx="${x + 11}" cy="${y}" rx="2.6" ry="4" fill="${I}"/></g>`;
       if (!g || !c) return false;
@@ -50,6 +64,11 @@
     return true;
   }
   (function next(first) { setTimeout(() => { act(); next(); }, first ? 7000 : 20000 + Math.random() * 25000); })(true);
-  document.addEventListener('mouseover', (e) => { const b = e.target.closest && e.target.closest('.side .brand'); if (b && !b.contains(e.relatedTarget)) act(); });
+  document.addEventListener('mouseover', (e) => { const b = e.target.closest && e.target.closest('.side .brand, #gland .glogo'); if (b && !b.contains(e.relatedTarget)) act(); });
+  // The browser tab: the cream square looks surprised while something waits for you (your move, a challenge: titles that open with ● or a count)
+  const tab = document.querySelector('link[rel="icon"]'), title = document.querySelector('title'), calm = tab && tab.getAttribute('href');
+  const wake = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="36" height="36" rx="7" fill="${G}"/><rect x="14" y="14" width="48" height="48" rx="9" fill="${C}"/><ellipse cx="29" cy="33" rx="5" ry="7.5" fill="${I}"/><ellipse cx="47" cy="33" rx="5" ry="7.5" fill="${I}"/><ellipse cx="38" cy="51" rx="4" ry="4.5" fill="${I}"/></svg>`);
+  const tabIcon = () => { const h = /^(●|\(\d+\))/.test(document.title) ? wake : calm; if (tab.getAttribute('href') !== h) tab.setAttribute('href', h); };
+  if (tab && title) { new MutationObserver(tabIcon).observe(title, { childList: true, characterData: true, subtree: true }); tabIcon(); }
   window.Pals = { svg, act, empty: (scene, text) => `<div class="muted empty palempty">${svg(scene, 72)}<div>${text}</div></div>` };
 })();
