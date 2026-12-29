@@ -2725,6 +2725,11 @@ const slMsg = (x) => `Hi ${x.name}! Chess With Friends has a new home so it stop
 async function slCopy(text, btn) { try { await navigator.clipboard.writeText(text); if (btn) { const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = t; }, 1500); } } catch { prompt('Copy this:', text); } }
 // ---------- clip maker (public/clips.js, loaded on first use): a Damage Report game as a portrait video ----------
 const CLIP = { rows: [], url: null, busy: false };
+// copies a puzzle's solution, as a comment to paste under its reel the day after
+async function rpzAnswer(n, btn) {
+  const a = await api('reel_puzzle_show', { n }); if (!a.ok) { $('#clipMsg').textContent = a.error || 'Could not get the answer.'; return; }
+  slCopy(`answer to puzzle #${n}: ${a.facts ? a.facts.line.filter((m) => !m.setup).map((m) => m.san).join(' ') : a.san}`, btn);
+}
 // the puzzles behind the cliffhanger reels: the one link that opens the newest, and how each is doing
 async function loadReelPz(pin) {
   if (pin !== undefined) await api('admin_reel_puzzle', { pin });
@@ -2733,8 +2738,7 @@ async function loadReelPz(pin) {
   setHTML(box, `<b>Each puzzle reel's caption has its own link.</b> One link for your profile, if you want it too: <code>${esc(location.origin)}/puzzle</code> <button type="button" class="small" id="rpzCopy">Copy</button>
     <div style="margin-top:6px"><label>It opens <select id="rpzPin" style="width:auto"><option value="0">the newest puzzle</option>${r.list.map((p) => `<option value="${p.n}"${p.n === r.pin ? ' selected' : ''}>puzzle #${p.n}</option>`).join('')}</select></label> <span class="muted" style="font-size:.8rem;font-weight:600">Set it to the number in the video you posted last, so nobody sees a puzzle early.</span></div>
     <table style="margin-top:8px;font-size:.85rem;width:100%"><thead><tr><th style="text-align:left">Puzzle</th><th>Opened</th><th>Tried</th><th>Solved</th><th>Started a game</th><th></th></tr></thead><tbody>${r.list.slice(0, 10).map((p) => `<tr style="text-align:center"><td style="text-align:left">#${p.n}</td><td>${p.o}</td><td>${p.t}</td><td>${p.s}</td><td>${p.p}</td><td><button type="button" class="small" data-rpzans="${p.n}">Copy answer</button></td></tr>`).join('')}</tbody></table>`);
-  // the solution as a comment to paste under the reel the day after
-  for (const b of box.querySelectorAll('[data-rpzans]')) b.onclick = async () => { const n = b.dataset.rpzans, a = await api('reel_puzzle_show', { n }); if (a.ok) slCopy(`answer to puzzle #${n}: ${a.facts ? a.facts.line.filter((m) => !m.setup).map((m) => m.san).join(' ') : a.san}`, b); };
+  for (const b of box.querySelectorAll('[data-rpzans]')) b.onclick = () => rpzAnswer(b.dataset.rpzans, b);
   $('#rpzPin').onchange = (e) => loadReelPz(+e.target.value);
   $('#rpzCopy').onclick = (e) => navigator.clipboard.writeText(location.origin + '/puzzle').then(() => { e.target.textContent = 'Copied ✓'; }).catch(() => {});
 }
@@ -2874,10 +2878,11 @@ $('#clipMake').onclick = async () => {
 function clipAdd(o) {
   const el = document.createElement('div');
   el.className = 'clipItem'; el.style.cssText = 'display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start';
-  setHTML(el, `<video controls playsinline src="${o.url}" style="width:120px;border-radius:8px;background:#000"></video><div style="display:grid;gap:6px"><a data-clipdl href="${o.url}" download="${esc(o.name)}" style="text-align:center;padding:8px;border-radius:8px;background:#81b64c;color:#fff;font-weight:700;text-decoration:none">Download (${esc(clipInfo(o))})</a><textarea rows="4" style="width:100%">${esc(o.cap)}</textarea><button type="button" data-clipcopy>Copy the caption</button></div>`);
+  setHTML(el, `<video controls playsinline src="${o.url}" style="width:120px;border-radius:8px;background:#000"></video><div style="display:grid;gap:6px"><a data-clipdl href="${o.url}" download="${esc(o.name)}" style="text-align:center;padding:8px;border-radius:8px;background:#81b64c;color:#fff;font-weight:700;text-decoration:none">Download (${esc(clipInfo(o))})</a><textarea rows="4" style="width:100%">${esc(o.cap)}</textarea><button type="button" data-clipcopy>Copy the caption</button>${o.format === 'cliff' ? `<button type="button" data-clipans="${o.num}">Copy the answer</button>` : ''}</div>`);
   $('#clipList').prepend(el);
   $('#clipAll').classList.remove('hidden');
 }
+$('#clipPz').onclick = () => { if (CLIP.busy) return; $('#clipFmt').value = 'cliff'; $('#clipFmt').onchange(); $('#clipN').value = 10; $('#clipBatch').click(); };
 // a batch: the site picks the best games not clipped yet and makes that many, one after another
 $('#clipBatch').onclick = async () => {
   clipAudioOn();
@@ -2908,6 +2913,7 @@ $('#clipBatch').onclick = async () => {
   CLIP.busy = false; $('#clipBatch').disabled = false; $('#clipMake').disabled = false;
 };
 $('#clipList').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-clipans]'); if (a) { rpzAnswer(a.dataset.clipans, a); return; }
   const b = e.target.closest('[data-clipcopy]'); if (!b) return;
   const t = b.parentElement.querySelector('textarea');
   navigator.clipboard.writeText(t.value).then(() => { b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy the caption'; }, 1500); }).catch(() => { t.select(); });
