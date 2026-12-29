@@ -30,9 +30,9 @@ const api = async (route, body, who) => { const r = await fetch(`http://localhos
   await O.click('[data-owmute="pete"]'); await sleep(600);
   ok('muting a player shows it', /muted/.test(await O.textContent('#owPlayers')), null);
   await O.selectOption('[data-owout="pete"]', '24'); await O.waitForSelector('[data-ow="back"]');
-  ok('a time-out shows, with a button to end it', /time-out until/.test(await O.textContent('#owPlayers')), null);
+  ok('a suspension shows, with a button to lift it', /suspended until/.test(await O.textContent('#owPlayers')), null);
   await O.fill('#owAnnIn', 'Final on Friday'); await O.click('#owAnn button'); await O.waitForFunction(() => /posted the announcement/.test(document.querySelector('#owLog').textContent), null, { timeout: 5000 });
-  ok('what she did is listed', /gave pete a time-out/.test(await O.textContent('#owLog')), await O.textContent('#owLog'));
+  ok('what she did is listed', /suspended pete/.test(await O.textContent('#owLog')), await O.textContent('#owLog'));
   await O.fill('#owFind', 'zz'); ok('finding a player filters the list', /Nobody matches/.test(await O.textContent('#owPlayers')), null); await O.fill('#owFind', '');
   if (SHOT) await O.screenshot({ path: SHOT + '-owner.png', fullPage: true });
   const P = await open(pl);

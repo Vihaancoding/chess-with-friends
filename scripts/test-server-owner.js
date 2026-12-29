@@ -1,5 +1,5 @@
 // Server owners: an admin makes a player the owner of a server; the owner renames it, manages its code, mutes its
-// players, gives time-outs, ends games, deletes chat messages, runs its tournaments, and can do none of that on another server or on the admin
+// players, suspends them, ends games, deletes chat messages, runs its tournaments, and can do none of that on another server or on the admin
 // routes. Drives the real API in-process with in-memory storage. Run: node scripts/test-server-owner.js
 delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_KEY;
 process.env.ADMIN_KEY = 'k';
@@ -60,23 +60,24 @@ const tc = { base: 300, inc: 0 };
   ok('a player who is not the organizer cannot', (await call('tour_award', { id: t.id, fx: fx.id, res: 'b' }, pl2)).status === 403, null);
   ok('she can delete a running tournament', (await call('tour_delete', { id: t.id }, own)).ok, null);
 
-  console.log('time-outs, games and the server itself');
+  console.log('suspensions, games and the server itself');
   const g = await call('create', { tc, color: 'w' }, pl); await call('join', { code: g.code }, pl2);
   r = await call('owner_server', {}, own);
   ok('she sees the live game', r.live.length === 1 && r.live[0].code === g.code && !r.live[0].mine, r.live);
-  ok('a player cannot give a time-out', (await call('owner_timeout', { name: 'quinn', hours: 1 }, pl)).status === 403, null);
-  ok('a made-up length is refused', (await call('owner_timeout', { name: 'pete', hours: 9999 }, own)).status === 400, null);
-  ok('she gives pete a day', (await call('owner_timeout', { name: 'pete', hours: 24 }, own)).until > Date.now() + 23 * 3600e3, null);
-  r = await call('create', { tc }, pl); ok('he cannot start a game', r.status === 403 && /time-out until/.test(r.error), r);
+  ok('a player cannot suspend', (await call('owner_suspend', { name: 'quinn', hours: 1 }, pl)).status === 403, null);
+  ok('a made-up length is refused', (await call('owner_suspend', { name: 'pete', hours: 9999 }, own)).status === 400, null);
+  ok('she suspends pete for a day', (await call('owner_suspend', { name: 'pete', hours: 24 }, own)).until > Date.now() + 23 * 3600e3, null);
+  r = await call('create', { tc }, pl); ok('he cannot start a game', r.status === 403 && /suspended you on this server until/.test(r.error), r);
   ok('or write in the chat', (await call('chat_send', { text: 'hey' }, pl)).status === 403, null);
   const g2 = await call('create', { tc }, pl2); ok('or join one', (await call('join', { code: g2.code }, pl)).status === 403, null); await call('game_cancel', { code: g2.code }, pl2);
   ok('but he finishes the game he is in', (await call('move', { code: g.code, from: 52, to: 36, n: 0 }, pl)).status === 200, null);
-  ok('and still sees the page, with the time-out on it', (await call('me', {}, pl)).user.outUntil > Date.now(), null);
+  ok('and still sees the page, with the suspension on it', (await call('me', {}, pl)).user.outUntil > Date.now(), null);
   await call('admin_move', { name: 'pete', to: '1' }, adm);
   ok('it does not follow him to another server', !(await call('me', {}, pl)).user.outUntil && (await call('chat_send', { text: 'hello' }, pl)).status === 200, null);
   await call('admin_move', { name: 'pete', to: mk.id }, adm); ok('and waits for him here', (await call('chat_send', { text: 'hello' }, pl)).status === 403, null);
-  { const a = await call('owner_timeout', { name: 'pete', hours: 0 }, own), b = await call('create', { tc }, pl); ok('she ends the time-out', a.ok && a.until === 0 && b.code, [a, b.error]); if (b.code) await call('game_cancel', { code: b.code }, pl); }
-  for (const n of ['olivia', 'oneplayer']) ok(`no time-out for ${n}`, (await call('owner_timeout', { name: n, hours: 1 }, own)).status >= 400, null);
+  { const a = await call('owner_suspend', { name: 'pete', hours: 0 }, own), b = await call('create', { tc }, pl); ok('she lifts it', a.ok && a.until === 0 && b.code, [a, b.error]); if (b.code) await call('game_cancel', { code: b.code }, pl); }
+  r = await call('owner_suspend', { name: 'pete', hours: -1 }, own); ok('or suspends him until she lifts it', r.until > 8e15 && /until they lift it/.test((await call('create', { tc }, pl)).error), r); await call('owner_suspend', { name: 'pete', hours: 0 }, own);
+  for (const n of ['olivia', 'oneplayer']) ok(`no suspending ${n}`, (await call('owner_suspend', { name: n, hours: 1 }, own)).status >= 400, null);
   ok('she ends a stuck game', (await call('owner_abort', { code: g.code }, own)).ok && !(await call('owner_server', {}, own)).live.length, null);
   const g3 = await call('create', { tc }, own); await call('join', { code: g3.code }, pl);
   ok('but never one she plays in', (await call('owner_abort', { code: g3.code }, own)).status === 403, null); await call('resign', { code: g3.code }, own);
@@ -87,8 +88,8 @@ const tc = { base: 300, inc: 0 };
   ok("an admin's pause is not hers to end", (await call('owner_server_edit', { pause: false }, own)).status === 403, null); await call('admin_server_edit', { id: mk.id, pause: false }, adm);
   ok('she turns the Damage Report off, there only', (await call('owner_damage', { off: true }, own)).ok && (await call('admin_servers', {}, adm)).servers.map((x) => x.dmgOff).join() === 'false,true', null); await call('owner_damage', { off: false }, own);
   r = await call('owner_server', {}, own);
-  ok('it is all written down', ['gave pete a time-out (1 day)', 'ended the game pete vs quinn', 'posted the announcement "Final on Friday"', 'cleared the lobby chat', 'paused the competitions'].every((t) => r.log.some((x) => x.by === 'olivia' && x.text === t)), r.log);
-  for (const rt of ['owner_timeout', 'owner_abort', 'owner_announce', 'owner_clear_chat', 'owner_avatar_clear', 'owner_damage']) ok(`a player cannot use ${rt}`, (await call(rt, { name: 'quinn', hours: 1, code: g.code, text: 'x' }, pl)).status === 403, null);
+  ok('it is all written down', ['suspended pete (1 day)', 'ended the game pete vs quinn', 'posted the announcement "Final on Friday"', 'cleared the lobby chat', 'paused the competitions'].every((t) => r.log.some((x) => x.by === 'olivia' && x.text === t)), r.log);
+  for (const rt of ['owner_suspend', 'owner_abort', 'owner_announce', 'owner_clear_chat', 'owner_avatar_clear', 'owner_damage']) ok(`a player cannot use ${rt}`, (await call(rt, { name: 'quinn', hours: 1, code: g.code, text: 'x' }, pl)).status === 403, null);
 
   console.log('what an owner cannot do');
   for (const rt of ['admin_servers', 'admin_overview', 'admin_mute', 'admin_unban', 'admin_delete', 'admin_server_edit', 'admin_move', 'admin_clear_chat'])

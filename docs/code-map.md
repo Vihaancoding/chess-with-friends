@@ -333,7 +333,7 @@ flowchart LR
 - **tour** (17): `tour_list`, `tour_get`, `tour_create`, `tour_join`, `tour_vote`, `tour_leave`, `tour_add`, `tour_start`, `tour_play`, `tour_ok`, `tour_remind`, `tour_length`, `tour_award`, `tour_reverse`, `tour_chat_send`, `tour_delete`, `tour_chat_delete`
 - **puzzle** (14): `puzzle_meta`, `puzzle_count`, `puzzle_ai`, `puzzle_next`, `puzzle_daily`, `puzzle_load`, `puzzle_move`, `puzzle_hint`, `puzzle_solution`, `puzzle_review`, `puzzle_explain`, `puzzle_mine`, `puzzle_mine_done`, `puzzle_stats`
 - **guest** (10): `guest_start (lib/guestplay.js)`, `guest_invite (lib/guestplay.js)`, `guest_join (lib/guestplay.js)`, `guest_link (lib/guestplay.js)`, `guest_challenge (lib/guestplay.js)`, `guest_rivalry (lib/guestplay.js)`, `guest_keep (lib/guestplay.js)`, `guest_preview (lib/guestplay.js)`, `guest_club_create (lib/guestplay.js)`, `guest_club_join (lib/guestplay.js)`
-- **owner** (9): `owner_server`, `owner_timeout`, `owner_abort`, `owner_announce`, `owner_clear_chat`, `owner_avatar_clear`, `owner_damage`, `owner_server_edit`, `owner_mute`
+- **owner** (9): `owner_server`, `owner_suspend`, `owner_abort`, `owner_announce`, `owner_clear_chat`, `owner_avatar_clear`, `owner_damage`, `owner_server_edit`, `owner_mute`
 - **game** (7): `game_chat`, `game_chat_send`, `game_get`, `game_cancel`, `game_shutup`, `game_shutup_revoke`, `game_chat_delete`
 - **rivalry** (6): `rivalry`, `rivalry_community`, `rivalry_public`, `rivalry_brief`, `rivalry_archive`, `rivalry_season`
 - **cycle** (6): `cycle_get`, `cycle_enter`, `cycle_play`, `cycle_propose`, `cycle_report`, `cycle_pref`

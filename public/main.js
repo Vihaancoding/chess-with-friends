@@ -1140,7 +1140,7 @@ function paintLobby(r, cached) {
   $('#navOwner').classList.toggle('hidden', !r.user.owner); user.owner = !!r.user.owner;
   mcHelper(!!r.user.boost);
   dmgPrefs(r.user);
-  const outNote = r.user.outUntil ? `The server owner gave you a time-out until ${new Date(r.user.outUntil).toLocaleString()}. You can still finish your game, watch and do puzzles.` : '';
+  const outNote = r.user.outUntil ? `The server owner suspended you on this server until ${r.user.outUntil > 8e15 ? 'they lift it' : new Date(r.user.outUntil).toLocaleString()}. You can still finish your game, watch and do puzzles.` : '';
   const banNote = r.user.banUntil ? `You are banned from playing ${r.user.banUntil > 8e15 ? 'for good' : 'until ' + new Date(r.user.banUntil).toLocaleString()}. You can still appeal in the Fair play tribunal.` : '';
   if (!!user.admin !== !!r.user.admin) { user.admin = !!r.user.admin; try { localStorage.setItem('chess:user', JSON.stringify(user)); } catch {} }   // remembered, so a refresh on Admin stays there
   $('#claimForm').classList.toggle('hidden', !(wantAdmin && !r.user.admin));
@@ -2328,7 +2328,7 @@ async function loadOwner() {
   if (!r.ok) { if (r.status === 403 || r.status === 401) enterLobby(); else if (!$('#owSrv').childElementCount || $('#owSrv [data-owretry]')) { setHTML($('#owSrv'), `<div class="muted">${esc(r.error || 'Could not load your server.')} <button class="small" data-owretry>Try again</button></div>`); $('#owSrv [data-owretry]').onclick = loadOwner; } return; }
   const s = r.server, link = s.code ? location.origin + '/?join=' + s.code : '';
   setHTML($('#owSrv'), `<h2 class="ph">${esc(s.name)} <button class="small" data-ow="rename" data-v="${esc(s.name)}">Rename</button></h2>
-    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:10px">${user.admin ? `This is the page ${s.owner ? `${esc(s.owner)}, the owner,` : 'an owner'} gets for this server. As an admin you can use it too.` : 'You own this server. You also run every tournament on it (start them, add players, set or reverse results, delete them) and can delete chat messages. Bans, passwords and emails stay with the admins.'}</div>
+    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:10px">${user.admin ? `This is the page ${s.owner ? `${esc(s.owner)}, the owner,` : 'an owner'} gets for this server. As an admin you can use it too.` : 'You own this server. You also run every tournament on it (start them, add players, set or reverse results, delete them) and can delete chat messages. Site-wide bans, passwords and emails stay with the admins.'}</div>
     <div class="acts">${s.code ? `<span>Join code <code class="srvcode">${esc(s.code)}</code></span> <button class="small" data-ow="link" data-v="${esc(link)}">Copy invite link</button> <button class="small" data-ow="code">New code</button> <button class="small" data-ow="off">Turn off code</button>`
       : `<span class="muted">${s.id === '1' ? 'This server is closed to new players.' : 'No join code: nobody new can join.'}</span>${s.id === '1' ? '' : ' <button class="small" data-ow="code">Turn on code</button>'}`}</div>`);
   owPl = r.players; paintOwPlayers();
@@ -2344,16 +2344,16 @@ async function loadOwner() {
 let owPl = [];
 function paintOwPlayers() {
   const q = $('#owFind').value.trim().toLowerCase(), l = owPl.filter((p) => p.name.toLowerCase().includes(q));
-  setHTML($('#owPlayers'), l.length ? `<table><thead><tr><th>Player</th><th></th></tr></thead><tbody>${l.map((p) => `<tr><td><b>${esc(p.name)}</b>${p.admin ? '<span class="badge gold">admin</span>' : ''}${p.muted ? '<span class="badge red">muted</span>' : ''}${p.out ? `<span class="badge red">time-out until ${esc(new Date(p.out).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</span>` : ''}</td>
-    <td>${p.admin ? '' : `<div class="acts"><button class="small" data-owmute="${esc(p.name)}" data-v="${p.muted ? 0 : 1}">${p.muted ? 'Unmute' : 'Mute'}</button>${p.out ? `<button class="small primary" data-ow="back" data-v="${esc(p.name)}">End time-out</button>`
-      : `<select class="small" data-owout="${esc(p.name)}" aria-label="Time-out for ${esc(p.name)}"><option value="">Time-out…</option><option value="1">1 hour</option><option value="24">1 day</option><option value="168">7 days</option><option value="720">30 days</option></select>`}${p.pic ? `<button class="small" data-ow="pic" data-v="${esc(p.name)}">Remove picture</button>` : ''}</div>`}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">${q ? 'Nobody matches.' : 'Nobody else here yet.'}</div>`);
+  setHTML($('#owPlayers'), l.length ? `<table><thead><tr><th>Player</th><th></th></tr></thead><tbody>${l.map((p) => `<tr><td><b>${esc(p.name)}</b>${p.admin ? '<span class="badge gold">admin</span>' : ''}${p.muted ? '<span class="badge red">muted</span>' : ''}${p.out ? `<span class="badge red">suspended ${p.out > 8e15 ? 'until lifted' : 'until ' + esc(new Date(p.out).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</span>` : ''}</td>
+    <td>${p.admin ? '' : `<div class="acts"><button class="small" data-owmute="${esc(p.name)}" data-v="${p.muted ? 0 : 1}">${p.muted ? 'Unmute' : 'Mute'}</button>${p.out ? `<button class="small primary" data-ow="back" data-v="${esc(p.name)}">Lift suspension</button>`
+      : `<select class="small" data-owout="${esc(p.name)}" aria-label="Suspend ${esc(p.name)}"><option value="">Suspend…</option><option value="1">1 hour</option><option value="24">1 day</option><option value="168">7 days</option><option value="720">30 days</option><option value="-1">Until I lift it</option></select>`}${p.pic ? `<button class="small" data-ow="pic" data-v="${esc(p.name)}">Remove picture</button>` : ''}</div>`}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">${q ? 'Nobody matches.' : 'Nobody else here yet.'}</div>`);
 }
 $('#owFind').addEventListener('input', paintOwPlayers);
 $('#owAnn').addEventListener('submit', async (e) => { e.preventDefault(); const r = await api('owner_announce', { text: $('#owAnnIn').value }); if (!r.ok) return alert(r.error); $('#owAnnIn').blur(); loadOwner(); });
 $('#owner').addEventListener('change', async (e) => {
   const x = e.target.closest('[data-owout]'); if (!x || !x.value) return;
-  if (!confirm(`Give ${x.dataset.owout} a time-out for ${x.selectedOptions[0].textContent}?`)) { x.value = ''; return; }
-  const r = await api('owner_timeout', { name: x.dataset.owout, hours: +x.value }); if (!r.ok) alert(r.error); loadOwner();
+  if (!confirm(`Suspend ${x.dataset.owout} on this server ${x.value === '-1' ? 'until you lift it' : 'for ' + x.selectedOptions[0].textContent}?`)) { x.value = ''; return; }
+  const r = await api('owner_suspend', { name: x.dataset.owout, hours: +x.value }); if (!r.ok) alert(r.error); loadOwner();
 });
 $('#owner').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-ow], button[data-owmute]');
@@ -2370,7 +2370,7 @@ $('#owner').addEventListener('click', async (e) => {
   if (act === 'resume') body = { pause: false };
   if (act === 'dmg') { route = 'owner_damage'; body = { off: v === '1' }; }
   if (act === 'chat') { if (!confirm('Delete every message in the lobby chat?')) return; route = 'owner_clear_chat'; body = {}; }
-  if (act === 'back') { route = 'owner_timeout'; body = { name: v, hours: 0 }; }
+  if (act === 'back') { route = 'owner_suspend'; body = { name: v, hours: 0 }; }
   if (act === 'pic') { if (!confirm(`Remove ${v}'s profile picture?`)) return; route = 'owner_avatar_clear'; body = { name: v }; }
   if (act === 'abort') { if (!confirm('End this game? It gets no result and no rating change.')) return; route = 'owner_abort'; body = { code: v }; }
   if (!body) return;
@@ -2675,7 +2675,7 @@ $('#admin').addEventListener('click', async (e) => {
   if (act === 'srvswitch') { const r = await api('admin_move', { to: b.dataset.id }); if (!r.ok) return alert(r.error || 'Could not switch.'); return location.reload(); }
   if (act === 'srvrename') { const n = prompt('New name:', b.dataset.v); if (!n) return; const r = await api('admin_server_edit', { id: b.dataset.id, name: n }); if (!r.ok) alert(r.error); return loadAdmin(); }
   if (act === 'srvowner') {
-    const n = prompt('Owner of this server (a player on it). They can rename it, manage its code, mute players or give them a time-out, end games, post its announcement, pause it and run its tournaments. Leave empty for no owner.', b.dataset.v);
+    const n = prompt('Owner of this server (a player on it). They can rename it, manage its code, mute or suspend players, end games, post its announcement, pause it and run its tournaments. Leave empty for no owner.', b.dataset.v);
     if (n === null) return;
     const r = await api('admin_server_edit', { id: b.dataset.id, owner: n.trim() }); if (!r.ok) alert(r.error); return loadAdmin();
   }
