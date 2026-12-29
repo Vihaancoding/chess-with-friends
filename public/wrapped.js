@@ -43,7 +43,7 @@
     }
     if (d.square) {
       const q = d.square, mx = Math.max(...q.land);
-      add({ id: 'square', c: 'dark', k: 'Take a guess', h: 'Which square did you land on most?', p: 'Click it on the board.', guess: true,
+      add({ id: 'square', c: 'dark', k: 'Take a guess', h: 'Which square did you land on most?', p: 'Pick it on the board.', guess: true,
         v: board((i, c) => `<button type="button" class="${c}" data-sq="${i}" aria-label="${sq(i)}"></button>`, 'ask'),
         answer(pick) {
           const fav = q.land[pick] === q.n ? pick : q.fav;   // a tie: their guess is right too
@@ -88,7 +88,7 @@
     if (d.again) {
       const a = d.again;
       add({ id: 'again', c: 'red', k: 'After a loss', h: `“One more game,” ${a.n} times`, p: `You lost ${s(a.of, 'game')} with another still to come, and ${a.n} times you were playing again within 10 minutes. You won ${a.won} of those. ${a.won * 2 > a.n ? 'Anger suits you.' : a.won * 2 === a.n ? 'A coin toss, but a brave one.' : 'Next time, a glass of water first.'}`,
-        v: `<div class="wydots">${Array.from({ length: Math.min(a.n, 60) }, (_, i) => `<i class="${i < Math.round(a.won * Math.min(1, 60 / a.n)) ? 'w' : ''}" style="--i:${i}"></i>`).join('')}<p><span class="w">won</span><span>didn’t</span></p></div>` });
+        v: `<div class="wydots${a.n > 24 ? ' many' : ''}">${Array.from({ length: Math.min(a.n, 60) }, (_, i) => `<i class="${i < Math.round(a.won * Math.min(1, 60 / a.n)) ? 'w' : ''}" style="--i:${i}"></i>`).join('')}<p><span class="w">won</span><span>didn’t</span></p></div>` });
     }
     {
       const o = d.odd, f = [], cas = o.castleK + o.castleQ;
@@ -161,7 +161,18 @@
   .wycard canvas{display:block;height:min(74vh,680px);width:auto;max-width:100%;box-shadow:14px 14px 0 #262522}
   .wy .chk{position:absolute;inset:0;z-index:5;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(5,1fr);pointer-events:none}.wy .chk i{background:var(--n);transform:scale(0);animation:wychk .3s var(--d) ease-out forwards}.wy .chk.out i{transform:scale(1.02);animation:wychko .3s var(--d) ease-in forwards}
   @keyframes wychk{to{transform:scale(1.02)}}@keyframes wychko{to{transform:scale(0)}}@keyframes wyin{from{opacity:0}}@keyframes wypop{from{transform:scale(0)}}@keyframes wyup{from{transform:scaleY(0)}}@keyframes wyrun{from{width:64px}}
-  @media (max-width:820px){.wy{overflow:auto}.wy .sl{position:relative;grid-template-columns:1fr;gap:24px;padding:64px 20px 32px}.wy .vs{order:2}}
+  /* a phone held upright: words, then the picture in all the room that is left, then the buttons under the thumb */
+  @media (max-width:820px) and (min-height:521px){.wy .bar{left:20px;right:64px;top:20px;gap:4px}.wy .x{right:8px;top:2px;min-width:44px;min-height:44px}.wy .x.sure{top:36px;right:14px}
+  .wy .sl{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:52px 20px calc(18px + env(safe-area-inset-bottom))}.wy .tx{display:contents}.wy .k{font-size:1rem;margin:0 0 6px}.wy h2{font-size:clamp(2rem,10.4vw,3.6rem);margin:0 0 10px}.wy .p{font-size:clamp(1rem,4.3vw,1.3rem);line-height:1.4;margin:0}
+  .wy .vs{order:1;flex:1;min-height:0;margin:18px 0;container-type:size}.wy .note{order:2;text-align:center;margin:0 0 12px}.wy .go{order:3;flex-wrap:nowrap}.wy .go button{flex:1;min-height:54px;padding:10px 8px;white-space:nowrap}.wy .go [data-back]{flex:0 0 32%;order:-1}
+  .wyb{width:min(100cqw,100cqh)}.wycast{width:min(100cqw,150cqh)}.wyrace{height:100cqh;max-height:440px;gap:6px;grid-auto-rows:minmax(0,1fr)}.wyrace div{min-height:0}.wyrace i{height:100%;align-items:center}.wyrace img{height:min(100%,60px)}
+  .wyframes{gap:14px}.wyframes figure{padding:10px 10px 8px;font-size:1rem}.wyframes img{width:min(46cqw,100cqh - 90px,300px);margin-bottom:8px}.wyframes .idle img{width:min(28cqw,60cqh - 60px,180px)}.wyframes .idle figcaption{font-size:.85rem;max-width:28cqw}
+  .wypick{height:100cqh;max-height:460px;grid-auto-rows:minmax(0,1fr);gap:10px}.wypick button{align-content:center;padding:4px;line-height:1.15;min-height:0;font-size:clamp(.85rem,3.9vw,1.05rem)}.wypick img{width:min(26cqw,50cqh - 78px,120px);height:auto;aspect-ratio:1}.wypick em{font-size:1.25rem}
+  .wyduel img{width:min(36cqw,100cqh - 140px,210px)}.wyduel b{font-size:4rem}.wyday .bars{height:min(100cqh - 82px,360px)}.wyhuge b{font-size:min(44cqw,62cqh)}.wydots{gap:8px;justify-content:center}.wydots i{width:38px;height:38px}.wydots.many i{width:22px;height:22px}.wydots p{justify-content:center}
+  .wyodd li{grid-template-columns:76px 1fr;gap:14px;padding:8px 0;font-size:1rem;line-height:1.3}.wyodd b{font-size:2.1rem}.wycard canvas{height:auto;width:min(100cqw - 10px,80cqh - 10px);box-shadow:8px 8px 0 #262522}}
+  /* a phone on its side, or a very short window */
+  @media (max-height:520px){.wy .bar{top:14px}.wy .x{top:0}.wy .sl{gap:32px;padding:36px 28px 14px}.wy .k{font-size:.95rem;margin-bottom:4px}.wy h2{font-size:clamp(1.6rem,4.4vw,2.6rem);margin-bottom:8px}.wy .p{font-size:.98rem;line-height:1.38;margin-bottom:12px}.wy .note{margin-top:8px}.wy .go button{min-height:44px;padding:8px 18px;font-size:1rem}
+  .wyrace{gap:5px}.wyrace i{height:40px}.wyrace img{width:38px;height:38px}.wyframes img{width:min(20vw,38vh)}.wyframes .idle img{width:min(12vw,22vh)}.wypick{gap:8px}.wypick button{padding:6px;line-height:1.15;min-height:0}.wypick img{height:17vh;width:17vh}.wyduel img{max-width:30vh}.wyduel b{font-size:3.4rem}.wyday .bars{height:42vh}.wyodd li{padding:4px 0;font-size:.92rem;line-height:1.25;grid-template-columns:80px 1fr}.wyodd b{font-size:1.7rem}.wydots i{width:26px;height:26px}.wycard canvas{height:76vh}}
   @media (prefers-reduced-motion:reduce){.wy *,.wy *::before{animation:none!important;transition:none!important}}`;
   const GROUND = { green: '#567a36', cream: '#ebecd0', dark: '#262522', gold: '#f7c631', red: '#b3261a' };
 
@@ -169,7 +180,7 @@
     if (box) return; opts = o; D = data; S = slides(D); at = o.at || 0; held = null; asked = false;
     if (!$('#wyCss')) { const c = document.createElement('style'); c.id = 'wyCss'; c.textContent = CSS; document.head.appendChild(c); }
     box = document.createElement('div'); box.id = 'wrapped'; box.className = 'wy'; box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', `Your ${D.year}, wrapped`);
-    document.body.appendChild(box); document.documentElement.style.overflow = 'hidden'; document.addEventListener('keydown', keys, true); box.addEventListener('click', click);
+    document.body.appendChild(box); document.documentElement.style.overflow = 'hidden'; document.addEventListener('keydown', keys, true); box.addEventListener('click', click); swipes(box);
     paint(); box.focus({ preventScroll: true });
     if (document.fonts) document.fonts.load('40px Anton').then(() => { if (box && S[at].last) S[at].run(box); }).catch(() => {});
   }
@@ -207,7 +218,17 @@
     const b = e.target.closest('button'); if (!b) return;
     if ('wx' in b.dataset) return leave(); if ('end' in b.dataset) return close(); if ('next' in b.dataset) return go(at + 1); if ('back' in b.dataset) return go(at - 1);
     if ('tell' in b.dataset) return tell(null); if (b.dataset.sq) return tell(+b.dataset.sq); if (b.dataset.role) return tell(b.dataset.role);
-    if ('save' in b.dataset) box.querySelector('canvas').toBlob((f) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = `my-chess-${D.year}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); b.textContent = 'Saved'; }, 'image/png');
+    if ('save' in b.dataset) box.querySelector('canvas').toBlob((f) => save(f, b), 'image/png');
+  }
+  // a swipe turns the page (never past a guess that is still open)
+  function swipes(el) {
+    let x0 = null, y0 = 0; el.addEventListener('touchstart', (e) => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
+    el.addEventListener('touchend', (e) => { if (x0 === null || !box) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0, x = S[at]; x0 = null; if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.7) return; if (dx > 0) go(at - 1); else if (!x.guess || x.told) go(at + 1); }, { passive: true });
+  }
+  function save(f, b) {
+    const name = `my-chess-${D.year}.png`, file = new File([f], name, { type: 'image/png' });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});   // a phone: its own sheet, with "save image" and the apps
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); b.textContent = 'Saved';
   }
   function keys(e) {
     if (e.key === 'Tab') return;
