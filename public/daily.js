@@ -19,7 +19,7 @@
   const LET = ['S', 'M', 'T', 'W', 'T', 'F', 'S'], SAY = { done: 'done', saved: 'covered by a streak saver', today: 'today, not done yet', none: 'not done' };
   function card(r) {
     return `<div class="dly${r.done ? ' done' : ''}">
-      <div class="dlyfire" aria-hidden="true">🔥<b>${r.cur}</b></div>
+      <div class="dlypals">${Pals.svg(r.done ? 'happy' : r.cur ? 'danger' : 'hello', 84)}</div>
       <div class="dlymid"><div class="dlyttl">${r.cur ? `${r.cur} day streak` : 'Daily puzzle'}</div><div class="dlytxt">${esc(text(r))}</div>
         <div class="dlyweek">${r.week.map((x) => { const d = LET[new Date(x.d + 'T00:00:00Z').getUTCDay()]; return `<span class="${x.s}" role="img" title="${esc(x.d)}: ${SAY[x.s]}" aria-label="${esc(x.d)}: ${SAY[x.s]}">${x.s === 'done' ? '✓' : x.s === 'saved' ? '❄' : d}</span>`; }).join('')}
           <em title="A streak saver covers one missed day by itself. You earn one every ${r.earn} days in a row, and can hold ${r.maxSaves}.">❄ ${r.saves} streak saver${r.saves === 1 ? '' : 's'}</em></div></div>
@@ -35,7 +35,7 @@
   // after today's puzzle: what happened to the streak
   function won(w) {
     const more = [w.used ? `${w.used === 1 ? 'A streak saver' : `${w.used} streak savers`} covered the ${w.used === 1 ? 'day' : 'days'} you missed.` : '', w.earned ? 'You earned a streak saver.' : '', w.record ? 'That is your longest streak yet.' : ''].filter(Boolean).join(' ');
-    return `<div class="dlywon${w.mile ? ' mile' : ''}" role="status"><span aria-hidden="true">🔥</span><div><b>${w.mile ? `${w.mile} days in a row!` : w.cur === 1 ? 'Day 1. Your streak has started.' : `${w.cur} day streak`}</b><div>${esc(more || 'Come back tomorrow for the next one.')}</div></div></div>`;
+    return `<div class="dlywon${w.mile ? ' mile' : ''}" role="status"><span>${Pals.svg('happy', w.mile ? 84 : 60)}</span><div><b>${w.mile ? `${w.mile} days in a row!` : w.cur === 1 ? 'Day 1. Your streak has started.' : `${w.cur} day streak`}</b><div>${esc(more || 'Come back tomorrow for the next one.')}</div></div></div>`;
   }
   function start() { return enterPuzzles({ daily: true }); }
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-dly]'); if (!b) return; if (b.dataset.dly === 'go') return start(); if (view !== 'puzzles') return enterPuzzles(); const s = $('#pzStart'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'center' }); });

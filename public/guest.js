@@ -96,7 +96,7 @@
     const d = $('#gSide'); if (!d) return;
     const r = G.last, v = G.v, both = r && r.players && r.players.w && r.players.b;
     if (r && !both) {
-      d.innerHTML = G.inv && (!v || !v.opp) ? `<div class="gsh">Send this link to your friend</div><div class="glink" id="gLinkTxt">${esc(link())}</div><div class="actions">${phoneShare() ? '<button id="gSend" class="primary">Send it</button>' : ''}<button id="gCopy"${phoneShare() ? '' : ' class="primary"'}>Copy</button></div><div class="muted gsn">They open it, pick a name and you play at once.</div>` : '<div class="muted">Waiting for your opponent…</div>';
+      d.innerHTML = G.inv && (!v || !v.opp) ? `<div class="gpals">${Pals.svg('wait', 92)}</div><div class="gsh">Send this link to your friend</div><div class="glink" id="gLinkTxt">${esc(link())}</div><div class="actions">${phoneShare() ? '<button id="gSend" class="primary">Send it</button>' : ''}<button id="gCopy"${phoneShare() ? '' : ' class="primary"'}>Copy</button></div><div class="muted gsn">They open it, pick a name and you play at once.</div>` : '<div class="muted">Waiting for your opponent…</div>';
       const b = $('#gCopy'); if (b) b.onclick = () => copyBtn(b, link());
       if ($('#gSend')) $('#gSend').onclick = () => navigator.share({ text: 'Play me at chess. No account needed:', url: link() }).catch(() => {});
       return;
@@ -148,7 +148,7 @@
       act = `<div class="ghook">${hook} <span class="muted">${v.kept ? 'Create your club to save it, or it' : 'Otherwise it'} is deleted in ${v.left} day${v.left === 1 ? '' : 's'}.</span></div>${v.oppKept && !v.kept ? `<div class="gwant"><b>${esc(v.opp)}</b> wants to keep this rivalry</div>` : ''}<div class="gbtns">${keep}${rm}</div>`;
     }
     const f0 = o.contains(document.activeElement) && document.activeElement.dataset.g;
-    setHTML(o, `<div class="box"><div class="gotitle ${kind}">${title}</div><div class="gosub">by ${esc(r.status.reason)}</div>
+    setHTML(o, `<div class="box"><div class="gpals">${Pals.svg({ win: 'won', loss: 'lost' }[kind] || 'draw', 92)}</div><div class="gotitle ${kind}">${title}</div><div class="gosub">by ${esc(r.status.reason)}</div>
       <div class="gscore">${esc(v.scoreText || '')}</div><ul class="glist">${rows}</ul>
       ${v.member && !v.club ? `<div class="gdel">This rivalry is deleted in ${v.left} day${v.left === 1 ? '' : 's'}.</div>` : ''}${act}<div class="gfoot"><button class="link" data-g="share">Challenge another friend</button> · <button class="link" data-g="close">Look at the board</button></div></div>`);
     if (f0 && !o.contains(document.activeElement)) { const b = o.querySelector(`[data-g="${f0}"]:not([disabled])`) || o.querySelector('button:not([disabled])'); if (b) b.focus(); }
