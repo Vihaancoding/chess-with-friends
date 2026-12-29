@@ -91,6 +91,6 @@ function year(n) {
         document.querySelector('#wrapped .x').click(); } return o; }, r.wrap); ok(`every screen fits ${w}x${h}`, !off.length, off);
   }
   await p.evaluate((d) => { Wrapped.open(d, { preview: true }); const el = document.querySelector('#wrapped'), T = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 }); el.dispatchEvent(new TouchEvent('touchstart', { touches: [T(300)] })); el.dispatchEvent(new TouchEvent('touchend', { changedTouches: [T(120)] })); }, r.wrap); await p.waitForFunction(() => document.querySelector('#wrapped .sl').dataset.id === 'walk'); ok('a swipe turns the page', true); await p.click('#wrapped .x'); await p.setViewportSize({ width: 1366, height: 768 });
-  await store.set('user:bob', { ...(await store.get('user:bob')), admin: true }); await p.evaluate(() => { user.admin = true; enterAdmin(); }); await p.click('#wrapPreview'); await p.waitForSelector('#wrapped', { timeout: 10000 }); ok('an admin can preview theirs again', true);
+  await store.set('user:bob', { ...(await store.get('user:bob')), admin: true }); await p.evaluate(() => { user.admin = true; enterAdmin('site'); }); await p.click('#wrapPreview'); await p.waitForSelector('#wrapped', { timeout: 10000 }); ok('an admin can preview theirs again', true);
   await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

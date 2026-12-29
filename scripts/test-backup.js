@@ -68,7 +68,7 @@ const read = (n) => zlib.gunzipSync(files.get(n)).toString().trim().split('\n').
 
   console.log('admin page');
   const br = await chromium.launch(), p = await br.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: +process.env.DPR || 1 }); p.on('pageerror', (e) => ok('no page error', false, e.message)); await p.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort());
-  await p.addInitScript((x) => localStorage.setItem('chess:user', JSON.stringify(x)), ann); await p.goto(`http://localhost:${PORT}/?admin`); await p.waitForSelector('#navPlay'); await p.evaluate(() => enterAdmin()); await p.waitForSelector('#bakNow');
+  await p.addInitScript((x) => localStorage.setItem('chess:user', JSON.stringify(x)), ann); await p.goto(`http://localhost:${PORT}/?admin`); await p.waitForSelector('#navPlay'); await p.evaluate(() => enterAdmin('site')); await p.waitForSelector('#bakNow');
   ok('the panel shows the failure and the last copy', /Last copy/.test(await p.textContent('#bakBox')) && /last try failed/.test(await p.textContent('#bakBox')) && await p.locator('[data-bak]').count() === L);
   await p.click('#bakNow'); await p.waitForFunction(() => /^Last copy/.test(document.querySelector('#bakBox').textContent.trim()), null, { timeout: 10000 }); ok('Make a copy now', true); N = gzs()[0];
   if (process.env.SHOT) await (await p.$('#adBak')).screenshot({ path: process.env.SHOT });

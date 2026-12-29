@@ -67,7 +67,7 @@ const main = fs.readFileSync(path.join(__dirname, '../public/main.js'), 'utf8').
   ok('a second time: the sign-in page, saying why', /expired or was already used/.test(await p.textContent('#werr')), await p.textContent('#werr'));
   console.log('sign-in links in the admin panel (no email)');
   p = await open({ name: A.name, token: A.token, topic: A.topic, srv: A.srv }, { name: A.name, token: A.token, topic: A.topic, srv: A.srv });
-  await p.goto(`${NEW}/`); await p.waitForSelector('#lobby:not(.hidden)'); await p.evaluate(() => enterAdmin()); await p.waitForSelector('#slMake');
+  await p.goto(`${NEW}/`); await p.waitForSelector('#lobby:not(.hidden)'); await p.evaluate(() => enterAdmin('players')); await p.waitForSelector('#slMake');
   await p.click('#slMake'); await p.waitForSelector('#slList [data-slcopy]', { timeout: 8000 });
   const rows = await p.$$eval('#slList .row', (xs) => xs.map((x) => [x.querySelector('b').textContent, x.querySelector('input').value]));
   ok('a link for each player, ready to copy as a message', rows.length === 2 && rows.map((r) => r[0]).join() === 'mover,stayer' && rows.every((r) => /\?signin=/.test(r[1])), rows);

@@ -38,7 +38,7 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:whatsnew', 'x'); localStorage.setItem('chess:help', '0'); }, P.ann);
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`http://localhost:${PORT}/?admin=1`); await p.waitForSelector('#onlinelist');
-  await p.evaluate(() => (typeof enterAdmin === 'function' ? enterAdmin() : null));
+  await p.evaluate(() => (typeof enterAdmin === 'function' ? enterAdmin('videos') : null));
   await p.waitForFunction(() => document.querySelector('#clipPick option[value="0"]'), null, { timeout: 15000 });
   await p.evaluate(() => loadScript('clips.js'));
   const can = await p.evaluate(async (rows) => { self.T = []; for (const r of rows) { const game = (await api('game_get', { id: r.id })).game, card = Clips.alias(r); T.push({ card, game, can: Clips.formats(card, game) }); } return T.map((x) => ({ can: x.can, plies: x.game.hist.length, low: x.card.low && x.card.low.ply })); }, [feed.headline, ...(feed.strip || [])].filter(Boolean));

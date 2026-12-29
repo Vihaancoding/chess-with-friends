@@ -100,7 +100,7 @@ const tabs = await p.$$eval('.side .nav button', (b) => b.filter((x) => x.offset
   ok('A, B or C: three legal moves, one right, nothing that gives it away, and the answer has its letter', abc.length === 8 && !bad.length, bad);
   ok('a visitor does not get the letters with the puzzle', !/abc|pick/.test(JSON.stringify(await api('reel_puzzle', { n: abc[0].n }))));
   // the admin copies a puzzle's answer, to post as a comment
-  const ad = await open(ann); await ad.goto(BASE + '/?admin=1', { waitUntil: 'domcontentloaded' }); await ad.waitForSelector('#onlinelist'); await ad.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.copied = t; }; enterAdmin(); });
+  const ad = await open(ann); await ad.goto(BASE + '/?admin=1', { waitUntil: 'domcontentloaded' }); await ad.waitForSelector('#onlinelist'); await ad.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.copied = t; }; enterAdmin('videos'); });
   await api('admin_reel_puzzle', { pin: 0 }, ann); const top = abc[7].n; await ad.waitForSelector(`[data-rpzans="${top}"]`, { state: 'attached', timeout: 15000 }); await ad.evaluate(() => document.querySelector('[data-rpzans]').click()); await ad.waitForFunction(() => window.copied);
   const f = (await api('reel_puzzle_show', { n: top })), said1 = await ad.evaluate(() => window.copied);
   ok('the admin can copy the answer, without the opponent\'s first move', said1 === `answer to puzzle #${top}: ${f.pick}, ${f.facts.line.slice(1).map((m) => m.san).join(' ')}`, said1);
