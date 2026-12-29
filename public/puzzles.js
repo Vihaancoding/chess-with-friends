@@ -38,7 +38,7 @@
     $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden');
     Z.run = null; Z.P = null;
     if (!Z.meta) {
-      const m = await api('puzzle_meta');
+      const m = await pzMetaTake();
       if (view !== 'puzzles') return;
       if (!m.ok) { $('#pzHome').innerHTML = `<div class="pzempty"><b>The puzzle trainer is not available.</b><div class="muted">${esc(m.error || 'Check your connection and try again.')}</div></div>`; return; }
       Z.meta = m;
