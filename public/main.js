@@ -2728,7 +2728,7 @@ const CLIP = { rows: [], url: null, busy: false };
 // copies a puzzle's solution, as a comment to paste under its reel the day after
 async function rpzAnswer(n, btn) {
   const a = await api('reel_puzzle_show', { n }); if (!a.ok) { $('#clipMsg').textContent = a.error || 'Could not get the answer.'; return; }
-  slCopy(`answer to puzzle #${n}: ${a.facts ? a.facts.line.filter((m) => !m.setup).map((m) => m.san).join(' ') : a.san}`, btn);
+  slCopy(`answer to puzzle #${n}: ${a.pick ? a.pick + ', ' : ''}${a.facts ? a.facts.line.filter((m) => !m.setup).map((m) => m.san).join(' ') : a.san}`, btn);
 }
 // the puzzles behind the cliffhanger reels: the one link that opens the newest, and how each is doing
 async function loadReelPz(pin) {
@@ -2737,7 +2737,7 @@ async function loadReelPz(pin) {
   box.classList.toggle('hidden', !r.list.length); if (!r.list.length) return;
   setHTML(box, `<b>Each puzzle reel's caption has its own link.</b> One link for your profile, if you want it too: <code>${esc(location.origin)}/puzzle</code> <button type="button" class="small" id="rpzCopy">Copy</button>
     <div style="margin-top:6px"><label>It opens <select id="rpzPin" style="width:auto"><option value="0">the newest puzzle</option>${r.list.map((p) => `<option value="${p.n}"${p.n === r.pin ? ' selected' : ''}>puzzle #${p.n}</option>`).join('')}</select></label> <span class="muted" style="font-size:.8rem;font-weight:600">Set it to the number in the video you posted last, so nobody sees a puzzle early.</span></div>
-    <table style="margin-top:8px;font-size:.85rem;width:100%"><thead><tr><th style="text-align:left">Puzzle</th><th>Opened</th><th>Tried</th><th>Solved</th><th>Started a game</th><th></th></tr></thead><tbody>${r.list.slice(0, 10).map((p) => `<tr style="text-align:center"><td style="text-align:left">#${p.n}</td><td>${p.o}</td><td>${p.t}</td><td>${p.s}</td><td>${p.p}</td><td><button type="button" class="small" data-rpzans="${p.n}">Copy answer</button></td></tr>`).join('')}</tbody></table>`);
+    <table style="margin-top:8px;font-size:.85rem;width:100%"><thead><tr><th style="text-align:left">Puzzle</th><th>Opened</th><th>Tried</th><th>Solved</th><th>Started a game</th><th></th></tr></thead><tbody>${r.list.slice(0, 10).map((p) => `<tr style="text-align:center"><td style="text-align:left">#${p.n}${p.lv ? ` <span class="muted">${p.lv === 'abc' ? 'A, B or C' : p.lv}</span>` : ''}</td><td>${p.o}</td><td>${p.t}</td><td>${p.s}</td><td>${p.p}</td><td><button type="button" class="small" data-rpzans="${p.n}">Copy answer</button></td></tr>`).join('')}</tbody></table>`);
   for (const b of box.querySelectorAll('[data-rpzans]')) b.onclick = () => rpzAnswer(b.dataset.rpzans, b);
   $('#rpzPin').onchange = (e) => loadReelPz(+e.target.value);
   $('#rpzCopy').onclick = (e) => navigator.clipboard.writeText(location.origin + '/puzzle').then(() => { e.target.textContent = 'Copied ✓'; }).catch(() => {});
@@ -2831,7 +2831,7 @@ async function clipNoGame(fmt, say) {
     const x = ChessTips.tip(COURSES, r.tip); card = { id: 'tip-' + x.n, tip: x }; name = `chess-tip-${x.n}-${x.slug}`;
   } else {
     say('Picking a puzzle…');
-    const r = await api('admin_reel_puzzle', { make: true }); if (!r.ok) throw new Error(r.error || 'Could not put the puzzle on the site.');
+    const r = await api('admin_reel_puzzle', { make: true, level: $('#clipPzKind').value }); if (!r.ok) throw new Error(r.error || 'Could not put the puzzle on the site.');
     loadReelPz(); num = r.n; card = { id: 'puzzle-' + num, puzzle: r.puzzle }; name = `chess-puzzle-${num}`;
   }
   Object.assign(card, { w: 'White', b: 'Black', result: null, reason: '' });
@@ -2882,6 +2882,8 @@ function clipAdd(o) {
   $('#clipList').prepend(el);
   $('#clipAll').classList.remove('hidden');
 }
+// choosing a game means a clip of that game, not a puzzle
+$('#clipPick').onchange = $('#clipKind').onchange = () => { if (NO_GAME($('#clipFmt').value)) $('#clipFmt').value = 'mix'; };
 $('#clipPz').onclick = () => { if (CLIP.busy) return; $('#clipFmt').value = 'cliff'; $('#clipFmt').onchange(); $('#clipN').value = 10; $('#clipBatch').click(); };
 // a batch: the site picks the best games not clipped yet and makes that many, one after another
 $('#clipBatch').onclick = async () => {
