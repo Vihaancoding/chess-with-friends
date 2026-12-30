@@ -24,6 +24,7 @@ const LONG = fx[9].ucis;                                           // 50 plies
 (async () => {
   const su = async (n) => { const r = await call('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
   const P = {}; for (const n of ['ann', 'bob', 'cat', 'dan', 'eve', 'fay']) P[n] = await su(n);
+  for (const n of Object.keys(P)) { const k = 'user:' + n, u = await store.get(k); await store.set(k, { ...u, created: Date.now() - 30 * 86400e3, w: 12 }); }   // old enough to vote on bans
   await call('admin_claim', { key: 'test-admin-key' }, P.dan);
   const start = async (w, b) => { const g = await call('create', { color: 'w', tc: { base: 300, inc: 0 } }, P[w]); await call('join', { code: g.code }, P[b]); return g.code; };
   const mv = (code, u, who) => call('move', { code, from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)), promo: u[4] ? u[4].toUpperCase() : undefined }, P[who]);

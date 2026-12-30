@@ -715,7 +715,7 @@
       ctx.save(); ctx.translate(W / 2, BY + BOARD / 2 - 60); ctx.scale(p, p);
       ctx.shadowColor = '#000'; ctx.shadowBlur = 90; ctx.shadowOffsetY = 40; rrect(ctx, -w / 2, -h / 2, w, h, 12 * S); ctx.fillStyle = '#262522'; ctx.fill(); ctx.shadowColor = 'transparent';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = FONT(20.8 * S, 700); ctx.fillText('Game paused', 0, -54 * S);
-      ctx.fillStyle = '#a09f9d'; ctx.font = FONT(14.4 * S, 600); ctx.fillText('Emergency pause. Clocks are stopped', 0, -21 * S); ctx.fillText('for as long as you need.', 0, 0);
+      ctx.fillStyle = '#a09f9d'; ctx.font = FONT(14.4 * S, 600); ctx.fillText('Emergency pause. Clocks are stopped', 0, -21 * S); ctx.fillText('for up to 10 minutes.', 0, 0);
       button(0, 44 * S, 112 * S, 44 * S, 'I\'m back', '#81b64c', '#45753c', 15 * S, t > EB - 0.18);
       ctx.restore();
     }

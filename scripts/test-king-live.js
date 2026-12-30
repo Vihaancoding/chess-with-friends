@@ -9,18 +9,19 @@ const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // a browser on the lobby channel: the SSE stream, parsed
-function client(id) {
+async function client(id, who) {
   const got = [];
   const res = { socket: null, writeHead() {}, end() {}, write(f) { const m = /^event: (\w+)\ndata: (.*)\n/.exec(f); if (m) got.push({ ev: m[1], d: JSON.parse(m[2]) }); } };
-  RT.sseHandler({ url: `/api/events?conn=${id}&topics=${store.prefix('1')}lobby`, method: 'GET', on() {} }, res);
+  await RT.sseHandler({ url: `/api/events?conn=${id}`, method: 'GET', headers: {}, on() {} }, res);
+  await RT.sseHandler({ url: `/api/events?conn=${id}&add=${store.prefix('1')}lobby`, method: 'POST', headers: { 'x-name': who.name, 'x-token': who.token } }, { writeHead() {}, end() {} });
   return { falls: () => got.filter((x) => x.ev === 'kingfall'), kings: () => got.filter((x) => x.ev === 'king') };
 }
 
 (async () => {
   ok('local mode pushes over SSE', RT.mode === 'sse', RT.mode);
-  const A = client('c1'), B = client('c2');
   const su = async (n) => { const r = await call('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
   const P = {}; for (const n of ['ann', 'bob', 'cat', 'dan', 'eve', 'fay', 'gus']) P[n] = await su(n);
+  const A = await client('c1', P.ann), B = await client('c2', P.gus);
   const MV = ['e2e4', 'a7a6', 'f1c4', 'a6a5', 'd1h5', 'a5a4', 'a2a3', 'b7b6', 'h2h3', 'b6b5', 'h5f7'];   // white mates
   const win = async (w, b) => { const g = await call('create', { color: 'w', tc: { base: 600, inc: 0 } }, P[w]); await call('join', { code: g.code }, P[b]); for (let i = 0; i < MV.length; i++) { const r = await call('move', { code: g.code, from: sq(MV[i].slice(0, 2)), to: sq(MV[i].slice(2, 4)) }, i % 2 ? P[b] : P[w]); if (!r.ok) throw new Error('move ' + MV[i] + ': ' + r.error); } await wait(60); return g.code; };
 

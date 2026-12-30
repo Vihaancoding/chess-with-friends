@@ -50,8 +50,8 @@
   const ROWS = [
     ['Every game between you counts', 'The site keeps the score with each friend, from the very first game. No more "I’m pretty sure I’m winning".',
       `<div class="lpm lpscore" aria-hidden="true"><div><b>Mia</b><strong>7</strong><em>–</em><strong>5</strong><b>Tom</b></div><p>${['l', 'w', 'w', 'l', 'w'].map(dot).join('')}<span>Last 5 games</span></p></div>`],
-    ['Teacher walking over? Pause it', 'You each get one emergency pause a game. The pieces vanish and both clocks stop until you’re back.',
-      `<div class="lpm lppause" aria-hidden="true"><div class="lpdark">${'<i></i>'.repeat(32)}</div><section><b>Game paused</b><span>Emergency pause. Clocks are stopped for as long as you need.</span><u>I’m back</u></section></div>`],
+    ['Teacher walking over? Pause it', 'You each get one emergency pause a game. The pieces vanish and both clocks stop until you’re back, for up to 10 minutes.',
+      `<div class="lpm lppause" aria-hidden="true"><div class="lpdark">${'<i></i>'.repeat(32)}</div><section><b>Game paused</b><span>Emergency pause. Clocks are stopped for up to 10 minutes.</span><u>I’m back</u></section></div>`],
     ['Your friends can watch. You can shut them up', 'They follow your game live and talk in the chat. When one of them won’t stop, there’s a button for that.',
       '<div class="lpm lpchat" aria-hidden="true"><p><b>Leo</b> <s>spectator</s> that was free</p><p><b>Leo</b> <s>spectator</s> how do you miss that</p><p><b>Mia</b> please</p><p class="su">🤐 Mia told Leo to SHUT UP.</p></div>'],
     ['Win five in a row and wear the crown', 'The longest win streak makes you King of the Server. Everybody sees it, and everybody wants to be the one who ends it.',

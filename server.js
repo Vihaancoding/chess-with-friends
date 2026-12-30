@@ -55,8 +55,8 @@ function serveStatic(req, res, full, page = '/') {   // page: which of index.htm
 
 const bw = require('./lib/bw');
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://x');
-  if (url.pathname === '/api/events') return realtime.sseHandler(req, res);
+  let url; try { url = new URL(req.url, 'http://x'); decodeURIComponent(url.pathname); } catch { res.writeHead(400); return res.end('Bad request'); }   // "GET //" or a broken %: uncaught, it would stop the server
+  if (url.pathname === '/api/events') return realtime.sseHandler(req, res).catch((e) => { console.error('live updates:', e && e.message); if (!res.headersSent) res.writeHead(500); res.end(); });
   if (url.pathname.startsWith('/post/')) { const b = handler.postPicture(url.pathname.slice(6)); res.writeHead(b ? 200 : 404, b ? { 'Content-Type': 'image/jpeg', 'Content-Length': b.length } : {}); return res.end(b || 'Not found'); }   // a swipe post's pictures, while Instagram fetches them
   if (url.pathname.startsWith('/d/')) return handler(req, res);                  // The Damage Report share page
   if (url.pathname === '/api') {

@@ -15,6 +15,7 @@ const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8;
   await sleep(300);
   const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
   const P = {}; for (const n of ['ann', 'bob', 'cat']) P[n] = await su(n);
+  for (const n of Object.keys(P)) { const u = await store.get('user:' + n); await store.set('user:' + n, { ...u, created: Date.now() - 30 * 86400e3, w: 12 }); }   // old enough to vote on bans
   app.fairDeps = { scan: async (h, c) => (c === 'w' ? { n: 22, match: 97, acpl: 3, cv: 0.2 } : null) };
   const g = await api('create', { color: 'w', tc: { base: 300, inc: 0 } }, P.ann); await api('join', { code: g.code }, P.bob);
   for (let i = 0; i < 40; i++) { const u = fx[9].ucis[i]; await api('move', { code: g.code, from: sq(u.slice(0, 2)), to: sq(u.slice(2, 4)) }, P[i % 2 ? 'bob' : 'ann']); }

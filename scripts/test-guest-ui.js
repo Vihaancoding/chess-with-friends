@@ -87,6 +87,7 @@ const visible = (p, sel) => p.isVisible(sel);
   await A.click('#gOver [data-g=rematch]'); await sleep(2800);
   ok('after one tap: waiting for the other, who sees the request', /Waiting for Sam/.test(await text(A, '#gOver')) && /Alex wants a rematch/.test(await text(B, '#gOver')), [await text(A, '#gOver'), await text(B, '#gOver')]);
   await B.click('#gOver [data-g=rematch]'); await sleep(1500);
+  for (let i = 0; i < 15 && !/Game 2 of 3/.test(await text(A, '#gSide')); i++) await sleep(100);   // the score beside the board is refreshed every 2.5 s
   ok('game 2 starts for both, Sam with White', !(await visible(A, '#gOver')) && !(await visible(B, '#gOver')) && /Game 2 of 3/.test(await text(A, '#gSide')), await text(A, '#gSide'));
   await playLine(B, A, FOOL); await sleep(1500);
   ok('game 2: Alex mates Sam, 1–1', /Alex 1–1 Sam/.test(await text(A, '#gOver')) && /Sam 1–1 Alex/.test(await text(B, '#gOver')), await text(A, '#gOver'));

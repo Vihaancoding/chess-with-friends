@@ -88,15 +88,16 @@ const TC = { base: 300, inc: 0 };
     global.setTimeout = (fn, ms, ...a) => { if (ms === 30000) { const t = { fn, cleared: false }; timers.push(t); return t; } return realST(fn, ms, ...a); };
     const realCT = global.clearTimeout; global.clearTimeout = (t) => { if (t && t.fn) t.cleared = true; else realCT(t); };
     const fakeRes = () => { const r = new EventEmitter(); r.writeHead = () => {}; r.write = () => true; r.end = () => r.emit('ended'); return r; };
-    const open = (conn) => { const req = new EventEmitter(); req.method = 'GET'; req.url = `/api/events?conn=${conn}&topics=lobby`; const res = fakeRes(); RT.sseHandler(req, res); return { req, res }; };
+    const open = (conn) => { const req = new EventEmitter(); req.method = 'GET'; req.url = `/api/events?conn=${conn}`; req.headers = {}; const res = fakeRes(); RT.sseHandler(req, res); return { req, res }; };
+    const add = (conn) => { const req = new EventEmitter(); req.method = 'POST'; req.url = `/api/events?conn=${conn}&add=lobby`; req.headers = { 'x-name': us[0].name, 'x-token': us[0].token }; return RT.sseHandler(req, fakeRes()); };
     const base = RT.stats().conns;
-    const s1 = open('c1'); const s2 = open('c1');        // a reconnect on the same conn replaces the first stream
+    const s1 = open('c1'); await add('c1'); const s2 = open('c1');        // a reconnect on the same conn replaces the first stream
     s1.req.emit('close');                                // the first stream's close arrives after the reconnect
     for (const t of timers) if (!t.cleared) t.fn();      // 30 s pass
     ok('a reconnect keeps its topics after the old stream closes', RT.stats().conns === base + 1 && RT.stats().topics >= 1, RT.stats());
     s2.req.emit('close'); for (const t of timers) if (!t.cleared) t.fn();
     ok('the conn is cleaned up 30 s after its last stream closes', RT.stats().conns === base, RT.stats());
-    for (let i = 0; i < 50; i++) { const req = new EventEmitter(); req.method = 'POST'; req.url = `/api/events?conn=junk${i}&add=lobby`; RT.sseHandler(req, fakeRes()); }
+    for (let i = 0; i < 50; i++) await add('junk' + i);
     for (const t of timers) if (!t.cleared) t.fn();
     ok('topic changes for conns with no stream do not stay in memory', RT.stats().conns === base, RT.stats());
     global.setTimeout = realST; global.clearTimeout = realCT;
