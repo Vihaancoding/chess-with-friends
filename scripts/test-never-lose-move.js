@@ -28,7 +28,7 @@ const dbs = http.createServer((req, res) => {
   });
 });
 let srv = null;
-const up = async () => { srv = spawn(process.execPath, [ROOT + '/server.js'], { env: { ...process.env, PORT, SUPABASE_URL: `http://localhost:${DBP}`, SUPABASE_SERVICE_KEY: 'k', OUTAGE_BEAT_MS: '1000', NO_BW_METER: '1', NO_CYCLE_SWEEP: '1' }, stdio: process.env.LOGS ? 'inherit' : 'ignore' }); for (let i = 0; i < 100; i++) { try { await fetch(B + '/main.css', { method: 'HEAD' }); return; } catch { await sleep(50); } } };
+const up = async () => { srv = spawn(process.execPath, [ROOT + '/server.js'], { env: { ...process.env, PORT, SUPABASE_URL: `http://localhost:${DBP}`, SUPABASE_SERVICE_KEY: 'k', OUTAGE_BEAT_MS: '1000', NO_BW_METER: '1', STORE_PACK: '1', NO_CYCLE_SWEEP: '1' }, stdio: process.env.LOGS ? 'inherit' : 'ignore' }); for (let i = 0; i < 100; i++) { try { await fetch(B + '/main.css', { method: 'HEAD' }); return; } catch { await sleep(50); } } };
 const down = () => new Promise((r) => { srv.once('exit', r); srv.kill('SIGKILL'); });
 const call = async (u, r, b) => (await fetch(`${B}/api?r=${r}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(u ? { 'x-name': u.name, 'x-token': u.token } : {}) }, body: JSON.stringify(b || {}) })).json();
 let failed = 0, passed = 0;

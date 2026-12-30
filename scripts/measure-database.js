@@ -1,6 +1,6 @@
 // Database meter: how many bytes this server sends to Supabase for a few whole games (a stand-in counts them, by kind of key).
 // Hosts bill that as outbound data too. scripts/measure-bandwidth.js measures what goes to the players.
-// Run: node scripts/measure-database.js   (GAMES=3)
+// Run: node scripts/measure-database.js   (GAMES=3, STORE_PACK=0 for plain)
 const http = require('http'), path = require('path'), root = path.join(__dirname, '..'), DP = 5710;
 const db = new Map(), T = {}; let on = false;
 const kind = (k) => String(k).replace(/^srv\d+:/, '').replace(/:.*/, ':*');
@@ -16,7 +16,7 @@ const srv = http.createServer((q, r) => { const s = q.socket, st = s.seen || 0; 
   r.writeHead(code, { 'Content-Type': 'application/json' }); r.end(out ? JSON.stringify(out) : ''); }); });
 process.on('unhandledRejection', (e) => { console.error(e); process.exit(1); });
 srv.listen(DP, async () => {
-  Object.assign(process.env, { SUPABASE_URL: 'http://localhost:' + DP, SUPABASE_SERVICE_KEY: 'eyJ' + 'x'.repeat(216), ADMIN_KEY: 'k', PORT: String(DP + 1), LITE: '1', NO_CYCLE_SWEEP: '1', NO_BW_METER: '1' });
+  Object.assign(process.env, { SUPABASE_URL: 'http://localhost:' + DP, SUPABASE_SERVICE_KEY: 'eyJ' + 'x'.repeat(216), ADMIN_KEY: 'k', PORT: String(DP + 1), LITE: '1', STORE_PACK: process.env.STORE_PACK || '1', NO_CYCLE_SWEEP: '1', NO_BW_METER: '1' });
   const log = console.log; console.log = () => {}; require(path.join(root, 'server.js')); const C = require(path.join(root, 'public/chess.js')); console.log = log;
   const api = async (r, b, w) => (await fetch(`http://localhost:${DP + 1}/api?r=${r}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(w ? { 'x-name': w.name, 'x-token': w.token } : {}) }, body: JSON.stringify(b || {}) })).json();
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); await sleep(500);

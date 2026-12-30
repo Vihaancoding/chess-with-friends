@@ -1,7 +1,7 @@
 // lib/store.js read cache, against a fake Supabase (PostgREST) that counts requests: repeat reads don't go out, writes
 // keep the copy right, a lost compare-and-swap reads again, a read in flight during a write can't put back the old
 // value, copies are private to the caller, and entries are re-read after STORE_CACHE_MS. Run: node scripts/test-store-cache.js
-process.env.SUPABASE_URL = 'http://fake.supabase'; process.env.SUPABASE_SERVICE_KEY = 'k'; process.env.STORE_CACHE_MS = '400';
+process.env.SUPABASE_URL = 'http://fake.supabase'; process.env.SUPABASE_SERVICE_KEY = 'k'; process.env.STORE_CACHE_MS = '400'; process.env.STORE_PACK = '1';
 delete process.env.VERCEL; delete process.env.SERVERLESS; delete process.env.NETLIFY; delete process.env.STORE_CACHE;
 const db = new Map(); let reqs = 0, slow = 0;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
