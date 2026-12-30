@@ -239,13 +239,13 @@ flowchart LR
 |---|---|---|
 | `api/fairplay.js` | 29 | The fair-play check, in its own function so that Stockfish never runs where moves and chat are served. |
 | `api/index.js` | 2 |  |
-| `server.js` | 99 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
+| `server.js` | 100 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
 | `lib/app.js` | 7260 | API handler shared by local server.js and the Vercel function (api/index.js). |
 | `lib/autopost.js` | 233 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
 | `lib/backup.js` | 117 | Copies of the whole database (the kv table), made by the site itself about once a day and kept in a private Supabase |
 | `lib/browserjobs.js` | 126 | Engine work done in players' browsers instead of on the server (LITE hosts run no engine): the fair-play analysis of a finished |
 | `lib/bw.js` | 34 | Monthly data meter, for a host whose free plan stops the site once a month's data passes a cap (Render free). |
-| `lib/cdn.js` | 34 | Static files from jsDelivr instead of this server, to keep the host's outbound bandwidth down (the free plan has a |
+| `lib/cdn.js` | 42 | Static files from jsDelivr instead of this server, to keep the host's outbound bandwidth down (the free plan has a |
 | `lib/clipai.js` | 175 | Captions for the admin clip maker (public/clips.js): the AI writes fresh on-screen lines for each clip, in the voice |
 | `lib/crowd.js` | 106 | Comments vs the computer: one game where the comments on yesterday's reel choose the move. The admin page counts the moves people |
 | `lib/cycles.js` | 469 | Competitive match cycles. Pure functions: lib/app.js keeps the state document ("cycles", one per server), loads ratings, |
@@ -318,7 +318,7 @@ flowchart LR
 | `public/promo.js` | 63 | The admin page's "Promotional email" panel: pick a starting text, change it, see it as it will arrive, test it, send it (lib/promo |
 | `public/puzzles.js` | 583 | Puzzle trainer: authentic Lichess puzzles from the server's local index, chosen by theme, difficulty, an AI search, your weak |
 | `public/records.js` | 106 | SERVER RECORDS: the Hall of Fame page and the record announcements (loaded on demand by index.html). |
-| `public/reelpuzzle.js` | 92 | The puzzle from a reel (/p12, the link in its caption; /puzzle opens the newest) on the site's own puzzle page: same board, panel  |
+| `public/reelpuzzle.js` | 93 | The puzzle from a reel (/p12, the link in its caption; /puzzle opens the newest) on the site's own puzzle page: same board, panel  |
 | `public/sandbox.js` | 175 | Sandbox room: one blank board shared by a room. Put any pieces anywhere, then play from that position; notes and the |
 | `public/sfengine.js` | 184 | Stockfish as an alternative analysis engine (Stockfish 19 lite, single-threaded WebAssembly, in public/stockfish/; |
 | `public/slides.js` | 318 | Swipe posts for Instagram: 2 to 10 pictures (JPEG, 1080x1440: 3:4, like the profile grid; and the same ones as 1080x1350 in case I |
@@ -332,7 +332,7 @@ flowchart LR
 | `public/visits.js` | 112 | VISITORS: the admin page's panel of the people without an account, or not signed in, who opened the site: when, what they used and |
 | `public/wc.js` | 178 | WORLD CHAMPIONSHIP: the page (current cycle, title match, Champions wall). Loaded on demand by index.html. |
 | `public/wrapped.js` | 306 | Your 2026, wrapped: a full-screen show of a player's own year, one idea per screen, with two guesses to make before the answer is |
-| `public/index.html` | 824 |  |
+| `public/index.html` | 836 |  |
 
 ## API routes (258, in lib/app.js unless a file is named, called as POST /api?r=<name>)
 

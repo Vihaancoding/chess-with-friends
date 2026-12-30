@@ -22,7 +22,8 @@
     Z.run = { mode: 'reel', filter: null, adaptive: false }; Z.session = { solved: 0, tried: 0, streak: 0, ids: [] };
     Z.buildPlay(); $('#pzSession').innerHTML = ''; const back = $('#pzPlay [data-pzback]'); if (user) back.textContent = '← All puzzles'; else back.classList.add('hidden');
     const epoch = ++Z.epoch; Z.paintLoading();
-    const r = await api('reel_puzzle', { n });
+    const soon = window.reelSoon; window.reelSoon = null;                          // asked for with the page itself (lib/cdn.js puzzleHead)
+    const early = soon && soon.n === n && await Promise.race([soon.p, new Promise((no) => setTimeout(no, 5000))]), r = early ? { ok: true, ...early } : await api('reel_puzzle', { n });
     if (Z.epoch !== epoch || view !== 'puzzles') return;
     if (!r.ok || r.none) { $('#pzPrompt').innerHTML = `<div class="pzmsg${r.none ? '' : ' bad'}"><b>${r.none ? 'No puzzles yet.' : 'Could not load the puzzle.'}</b> ${r.none ? 'The first one is on its way.' : 'Check your connection, then reload the page.'}</div>`; $('#pzBtns').innerHTML = user ? '<button data-pzback>All puzzles</button>' : '<button data-vjoin="up">Go to the site</button>'; return; }
     open = r; history.replaceState(null, '', `/p${r.n}`);
