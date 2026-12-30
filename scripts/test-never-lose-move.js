@@ -5,6 +5,7 @@
 const http = require('http'), path = require('path'), { spawn } = require('child_process'), { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..'), PORT = 4310 + Math.floor(Math.random() * 40), DBP = PORT + 100, B = `http://localhost:${PORT}`;
 const db = new Map(), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const saved = (k) => { const v = db.get(k).value; return v.z ? JSON.parse(require('zlib').brotliDecompressSync(Buffer.from(v.z, 'base64'))) : v; };   // games are saved compressed (lib/store.js)
 const dbs = http.createServer((req, res) => {
   let s = ''; req.on('data', (d) => { s += d; }); req.on('end', () => {
     const u = new URL(req.url, 'http://x'), q = u.searchParams, m = req.method, b = s ? JSON.parse(s) : null;
@@ -27,7 +28,7 @@ const dbs = http.createServer((req, res) => {
   });
 });
 let srv = null;
-const up = async () => { srv = spawn(process.execPath, [ROOT + '/server.js'], { env: { ...process.env, PORT, SUPABASE_URL: `http://localhost:${DBP}`, SUPABASE_SERVICE_KEY: 'k', OUTAGE_BEAT_MS: '1000', NO_BW_METER: '1', NO_CYCLE_SWEEP: '1' }, stdio: process.env.LOGS ? 'inherit' : 'ignore' }); for (let i = 0; i < 100; i++) { try { await fetch(B + '/main.css', { method: 'HEAD' }); return; } catch { await sleep(50); } } };
+const up = async () => { srv = spawn(process.execPath, [ROOT + '/server.js'], { env: { ...process.env, PORT, SUPABASE_URL: `http://localhost:${DBP}`, SUPABASE_SERVICE_KEY: 'k', OUTAGE_BEAT_MS: '1000', NO_BW_METER: '1', STORE_PACK: '1', NO_CYCLE_SWEEP: '1' }, stdio: process.env.LOGS ? 'inherit' : 'ignore' }); for (let i = 0; i < 100; i++) { try { await fetch(B + '/main.css', { method: 'HEAD' }); return; } catch { await sleep(50); } } };
 const down = () => new Promise((r) => { srv.once('exit', r); srv.kill('SIGKILL'); });
 const call = async (u, r, b) => (await fetch(`${B}/api?r=${r}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(u ? { 'x-name': u.name, 'x-token': u.token } : {}) }, body: JSON.stringify(b || {}) })).json();
 let failed = 0, passed = 0;
@@ -102,7 +103,7 @@ const sq = (s) => 'abcdefgh'.indexOf(s[0]) + (8 - +s[1]) * 8;
     console.log('nobody was playing when the server stopped');
     db.set('alive', { value: { ts: Date.now() - 60000, idle: true, out: [] }, expires_at: null }); await p.close();
     await down(); db.set('alive', { value: { ts: Date.now() - 60000, idle: true, out: [] }, expires_at: null });
-    const w0 = db.get('room:' + g.code).value.clock; await sleep(1500); await up(); r = await room();
+    const w0 = saved('room:' + g.code).clock; await sleep(1500); await up(); r = await room();
     ok('no time is given back', w0.w - r.clock.w > 1400, w0.w - r.clock.w);
     ok('no errors on the page', !errs.length, errs);
   } finally { await br.close(); srv.kill('SIGKILL'); dbs.close(); dbs.closeAllConnections(); }

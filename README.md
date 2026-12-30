@@ -67,6 +67,7 @@ All data lives in Supabase, so the site can move between hosts without losing an
    | `SMTP_USER`, `SMTP_PASS` | email, alternative | Send from a mailbox (Gmail: your address and an [app password](https://myaccount.google.com/apppasswords)); `SMTP_HOST` / `SMTP_PORT` for other providers |
    | `RESEND_API_KEY`, `MAIL_FROM` | email, alternative | [Resend](https://resend.com); needs a domain you own |
    | `BW_LIMIT_GB` | optional | The host's free monthly data cap in GB (default 5, Render free). Admins get a warning at 60 %; pages check in less often from 75 % (`lib/bw.js`) |
+   | `STORE_PACK` | optional | `1`: saves games, chats and histories compressed, about 70 % less data to the database. Can be taken away again at any time. Set it only once this version is live, and while anything is compressed don't go back to a version from before this setting (`lib/store.js`) |
    | `APP_URL` | optional | The site's address for emailed links (found automatically on Render and Vercel) |
    | `GIPHY_API_KEY` | optional | GIF search in chat |
    | `ANTHROPIC_API_KEY` or `LLAMA_API_KEY` | optional | AI commentary for the Damage Report (Claude, or Llama through Groq); without one it uses built-in templates |

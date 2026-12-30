@@ -33,10 +33,10 @@ function serveStatic(req, res, full, page = '/') {   // page: which of index.htm
     const send = () => {
       const h = { 'Content-Type': hit.type, ETag: hit.etag, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' };
       if (String(req.headers['if-none-match'] || '').split(/\s*,\s*/).includes(hit.etag)) { res.writeHead(304, h); return res.end(); }
-      const gz = hit.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
-      if (gz) h['Content-Encoding'] = 'gzip';
+      const ae = req.headers['accept-encoding'] || '', br = hit.br && /\bbr\b/.test(ae), gz = !br && hit.gz && /\bgzip\b/.test(ae);
+      if (br || gz) h['Content-Encoding'] = br ? 'br' : 'gzip';
       res.writeHead(200, h);
-      res.end(req.method === 'HEAD' ? undefined : gz ? hit.gz : hit.raw);
+      res.end(req.method === 'HEAD' ? undefined : br ? hit.br : gz ? hit.gz : hit.raw);
     };
     if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return send();
     fs.readFile(full, (err2, raw) => {
@@ -46,8 +46,10 @@ function serveStatic(req, res, full, page = '/') {   // page: which of index.htm
       const type = MIME[path.extname(full)] || 'application/octet-stream';
       const gz = raw.length > 1024 && !/^image\/(png|jpe?g|gif|webp)/.test(type) ? zlib.gzipSync(raw, { level: 9 }) : null;
       const etag = '"' + require('crypto').createHash('sha1').update(raw).digest('base64url').slice(0, 20) + '"';
-      hit = { mtimeMs: st.mtimeMs, size: st.size, type, raw, gz: gz && gz.length < raw.length ? gz : null, etag };
+      hit = { mtimeMs: st.mtimeMs, size: st.size, type, raw, gz: gz && gz.length < raw.length ? gz : null, br: null, etag };
       staticCache.set(key, hit);
+      // the home page: the one file the CDN never serves. Brotli is a sixth smaller than gzip but slow to make, so it is made on the side
+      if (key === INDEX + '/') { const it = hit; zlib.brotliCompress(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }, (e, b) => { if (!e && b.length < raw.length) it.br = b; }); }
       send();
     });
   });
