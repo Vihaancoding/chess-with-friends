@@ -115,6 +115,11 @@ const count = async (fn) => { const r0 = reqs; const v = await fn(); return { n:
     await store.inServer('2', () => store.create('room:ABCDE', room)); await sleep(450); ok('on other servers too', !JSON.parse(db.get('srv2:room:ABCDE').value).hist && (await store.inServer('2', () => store.get('room:ABCDE'))).moves.length === 80, null);
     const list = Array.from({ length: 60 }, (_, i) => ({ id: 'm' + i, name: 'ann', text: 'good game number ' + i, ts: 1e12 + i }));
     for (const k of ['chat:lobby', 'gchat:ABCDE', 'lchat:x', 'tchat:x']) { await store.set(k, { v: 7, list }); const got = JSON.parse(db.get(k).value); await sleep(420); ok(`chats too (${k})`, got.v === 7 && !got.list && (await store.get(k)).list[59].text === 'good game number 59' && (await store.cas(k, { v: 8, list }, 7)) === true, got.v); }
-    await store.set('games:x', { v: 1, list: hist }); ok('nothing else is packed', JSON.parse(db.get('games:x').value).list.length === 80, null); }
+    for (const k of ['games:ann', 'visits:2026-12-30', 'rpairs', 'lb', 'sitestats', 'records']) await store.set(k, { v: 1, list: hist });
+    ok('histories and other kept lists stay plain right after a start (an old server may still be running)', ['games:ann', 'rpairs', 'lb'].every((k) => JSON.parse(db.get(k).value).list.length === 80), null);
+    const now = Date.now; Date.now = () => now() + 11 * 60e3;
+    for (const k of ['games:ann', 'visits:2026-12-30', 'rpairs', 'lb', 'sitestats', 'records']) { const won = await store.cas(k, { v: 2, list: hist }, 1), g = JSON.parse(db.get(k).value); ok(`ten minutes later they are packed (${k})`, won && g.v === 2 && !g.list, [won, g.v]); }
+    Date.now = () => now() + 30 * 60e3; ok('and read back whole', (await store.get('games:ann')).list.length === 80 && (await store.getMany(['lb', 'games:ann'])).every((x) => x.list.length === 80), null);
+    await store.set('user:ann', { v: 1, list: hist }); await store.set('game:X', { v: 1, list: hist }); ok('accounts and archived games are never packed', ['user:ann', 'game:X'].every((k) => JSON.parse(db.get(k).value).list.length === 80), null); Date.now = now; }
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })();

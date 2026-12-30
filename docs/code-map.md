@@ -276,7 +276,7 @@ flowchart LR
 | `lib/seo.js` | 34 | What search engines see: a title, description and address of its own for the home page, the puzzles, the lesson list and each less |
 | `lib/sfserver.js` | 178 | Stockfish 19 (lite, single thread, WebAssembly: the same files the browser uses, in public/stockfish/) running on the |
 | `lib/showdown.js` | 85 | STREAK SHOWDOWN: two players on the same active win streak (3+) settle it head to head. Pure: the server keeps the record |
-| `lib/store.js` | 224 | Tiny JSON key-value store. Uses Supabase (PostgREST) when SUPABASE_URL + SUPABASE_SERVICE_KEY are set, |
+| `lib/store.js` | 229 | Tiny JSON key-value store. Uses Supabase (PostgREST) when SUPABASE_URL + SUPABASE_SERVICE_KEY are set, |
 | `lib/streakhunt.js` | 98 | STREAK HUNT: ending someone's win streak is an event. Pure functions over the same archive rows as lib/streaks.js |
 | `lib/streaks.js` | 70 | Win streaks, from each player's very first completed game. Pure and deterministic: the stats are always rebuilt from the player's |
 | `lib/studyai.js` | 96 | Study chat: a player asks about an opening, an endgame or a position and gets a short answer plus lines to play through. |
