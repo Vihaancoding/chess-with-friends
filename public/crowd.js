@@ -82,7 +82,7 @@
     const game = { hist: d.hist, players: {} };
     const out = await Clips.make({ card, game, url: location.origin, pieces: PIECE_HOME, format: 'crowd', ac: CLIP.ac, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%`) });
     if (out.sound) out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown';
-    return { ...out, d, cap: Clips.caption(card, location.origin, null, out) };
+    return { ...out, d, cap: await capOffer(Clips.caption(card, location.origin, null, out)) };
   }
   async function reel() {
     const out = await build(), d = out.d;
