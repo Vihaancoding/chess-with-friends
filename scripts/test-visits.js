@@ -83,9 +83,17 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
     const e = (await api('admin_visits', { days: 1 }, A)).rows.find((x) => x.id === 'v:' + id) || {};
     ok('a 5 second visit shows about 5 seconds, not the time it was hidden', e.ms >= 3000 && e.ms <= 6500, e.ms);
   }
+  { // phones and in-app browsers often close a page without telling it: the time must still be right, and differ between visits
+    const lens = [4, 9, 17, 34], got = await Promise.all(lens.map(async (s) => {
+      const cx = await br.newContext(), w = await cx.newPage();
+      await w.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', { get: () => false }); for (const ev of ['visibilitychange', 'pagehide', 'beforeunload', 'unload']) addEventListener(ev, (e) => e.stopImmediatePropagation(), true); });
+      await w.goto(`http://localhost:${PORT}/`); const id = await w.evaluate(() => visitId()); await sleep(s * 1000); await cx.close(); return id; }));
+    const rows = (await api('admin_visits', { days: 1 }, A)).rows, ms = got.map((id) => (rows.find((x) => x.id === 'v:' + id) || {}).ms / 1000);
+    ok('pages closed without warning after 4, 9, 17 and 34 s show different, close times', ms.every((m, i) => m <= lens[i] + 1.5 && m >= lens[i] - (lens[i] < 30 ? 4.5 : 16)) && new Set(ms).size === 4, ms);
+  }
   await open(null); await sleep(2200);
   const r2 = await api('admin_visits', { days: 7 }, A);
-  ok('opening the page signed out is logged by itself', r2.total === 8 && r2.stats.none === 6, r2.stats);
+  ok('opening the page signed out is logged by itself', r2.total === 12 && r2.stats.none === 10, r2.stats);
   const p = await open(A); await p.waitForFunction(() => user && !document.querySelector('#navAdmin').classList.contains('hidden'));
   await p.evaluate(() => enterAdmin('visitors')); await p.waitForSelector('#adVisList tbody tr');
   const txt = () => p.textContent('#adVisList');
