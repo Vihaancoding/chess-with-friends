@@ -51,14 +51,14 @@ const tabs = await p.$$eval('.side .nav button', (b) => b.filter((x) => x.offset
   const wrong = await p.evaluate((good) => { const m = Chess.legalMoves(Puzzles.P.st).find((x) => Chess.sqName(x.from) + Chess.sqName(x.to) !== good.slice(0, 4) && !x.promo && Chess.status(Chess.apply(Puzzles.P.st, x)).reason !== 'checkmate'); return Chess.sqName(m.from) + Chess.sqName(m.to); }, mv[1]);
   await tap(p, wrong); await p.waitForSelector('#pzPrompt .bad'); await ready(p); ok('a wrong move goes back, try again', !(await p.evaluate(() => Puzzles.P.done)), await side(p));
   await p.click('[data-pzhint]'); await p.waitForSelector('#pzBoard .pzhintsq'); ok('the hint shows the piece', await p.getAttribute('#pzBoard .pzhintsq', 'data-sq') === String(sq(mv[1])));
-  await solve(p, mv); await p.waitForSelector('#rpForm');
-  ok('solved: a friend to play, a sign-up line and the site\'s own review', /Would your friend have seen it.*keep a streak.*Sign up/.test(await side(p)) && (await p.textContent('#pzReview')).length > 40 && !(await p.$('#pzEngine')), await side(p));
+  await solve(p, mv); await p.waitForSelector('#rpPlay');
+  ok('solved: the count and the site\'s own review, and nothing is asked', /1 solved/.test(await side(p)) && !(await p.$('#rpJoin')) && !(await p.isVisible('#rpForm')) && (await p.textContent('#pzReview')).length > 40 && !(await p.$('#pzEngine')), await side(p));
   await sleep(1200); await shot(p, 'rp2'); await p.screenshot({ path: (process.env.SHOTS || '/tmp') + '/rp2-full.png', fullPage: true });
   await p.click('[data-pznext]'); await p.waitForFunction((n) => Puzzles.P && Puzzles.P.meta.reel.n !== n, N); await ready(p);
   ok('"Next puzzle" opens another reel\'s puzzle', /\/p\d+$/.test(p.url()) && !p.url().endsWith('/p' + N), p.url());
-  await p.goto(BASE + '/p1', { waitUntil: 'domcontentloaded' }); await ready(p); await tap(p, 'h5f7'); await p.waitForSelector('#rpForm');
+  await p.goto(BASE + '/p1', { waitUntil: 'domcontentloaded' }); await ready(p); await tap(p, 'h5f7'); await p.waitForSelector('#rpPlay');
   ok('a link from the first reels still works', /Qxf7#/.test(await side(p)), await side(p));
-  await p.click('#rpForm button'); await sleep(500); ok('a name is needed', /Pick a name/.test(await p.textContent('#rpErr')));
+  await p.click('#rpPlay'); await p.click('#rpForm button'); await sleep(500); ok('a name is needed', /Pick a name/.test(await p.textContent('#rpErr')));
   await p.fill('#rpName', 'Zed'); await p.click('#rpForm button'); await p.waitForSelector('#gLinkTxt', { timeout: 8000 });
   ok('one name later they have a board and a link to send', await p.isVisible('#board') && /\?play=/.test(await p.textContent('#gLinkTxt')));
   await shot(p, 'rp3'); await sleep(300);
@@ -69,7 +69,9 @@ const tabs = await p.$$eval('.side .nav button', (b) => b.filter((x) => x.offset
   await p.click('#navTour'); await p.fill('#gateCode', 'abc123'); await p.click('#gateForm button'); ok('a server code goes into the sign-up form', await p.isVisible('#srvIn') && await p.inputValue('#srvIn') === 'ABC123');
   await p.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await ready(p); await p.click('#navRivals'); await p.click('[data-gate="server"]'); ok('asking for a server opens that form', await p.isVisible('#reqSrv') && /Request a server/.test(await p.textContent('#reqTitle')));
   await p.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await ready(p);
-  await p.click('#vbox [data-vjoin="up"]'); ok('"Sign up" opens the sign-up form', await p.isVisible('#nameIn') && !(await p.isVisible('.side')));
+  await p.click('#vbox [data-vjoin="up"]'); ok('someone with a guest game gets the full sign-up form', await p.isVisible('#nameIn') && !(await p.isVisible('.side')));
+  { const x = await open(); await x.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await ready(x); await x.click('#vbox [data-vjoin="up"]'); await shot(x, 'so6');
+    ok('"Sign up" beside a puzzle asks for a name only', await x.isVisible('#rjName') && !(await x.isVisible('#nameIn'))); await x.click('#rpCode'); ok('a server code still has its form', await x.isVisible('#srvIn')); await x.close(); }
 
   // a tip reel's lesson, with no account
   const l = await open(); await l.goto(BASE + '/learn-fork', { waitUntil: 'domcontentloaded' }); await l.waitForSelector('#lboard .sq');
@@ -86,7 +88,7 @@ const tabs = await p.$$eval('.side .nav button', (b) => b.filter((x) => x.offset
   ok('giving up shows the solution, then today\'s puzzle for the streak', /Solve today's puzzle/.test(await side(q)) && !(await q.$('#rpForm')), await side(q)); await shot(q, 'rp4');
   await q.click("[data-pznext]"); await q.waitForFunction(() => Puzzles.P && !Puzzles.P.meta.reel, null, { timeout: 15000 });
   ok('"Next puzzle" goes on with the site\'s puzzles', !/\/p\d/.test(q.url()), q.url());
-  await ready(q); await q.click('[data-pzback]').catch(() => {}); await q.waitForSelector('#pzHome:not(.hidden) *', { timeout: 10000 }); ok('and back to the puzzles page', await q.isVisible('#pzDaily'));
+  await ready(q); await q.click('[data-pzback]').catch(() => {}); await q.waitForSelector('#pzHome:not(.hidden) *', { timeout: 10000 }); ok('and back to the puzzles page', await q.waitForSelector('#pzDaily:not(.hidden)', { timeout: 8000 }).then(() => true, () => false));
   await q.goto(BASE + '/learn-pin', { waitUntil: 'domcontentloaded' }); await q.waitForSelector('#lboard .sq'); ok('a member gets the lesson in their own site', /The pin/.test(await q.textContent('#ltitle')) && await q.isVisible('.side .userbox'));
   // easy, hard and A, B or C puzzles
   const lvl = async (level) => (await api('admin_reel_puzzle', { make: true, level }, ann)), mix = []; for (let i = 0; i < 12; i++) mix.push(await lvl('mix'));
@@ -104,5 +106,24 @@ const tabs = await p.$$eval('.side .nav button', (b) => b.filter((x) => x.offset
   await api('admin_reel_puzzle', { pin: 0 }, ann); const top = abc[7].n; await ad.waitForSelector(`[data-rpzans="${top}"]`, { state: 'attached', timeout: 15000 }); await ad.evaluate(() => document.querySelector('[data-rpzans]').click()); await ad.waitForFunction(() => window.copied);
   const f = (await api('reel_puzzle_show', { n: top })), said1 = await ad.evaluate(() => window.copied);
   ok('the admin can copy the answer, without the opponent\'s first move', said1 === `answer to puzzle #${top}: ${f.pick}, ${f.facts.line.slice(1).map((m) => m.san).join(' ')}`, said1);
+  // a visitor solves three, gives only a name, and is asked for an email the next day
+  const v = await open(), three = made.filter((x) => x.n !== N).slice(0, 3).map((x) => x.n), asked = [];
+  for (const n of three) { await v.goto(`${BASE}/p${n}`, { waitUntil: 'domcontentloaded' }); await solve(v, row(n).mv); await v.waitForSelector('#rpShare'); asked.push(!!(await v.$('#rpJoin'))); }
+  ok('a name is asked for after the third puzzle, not before', asked.join() === 'false,false,true' && /You've solved 3 puzzles/.test(await side(v)), asked); await sleep(500); await shot(v, 'so1');
+  await v.fill('#rjName', 'bobzz'); await v.click('#rpJoin button'); await v.waitForFunction(() => document.querySelector('#rjErr').textContent); ok('a taken name is refused', /taken/.test(await v.textContent('#rjErr')));
+  await v.fill('#rjName', 'Newbie'); await v.click('#rpJoin button'); await v.waitForSelector('#rpNew'); await sleep(500); await shot(v, 'so2');
+  ok('they are in, and told they can lose their progress', /You're in, Newbie.*You can lose your progress/.test(await side(v)) && !(await v.$('[data-pznext]')) && await v.isVisible('.side .userbox'), await side(v));
+  await v.click('[data-solink]'); await v.waitForSelector('[data-socl]'); await sleep(400); await shot(v, 'so5');
+  const jc = ((await v.textContent('#rnSrv')).match(/join=([A-Z0-9]{6})/) || [])[1], pal = await api('signup', { email: 'pal@x.io', password: 'password1', username: 'Pal', server: jc });
+  ok('one tap gives them a server link with no email, and a friend lands there', !!jc && pal.srv === await v.evaluate(() => user.srv), [jc, pal]);
+  await v.click('#rpNew [data-dly]'); await v.waitForFunction(() => Puzzles.P && !Puzzles.P.meta.reel && !Puzzles.P.busy, null, { timeout: 15000 }); ok('today\'s puzzle opens', true);
+  await v.goto(BASE, { waitUntil: 'domcontentloaded' }); await v.waitForSelector('#dailycard:not(.hidden)'); await sleep(600); ok('no email question on the first day', !(await v.$('#soloBox form')));
+  let said2 = ''; v.once('dialog', (d) => { said2 = d.message(); d.dismiss(); }); await v.evaluate(() => document.querySelector('#signout').click()); ok('signing out warns first, and can be stopped', /never get back in/.test(said2) && !!(await v.evaluate(() => localStorage.getItem('chess:user'))), said2);
+  const later = (d) => v.evaluate((x) => { const s = JSON.parse(localStorage.getItem('chess:solo')); s.ask -= x * 864e5; localStorage.setItem('chess:solo', JSON.stringify(s)); }, d);
+  await later(1); await v.reload({ waitUntil: 'domcontentloaded' }); await v.waitForSelector('#soloBox form'); ok('the next day the home page asks for an email and says why', /You can lose your progress/.test(await v.textContent('#soloBox'))); await sleep(600); await shot(v, 'so3');
+  await v.click('[data-soskip]'); await later(1); await v.reload({ waitUntil: 'domcontentloaded' }); await v.waitForSelector('#dailycard:not(.hidden)'); await sleep(600); ok('"Not now" keeps it away the day after', !(await v.$('#soloBox form')));
+  await later(1); await v.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await solve(v, mv); await v.waitForSelector('#soloPz form'); ok('two days on it asks again, on a reel puzzle too', true);
+  await v.fill('#soEm', 'newbie@x.io'); await v.fill('#soPw', 'password1'); await v.click('#soloPz form button'); await v.waitForSelector('[data-sook]'); await sleep(500); await shot(v, 'so4');
+  const li = await api('login', { email: 'newbie@x.io', password: 'password1' }); ok('with an email they get a recovery code and can log in anywhere', /recovery code: \S{8,}/.test(await v.textContent('#soloPz')) && li.name === 'Newbie' && !(await v.evaluate(() => localStorage.getItem('chess:solo'))), li);
   await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log('  ✗', e.stack); process.exit(1); });
