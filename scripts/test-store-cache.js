@@ -1,7 +1,7 @@
 // lib/store.js read cache, against a fake Supabase (PostgREST) that counts requests: repeat reads don't go out, writes
 // keep the copy right, a lost compare-and-swap reads again, a read in flight during a write can't put back the old
 // value, copies are private to the caller, and entries are re-read after STORE_CACHE_MS. Run: node scripts/test-store-cache.js
-process.env.SUPABASE_URL = 'http://fake.supabase'; process.env.SUPABASE_SERVICE_KEY = 'k'; process.env.STORE_CACHE_MS = '400';
+process.env.SUPABASE_URL = 'http://fake.supabase'; process.env.SUPABASE_SERVICE_KEY = 'k'; process.env.STORE_CACHE_MS = '400'; process.env.STORE_PACK = '1';
 delete process.env.VERCEL; delete process.env.SERVERLESS; delete process.env.NETLIFY; delete process.env.STORE_CACHE;
 const db = new Map(); let reqs = 0, slow = 0;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -101,5 +101,25 @@ const count = async (fn) => { const r0 = reqs; const v = await fn(); return { n:
   c = await count(() => store.inServer('2', () => store.set('pres:X1', { v: 1 })));
   ok('on other servers too', c.n === 0, c);
   ok('stats count hits and misses', store.cacheStats().hit > 5 && store.cacheStats().miss > 3, store.cacheStats());
+  console.log('games are packed');
+  { const hist = Array.from({ length: 80 }, (_, i) => ({ from: i % 64, to: (i * 7) % 64 })), room = { code: 'ABCDE', v: 4, state: { turn: 'w' }, hist, moves: hist.map((h) => 'N' + h.to) }, raw = () => JSON.parse(db.get('room:ABCDE').value), size = JSON.stringify(room).length;
+    const BW = require('../lib/bw'), b0 = BW.view().used;
+    await store.set('room:ABCDE', room);
+    ok('a game is saved much smaller, with its version readable', raw().v === 4 && !raw().hist && JSON.stringify(raw()).length < size / 2, [size, JSON.stringify(raw()).length]);
+    ok('what goes to the database counts towards the data meter', BW.view().used - b0 > 300 && BW.view().used - b0 < size, BW.view().used - b0);
+    await sleep(450); c = await count(() => store.get('room:ABCDE')); ok('and read back whole from the database', c.n === 1 && JSON.stringify(c.v) === JSON.stringify(room), c.n);
+    await sleep(450); c = await count(() => store.getMany(['room:ABCDE', 'a'], 'state')); ok('one part of it can be asked for', c.v[0] && c.v[0].turn === 'w', c.v);
+    await store.set('a', { x: 'one' }); await sleep(450); c = await count(() => store.getMany(['room:ABCDE', 'a'])); ok('and several at once', c.v[0].hist.length === 80 && c.v[1].x === 'one', null);
+    ok('a write on the right version wins, on an old one loses', (await store.cas('room:ABCDE', { ...room, v: 5 }, 4)) === true && raw().v === 5 && (await store.cas('room:ABCDE', { ...room, v: 5 }, 4)) === false, raw().v);
+    db.set('room:OLDER', { value: JSON.stringify(room), expires_at: null }); ok('a game saved before this is still read, and can be written', (await store.get('room:OLDER')).hist.length === 80 && (await store.cas('room:OLDER', { ...room, v: 5 }, 4)) === true, null);
+    await store.inServer('2', () => store.create('room:ABCDE', room)); await sleep(450); ok('on other servers too', !JSON.parse(db.get('srv2:room:ABCDE').value).hist && (await store.inServer('2', () => store.get('room:ABCDE'))).moves.length === 80, null);
+    const list = Array.from({ length: 60 }, (_, i) => ({ id: 'm' + i, name: 'ann', text: 'good game number ' + i, ts: 1e12 + i }));
+    for (const k of ['chat:lobby', 'gchat:ABCDE', 'lchat:x', 'tchat:x']) { await store.set(k, { v: 7, list }); const got = JSON.parse(db.get(k).value); await sleep(420); ok(`chats too (${k})`, got.v === 7 && !got.list && (await store.get(k)).list[59].text === 'good game number 59' && (await store.cas(k, { v: 8, list }, 7)) === true, got.v); }
+    for (const k of ['games:ann', 'visits:2026-12-30', 'rpairs', 'lb', 'sitestats', 'records']) await store.set(k, { v: 1, list: hist });
+    ok('histories and other kept lists stay plain right after a start (an old server may still be running)', ['games:ann', 'rpairs', 'lb'].every((k) => JSON.parse(db.get(k).value).list.length === 80), null);
+    const now = Date.now; Date.now = () => now() + 11 * 60e3;
+    for (const k of ['games:ann', 'visits:2026-12-30', 'rpairs', 'lb', 'sitestats', 'records']) { const won = await store.cas(k, { v: 2, list: hist }, 1), g = JSON.parse(db.get(k).value); ok(`ten minutes later they are packed (${k})`, won && g.v === 2 && !g.list, [won, g.v]); }
+    Date.now = () => now() + 30 * 60e3; ok('and read back whole', (await store.get('games:ann')).list.length === 80 && (await store.getMany(['lb', 'games:ann'])).every((x) => x.list.length === 80), null);
+    await store.set('user:ann', { v: 1, list: hist }); await store.set('game:X', { v: 1, list: hist }); ok('accounts and archived games are never packed', ['user:ann', 'game:X'].every((k) => JSON.parse(db.get(k).value).list.length === 80), null); Date.now = now; }
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })();
