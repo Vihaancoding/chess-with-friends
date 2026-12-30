@@ -117,18 +117,51 @@
     f.push([num(d.games), 'games played']);
     return f.slice(0, 4);
   }
+  // one screen as a picture: its number (a), what it is (b), a line more (c), and a drawing: a piece, the board by visits, or the hours.
+  // In the player's own words, and "a friend" where the screen names an opponent: they did not ask to be posted.
+  function moment(id, d) {
+    const o = d.odd, day = o.day && o.day.n >= 4 ? o.day : null, M = {
+      walk: () => ({ a: `${num(d.walk.m)} m`, b: 'walked by my pieces on a real board', c: like(d.walk.m), piece: 'w' + Object.entries(d.walk.by).sort((x, y) => y[1] - x[1])[0][0] }),
+      square: () => ({ a: sq(d.square.fav), b: `my favourite square: ${s(d.square.n, 'visit')}`, heat: d.square }),
+      mvp: () => ({ a: `My ${role(d.mvp.role)}`, b: `made ${num(d.mvp.n)} of my ${num(d.mvp.of)} captures`, piece: 'w' + d.mvp.role[0] }),
+      first: () => ({ a: `My ${role(d.first.role)}`, b: `always dies first: ${d.first.n} of ${s(d.first.of, 'game')}`.replace('always', d.first.n === d.first.of ? 'always' : 'usually'), c: 'A moment of silence, please.', piece: 'w' + d.first.role[0], dead: true }),
+      long: () => ({ a: secs(d.long.ms), b: 'my longest think, for one move', c: { win: 'I won that game, so it was worth it.', loss: 'I lost that game anyway.', draw: 'It was a draw.' }[d.long.result], piece: 'w' + d.long.piece[1] }),
+      pal: () => ({ a: span(d.pal.ms), b: 'of chess against the same friend', c: `${s(d.pal.n, 'game')}. ${d.pal.w > d.pal.l ? `I am ${d.pal.w - d.pal.l} up, not that anyone is counting.` : d.pal.w < d.pal.l ? `They are ${d.pal.l - d.pal.w} up. For now.` : 'Exactly level. Suspicious.'}`, piece: 'wK' }),
+      clock: () => ({ a: hour(d.clock.best ? d.clock.best.h : d.clock.peak.h), b: d.clock.best ? 'is when I am dangerous' : 'is chess time', c: d.clock.best ? `I score ${d.clock.best.rate}% then, and ${d.clock.bad.rate}% at ${hour(d.clock.bad.h)}.` : `${s(d.clock.peak.n, 'game')} ended in that hour.`, bars: d.clock }),
+      escape: () => (d.escape.back ? { a: `−${d.escape.back.down}`, b: 'points down, and I still won', c: d.escape.backs > 1 ? `I came back from a piece or more behind ${d.escape.backs} times.` : '', piece: 'wK' } : { a: `${(d.escape.shave.ms / 1000).toFixed(1)} s`, b: 'left on my clock, and I still won', piece: 'wK' }),
+      again: () => ({ a: `${d.again.n} times`, b: 'I lost and said “one more game”', c: `Within 10 minutes. I won ${d.again.won} of those.`, piece: 'wR' }),
+      odd: () => (o.under ? { a: String(o.under), b: `${o.under === 1 ? 'pawn' : 'pawns'} turned down being a queen`, c: 'Show-off.', piece: 'wP' } : o.quickWin ? { a: s(Math.ceil(o.quickWin.plies / 2), 'move'), b: 'to my quickest checkmate', piece: 'wQ' } : o.ep ? { a: String(o.ep), b: 'en passant', c: o.ep === 1 ? 'Once is enough to brag.' : 'Yes, we counted.', piece: 'wP' }
+        : o.stroll ? { a: String(o.stroll.steps), b: 'steps by my king in one game', piece: 'wK' } : day ? { a: s(day.n, 'game'), b: `on ${day.d} ${MON[day.mo - 1]}`, c: 'What happened that day?', piece: 'wN' } : null),
+    }; return M[id] ? M[id]() : null;
+  }
+  const BODY = '"Noto Sans", system-ui, sans-serif', FILL = { green: ['#fff', '#f7e27a'], cream: ['#262522', '#4f6b36'], dark: ['#fff', '#f7c631'], gold: ['#262522', '#5c4200'], red: ['#fff', '#ffd9a8'] };
+  const piece = (p) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = PIECE_LOCAL + p + '.svg'; });
+  const fitTo = (x, txt, n, w, f) => { do x.font = f(n); while (x.measureText(txt).width > w && (n -= 3) > 16); return n; };
+  const ANTON = (n) => `400 ${n}px Anton, Impact, sans-serif`;
+  const foot = (x, y) => { x.fillStyle = '#81b64c'; x.fillRect(0, y, 1080, 100); x.fillStyle = '#1f1e1b'; fitTo(x, `Play a friend at ${location.host}`, 38, 940, (n) => `800 ${n}px ${BODY}`); x.fillText(`Play a friend at ${location.host}`, 70, y + 63); };
+  // up = room at the top of a story (1080 x 1920), where the app puts its own buttons; the bottom of a story stays empty for the same reason
+  async function draw(cv, d, m, c) {
+    const x = cv.getContext('2d'), up = cv.height > 1500 ? 230 : 0, [ink, acc] = FILL[c], im = m.piece && await piece(m.piece), top = 175 + up, h = up ? 600 : 540;
+    x.fillStyle = GROUND[c]; x.fillRect(0, 0, 1080, cv.height); x.textBaseline = 'alphabetic';
+    x.fillStyle = ink; fitTo(x, `${d.name}’s ${d.year} in chess`, 48, 940, ANTON); x.fillText(`${d.name}’s ${d.year} in chess`, 70, 118 + up);
+    if (m.heat) { const q = h / 8, L = (1080 - h) / 2, mx = Math.max(...m.heat.land); for (let i = 0; i < 64; i++) { const a = Math.sqrt(m.heat.land[i] / mx), mix = (p, r) => Math.round(p + (r - p) * a); x.fillStyle = i === m.heat.fav ? '#f7c631' : `rgb(${mix(58, 200)},${mix(56, 48)},${mix(52, 34)})`; x.fillRect(L + (i & 7) * q, top + (i >> 3) * q, q + 0.6, q + 0.6); } }
+    else if (m.bars) { const w = 940 / 24, mx = m.bars.peak.n, hot = m.bars.best || m.bars.peak; m.bars.hours.forEach((b) => { const H = b.n ? Math.max(14, (b.n / mx) * (h - 50)) : 5; x.fillStyle = b.h === hot.h ? '#81b64c' : m.bars.bad && b.h === m.bars.bad.h ? '#fa412d' : '#6b6965'; x.fillRect(70 + b.h * w, top + h - 50 - H, w - 6, H); }); x.fillStyle = ink; x.font = `700 28px ${BODY}`; [[0, '12am'], [6, '6am'], [12, '12pm'], [18, '6pm']].forEach(([k, t]) => x.fillText(t, 70 + k * w, top + h)); }
+    else { const q = h / 2; for (let r = 0; r < 2; r++) for (let k = -1; k < 6; k++) { x.fillStyle = (r + k) & 1 ? '#739552' : '#ebecd0'; x.fillRect(540 - q + (k - 1) * q, top + r * q, q + 0.6, q + 0.6); } if (im) { x.save(); x.translate(540, top + h / 2); if (m.dead) x.rotate(1.75); x.shadowColor = '#0009'; x.shadowBlur = 30; x.drawImage(im, -h * 0.47, -h * 0.47, h * 0.94, h * 0.94); x.restore(); } }
+    let y = top + h + 40; const n = (x.fillStyle = acc, fitTo(x, m.a, 210, 940, ANTON)); y += n * 0.92; x.fillText(m.a, 70, y);
+    x.fillStyle = ink; const nb = fitTo(x, m.b, 52, 940, (k) => `800 ${k}px ${BODY}`); y += nb + 30; x.fillText(m.b, 70, y);
+    if (m.c) { const nc = fitTo(x, m.c, 38, 940, (k) => `600 ${k}px ${BODY}`); x.globalAlpha = 0.85; x.fillText(m.c, 70, y + nc + 24); x.globalAlpha = 1; }
+    foot(x, up ? 1500 : 1250);
+  }
   async function card(cv, d) {
-    const x = cv.getContext('2d'), t = TYPE[d.type.key] || TYPE.all, font = (n) => `400 ${n}px Anton, Impact, sans-serif`;
-    const fit = (txt, n, w) => { do x.font = font(n); while (x.measureText(txt).width > w && (n -= 4) > 20); return n; };
-    const pic = await new Promise((ok) => { const go = (src, next) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = next; im.src = src; }; go(PIECE_LOCAL + t[2] + '.svg', () => ok(null)); });
-    x.fillStyle = '#739552'; x.fillRect(0, 0, 1080, 1350); x.fillStyle = '#ebecd0';
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c++) if ((r + c) % 2 === 0 && c >= 4 + Math.abs(r - 1)) x.fillRect(c * 135, r * 135, 135, 135);
-    if (pic) x.drawImage(pic, 650, 100, 400, 400);
-    x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.font = font(44); x.fillText(`${d.name}’s ${d.year}`, 70, 120);
-    x.fillStyle = '#262522'; x.fillRect(0, 700, 1080, 650);
-    x.fillStyle = '#fff'; fit(t[0], 150, 940); x.fillText(t[0], 70, 640);
-    facts(d).forEach(([a, b], i) => { const X = 70 + (i % 2) * 490, Y = 850 + (i >> 1) * 210; x.fillStyle = '#f7c631'; fit(a, 92, 440); x.fillText(a, X, Y); x.fillStyle = '#d9d8d4'; let n = 30; do x.font = `600 ${n}px "Noto Sans", system-ui, sans-serif`; while (x.measureText(b).width > 440 && n-- > 16); x.fillText(b, X, Y + 52); });
-    x.fillStyle = '#81b64c'; x.fillRect(0, 1250, 1080, 100); x.fillStyle = '#fff'; x.font = '700 34px "Noto Sans", system-ui, sans-serif'; x.fillText(`Play a friend at ${location.host}`, 70, 1312);
+    const x = cv.getContext('2d'), t = TYPE[d.type.key] || TYPE.all, up = cv.height > 1500 ? 230 : 0, pic = await piece(t[2]);
+    x.fillStyle = '#739552'; x.fillRect(0, 0, 1080, cv.height); x.fillStyle = '#ebecd0';
+    for (let r = up ? -2 : 0; r < 3; r++) for (let c = 0; c < 8; c++) if ((r + c) % 2 === 0 && c >= 4 + Math.abs(r - 1)) x.fillRect(c * 135, r * 135 + up, 135, 135);
+    if (pic) x.drawImage(pic, 650, 100 + up, 400, 400);
+    x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.font = ANTON(44); x.fillText(`${d.name}’s ${d.year}`, 70, 120 + up);
+    x.fillStyle = '#262522'; x.fillRect(0, 700 + up, 1080, cv.height);
+    x.fillStyle = '#fff'; fitTo(x, t[0], 150, 940, ANTON); x.fillText(t[0], 70, 640 + up);
+    facts(d).forEach(([a, b], i) => { const X = 70 + (i % 2) * 490, Y = 850 + up + (i >> 1) * 210; x.fillStyle = '#f7c631'; fitTo(x, a, 92, 440, ANTON); x.fillText(a, X, Y); x.fillStyle = '#d9d8d4'; fitTo(x, b, 30, 440, (n) => `600 ${n}px ${BODY}`); x.fillText(b, X, Y + 52); });
+    foot(x, up ? 1500 : 1250);
   }
 
   // ----- the show -----
@@ -159,6 +192,11 @@
   .wydots{display:flex;flex-wrap:wrap;gap:12px;width:min(100%,460px)}.wydots i{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 4px #fff;animation:wypop .35s calc(.2s + var(--i)*.04s) backwards}.wydots i.w{background:#f7c631;box-shadow:none}.wydots p{flex-basis:100%;display:flex;gap:20px;font-weight:800;margin:10px 0 0;font-size:1.05rem}.wydots span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 3px #fff;margin-right:8px}.wydots span.w::before{background:#f7c631;box-shadow:none}
   .wyodd{list-style:none;margin:0;padding:0;width:100%}.wyodd li{display:grid;grid-template-columns:130px 1fr;gap:20px;align-items:center;padding:12px 0;border-top:3px solid #262522;font-weight:700;font-size:1.12rem;line-height:1.35;animation:wyin .4s calc(.2s + var(--i)*.12s) backwards}.wyodd b{font:400 3rem/1.1 Anton,sans-serif;color:#4f6b36;text-align:right}
   .wycard canvas{display:block;height:min(74vh,680px);width:auto;max-width:100%;box-shadow:14px 14px 0 #262522}
+  .wysh{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:20px;background:#000a}.wyshb{display:flex;gap:32px;align-items:center;background:#262522;color:#fff;border-radius:10px;padding:26px;max-width:100%}.wyshb canvas{display:block;height:min(74vh,620px);width:auto;border-radius:6px;box-shadow:0 0 0 2px #ffffff40}
+  .wysht{width:250px}.wysht h3{font:400 2.1rem/1.1 Anton,Impact,sans-serif;margin:0 0 8px}.wysht p{margin:0 0 18px;font-weight:600;line-height:1.4;color:#ffffffc9}.wysha{display:grid;gap:10px}.wysha button,.wyshs button{background:#fff;color:#262522;box-shadow:none;text-shadow:none;font-size:1.05rem;padding:11px 16px;border-radius:6px}.wysha .b{background:none;color:#fff;box-shadow:inset 0 0 0 2px #ffffff66}.wysha button:disabled{opacity:.5}
+  .wyshs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#ffffff14;border-radius:8px;padding:4px;margin-bottom:14px}.wyshs button{background:none;color:#fff;padding:7px}.wyshs [aria-pressed=true]{background:#f7c631;color:#262522}.wysht .wyshm{margin:12px 0 0;min-height:2.8em;color:#f7e27a}
+  @media (max-width:820px) and (min-height:521px){.wyshb{flex-direction:column;gap:16px;padding:18px}.wyshb canvas{height:min(42vh,420px)}.wysht{width:min(300px,100%)}.wysht p{margin-bottom:10px}}
+  @media (max-height:520px){.wysh{padding:8px}.wyshb{padding:12px 18px;gap:20px}.wyshb canvas{height:86vh}.wysht h3{font-size:1.3rem;margin:0}.wysht p{margin-bottom:6px;font-size:.85rem}.wysha{grid-template-columns:1fr 1fr;gap:6px}.wysha button{padding:6px;font-size:.9rem;min-height:36px}.wyshs{margin-bottom:6px}.wysht .wyshm{min-height:1.4em;margin-top:6px}}
   .wy .chk{position:absolute;inset:0;z-index:5;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(5,1fr);pointer-events:none}.wy .chk i{background:var(--n);transform:scale(0);animation:wychk .3s var(--d) ease-out forwards}.wy .chk.out i{transform:scale(1.02);animation:wychko .3s var(--d) ease-in forwards}
   @keyframes wychk{to{transform:scale(1.02)}}@keyframes wychko{to{transform:scale(0)}}@keyframes wyin{from{opacity:0}}@keyframes wypop{from{transform:scale(0)}}@keyframes wyup{from{transform:scaleY(0)}}@keyframes wyrun{from{width:64px}}
   /* a phone held upright: words, then the picture in all the room that is left, then the buttons under the thumb */
@@ -184,7 +222,7 @@
     paint(); box.focus({ preventScroll: true });
     if (document.fonts) document.fonts.load('40px Anton').then(() => { if (box && S[at].last) S[at].run(box); }).catch(() => {});
   }
-  function shut() { if (!box) return; box.remove(); box = null; turning++; document.documentElement.style.overflow = ''; document.removeEventListener('keydown', keys, true); }
+  function shut() { if (!box) return; box.remove(); box = null; SH = null; turning += turning % 2; document.documentElement.style.overflow = ''; document.removeEventListener('keydown', keys, true); }
   function close() { shut(); held = null; if (opts.done) opts.done(); }
   // a game started while it was open: out of the way at once, and back at the same screen in the lobby
   function pause() { if (!box) return; held = { data: D, o: { ...opts, at } }; shut(); }
@@ -196,7 +234,7 @@
       <section class="sl" data-id="${x.id}"><div class="tx" aria-live="polite">${x.k ? `<p class="k">${x.k}</p>` : ''}<h2>${x.h}</h2>${x.p ? `<p class="p">${x.p}</p>` : ''}<div class="go">${buttons(x)}</div>${x.note && !opts.preview ? `<p class="note">${x.note}</p>` : ''}</div><div class="vs">${x.v}</div></section>`;
     if (x.run) x.run(box);
   }
-  const buttons = (x) => (x.last ? '<button type="button" data-save>Save the picture</button><button type="button" class="b" data-end>Back to chess</button>' : x.guess && !x.told ? '<button type="button" class="b" data-tell>Just tell me</button>' : `<button type="button" data-next>${x.next || 'Next'}</button>`) + (at && !x.last ? '<button type="button" class="b" data-back>Back</button>' : '');
+  const buttons = (x) => (x.last ? '<button type="button" data-share>Share</button><button type="button" class="b" data-end>Back to chess</button>' : x.guess && !x.told ? '<button type="button" class="b" data-tell>Just tell me</button>' : `<button type="button" data-next>${x.next || 'Next'}</button>${moment(x.id, D) ? '<button type="button" class="b" data-share>Share</button>' : ''}`) + (at && !x.last ? '<button type="button" class="b" data-back>Back</button>' : '');
   // the next colour comes in square by square, like a board being laid
   function go(to) {
     if (to < 0 || to >= S.length || to === at || turning % 2) return; const t = ++turning; S[to].told = false;
@@ -218,21 +256,46 @@
     const b = e.target.closest('button'); if (!b) return;
     if ('wx' in b.dataset) return leave(); if ('end' in b.dataset) return close(); if ('next' in b.dataset) return go(at + 1); if ('back' in b.dataset) return go(at - 1);
     if ('tell' in b.dataset) return tell(null); if (b.dataset.sq) return tell(+b.dataset.sq); if (b.dataset.role) return tell(b.dataset.role);
-    if ('save' in b.dataset) box.querySelector('canvas').toBlob((f) => save(f, b), 'image/png');
+    if ('share' in b.dataset) return share(b); if ('shx' in b.dataset) return unshare();
+    if (b.dataset.shape) return shape(b.dataset.shape); if (SH && SH.f && 'send' in b.dataset) return send(); if (SH && SH.f && 'copy' in b.dataset) return copy(); if (SH && SH.f && 'save' in b.dataset) return save();
   }
   // a swipe turns the page (never past a guess that is still open)
   function swipes(el) {
     let x0 = null, y0 = 0; el.addEventListener('touchstart', (e) => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
-    el.addEventListener('touchend', (e) => { if (x0 === null || !box) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0, x = S[at]; x0 = null; if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.7) return; if (dx > 0) go(at - 1); else if (!x.guess || x.told) go(at + 1); }, { passive: true });
+    el.addEventListener('touchend', (e) => { if (x0 === null || !box || SH) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0, x = S[at]; x0 = null; if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.7) return; if (dx > 0) go(at - 1); else if (!x.guess || x.told) go(at + 1); }, { passive: true });
   }
-  function save(f, b) {
-    const name = `my-chess-${D.year}.png`, file = new File([f], name, { type: 'image/png' });
-    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});   // a phone: its own sheet, with "save image" and the apps
-    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); b.textContent = 'Saved';
+  // ----- sharing: this screen (or the whole year, at the end) as a picture, made in the browser; nothing is put online by us -----
+  let SH = null;                                                                 // the open panel: { el, from (the button), shape, f (the finished picture) }
+  const fileOf = () => new File([SH.f], `my-chess-${D.year}${S[at].last ? '' : '-' + S[at].id}.png`, { type: 'image/png' });
+  const sends = () => { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.png', { type: 'image/png' })] })); } catch { return false; } };
+  const copies = () => !!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem);
+  function share(from) {
+    if (SH || turning % 2) return; const el = document.createElement('div'), a = sends(), c = copies(); el.className = 'wysh';
+    el.innerHTML = `<div class="wyshb" role="dialog" aria-modal="true" aria-labelledby="wyshh"><canvas width="1080" height="1920" role="img" aria-label="The picture you are sharing"></canvas><div class="wysht"><h3 id="wyshh">${S[at].last ? 'Share your year' : 'Share this one'}</h3><p>${S[at].last ? 'Your name and your numbers.' : 'Your name and this number.'} No opponent is named.</p>
+      <div class="wyshs" role="group" aria-label="Shape"><button type="button" data-shape="story">Story</button><button type="button" data-shape="post">Post</button></div>
+      <div class="wysha">${a ? '<button type="button" data-send>Send it</button>' : ''}${c ? `<button type="button"${a ? ' class="b"' : ''} data-copy>Copy picture</button>` : ''}<button type="button"${a || c ? ' class="b"' : ''} data-save>Save picture</button><button type="button" class="b" data-shx>Close</button></div><p class="wyshm" role="status"></p></div></div>`;
+    el.addEventListener('pointerdown', (e) => { if (e.target === el) { e.preventDefault(); unshare(); } });
+    box.appendChild(el); SH = { el, from }; shape('story'); el.querySelector('.wysha button').focus({ preventScroll: true });
   }
+  function unshare() { if (!SH) return; const f = SH.from; SH.el.remove(); SH = null; if (f && f.isConnected) f.focus({ preventScroll: true }); }
+  async function shape(k) {
+    const me = SH, cv = document.createElement('canvas'); me.shape = k; me.f = null; note('');
+    me.el.querySelectorAll('[data-shape]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.shape === k)); me.el.querySelectorAll('[data-send],[data-copy],[data-save]').forEach((b) => { b.disabled = true; });
+    cv.width = 1080; cv.height = k === 'story' ? 1920 : 1350; const x = S[at];
+    if (document.fonts) await Promise.all([document.fonts.load('40px Anton'), document.fonts.load('800 40px "Noto Sans"')]).catch(() => {});
+    if (x.last) await card(cv, D); else await draw(cv, D, moment(x.id, D), x.c);
+    const f = await new Promise((ok) => cv.toBlob(ok, 'image/png')); if (SH !== me || me.shape !== k) return;   // closed, or the other shape was picked meanwhile
+    const on = me.el.querySelector('canvas'); on.width = cv.width; on.height = cv.height; on.getContext('2d').drawImage(cv, 0, 0); me.f = f;   // ready before the press: browsers only allow sharing straight from one
+    me.el.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+  }
+  const note = (t) => { if (SH) SH.el.querySelector('.wyshm').textContent = t; };
+  async function send() { try { await navigator.share({ files: [fileOf()], text: `My ${D.year} in chess. Play me at ${location.origin}` }); } catch (e) { if (e.name !== 'AbortError') note('That did not work here. Save the picture instead.'); } }
+  async function copy() { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': SH.f })]); note('Copied. Paste it in any chat.'); } catch { note('Copying is blocked here. Save the picture instead.'); } }
+  function save() { const a = document.createElement('a'), f = fileOf(); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); note('Saved to your downloads.'); }
   function keys(e) {
-    if (e.key === 'Tab') return;
+    if (e.key === 'Tab') { if (SH) { const l = [...SH.el.querySelectorAll('button:not(:disabled)')], i = l.indexOf(document.activeElement); e.preventDefault(); l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); } return; }
     e.stopPropagation();                                              // the page behind has shortcuts of its own
+    if (SH) { if (e.key === 'Escape') { e.preventDefault(); unshare(); } return; }
     if (e.key === 'Escape') { e.preventDefault(); leave(); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); const x = S[at]; if (x.guess && !x.told) tell(null); else go(at + 1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); go(at - 1); }

@@ -74,13 +74,16 @@ function year(n) {
     await p.click('#wrapped [data-next]'); await p.waitForFunction((x) => document.querySelector('#wrapped .sl').dataset.id !== x, id, { timeout: 5000 });
   }
   ok('every screen is there, in order', seen.join() === 'start,walk,square,mvp,first,long,pal,clock,escape,again,odd,end', seen); ok('nothing is cut off, overlapping or blank', !bad.length, bad);
-  const dl = p.waitForEvent('download'); await p.click('#wrapped [data-save]'); const f = await dl; if (process.env.OUT) await f.saveAs(process.env.OUT + '/card.png'); ok('the picture can be saved', f.suggestedFilename() === 'my-chess-2026.png');
+  await p.click('#wrapped [data-share]'); await p.waitForSelector('.wysh [data-save]:not(:disabled)'); await p.waitForTimeout(200); await shot(p, 'share-end');
+  const dl = p.waitForEvent('download'); await p.click('.wysh [data-save]'); const f = await dl; if (process.env.OUT) await f.saveAs(process.env.OUT + '/card.png'); ok('the picture can be saved', f.suggestedFilename() === 'my-chess-2026.png');
+  await p.keyboard.press('Escape'); ok('Escape closes the sharing panel, not the show', !(await p.$('.wysh')) && !!(await p.$('#wrapped')));
   await p.click('#wrapped [data-end]'); ok('it closes to the home page', !(await p.$('#wrapped')));
   await p.reload(); await p.waitForTimeout(3000); ok('it never comes back in this browser', !(await p.$('#wrapped'))); await p.context().close();
   p = await page(ann); await p.waitForTimeout(3000); ok('nor on another device', !(await p.$('#wrapped'))); await p.context().close();
   p = await page(bob, '2026-12-31T12:00:00Z'); await p.waitForTimeout(2500); ok('it stays away in 2026', !(await p.$('#wrapped'))); await p.context().close();
   p = await page(bob); await p.waitForSelector('#wrapped'); await p.waitForTimeout(500); await p.click('#wrapped [data-next]'); await p.waitForTimeout(1500);
   await p.evaluate(() => { view = 'game'; }); await p.waitForFunction(() => !document.querySelector('#wrapped')); await p.evaluate(() => enterLobby()); await p.waitForSelector('#wrapped'); ok('a game that starts moves it aside, and it goes on where it was', await p.$eval('#wrapped .sl', (e) => e.dataset.id) === 'walk');
+  { const id = () => p.$eval('#wrapped .sl', (e) => e.dataset.id), was = await id(); await p.click(await p.$('#wrapped [data-tell]') ? '#wrapped [data-tell]' : '#wrapped [data-back]'); await p.waitForTimeout(1500); if (await id() === was) await p.click('#wrapped [data-back]'); await p.waitForTimeout(1500); ok('and the pages still turn after that', (await id()) !== was, was); }
   await p.keyboard.press('Escape'); ok('closing early asks once', /Close for good/.test(await p.textContent('#wrapped .x'))); await shot(p, 'x-close'); await p.keyboard.press('Escape'); ok('and then closes', !(await p.$('#wrapped')));
   // on a phone, upright and on its side: every screen fits, and a swipe turns the page
   for (const [w, h] of [[390, 844], [360, 640], [844, 390]]) {
@@ -91,6 +94,27 @@ function year(n) {
         document.querySelector('#wrapped .x').click(); } return o; }, r.wrap); ok(`every screen fits ${w}x${h}`, !off.length, off);
   }
   await p.evaluate((d) => { Wrapped.open(d, { preview: true }); const el = document.querySelector('#wrapped'), T = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 }); el.dispatchEvent(new TouchEvent('touchstart', { touches: [T(300)] })); el.dispatchEvent(new TouchEvent('touchend', { changedTouches: [T(120)] })); }, r.wrap); await p.waitForFunction(() => document.querySelector('#wrapped .sl').dataset.id === 'walk'); ok('a swipe turns the page', true); await p.click('#wrapped .x'); await p.setViewportSize({ width: 1366, height: 768 });
+  // sharing one screen: a picture of it in both shapes, sent, copied or saved; no opponent's name on it
+  await p.setViewportSize({ width: 1366, height: 768 }); await p.evaluate(() => { const x = document.querySelector('#wrapped .x'); if (x) x.click(); });
+  const sh = await p.evaluate(async (d) => {
+    const wait = async (f) => { for (let i = 0; i < 80 && !f(); i++) await new Promise((q) => setTimeout(q, 50)); return f(); }, words = [], o = { ids: [], wide: [], pics: {} }, ft = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (t, x, y) { words.push(t); if (x + this.measureText(t).width > 1082 || y > this.canvas.height) o.wide.push(t); return ft.apply(this, arguments); };
+    navigator.canShare = () => true; navigator.share = async (x) => { o.sent = [x.files[0].name, x.files[0].type, x.files[0].size > 20000, x.text]; };
+    const list = Wrapped.slides(d); o.none = [];
+    for (let at = 0; at < list.length; at++) {
+      Wrapped.open(d, { at, preview: true }); if (list[at].guess) { if (document.querySelector('#wrapped [data-share]')) o.early = list[at].id; document.querySelector('#wrapped [data-tell]').click(); }
+      const b = document.querySelector('#wrapped [data-share]'); if (!b) o.none.push(list[at].id); else {
+        b.click(); for (const k of ['story', 'post']) { document.querySelector(`[data-shape=${k}]`).click(); await wait(() => !document.querySelector('.wysh [data-save]').disabled); const c = document.querySelector('.wysh canvas'); o.pics[list[at].id + '-' + k] = c.toDataURL('image/jpeg', 0.8); if (c.height !== (k === 'story' ? 1920 : 1350)) o.wide.push('shape ' + k); }
+        o.ids.push(list[at].id); if (list[at].id === 'walk') { document.querySelector('.wysh [data-send]').click(); await wait(() => o.sent); }
+        document.querySelector('.wysh [data-shx]').click(); }
+      document.querySelector('#wrapped .x').click();
+    }
+    CanvasRenderingContext2D.prototype.fillText = ft; o.words = words; return o;
+  }, r.wrap);
+  if (process.env.OUT) for (const [k, v] of Object.entries(sh.pics)) require('fs').writeFileSync(`${process.env.OUT}/pic-${k}.jpg`, Buffer.from(v.split(',')[1], 'base64'));
+  ok('every screen but the first can be shared, a guess only after its answer', sh.none.join() === 'start' && sh.ids.length === 11 && !sh.early, [sh.none, sh.ids, sh.early]); ok('the words fit on every picture', !sh.wide.length, sh.wide);
+  ok('no opponent is named on any of them', !sh.words.some((t) => /\b(sam|mia|leo|ava)\b/i.test(t)), sh.words.filter((t) => /\b(sam|mia|leo|ava)\b/i.test(t)));
+  ok('Send hands the picture and a link to the device', sh.sent && sh.sent[0] === 'my-chess-2026-walk.png' && sh.sent[1] === 'image/png' && sh.sent[2] && /http/.test(sh.sent[3]), sh.sent);
   await store.set('user:bob', { ...(await store.get('user:bob')), admin: true }); await p.evaluate(() => { user.admin = true; enterAdmin('site'); }); await p.click('#wrapPreview'); await p.waitForSelector('#wrapped', { timeout: 10000 }); ok('an admin can preview theirs again', true);
   await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
