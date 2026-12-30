@@ -1,6 +1,6 @@
 // The mascots: the logo's two squares as you (cream) and your friend (green). They act out what is happening.
 // Pals.svg(scene, size) is a picture; Pals.empty(scene, text) an empty list's message. Decoration only: the words beside
-// them say the same, so screen readers skip them. Not for the board during a game, or for reports and fair play pages.
+// them say the same, so screen readers skip them. Not for the board during a game, puzzles, or for reports and fair play pages.
 (function () {
   const G = '#769656', C = '#eeeed2', I = '#262522', ZG = '#565b4c', ZC = '#b5b5a2';
   const line = (d, w = 3, c = I) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -39,8 +39,8 @@
   };
   const TOP = { wait: 48, danger: 26, draw: 46, happy: 40, asleep: 12, look: 48, hello: 28, won: 22, lost: 22, search: 48, knock: 14, crown: 10, champ: 12, saved: 13, poke: 46, oops: 48 };   // where the drawing starts: no empty space above it
   const svg = (scene, size = 84) => { const s = SCENES[scene] ? scene : 'hello', h = 102 - TOP[s]; return `<svg class="pals" data-pals="${s}" viewBox="0 ${TOP[s]} 106 ${h}" width="${size}" height="${Math.round(size * h / 106)}" aria-hidden="true">${SCENES[s]()}</svg>`; };
-  // The logo at the top of the side menu and on the front page: now and then the two squares open their eyes and look around, hop or bump each other (also
-  // when the mouse comes over them). Still during a live game, in a tab nobody looks at, and for people who ask for less motion.
+  // The logo at the top of the side menu and on the front page: when the mouse comes over it, the two squares open their eyes and look around, hop or
+  // bump each other. Never by itself: something moving in the corner pulls the eye away. Still during a live game, in a tab nobody looks at, and for people who ask for less motion.
   const EASE = 'cubic-bezier(.3,.7,.3,1)', less = matchMedia('(prefers-reduced-motion: reduce)');
   const busy = () => less.matches || document.hidden || (typeof view !== 'undefined' && view === 'game' && !(typeof snap !== 'undefined' && snap && snap.status && snap.status.over));
   const MOVES = {
@@ -113,7 +113,6 @@
     end(d.el, 1900);
   };
   document.addEventListener('pointerup', drop); document.addEventListener('pointercancel', drop);
-  (function next(first) { setTimeout(() => { act(); next(); }, first ? 7000 : 20000 + Math.random() * 25000); })(true);
   document.addEventListener('mouseover', (e) => { const b = e.target.closest && e.target.closest('.side .brand, #gland .glogo'); if (b && !b.contains(e.relatedTarget)) act(); });
   // The browser tab: the cream square looks surprised while something waits for you (your move, a challenge: titles that open with ● or a count)
   const tab = document.querySelector('link[rel="icon"]'), title = document.querySelector('title'), calm = tab && tab.getAttribute('href');

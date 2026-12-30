@@ -2023,7 +2023,7 @@
   .palempty { display: flex; align-items: center; gap: 16px; text-align: left; font-weight: 600; } .palempty .pals { flex: none; opacity: .9; }
   .side .brand svg, #gland .glogo svg { cursor: grab; touch-action: none; user-select: none; } .palgrab, .palgrab * { cursor: grabbing !important; user-select: none; }   /* the logo can be poked and pulled */
   .palfloat { animation: palFloat 3.2s infinite var(--ease-in-out, ease-in-out); } @keyframes palFloat { 50% { transform: translateY(-4px); } }
-  .bpal, .pzpal { display: flex; align-items: center; gap: 12px; } .bpal .pals, .pzpal .pals, .wc-champ > .pals, .tchamp .pals { flex: none; } .pzpal { margin-top: 10px; } .pzpal .pzmsg { margin-top: 0; }
+  .bpal { display: flex; align-items: center; gap: 12px; } .bpal .pals, .wc-champ > .pals, .tchamp .pals { flex: none; }
   .tchamp { display: flex; align-items: center; gap: 14px; } .mmradar .pals { position: relative; z-index: 1; }
   #opals .pals, #invPals .pals, .gpals .pals { margin: 0 auto 8px; } .gpanel .gpals .pals { margin: 0 0 14px; }
   @media (prefers-reduced-motion: reduce) { .pals * { animation: none !important; } }

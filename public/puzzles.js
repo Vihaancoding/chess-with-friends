@@ -302,14 +302,12 @@
     const P = Z.P, box = $('#pzPrompt'); if (!P || !box) return;
     if (P.play) return Z.playPaint();
     const n = Math.floor((P.step - 1) / 2) + 1;
-    const pal = (s, h) => `<div class="pzpal">${Pals.svg(s, 58)}${h}</div>`;
     let h;
     if (P.status === 'solved') h = `<div class="pzmsg good"><b>${P.clean ? 'Solved' : 'Completed'}.</b> ${P.clean ? 'Clean, no mistakes or hints.' : P.meta.reel ? 'You got there in the end.' : 'Done, though it will not count as a clean solve.'}</div>`;
     else if (P.status === 'failed') h = '<div class="pzmsg bad"><b>Solution shown.</b> ' + (P.meta.reel ? 'Now play it yourself with "Retry this puzzle".' : P.meta.mine ? 'This one comes back later.' : 'This one counts as missed. ') + (P.meta.reel ? '' : P.meta.daily ? 'Now play it yourself with "Retry this puzzle" and today still counts for your streak.' : 'Study it, then retry it any time.') + '</div>';
     else if (P.status === 'wrong') h = '<div class="pzmsg bad"><b>Not that one.</b> Try something else, or use a hint.' + (P.note ? ` ${P.note}` : '') + (P.cost ? ` <span class="muted">${P.cost}</span>` : '') + '</div>';
     else if (P.status === 'right') h = '<div class="pzmsg good"><b>Correct.</b> Keep going.</div>';
     else h = `<div class="pzmsg"><b>Your move.</b> <span class="muted">${P.steps > 1 ? `Find the best continuation (move ${n} of ${P.steps}).` : P.meta.mine ? 'Find a better move than the one you played.' : 'Find the best move.'}</span></div>`;
-    if (P.status === 'solved' || P.status === 'wrong' || P.status === 'failed') h = pal(P.status === 'solved' ? 'happy' : 'oops', h);
     box.innerHTML = `<div class="pzprompt-top"><span class="pzpc ${P.side}"></span><span class="pzwho">${SIDE[P.side]} to play</span>${P.meta.target ? '<span class="pzpill">Adaptive</span>' : ''}</div>${h}${P.meta.described && P.meta.described.length ? `<div class="pzfilterline">${P.meta.described.slice(0, 3).map((x) => `<span class="pzpill">${esc(x)}</span>`).join('')}</div>` : ''}${P.meta.weak && P.meta.weak.length ? `<div class="pznote">Weakness training: ${P.meta.weak.map((w) => esc(w.label) + ' ' + pct(w.rate)).join(', ')}</div>` : ''}`;
   };
   Z.paintButtons = function () {
