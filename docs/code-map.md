@@ -328,7 +328,7 @@ flowchart LR
 | `public/versus.js` | 123 | "The big chess app" against this site, side by side (the 'vs' format in the clip maker). Three stories, one after the other: revie |
 | `public/visits.js` | 64 | VISITORS: the admin page's panel of the people without an account, or not signed in, who opened the site: when, what they used and |
 | `public/wc.js` | 178 | WORLD CHAMPIONSHIP: the page (current cycle, title match, Champions wall). Loaded on demand by index.html. |
-| `public/wrapped.js` | 241 | Your 2026, wrapped: a full-screen show of a player's own year, one idea per screen, with two guesses to make before the answer is |
+| `public/wrapped.js` | 306 | Your 2026, wrapped: a full-screen show of a player's own year, one idea per screen, with two guesses to make before the answer is |
 | `public/index.html` | 823 |  |
 
 ## API routes (257, in lib/app.js unless a file is named, called as POST /api?r=<name>)
