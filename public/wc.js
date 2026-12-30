@@ -28,7 +28,7 @@
   };
 
   function champCard(d) {
-    if (!d.champ) return `<section class="wc-champ vacant"><div class="wc-tro">${TROPHY}</div><div><h2 class="wc-name muted">The title is vacant</h2><div class="muted">No one is World Champion yet. The first title match decides it.</div></div></section>`;
+    if (!d.champ) return `<section class="wc-champ vacant">${Pals.svg('crown', 92)}<div><h2 class="wc-name muted">The title is vacant</h2><div class="muted">No one is World Champion yet. The first title match decides it.</div></div></section>`;
     const c = d.champ, days = Math.max(1, Math.round((d.now - c.since) / DAY));
     return `<section class="wc-champ"><div class="wc-tro">${TROPHY}</div><div>
       <h2 class="wc-name">${who(c.name, 40)}</h2>

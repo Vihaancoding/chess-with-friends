@@ -35,7 +35,7 @@
     document.title = st.state === 'picking' ? '● Opponent found · Chess' : st.state === 'searching' ? 'Searching… · Chess' : 'Anonymous · Chess';   // seen from another tab
     if (st.state === 'picking') {
       // paired: both pick a time control
-      if (!$('#mmPickW')) el.innerHTML = `<div class="mmwrap" id="mmPickW"><div class="mmfound" aria-hidden="true">♞</div><h1 class="ptitle">Opponent found</h1>
+      if (!$('#mmPickW')) el.innerHTML = `<div class="mmwrap" id="mmPickW">${Pals.svg('happy', 96)}<h1 class="ptitle">Opponent found</h1>
         <div class="mmsub">Pick a time control. If you both pick the same one, that's the game; if not, a coin flip decides between your two picks.</div>
         <div class="mmboost">Rated ${boostTxt()} · wins and losses count ${Z.boost} times</div>
         <div class="mmtcs" role="group" aria-label="Time control" id="mmPick"></div><div class="mmtime" id="mmPickT" role="timer" aria-live="off"></div><div class="muted mmhint" id="mmPickH"></div></div>`;
@@ -45,7 +45,7 @@
       return;
     }
     if (st.state === 'searching') {
-      if (!$('#mmSearch')) el.innerHTML = `<div class="mmwrap" id="mmSearch"><div class="mmradar" aria-hidden="true"><i></i><i></i><i></i><img src="/piece/cburnett/wN.svg" alt=""></div>
+      if (!$('#mmSearch')) el.innerHTML = `<div class="mmwrap" id="mmSearch"><div class="mmradar" aria-hidden="true"><i></i><i></i><i></i>${Pals.svg('search', 84)}</div>
         <h1 class="ptitle">Looking for an opponent</h1><div class="mmtc" id="mmTc"></div><div class="mmtime" id="mmTime" role="timer" aria-live="off"></div>
         <div class="muted mmhint" id="mmHint"></div><div class="mmacts" id="mmActs"></div></div>`;
       const tcs = st.tcs || [st.tc], any = !Z.tcs || tcs.length >= Z.tcs.length;

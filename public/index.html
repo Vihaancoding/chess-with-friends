@@ -683,6 +683,7 @@ Your account, games and ratings are all there. Bookmark the new site. After this
     <div class="panel hidden" id="emergDone" role="status"></div>
     <div class="panel hidden" id="pausebox" role="status"><span>Your opponent wants to pause the game</span><span class="row"><button class="primary small" id="pauseYes">Accept</button><button class="small" id="pauseNo">Decline</button></span></div>
     <div class="panel" id="invite">
+      <div id="invPals" aria-hidden="true"></div>
       <div class="muted" style="font-size:.85rem;font-weight:600">Game code — send this to your friend</div>
       <div class="gcode" id="gcode"></div>
       <div class="actions"><button id="copyCode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy code</button><button id="copyLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg> Copy link</button><button id="copyClub" class="hidden" title="Invite a friend into this club">Copy club invite</button><button id="copyGuest" title="A friend with no account plays you with this link">Copy guest link</button><button id="cancelGame">Cancel game</button></div>
@@ -744,6 +745,7 @@ Your account, games and ratings are all there. Bookmark the new site. After this
 </div>
 
 <div id="over" class="hidden" role="dialog" aria-labelledby="otitle"><div class="box">
+  <div id="opals" class="hidden" aria-hidden="true"></div>
   <div id="otitle"></div><div id="osub"></div>
   <div class="ovs"><div class="oside" id="oMe"></div><div class="ovsmid">VS</div><div class="oside" id="oOpp"></div></div>
   <div id="oanon" class="hidden"></div>
@@ -812,6 +814,7 @@ Your account, games and ratings are all there. Bookmark the new site. After this
 <script src="sfengine.js"></script>
 <script src="msrules.js"></script>
 <script src="excite.js"></script>
+<script src="pals.js"></script>
 <script src="main.js"></script>
 </body>
 </html>
