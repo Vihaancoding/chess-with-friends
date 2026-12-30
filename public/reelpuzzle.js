@@ -73,7 +73,15 @@
         <form id="rpForm" class="hidden" novalidate><p>Pick a name and you get a link. Send it to a friend, they tap it, and you are playing. No account needed.</p><label class="gsr" for="rpName">Your name</label><input id="rpName" maxlength="16" placeholder="Your name" autocomplete="nickname" spellcheck="false"><button class="primary" type="submit">Get the link</button><div id="rpErr" class="pzmsg bad" role="alert"></div></form>` : ''}`;
     $('#pzResult').innerHTML = `<div id="soloPz"></div>${top}<section class="pzcard rpcta">${friend}</section>
       <section class="pzcard pzresult"><div id="pzReview"></div></section>`;
-    if (ask) { track('pzask'); $('#rpJoin').onsubmit = join; }
+    if (ask) {
+      $('#rpJoin').onsubmit = join;
+      new IntersectionObserver((e, o) => { if (e.some((x) => x.isIntersecting)) { o.disconnect(); track('pzask'); } }, { threshold: 0.9 }).observe($('#rpJoin'));   // counted once it is really on the screen
+      // every third one: the box takes the place of "Next puzzle", or a phone never shows it (it would be below the screen)
+      if (solved && w % ASK === 0) {
+        $('#pzBtns').innerHTML = ''; $('#rpUp').insertAdjacentHTML('beforeend', '<button type="button" data-pznext>Skip, next puzzle</button>');
+        setTimeout(() => { const c = $('#rpUp'), y = c ? c.getBoundingClientRect().bottom + 12 - innerHeight : 0; if (y > 0) scrollBy({ top: y, behavior: 'smooth' }); }, 350);
+      }
+    }
     if ($('#rpPlay')) $('#rpPlay').onclick = (e) => { e.currentTarget.classList.add('hidden'); $('#rpForm').classList.remove('hidden'); $('#rpName').focus(); };
     if (user && soloMe()) loadScript('/solo.js').then(() => Solo.paint($('#soloPz'))).catch(() => {});
     if (r.facts) { P.words = r.text; Z.review(P, r.facts); if (!user && $('#pzEngine')) $('#pzEngine').remove(); }      // the engine is a big download: not for someone just passing by

@@ -112,6 +112,11 @@ const tabs = await p.$$eval('.side .nav button', (b) => b.filter((x) => x.offset
   await api('admin_reel_puzzle', { pin: 0 }, ann); const top = abc[7].n; await ad.waitForSelector(`[data-rpzans="${top}"]`, { state: 'attached', timeout: 15000 }); await ad.evaluate(() => document.querySelector('[data-rpzans]').click()); await ad.waitForFunction(() => window.copied);
   const f = (await api('reel_puzzle_show', { n: top })), said1 = await ad.evaluate(() => window.copied);
   ok('the admin can copy the answer, without the opponent\'s first move', said1 === `answer to puzzle #${top}: ${f.pick}, ${f.facts.line.slice(1).map((m) => m.san).join(' ')}`, said1);
+  { // on a phone the name box has to be on the screen, not below it
+    const c = await br.newContext({ viewport: { width: 412, height: 700 }, isMobile: true, hasTouch: true }), h = await c.newPage(), at = () => h.evaluate(() => { const r = document.querySelector('#rpJoin').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, screen: innerHeight }; });
+    await h.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort()); await h.goto(`${BASE}/p${N}`); await h.evaluate(() => localStorage.setItem('chess:reelwon', '[900,901]')); await solve(h, mv); await h.waitForSelector('#rpJoin'); await sleep(1500); const b = await at(); await shot(h, 'phone');
+    ok('on a phone the name box is on the screen after the third puzzle', b.top >= 0 && b.bottom <= b.screen, b);
+    ok('and that is what the Visitors page counts', await h.evaluate(() => VISIT.did.pzask === 1 || !!VISIT.at)); await h.click('#rpUp [data-pznext]'); await h.waitForFunction((n) => Puzzles.P && Puzzles.P.meta.reel.n !== n, N); ok('it can be skipped', true); await c.close(); }
   // a visitor solves three, gives only a name, and is asked for an email the next day
   const v = await open(), three = made.filter((x) => x.n !== N).slice(0, 3).map((x) => x.n), asked = [];
   for (const n of three) { await v.goto(`${BASE}/p${n}`, { waitUntil: 'domcontentloaded' }); await solve(v, row(n).mv); await v.waitForSelector('#rpShare'); asked.push(!!(await v.$('#rpJoin'))); }

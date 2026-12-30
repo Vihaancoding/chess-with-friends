@@ -449,7 +449,7 @@ function finishAuth(r) {
 // ----- visitor log (lib/visits.js): tells the server this page is open, for the admin page's Visitors panel -----
 // When it opens, after signing in, every 3 seconds in a visitor's first half minute, every 15 until two minutes, and every 2 minutes after that while it is on screen. The browser id is random and says nothing about the person.
 // With it goes what was used since the last one: seconds on each page, how often each kind of thing was done, what went wrong, and
-// where they are now. Only the fixed words below are sent: never what anyone typed, a chat, a move or a name.
+// where they are now. Only the fixed words below are sent, and the browser's own message when the page broke: never what anyone typed, a chat, a move or a name.
 const VISIT = { at: 0, as: null, timer: 0, input: Date.now(), pg: {}, did: {},
   land: (() => { const p = location.pathname, q = new URLSearchParams(location.search); return /^\/(p\d+|puzzle)$/.test(p) ? 'puzzle' : /^\/learn-/.test(p) || q.has('learn') ? 'lesson' : q.has('play') ? 'invite' : q.has('join') ? 'join' : q.has('game') ? 'game' : 'home'; })() };
 const track = (k, n = 1) => { VISIT.did[k] = (VISIT.did[k] || 0) + n; };
@@ -481,7 +481,7 @@ function visitState() {
 }
 ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach((ev) => addEventListener(ev, () => { VISIT.input = Date.now(); }, { passive: true, capture: true }));
 setInterval(() => { try { if (document.hidden) return; const p = visitPage(); if (p === 'waiting' || Date.now() - VISIT.input < (/^(game|bot|local|watch|analysis|puzzles)$/.test(p) ? 180e3 : 60e3)) VISIT.pg[p] = (VISIT.pg[p] || 0) + 1; } catch {} }, 1000);   // a minute without a touch is not using it (three at a board: thinking)
-addEventListener('error', (e) => { if (e.message && e.filename && !/extension:/.test(e.filename)) track('f_js'); });
+addEventListener('error', (e) => { if (e.message && e.filename && !/extension:/.test(e.filename)) { track('f_js'); VISIT.err = `${e.message} (${e.filename.split(/[?#]/)[0].split('/').pop() || 'page'}:${e.lineno})`.slice(0, 160); } });
 addEventListener('load', () => { if (performance.now() > 6000) track('f_slow'); });
 $('#authForm').addEventListener('input', () => { if (!VISIT.typed) { VISIT.typed = true; track('typed'); } });
 const visitId = () => { try { let v = localStorage.getItem('chess:vid'); if (!v) localStorage.setItem('chess:vid', (v = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => (x % 36).toString(36)).join(''))); return v; } catch { return ''; } };
@@ -492,11 +492,11 @@ function visitPing(leaving) {
   const v = visitId(); if (!v) return;
   VISIT.at = Date.now(); VISIT.as = as;
   const from = (() => { try { const u = new URL(document.referrer); return u.host === location.host ? '' : u.hostname; } catch { return ''; } })();
-  const pg = VISIT.pg, did = VISIT.did, got = VISIT.got; VISIT.pg = {}; VISIT.did = {}; VISIT.got = null;
+  const pg = VISIT.pg, did = VISIT.did, got = VISIT.got, err = VISIT.err; VISIT.pg = {}; VISIT.did = {}; VISIT.got = null; VISIT.err = '';
   let st = ''; try { st = visitState(); } catch {}
-  api('visit', { v, pg, did, st, land: VISIT.land, ...(got ? { got } : {}), ...(from ? { from } : {}), ...(navigator.webdriver ? { auto: 1 } : {}) }, { keepalive: true }).then((r) => {
+  api('visit', { v, pg, did, st, land: VISIT.land, ...(got ? { got } : {}), ...(err ? { err } : {}), ...(from ? { from } : {}), ...(navigator.webdriver ? { auto: 1 } : {}) }, { keepalive: true }).then((r) => {
     if (!r.ok) for (const [to, was] of [[VISIT.pg, pg], [VISIT.did, did]]) for (const k in was) to[k] = (to[k] || 0) + was[k];   // not received: sent with the next one
-    if (!r.ok) VISIT.got = VISIT.got || got;
+    if (!r.ok) { VISIT.got = VISIT.got || got; VISIT.err = VISIT.err || err; }
     else if (r.msg && r.msg.i > (VISIT.msgAt || 0)) { VISIT.msg = r.msg; vnote(); }
   });
 }
