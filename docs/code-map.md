@@ -284,7 +284,7 @@ flowchart LR
 | `lib/streaks.js` | 70 | Win streaks, from each player's very first completed game. Pure and deterministic: the stats are always rebuilt from the player's |
 | `lib/studyai.js` | 96 | Study chat: a player asks about an opening, an endgame or a position and gets a short answer plus lines to play through. |
 | `lib/tribunal.js` | 76 | Fair-play tribunal: pure rules. When the engine check is sure enough a game is forfeited, a case opens, the community |
-| `lib/visits.js` | 268 | Visitor log for the admin page's Visitors panel: who opened the site, when, and whether they have an account. |
+| `lib/visits.js` | 269 | Visitor log for the admin page's Visitors panel: who opened the site, when, and whether they have an account. |
 | `lib/wc.js` | 154 | WORLD CHAMPIONSHIP: one title per server, contested every two weeks. Pure functions on the state document ("wc"); |
 | `lib/wrapped.js` | 120 | Your year, wrapped (public/wrapped.js shows it): opens by itself the first time a player is on the home page in 2027, once. |
 | `lib/youtube.js` | 27 | Posting a finished reel to the owner's YouTube channel as a Short, after Instagram or instead of it (lib/autopost.js). |
@@ -318,7 +318,7 @@ flowchart LR
 | `public/promo.js` | 63 | The admin page's "Promotional email" panel: pick a starting text, change it, see it as it will arrive, test it, send it (lib/promo |
 | `public/puzzles.js` | 583 | Puzzle trainer: authentic Lichess puzzles from the server's local index, chosen by theme, difficulty, an AI search, your weak |
 | `public/records.js` | 106 | SERVER RECORDS: the Hall of Fame page and the record announcements (loaded on demand by index.html). |
-| `public/reelpuzzle.js` | 93 | The puzzle from a reel (/p12, the link in its caption; /puzzle opens the newest) on the site's own puzzle page: same board, panel  |
+| `public/reelpuzzle.js` | 101 | The puzzle from a reel (/p12, the link in its caption; /puzzle opens the newest) on the site's own puzzle page: same board, panel  |
 | `public/sandbox.js` | 175 | Sandbox room: one blank board shared by a room. Put any pieces anywhere, then play from that position; notes and the |
 | `public/sfengine.js` | 184 | Stockfish as an alternative analysis engine (Stockfish 19 lite, single-threaded WebAssembly, in public/stockfish/; |
 | `public/slides.js` | 318 | Swipe posts for Instagram: 2 to 10 pictures (JPEG, 1080x1440: 3:4, like the profile grid; and the same ones as 1080x1350 in case I |

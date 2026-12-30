@@ -76,6 +76,8 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
   await api('visit', { v: vid('g'), pg: { welcome: 5, evil: 9, learn: 'x', __proto__: 3 }, did: { hack: 1, bot: 1e9 }, st: '<b>', land: 'nope' });
   const g1 = (await api('admin_visits', { days: 1 }, A)).rows.find((x) => x.id === 'v:' + vid('g'));
   ok('only known words and sane numbers are kept', g1.pages.length === 1 && g1.did[0][1] === 1000 && !g1.land && !g1.visits[0].end, g1);
+  await api('visit', { v: vid('g'), did: { f_js: 1 }, err: 'x is null\n (main.js:12)' + 'y'.repeat(300) }); await api('visit', { v: vid('g'), err: { a: 1 } });
+  { const j = (await api('admin_visits', { days: 1 }, A)).rows.find((x) => x.id === 'v:' + vid('g')); ok('what a page error said is kept, short, and only text', /^x is null \(main\.js:12\)y+$/.test(j.visits[0].err) && j.visits[0].err.length === 160, j.visits[0]); }
   { const w = await open(null); await sleep(1500); await w.click('#ctaUp'); await w.fill('#nameIn', 'zed'); await w.fill('#emailIn', 'zed@x.io'); await w.fill('#passIn', 'password1'); await w.fill('#srvIn', 'WRONG1'); await sleep(1300); await w.click('#go'); await sleep(1200);
     const seen = w.waitForResponse(/r=visit/), had = await w.evaluate(() => { VISIT.at = 1; Object.defineProperty(document, 'hidden', { get: () => true }); document.dispatchEvent(new Event('visibilitychange')); return visitId(); }); await seen;
     const e = (await store.get(V.dayKey(Date.now())) && (await api('admin_visits', { days: 1 }, A)).rows.find((x) => x.id === 'v:' + had)) || {}, t = JSON.stringify(e);
