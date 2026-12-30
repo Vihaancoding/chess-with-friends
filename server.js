@@ -43,6 +43,7 @@ function serveStatic(req, res, full, page = '/') {   // page: which of index.htm
       if (err2) { res.writeHead(404); return res.end('Not found'); }
       if (full === INDEX && CDN_BASE) raw = Buffer.from(cdn.rewriteIndex(raw.toString('utf8'), CDN_BASE));
       if (full === INDEX) raw = Buffer.from(seo.head(raw.toString('utf8').replace(/__ORIGIN__/g, ORIGIN), page, ORIGIN));   // link-preview tags need absolute addresses
+      if (full === INDEX && page === '/puzzle') raw = Buffer.from(cdn.puzzleHead(raw.toString('utf8'), CDN_BASE));
       const type = MIME[path.extname(full)] || 'application/octet-stream';
       const gz = raw.length > 1024 && !/^image\/(png|jpe?g|gif|webp)/.test(type) ? zlib.gzipSync(raw, { level: 9 }) : null;
       const etag = '"' + require('crypto').createHash('sha1').update(raw).digest('base64url').slice(0, 20) + '"';

@@ -36,7 +36,7 @@ const shot = (p, n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.
   const N = made.find((x) => x.puzzle.steps > 1).n, mv = row(N).mv, M = made.find((x) => x.n !== N && x.n !== 13).n;
 
   const br = await chromium.launch(), open = async (who) => { const c = await br.newContext({ viewport: { width: 1280, height: 860 } }), q = await c.newPage(); q.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); }); await q.route(/cdn\.jsdelivr\.net|fonts\.g/, (x) => x.abort()); await c.addInitScript((w) => { localStorage.setItem('chess:help', '0'); localStorage.setItem('chess:whatsnew', 'x'); if (w) localStorage.setItem('chess:user', JSON.stringify(w)); }, who || null); return q; };
-  const p = await open();
+  const p = await open(), asks = []; p.on('request', (r) => { if (/reel_puzzle$|\/(daily|boardkit|puzzles|reelpuzzle|gate|main)\.js$/.test(r.url())) asks.push(r.url().split(/[/=]/).pop()); });
   const ready = (q) => q.waitForFunction(() => window.Puzzles && Puzzles.P && !Puzzles.P.busy, null, { timeout: 15000 });
   const tap = async (q, u) => { await q.click(`#pzBoard [data-sq="${sq(u)}"]`); await q.click(`#pzBoard [data-sq="${sq(u.slice(2))}"]`); if (u[4]) await q.click(`[data-promo="${u[4].toUpperCase()}"]`).catch(() => {}); };
   const side = (q) => q.textContent('#pzPlay').then((t) => t.replace(/\s+/g, ' '));
@@ -44,6 +44,12 @@ const shot = (p, n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.
   await p.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await ready(p);
   ok('a visitor with no account gets the site\'s own puzzle page, menu and all', await p.isVisible('.side .nav') && await p.isVisible('#pzBoard') && await p.isVisible('#vbox') && !(await p.isVisible('.side .userbox')) && new RegExp(`Puzzle #${N}(?!\\d)`).test(await side(p)), await side(p));
   await shot(p, 'rp1');
+  ok('the puzzle and its scripts are asked for with the page, once each', asks.indexOf('reel_puzzle') >= 0 && asks.length === 7 && new Set(asks).size === 7, asks);
+  { const x = await open(); let go; const held = new Promise((r) => { go = r; }); await x.route(/\/main\.(js|css)$/, async (r) => { await held; r.continue(); }); x.goto(`${BASE}/p${N}`).catch(() => {});
+    await x.waitForFunction(() => { const b = document.querySelector('#boot svg'); return b && getComputedStyle(b).opacity === '1'; }, null, { timeout: 8000 }); const early = await x.evaluate(() => typeof show === 'undefined' && ![...document.styleSheets].some((c) => /main\.css/.test(c.href)));   // its fade-in only runs once the page is being drawn
+    await shot(x, 'boot'); go(); await ready(x);
+    ok('the mascots are drawn while the styles and code are still on their way, then gone', early && !(await x.$('#boot')), early); await x.close(); }
+  { const x = await open(); let k = 0; await x.route(/r=reel_puzzle$/, (r) => (k++ ? r.continue() : r.abort())); await x.goto(`${BASE}/p${N}`, { waitUntil: 'domcontentloaded' }); await ready(x); ok('if the early request fails it is asked for again', k === 2, k); await x.close(); }
 const tabs = await p.$$eval('.side .nav button', (b) => b.filter((x) => x.offsetParent && !/^nav(Puzzles|Learn)$/.test(x.id)).map((x) => x.id)), said = [];
   for (const t of tabs) { await p.click('#' + t); await p.waitForFunction((id) => window.Gate && Gate.id === id, t); said.push(await p.textContent('#gateH')); await shot(p, 'gate-' + t); }
   ok('every other tab opens to its outline, saying it needs a server', tabs.length >= 10 && said.every((x) => /needs? a server$/.test(x)) && new Set(said).size === tabs.length && await p.isVisible('.gsk') && !(await p.isVisible('#puzzles')), said);

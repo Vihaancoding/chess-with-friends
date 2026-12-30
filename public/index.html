@@ -29,9 +29,21 @@
 <!-- the font must never hold the page up (slow or filtered networks): it loads in the background and swaps in -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="main.css">
 </head>
 <body data-view="welcome">
+<!-- the mascots while the page loads: removed by the first show() in main.js. The stylesheet comes after them, so they are drawn without waiting for it.
+     They fade in after a moment: a page that loads at once never shows them -->
+<style>
+  html { background: #302e2b; }
+  #boot { position: fixed; inset: 0; z-index: 200; display: grid; place-content: center; justify-items: center; gap: 14px; background: #302e2b; color: #bab9b5; font: 700 15px/1.4 "Noto Sans", system-ui, sans-serif; }
+  #boot svg, #boot span { animation: bootin .25s .2s both; }
+  #boot g { animation: boothop 1.1s .5s infinite; } #boot g + g { animation-delay: .7s; }
+  @keyframes bootin { from { opacity: 0; } } @keyframes boothop { 0%, 45%, 100% { transform: none; } 20% { transform: translateY(-7px); } }
+  @media (prefers-reduced-motion: reduce) { #boot g { animation: none; } }
+</style>
+<div id="boot" role="status"><svg viewBox="0 16 106 86" width="132" height="107" aria-hidden="true"><g><rect x="15" y="32" width="46" height="46" rx="8.5" fill="#769656"/><ellipse cx="22" cy="45" rx="2.9" ry="4.3" fill="#262522"/><ellipse cx="36" cy="45" rx="2.9" ry="4.3" fill="#262522"/></g><g><rect x="41" y="52" width="46" height="46" rx="8.5" fill="#eeeed2"/><ellipse cx="56" cy="75" rx="2.9" ry="4.3" fill="#262522"/><ellipse cx="72" cy="75" rx="2.9" ry="4.3" fill="#262522"/></g></svg><span>Setting up the board…</span></div>
+<noscript><style>#boot { display: none; }</style></noscript>
+<link rel="stylesheet" href="main.css">
 
 <div class="app">
 <nav class="side">

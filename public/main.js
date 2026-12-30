@@ -62,7 +62,7 @@ function viewChanged(id) {
   window.scrollTo(0, 0);
   closeSheet(); ['#skinModal', '#homeModal', '#dmgModal', '#promo'].forEach((x) => $(x).classList.add('hidden'));
 }
-const show = (id) => { showSeq++; if (document.body.dataset.view !== id) viewChanged(id); if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'owner', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'wcpage', 'mm', 'tune', 'reels', 'analysis', 'study', 'guest', 'gate'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
+const show = (id) => { showSeq++; { const b = document.getElementById('boot'); if (b) b.remove(); } if (document.body.dataset.view !== id) viewChanged(id); if (id === 'game') ensureOpenings(); document.body.dataset.view = id; ['welcome', 'lobby', 'game', 'admin', 'owner', 'profile', 'learn', 'coach', 'tours', 'rivals', 'lounge', 'sandbox', 'puzzles', 'records', 'wcpage', 'mm', 'tune', 'reels', 'analysis', 'study', 'guest', 'gate'].forEach((v) => $('#' + v).classList.toggle('hidden', v !== id)); if (id !== 'analysis' && window.AnBoard) AnBoard.leave(); if (id !== 'study' && window.Study) Study.leave(); };
 
 let user = null;       // { name, token, elo, ... }
 let view = 'welcome';
