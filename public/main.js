@@ -2765,10 +2765,20 @@ async function rpzAnswer(n, btn) {
   const a = await api('reel_puzzle_show', { n }); if (!a.ok) { $('#clipMsg').textContent = a.error || 'Could not get the answer.'; return; }
   slCopy(`answer to puzzle #${n}: ${a.pick ? a.pick + ', ' : ''}${a.facts ? a.facts.line.filter((m) => !m.setup).map((m) => m.san).join(' ') : a.san}`, btn);
 }
+// a post's caption with the offer of a free server above its hashtags, when that is switched on
+async function capOffer(cap) {
+  const r = await api('admin_reel_puzzle'); if (!r.ok || !r.offer) return cap;
+  return cap.replace('\n\n#', () => '\n\nwant a free private server to play your friends? comment or message me “server” and i’ll set one up\n\n#');
+}
+$('#capOffer').onchange = async (e) => {
+  const c = e.target, on = c.checked; c.disabled = true; const r = await api('admin_reel_puzzle', { offer: on }); c.disabled = false;
+  if (!r.ok) c.checked = !on; $('#clipMsg').textContent = r.ok ? `New captions ${on ? 'offer a free server' : 'no longer offer a server'}. Captions already made stay as they are.` : r.error || 'Could not save that.';
+};
 // the puzzles behind the cliffhanger reels: the one link that opens the newest, and how each is doing
 async function loadReelPz(pin) {
   if (pin !== undefined) await api('admin_reel_puzzle', { pin });
   const r = await api('admin_reel_puzzle'), box = $('#reelPz'); if (!r.ok || !box) return;
+  $('#capOffer').checked = r.offer; $('#capOffer').disabled = false;
   box.classList.toggle('hidden', !r.list.length); if (!r.list.length) return;
   setHTML(box, `<b>Each puzzle reel's caption has its own link.</b> One link for your profile, if you want it too: <code>${esc(location.origin)}/puzzle</code> <button type="button" class="small" id="rpzCopy">Copy</button>
     <div style="margin-top:6px"><label>It opens <select id="rpzPin" style="width:auto"><option value="0">the newest puzzle</option>${r.list.map((p) => `<option value="${p.n}"${p.n === r.pin ? ' selected' : ''}>puzzle #${p.n}</option>`).join('')}</select></label> <span class="muted" style="font-size:.8rem;font-weight:600">Set it to the number in the video you posted last, so nobody sees a puzzle early.</span></div>
@@ -2843,7 +2853,7 @@ async function clipOne(row, say, only, again = {}) {
     seed = out.seed;                                                          // both parts: the same three answers
     // the fast way already checked its mix was not silent; a live recording is played back to check it
     if (out.sound) { if (out.live) tell('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; }
-    made.push({ ...out, by, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}${part ? '-part-' + part : ''}.${out.ext}`, cap: Clips.caption(card, location.origin, ai, out) });
+    made.push({ ...out, by, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}${part ? '-part-' + part : ''}.${out.ext}`, cap: await capOffer(Clips.caption(card, location.origin, ai, out)) });
   }
   api('admin_clip_games', { done: card.id }).catch(() => {});
   return { ...made[0], part2: made[1] || null, card, gid: g.game.id };
@@ -2858,7 +2868,7 @@ async function clipNoGame(fmt, say) {
     if (r.puzzle) loadReelPz();
     const out = await Versus.make({ ...r, num: r.puzzle ? r.num : 0, n: r.vs, url: location.origin, pieces: PIECE_HOME, ac: CLIP.ac, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
     if (out.sound) out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown';
-    return { ...out, by: '', url: URL.createObjectURL(out.blob), name: `chess-vs-${out.story}-${r.vs}.${out.ext}`, cap: Versus.caption(out, location.origin), part2: null, card: { id: 'vs-' + r.vs } };
+    return { ...out, by: '', url: URL.createObjectURL(out.blob), name: `chess-vs-${out.story}-${r.vs}.${out.ext}`, cap: await capOffer(Versus.caption(out, location.origin)), part2: null, card: { id: 'vs-' + r.vs } };
   }
   if (fmt === 'tip') {
     if (!window.COURSES) await loadScript('lessons.js'); if (!window.ChessTips) await loadScript('tips.js');
@@ -2872,7 +2882,7 @@ async function clipNoGame(fmt, say) {
   Object.assign(card, { w: 'White', b: 'Black', result: null, reason: '' });
   const out = await Clips.make({ card, game: { hist: [], players: {} }, url: location.origin, pieces: PIECE_HOME, format: fmt, num, ac: CLIP.ac, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   if (out.sound) out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown';
-  return { ...out, by: '', url: URL.createObjectURL(out.blob), name: `${name}.${out.ext}`, cap: Clips.caption(card, location.origin, null, out), part2: null, card };
+  return { ...out, by: '', url: URL.createObjectURL(out.blob), name: `${name}.${out.ext}`, cap: await capOffer(Clips.caption(card, location.origin, null, out)), part2: null, card };
 }
 // the sound is turned on during the click itself: many browsers keep it off when it starts later (live recording uses it)
 function clipAudioOn() {
