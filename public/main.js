@@ -446,7 +446,7 @@ function finishAuth(r) {
   if (r.w != null) $('#meRec').textContent = `${r.w}W ${r.l}L ${r.d}D`;
 }
 // ----- visitor log (lib/visits.js): tells the server this page is open, for the admin page's Visitors panel -----
-// When it opens, after signing in, and every 2 minutes while it is on screen. The browser id is random and says nothing about the person.
+// When it opens, after signing in, every 3 seconds in a visitor's first half minute, every 15 until two minutes, and every 2 minutes after that while it is on screen. The browser id is random and says nothing about the person.
 // With it goes what was used since the last one: seconds on each page, how often each kind of thing was done, what went wrong, and
 // where they are now. Only the fixed words below are sent: never what anyone typed, a chat, a move or a name.
 const VISIT = { at: 0, as: null, timer: 0, input: Date.now(), pg: {}, did: {},
@@ -479,14 +479,16 @@ function visitState() {
   return st && st.over ? (st.result === snap.you ? 'won' : st.result === 'w' || st.result === 'b' ? 'lost' : 'drew') : p;
 }
 ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach((ev) => addEventListener(ev, () => { VISIT.input = Date.now(); }, { passive: true, capture: true }));
-setInterval(() => { try { if (document.hidden) return; const p = visitPage(); if (p === 'waiting' || Date.now() - VISIT.input < 120e3) VISIT.pg[p] = (VISIT.pg[p] || 0) + 1; } catch {} }, 1000);   // two minutes without a touch is not using it
+setInterval(() => { try { if (document.hidden) return; const p = visitPage(); if (p === 'waiting' || Date.now() - VISIT.input < (/^(game|bot|local|watch|analysis|puzzles)$/.test(p) ? 180e3 : 60e3)) VISIT.pg[p] = (VISIT.pg[p] || 0) + 1; } catch {} }, 1000);   // a minute without a touch is not using it (three at a board: thinking)
 addEventListener('error', (e) => { if (e.message && e.filename && !/extension:/.test(e.filename)) track('f_js'); });
 addEventListener('load', () => { if (performance.now() > 6000) track('f_slow'); });
 $('#authForm').addEventListener('input', () => { if (!VISIT.typed) { VISIT.typed = true; track('typed'); } });
 const visitId = () => { try { let v = localStorage.getItem('chess:vid'); if (!v) localStorage.setItem('chess:vid', (v = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => (x % 36).toString(36)).join(''))); return v; } catch { return ''; } };
 function visitPing(leaving) {
-  const v = visitId(), as = user ? user.name : '', gap = leaving ? 3e3 : as === VISIT.as ? 110e3 * SLOW : 0;
-  if (!v || (document.hidden && !leaving) || Date.now() - VISIT.at < gap) return;
+  const as = user ? user.name : '', gap = leaving ? 0 : as !== VISIT.as ? 0 : (!user || user.guest) && performance.now() < 120e3 ? (performance.now() < 32e3 ? 2900 : 14e3) * SLOW : 110e3 * SLOW;   // a visitor's first two minutes are told often: most leave in them, and phones often close a page without letting it say so
+  if (leaving && VISIT.at && !Object.keys(VISIT.pg).length && !Object.keys(VISIT.did).length) return;   // nothing new to tell
+  if ((document.hidden && !leaving) || (!VISIT.at && !leaving && performance.now() < 1200) || Date.now() - VISIT.at < gap) return;
+  const v = visitId(); if (!v) return;
   VISIT.at = Date.now(); VISIT.as = as;
   const from = (() => { try { const u = new URL(document.referrer); return u.host === location.host ? '' : u.hostname; } catch { return ''; } })();
   const pg = VISIT.pg, did = VISIT.did; VISIT.pg = {}; VISIT.did = {};
@@ -496,7 +498,8 @@ function visitPing(leaving) {
   });
 }
 function visitSoon() { clearTimeout(VISIT.timer); VISIT.timer = setTimeout(visitPing, 1200); }
-setInterval(() => visitPing(), 120e3);
+setInterval(() => visitPing(), 1e3);   // visitPing decides when one is due
+addEventListener('pagehide', () => visitPing(true));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) visitPing(); else visitPing(true); });
 async function login(name, token) {
   const r = await api('resume', { name, token });
