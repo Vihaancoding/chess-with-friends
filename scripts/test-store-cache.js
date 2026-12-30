@@ -113,6 +113,8 @@ const count = async (fn) => { const r0 = reqs; const v = await fn(); return { n:
     ok('a write on the right version wins, on an old one loses', (await store.cas('room:ABCDE', { ...room, v: 5 }, 4)) === true && raw().v === 5 && (await store.cas('room:ABCDE', { ...room, v: 5 }, 4)) === false, raw().v);
     db.set('room:OLDER', { value: JSON.stringify(room), expires_at: null }); ok('a game saved before this is still read, and can be written', (await store.get('room:OLDER')).hist.length === 80 && (await store.cas('room:OLDER', { ...room, v: 5 }, 4)) === true, null);
     await store.inServer('2', () => store.create('room:ABCDE', room)); await sleep(450); ok('on other servers too', !JSON.parse(db.get('srv2:room:ABCDE').value).hist && (await store.inServer('2', () => store.get('room:ABCDE'))).moves.length === 80, null);
+    const list = Array.from({ length: 60 }, (_, i) => ({ id: 'm' + i, name: 'ann', text: 'good game number ' + i, ts: 1e12 + i }));
+    for (const k of ['chat:lobby', 'gchat:ABCDE', 'lchat:x', 'tchat:x']) { await store.set(k, { v: 7, list }); const got = JSON.parse(db.get(k).value); await sleep(420); ok(`chats too (${k})`, got.v === 7 && !got.list && (await store.get(k)).list[59].text === 'good game number 59' && (await store.cas(k, { v: 8, list }, 7)) === true, got.v); }
     await store.set('games:x', { v: 1, list: hist }); ok('nothing else is packed', JSON.parse(db.get('games:x').value).list.length === 80, null); }
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })();
