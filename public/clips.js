@@ -327,7 +327,7 @@
     }
     const lastP = pauses[pauses.length - 1], kEnd = steps.length ? steps[steps.length - 1].k : k0;
     const lowAt = cliff ? RV : ep ? EP : su ? slam : lastP ? lastP.at : 0, lowEnd = cliff ? RV + 0.8 : ep ? EB : su ? slam + 2.4 : lastP ? lastP.at + lastP.len : 0;
-    const T3 = T2 + (cr || tip || pz || soc || ep || st ? 0 : 2.6), TF = T3 + (feat ? (feat.id === 'tour' ? 2.9 : 2.2) : 0), TOTAL = TF + (cr ? 3.6 : cliff || tip ? 3.4 : pz || soc || ep || st ? 2.8 : 2);
+    const T3 = T2 + (cr || tip || pz || soc || ep || st ? 0 : 2.6), TF = T3 + (feat ? (feat.id === 'tour' ? 2.9 : 2.2) : 0), TOTAL = TF + (cr ? 3.6 : cliff && card.offer ? 4.6 : cliff || tip ? 3.4 : pz || soc || ep || st ? 2.8 : 2);
     const landAt = (k) => { for (let i = steps.length - 1; i >= 0; i--) if (steps[i].k === k) return steps[i].t + steps[i].sl; return -9; };
     const endAt = steps.length ? steps[steps.length - 1].t + steps[steps.length - 1].sl : 0;
     const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, ''), addr = host + (tip ? '/learn-' + tip.slug : '');
@@ -1040,9 +1040,18 @@
       } else {
         const a = ease((t - TF) / 0.25);
         if (soc) { ctx.fillStyle = `rgba(0,0,0,${0.7 * a})`; wash(); }
-        meme(ctx, soc ? socCta : ep ? epCta : st ? stCta : pz ? pzCta : tip ? 'learn more on the chess website. link in the caption' : cta, part === 1 || cliff || tip ? 285 : 310, { sizes: [88, 78, 68], alpha: a, age: t - TF });
-        // a puzzle asks for the follow and nothing else: its link is in the caption
-        if (!cliff) {
+        meme(ctx, soc ? socCta : ep ? epCta : st ? stCta : pz ? pzCta : tip ? 'learn more on the chess website. link in the caption' : cta, cliff && card.offer ? 245 : part === 1 || cliff || tip ? 285 : 310, { sizes: [88, 78, 68], alpha: a, age: t - TF });
+        // a puzzle asks for the follow, then offers a free server (card.offer); its link is in the caption
+        if (cliff) {
+          const b = card.offer ? ease((t - TF - 1.2) / 0.3) : 0;
+          if (b > 0) {
+            ctx.save(); ctx.globalAlpha = b; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            rrect(ctx, (W - 860) / 2, 440, 860, 136, 40); ctx.fillStyle = '#fff'; ctx.fill(); ctx.fillStyle = '#1c1b19';
+            ctx.font = FONT(38, 700); ctx.fillText('want a free server to play your friends?', W / 2, 480, 800);
+            ctx.font = FONT(50, 900); ctx.fillText('comment “server”', W / 2, 536, 800);
+            ctx.restore();
+          }
+        } else {
           ctx.save(); ctx.globalAlpha = a;
           ctx.font = FONT(50, 800); const tw = Math.min(900, ctx.measureText(addr).width + 80);
           rrect(ctx, (W - tw) / 2, 450, tw, 96, 48); ctx.fillStyle = '#fff'; ctx.fill();

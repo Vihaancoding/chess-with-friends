@@ -2772,7 +2772,7 @@ async function capOffer(cap) {
 }
 $('#capOffer').onchange = async (e) => {
   const c = e.target, on = c.checked; c.disabled = true; const r = await api('admin_reel_puzzle', { offer: on }); c.disabled = false;
-  if (!r.ok) c.checked = !on; $('#clipMsg').textContent = r.ok ? `New captions ${on ? 'offer a free server' : 'no longer offer a server'}. Captions already made stay as they are.` : r.error || 'Could not save that.';
+  if (!r.ok) c.checked = !on; $('#clipMsg').textContent = r.ok ? `New posts ${on ? 'offer a free server' : 'no longer offer a server'}. The ones already made stay as they are.` : r.error || 'Could not save that.';
 };
 // the puzzles behind the cliffhanger reels: the one link that opens the newest, and how each is doing
 async function loadReelPz(pin) {
@@ -2877,7 +2877,7 @@ async function clipNoGame(fmt, say) {
   } else {
     say('Picking a puzzle…');
     const r = await api('admin_reel_puzzle', { make: true, level: $('#clipPzKind').value }); if (!r.ok) throw new Error(r.error || 'Could not put the puzzle on the site.');
-    loadReelPz(); num = r.n; card = { id: 'puzzle-' + num, puzzle: r.puzzle }; name = `chess-puzzle-${num}`;
+    loadReelPz(); num = r.n; card = { id: 'puzzle-' + num, puzzle: r.puzzle, offer: r.offer }; name = `chess-puzzle-${num}`;
   }
   Object.assign(card, { w: 'White', b: 'Black', result: null, reason: '' });
   const out = await Clips.make({ card, game: { hist: [], players: {} }, url: location.origin, pieces: PIECE_HOME, format: fmt, num, ac: CLIP.ac, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
