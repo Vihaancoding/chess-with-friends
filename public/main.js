@@ -183,7 +183,7 @@ const tcLabel = (tc) => (tc ? `${tc.base / 60} + ${tc.inc}${tc.stage ? `, then +
 
 
 // ---------- live updates: pushed events (Supabase Realtime in production, SSE locally), polling as a fallback ----------
-const RTC = { mode: 'none', sb: null, ready: null, conn: Math.random().toString(36).slice(2) + Date.now().toString(36) };
+const RTC = { mode: 'none', ready: null, conn: [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('') };   // conn: names this page's stream, so it must not be guessable
 const loadOne = (src) => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => { el.remove(); no(new Error('could not load ' + src)); }; document.head.appendChild(el); });
 // our own scripts come from the CDN when index.html names one (self.CDN, see lib/cdn.js), from this server if that fails
 const cdnUrl = (src) => (self.CDN && !/^([a-z]+:)?\/\//i.test(src) ? self.CDN + src.replace(/^\//, '') : '');
@@ -197,13 +197,6 @@ function rtInit() {
     }
     RTC.mode = c.ok ? c.rt : 'none';
     RTC.ice = (c.ok && c.ice) || [{ urls: 'stun:stun.l.google.com:19302' }];
-    if (RTC.mode === 'supabase') {
-      RTC.url = c.url; RTC.anon = c.anon;
-      try {
-        await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js');   // pinned: a new release can't change behaviour under us
-        RTC.sb = window.supabase.createClient(c.url, c.anon, { auth: { persistSession: false, autoRefreshToken: false } });   // one websocket; channels share it
-      } catch { RTC.mode = 'none'; }
-    }
   })();
   return RTC.ready;
 }
@@ -269,17 +262,25 @@ function paintServerName(name) {
     t.textContent = name;
   });
 }
-// Local dev (SSE): ONE EventSource for the whole session; topics are added/removed on it without reconnecting.
-const SSE = { es: null, open: false, everOpen: false, topics: new Map() };
-const sseTopics = (op, list) => fetch(`/api/events?conn=${RTC.conn}&${op}=${encodeURIComponent(list.join(','))}`, { method: 'POST' }).catch(() => {});
+// Live updates (SSE): ONE EventSource for the whole session; topics are added/removed on it without reconnecting. The stream itself
+// is empty: topics are added by signed-in requests, and the server answers which ones this account may listen to.
+const SSE = { es: null, open: false, topics: new Map() };
+const sseTopics = (op, list) => fetch(`/api/events?conn=${RTC.conn}&${op}=${encodeURIComponent(list.join(','))}`, { method: 'POST', headers: { 'x-name': user.name, 'x-token': user.token } })
+  .then((r) => (r.ok ? r.json() : r.status < 500 ? { ok: [] } : null)).catch(() => null);
+async function sseJoin(list) {
+  if (!list.length || !user) return;
+  const r = await sseTopics('add', list);
+  if (!r) return setTimeout(() => { if (SSE.open) sseJoin(list.filter((t) => SSE.topics.has(t))); }, 3000);   // no answer: try again
+  for (const t of list) {
+    const x = SSE.topics.get(t), yes = r.ok.includes(t);
+    if (!x) { if (yes) sseTopics('remove', [t]); }                          // left while it was being added
+    else if (x.onState) x.onState(yes && SSE.open);
+  }
+}
 function sseEnsure() {
   if (SSE.es && SSE.es.readyState !== 2) return;
-  const es = SSE.es = new EventSource(`/api/events?conn=${RTC.conn}&topics=${encodeURIComponent([...SSE.topics.keys()].join(','))}`);
-  es.onopen = () => {
-    if (SSE.everOpen) sseTopics('add', [...SSE.topics.keys()]);       // after a reconnect, make sure the server has every topic
-    SSE.open = SSE.everOpen = true;
-    for (const t of SSE.topics.values()) t.onState && t.onState(true);
-  };
+  const es = SSE.es = new EventSource(`/api/events?conn=${RTC.conn}`);
+  es.onopen = () => { SSE.open = true; sseJoin([...SSE.topics.keys()]); };   // after a reconnect too: make sure the server has every topic
   es.onerror = () => {
     SSE.open = false;
     for (const t of SSE.topics.values()) t.onState && t.onState(false);
@@ -292,47 +293,25 @@ function sseEnsure() {
 }
 // subscribe to a topic; handlers = { event: fn(payload) }; onState(connected) fires on every (re)connect/disconnect
 function rtSubscribe(topic0, handlers, onState) {
-  let closed = false, ch = null, topic = topic0;
+  let closed = false, topic = topic0;
   rtInit().then(() => {
     if (closed) return;
     topic = ((user && user.ns) || '') + topic0;                       // every server has its own topics
     if (RTC.mode === 'sse') {
       SSE.topics.set(topic, { handlers, onState });
-      if (!SSE.es) sseEnsure(); else { sseTopics('add', [topic]); if (SSE.open && onState) onState(true); }
-    } else if (RTC.mode === 'supabase' && RTC.sb) {
-      ch = RTC.sb.channel(topic, { config: { broadcast: { self: false } } });
-      for (const [ev, fn] of Object.entries(handlers)) ch.on('broadcast', { event: ev }, (m) => fn(m.payload || {}));
-      ch.subscribe((st, err) => {                                       // supabase-js rejoins after drops
-        RTC.status = st;
-        if (err) { RTC.err = err.message || String(err); console.warn('Live updates:', st, RTC.err); if (/transport failure|connection lost|socket closed/.test(RTC.err)) rtProbe(); }
-        else if (st === 'SUBSCRIBED') RTC.err = RTC.hint = '';
-        if (!closed && onState) onState(st === 'SUBSCRIBED');
-      });
+      if (!SSE.es) sseEnsure(); else if (SSE.open) sseJoin([topic]);
     } else if (onState) onState(false);
   });
   return () => {
     closed = true;
-    if (RTC.mode === 'sse') { SSE.topics.delete(topic); sseTopics('remove', [topic]); }
-    if (ch && RTC.sb) RTC.sb.removeChannel(ch);
+    if (RTC.mode === 'sse') { if (SSE.topics.has(topic)) { SSE.topics.delete(topic); if (user) sseTopics('remove', [topic]); } }
   };
-}
-// A failed websocket gives no reason ("channel error: transport failure"), so ask Supabase over plain HTTPS
-// to tell the likely causes apart. At most once every 30s.
-function rtProbe() {
-  if (RTC.probing || Date.now() - (RTC.probedAt || 0) < 30000) return;
-  RTC.probing = true;
-  fetch(RTC.url + '/auth/v1/health', { headers: { apikey: RTC.anon }, cache: 'no-store' })
-    .then((r) => (r.status === 401 || r.status === 403 ? 'Supabase rejected the anon key (check SUPABASE_ANON_KEY)'
-      : !r.ok ? `Supabase answered HTTP ${r.status} (project paused or down?)`
-      : 'Supabase is reachable but the websocket was blocked (network, VPN or browser extension)'))
-    .catch(() => "can't reach Supabase from this network")
-    .then((hint) => { RTC.probing = false; RTC.probedAt = Date.now(); if (RTC.err) { RTC.hint = hint; console.warn('Live updates:', hint); paintRtDot(); } });
 }
 let rtRoomOff = null, rtRoomLive = false, rtSession = false, rtLobbyLive = false;
 function paintRtDot() {
   const d = $('#rtDot'), n = $('#rtNote'); if (!d) return;
   d.classList.toggle('on', rtLobbyLive);
-  const why = RTC.mode === 'none' ? 'not configured on the server' : RTC.err ? (RTC.hint || RTC.err) + ' · polling instead' : RTC.status && RTC.status !== 'SUBSCRIBED' ? RTC.status.toLowerCase().replace(/_/g, ' ') : 'connecting…';
+  const why = RTC.mode === 'none' ? 'not available on this server' : 'connecting…';
   d.title = rtLobbyLive ? 'Live updates on' : 'Live updates off: ' + why;
   n.textContent = '';   // no red "live updates off" text; the dot's tooltip still says why
 }
@@ -371,7 +350,7 @@ function onUserPing(d) {
     return;
   }
   if (d.why === 'tourstrike') {
-    showToast('⚠', `You got a strike for missing a match in <b>${esc(d.name)}</b>`, d.ban ? `That's 3: you can't join tournaments until ${esc(fmtDue(d.ban))}` : `${d.left} more and you can't join tournaments for a week`);
+    showToast('⚠', `You got a strike for missing a match in <b>${esc(d.name)}</b>`, d.ban ? `That's 3: you can't join tournaments until ${esc(fmtDue(d.ban))}` : `${esc(d.left)} more and you can't join tournaments for a week`);
     clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 30000);
     if (view === 'lobby') pollLobby(true);
     return;
@@ -884,7 +863,7 @@ function alertChallenge(c) {
       t.innerHTML = `<div class="chp-av" aria-hidden="true">${esc(c.from[0].toUpperCase())}${avImg(c.from, 64)}<span class="chp-sw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 14 2h3v3l-4.5 4.5M5 14l4 4M7 17l-3 3M3 19l2 2"/></svg></span></div>
         <div class="chp-k">${c.place ? 'Placement game' : 'Challenge'}</div>
         <div class="chp-n">${esc(c.from)}</div>
-        <div class="chp-m">${c.place ? `New player · game ${c.place.k} of ${c.place.of} · ` : c.fromElo ? `<b>${esc(String(c.fromElo))}</b> · ` : ''}${esc(catName)} <b>${esc(tcLabel(c.tc))}</b></div>
+        <div class="chp-m">${c.place ? `New player · game ${esc(c.place.k)} of ${esc(c.place.of)} · ` : c.fromElo ? `<b>${esc(String(c.fromElo))}</b> · ` : ''}${esc(catName)} <b>${esc(tcLabel(c.tc))}</b></div>
         ${c.place ? '<span class="chp-x">Your rating can\'t drop in this game · sent to a few players, first to accept plays</span>' : ''}
         ${c.match ? `<span class="chp-x">${esc(Match.label(c.match))} match</span>` : ''}
         <div class="chp-a"><button data-tca="decline" data-id="${esc(c.id)}">Decline</button><button class="primary" data-tca="accept" data-id="${esc(c.id)}">Accept</button></div>
@@ -922,10 +901,10 @@ function renderBanners() {
   let html = '';
   for (const c of curInbox) {
     const busy = busyIds.has(c.id);
-    html += `<div class="banner"><span class="bpal">${Pals.svg('poke', 46)}<span>${c.place ? `<b>${esc(c.from)}</b> is new and needs placement game ${c.place.k} of ${c.place.of} — ${tcLabel(c.tc)}. Your rating can't drop in it; first to accept plays.`
-      : `<b>${esc(c.from)}</b> (${c.fromElo}) challenges you — ${tcLabel(c.tc)}${c.match ? ` · <b>${Match.label(c.match)}</b> match` : ''}`}</span></span>
-      <span><button class="primary small" data-a="accept" data-id="${c.id}" ${busy ? 'disabled' : ''}>${busy ? 'Joining…' : 'Accept'}</button>
-      <button class="small" data-a="decline" data-id="${c.id}" ${busy ? 'disabled' : ''}>Decline</button></span></div>`;
+    html += `<div class="banner"><span class="bpal">${Pals.svg('poke', 46)}<span>${c.place ? `<b>${esc(c.from)}</b> is new and needs placement game ${esc(c.place.k)} of ${esc(c.place.of)} — ${esc(tcLabel(c.tc))}. Your rating can't drop in it; first to accept plays.`
+      : `<b>${esc(c.from)}</b> (${esc(c.fromElo)}) challenges you — ${esc(tcLabel(c.tc))}${c.match ? ` · <b>${Match.label(c.match)}</b> match` : ''}`}</span></span>
+      <span><button class="primary small" data-a="accept" data-id="${esc(c.id)}" ${busy ? 'disabled' : ''}>${busy ? 'Joining…' : 'Accept'}</button>
+      <button class="small" data-a="decline" data-id="${esc(c.id)}" ${busy ? 'disabled' : ''}>Decline</button></span></div>`;
   }
   if (o && o.status === 'pending')
     html += `<div class="banner"><span class="bpal">${Pals.svg('wait', 46)}<span>Challenge sent — waiting for <b>${esc(o.to)}</b> to accept…${st === 'offline' ? ` <span class="muted">${esc(o.to)} is offline and may not see it. It expires after 10 minutes.</span>` : st === 'playing' ? ` <span class="muted">${esc(o.to)} is in a game right now.</span>` : ''}</span></span><button class="small" data-a="cancel">Cancel</button></div>`;
@@ -942,7 +921,7 @@ const resultBusy = new Set();
 const cloneLine = (x, plain) => {
   const e = plain ? String : esc, them = e(x.from), mine = other(x.color), lvl = (Style.DIFF[x.diff] || Style.DIFF.true).label;
   const how = x.result === 'draw' ? `drew with it (${e(x.reason)})` : x.result === mine ? `lost to it by ${e(x.reason)}` : `beat it by ${e(x.reason)}`;
-  return `${plain ? them : `<b>${them}</b>`} ${x.games > 1 ? `played your clone ${x.games} times. Latest game (${lvl}): they` : `played your clone (${lvl}) and`} ${how} · ${Math.ceil(x.moves / 2)} moves`;
+  return `${plain ? them : `<b>${them}</b>`} ${x.games > 1 ? `played your clone ${+x.games} times. Latest game (${lvl}): they` : `played your clone (${lvl}) and`} ${how} · ${Math.ceil(x.moves / 2)} moves`;
 };
 const cloneGone = new Set();                                             // dismissed here (a poll already in flight may still list them)
 function renderClones(list) {
@@ -3120,7 +3099,7 @@ function netPaint() {
   if (view !== 'game') msg = '';
   else if (!navigator.onLine || NET.fails >= 2) msg = '⚠ Connection problem: your device can\'t reach the server. Moves may not go through.';
   else if (avg > 1200) msg = `⚠ Slow connection (${avg} ms to the server). Moves will show up late.`;
-  else if (pushDown) msg = `⚠ Live updates are off (${RTC.mode === 'none' ? 'not set up on the server' : RTC.hint || RTC.err || 'reconnecting'}): the board refreshes slower, ${avg} ms to the server.`;
+  else if (pushDown) msg = `⚠ Live updates are off (${RTC.mode === 'none' ? 'not set up on the server' : 'reconnecting'}): the board refreshes slower, ${avg} ms to the server.`;
   // shown when the problem starts, then tucked away after 8s (tap to dismiss); it comes back if the problem changes
   if (msg !== NET.msg) { NET.msg = msg; NET.hideAt = msg ? Date.now() + 8000 : 0; clearTimeout(NET.hideT); if (msg) NET.hideT = setTimeout(netPaint, 8100); }
   el.onclick = () => { NET.hideAt = 1; el.style.display = 'none'; };
@@ -3431,11 +3410,11 @@ function render() {
     rb.classList.toggle('hidden', !mine || !mineP);
     if (rb.disabled) rb.disabled = false;
     setText(rb, "I'm back");
-    setText($('#pausedTxt'), mineP ? 'Emergency pause. Clocks are stopped for as long as you need.' : `${who ? who.name : 'Your opponent'} took an emergency pause. Clocks are stopped until they are back.`);
+    setText($('#pausedTxt'), mineP ? 'Emergency pause. Clocks are stopped for up to 10 minutes.' : `${who && !snap.anon ? who.name : 'Your opponent'} took an emergency pause. Clocks are stopped until they are back, 10 minutes at most.`);
     EP.awayAt = snapAt - (snap.pausedFor || 0);
     let aw = $('#pausedAway');
     if (!mineP && !aw) { aw = Object.assign(document.createElement('span'), { id: 'pausedAway', className: 'away' }); $('#pausedTxt').after(aw); }
-    if (aw) aw.classList.toggle('hidden', mineP);
+    if (aw) aw.classList.toggle('hidden', mineP);   // (10 minutes: EMERG_MAX in lib/app.js)
   } else if (snap.paused) {
     $('#resumeBtn').classList.toggle('hidden', !mine);
     paintResume();
@@ -4827,7 +4806,7 @@ function onMmWait(d) {
   mmCall = d.call;
   api('mm_get').then((r) => {
     if (mmCall !== d.call) return;
-    const du = (r.ok && r.duty) || { skips: 0, of: 3 }, left = Math.max(0, du.of - du.skips), boost = d.boost || 1.5;
+    const du = (r.ok && r.duty) || { skips: 0, of: 3 }, left = Math.max(0, du.of - du.skips), boost = +d.boost || 1.5;
     sfx('turn');
     showToast('', '', '');
     const t = $('#chatToast'); t.classList.add('chmid'); t.dataset.mmcall = d.call;
@@ -5820,7 +5799,7 @@ function paintResume() {
 setInterval(paintResume, 500);
 const EP = { busy: false, ask: 0, awayAt: 0 };
 $('#emergBtn').onclick = async () => {
-  if (EP.busy || !confirm('Use your one emergency pause for this game?\n\nThe clocks stop straight away, for as long as you need, and only you can continue the game. Your opponent can report it if it looks like it was used for an advantage.')) return;
+  if (EP.busy || !confirm('Use your one emergency pause for this game?\n\nThe clocks stop straight away. Only you can continue the game, and after 10 minutes the clocks start again by themselves. Your opponent can report it if it looks like it was used for an advantage.')) return;
   EP.busy = true; $('#emergBtn').disabled = true;
   try { await pauseCall('pause_emergency'); } finally { EP.busy = false; $('#emergBtn').disabled = false; }
 };
@@ -7727,7 +7706,7 @@ let hunt = null, huntAt = 0;
 const HUNT_ACH = { first: 'First Blood', giant: 'Giant Slayer', legend: 'Legend Hunter', exec: 'Streak Executioner' }, HUNT_NEED = { first: 'break a 3+ streak', giant: 'end a 10+ streak', legend: 'end a 15+ streak', exec: 'end a 20+ streak' };
 const huntAgo = (t) => { if (!t) return ''; const d = Date.now() - t; return d < 86400e3 ? agoText(t) : `${Math.round(d / 86400e3)} d ago`; };
 function huntEvHTML(e) {
-  return `<div class="shev l${e.level || 0}"><div><span class="shk">${esc(e.head)}</span><span class="sht"><span class="plink" tabindex="0" role="link" data-name="${esc(e.breaker)}">${esc(e.breaker)}</span> ended <span class="plink" tabindex="0" role="link" data-name="${esc(e.victim)}">${esc(e.victim)}</span>'s <b>${e.len}</b>-game win streak.</span></div>
+  return `<div class="shev l${+e.level || 0}"><div><span class="shk">${esc(e.head)}</span><span class="sht"><span class="plink" tabindex="0" role="link" data-name="${esc(e.breaker)}">${esc(e.breaker)}</span> ended <span class="plink" tabindex="0" role="link" data-name="${esc(e.victim)}">${esc(e.victim)}</span>'s <b>${esc(e.len)}</b>-game win streak.</span></div>
     <div class="shw muted">${esc(huntAgo(e.at))}${e.id && !e.hist ? `<br><button class="small" data-shg="${esc(e.id)}">Watch game</button>` : ''}</div></div>`;
 }
 function paintHunt() {
@@ -7769,13 +7748,13 @@ const sdOpp = (sd) => (sd.a === user.name ? sd.b : sd.a);
 function showdownMine(d) {
   const sd = d.sd, opp = sdOpp(sd);
   if (hunt) loadHunt(true);
-  if (d.type === 'go') { hideChatToast(); enterGame(d.code); return showToast('👑', `<span class="ct-n">The showdown is on.</span> <span class="ct-t">You vs ${esc(opp)}, both on ${sd.n}. The whole site is watching. Good luck!</span>`, ''); }
+  if (d.type === 'go') { hideChatToast(); enterGame(d.code); return showToast('👑', `<span class="ct-n">The showdown is on.</span> <span class="ct-t">You vs ${esc(opp)}, both on ${esc(sd.n)}. The whole site is watching. Good luck!</span>`, ''); }
   if (helpPlaying()) return;
   if (d.type === 'declined') return showToast('👑', `<span class="ct-n">${esc(opp)}</span> <span class="ct-t">passed on the showdown. Your streak is safe for now.</span>`, '');
   const invite = d.type === 'invite', theyAccepted = d.type === 'accepted';
   if (!invite && !theyAccepted) return;
   sfx('challenge');
-  showToast('👑', `<span class="ct-n">${esc(opp)}</span> <span class="ct-t">${theyAccepted ? 'accepted the showdown! It starts the moment you accept too.' : `is also on ${sd.n} wins in a row${sd.crown ? ', tied with you for the crown' : ''}. Showdown? The whole site has heard. If you both accept, you play at once (5 minutes, rated) and everyone can watch.`}</span>
+  showToast('👑', `<span class="ct-n">${esc(opp)}</span> <span class="ct-t">${theyAccepted ? 'accepted the showdown! It starts the moment you accept too.' : `is also on ${esc(sd.n)} wins in a row${sd.crown ? ', tied with you for the crown' : ''}. Showdown? The whole site has heard. If you both accept, you play at once (5 minutes, rated) and everyone can watch.`}</span>
     <div class="ct-acts"><button class="small primary" data-sdyes="${esc(sd.id)}">Accept showdown</button><button class="small" data-sdno="${esc(sd.id)}">Not now</button></div>`, 'The invitation lasts 24 hours');
   clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 60000);
 }
@@ -7816,7 +7795,7 @@ function onStreakBreak(e) {
   if (KING.king && KING.king.name === e.victim) return;                 // the King's loss gets the crown-falling cinematic instead
   if (e.victim === user.name || (view === 'game' && snap && !snap.status.over && (snap.you === 'w' || snap.you === 'b'))) return;   // your own loss has its own toast; never in the middle of your game
   const me = e.breaker === user.name;
-  showToast('🎯', `<span class="ct-n">${esc(e.head)}</span> <span class="ct-t">${esc(me ? 'You' : e.breaker)} ended ${esc(e.victim)}'s ${e.len}-game win streak.${e.level >= 2 ? ' ' + esc(e.tail) : ''}</span>`, 'Tap to watch the game');
+  showToast('🎯', `<span class="ct-n">${esc(e.head)}</span> <span class="ct-t">${esc(me ? 'You' : e.breaker)} ended ${esc(e.victim)}'s ${esc(e.len)}-game win streak.${e.level >= 2 ? ' ' + esc(e.tail) : ''}</span>`, 'Tap to watch the game');
   const t = $('#chatToast'); t.dataset.game = e.id;
   if (e.level >= 2 || me) { t.classList.add('shbig'); clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 9000); }
   sfx(e.level >= 2 ? 'end' : 'chAccepted');
@@ -7884,7 +7863,7 @@ function kingTick() {
 function kingPinHTML() {
   const fr = KING.frenzy; if (!fr || fr.until <= kNow()) return '';
   const e = fr.ev, ks = e.type === 'kingslayer', pl = (n) => `<span class="plink" tabindex="0" role="link" data-name="${esc(n)}">${esc(n)}</span>`;
-  return `<div class="shev kpin${ks ? ' ks' : ''}"><div><span class="shk">${ks ? 'AN UPSET FOR THE AGES' : 'THE KING HAS FALLEN'}</span><span class="sht">${pl(e.by)}${ks ? ', THE KINGSLAYER,' : ''} dethroned ${pl(e.fallen)} and ended a <b>${e.streak}</b>-game reign.${e.heir ? ` ${pl(e.heir)} now wears the crown.` : ' The throne is empty.'}</span></div>
+  return `<div class="shev kpin${ks ? ' ks' : ''}"><div><span class="shk">${ks ? 'AN UPSET FOR THE AGES' : 'THE KING HAS FALLEN'}</span><span class="sht">${pl(e.by)}${ks ? ', THE KINGSLAYER,' : ''} dethroned ${pl(e.fallen)} and ended a <b>${esc(e.streak)}</b>-game reign.${e.heir ? ` ${pl(e.heir)} now wears the crown.` : ' The throne is empty.'}</span></div>
     <div class="shw muted">Pinned for the frenzy<br>${e.code ? `<button class="small" data-shg="${esc(e.game)}">Watch game</button> ` : ''}<button class="small" data-kfx="1">Replay</button></div></div>`;
 }
 // the cinematic: plain DOM and CSS animations, about 5.5s, any click, Esc or the button skips it
@@ -7897,16 +7876,16 @@ function kingPlay(ev, replay) {
   const html = ks
     ? `<div class="kf-art">${burst}${crown}<div class="kf-slash"></div></div>
        <div class="kf-l kf-big" ${at(.5)}>AN UPSET FOR THE AGES.</div>
-       <div class="kf-l kf-mid" ${at(1.4)}><b>${esc(ev.fallen)}</b>, King of the Server, on a <b>${ev.streak}</b>-game win streak</div>
+       <div class="kf-l kf-mid" ${at(1.4)}><b>${esc(ev.fallen)}</b>, King of the Server, on a <b>${esc(ev.streak)}</b>-game win streak</div>
        <div class="kf-l kf-mid" ${at(2.4)}>was taken down by <b>${esc(ev.by)}</b></div>
        <div class="kf-l kf-title" ${at(2.7)}>THE KINGSLAYER</div>
        <div class="kf-l kf-mid" ${at(3.8)}>YOU DON'T NEED A STREAK TO TAKE DOWN A KING.</div>`
     : `<div class="kf-art">${burst}${crown}</div>
        <div class="kf-l kf-big" ${at(1.5)}>THE KING HAS FALLEN.</div>
-       <div class="kf-l kf-mid" ${at(2.3)}><b>${esc(ev.fallen)}</b> and a <b>${ev.streak}</b>-game win streak</div>
+       <div class="kf-l kf-mid" ${at(2.3)}><b>${esc(ev.fallen)}</b> and a <b>${esc(ev.streak)}</b>-game win streak</div>
        <div class="kf-l kf-mid" ${at(3.0)}>defeated by <b>${esc(ev.by)}</b></div>
        <div class="kf-l kf-big${ev.heir ? ' kf-rise' : ''}" ${at(3.9)}>${ev.heir ? 'A NEW KING HAS RISEN.' : 'THE THRONE STANDS EMPTY.'}</div>
-       ${ev.heir ? `<div class="kf-l kf-mid" ${at(4.3)}>Long live <b>${esc(ev.heir)}</b> (${ev.heirStreak} in a row)</div>` : ''}`;
+       ${ev.heir ? `<div class="kf-l kf-mid" ${at(4.3)}>Long live <b>${esc(ev.heir)}</b> (${esc(ev.heirStreak)} in a row)</div>` : ''}`;
   const fx = document.createElement('div');
   fx.id = 'kingFx'; fx.className = ks ? 'ks' : 'fall'; fx.setAttribute('role', 'dialog'); fx.setAttribute('aria-label', ks ? 'An upset for the ages' : 'The king has fallen');
   fx.innerHTML = `<div class="kf-flash"></div><div class="kf-stage">${html}</div><button class="small kf-skip">Skip</button>`;

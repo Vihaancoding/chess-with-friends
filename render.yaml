@@ -20,8 +20,6 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_KEY
         sync: false
-      - key: SUPABASE_ANON_KEY
-        sync: false
       - key: ADMIN_KEY
         sync: false
       # email through your own Gmail (docs/gmail-script.js); leave out if you use Brevo

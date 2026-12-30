@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 process.env.PORT = String(4380 + Math.floor(Math.random() * 9)); process.env.SUPABASE_URL = ''; process.env.ADMIN_KEY = 'k'; delete process.env.STATS_SERVER;
 const PORT = process.env.PORT, origLog = console.log; console.log = () => {};
+process.env.STATS_AUDIT = '0';   // one helper here: nobody else to check its numbers (scripts/test-security.js covers that)
 require('../server.js'); console.log = origLog;
 let failed = 0, passed = 0;
 const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { failed++; console.log('  ✗', n, '\n      got:', JSON.stringify(g)); } };

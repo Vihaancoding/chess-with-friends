@@ -44,7 +44,7 @@ npm install            # once
 node server.js         # Node 18+
 ```
 
-Open http://localhost:3000. With no database configured, everything is kept in memory and resets when the server restarts, which is fine for development. Run with `ADMIN_KEY=something-long` to enable the admin panel.
+Open http://localhost:3000. With no database configured, everything is kept in memory and resets when the server restarts, which is fine for development. Run with `ADMIN_KEY=<a long random text of your own>` to enable the admin panel.
 
 ## Deploy
 
@@ -60,7 +60,6 @@ All data lives in Supabase, so the site can move between hosts without losing an
    |---|---|---|
    | `SUPABASE_URL` | yes | `https://<project-ref>.supabase.co` (the ref is in the Supabase dashboard URL) |
    | `SUPABASE_SERVICE_KEY` | yes | The `service_role` / secret key. Server only, never commit it |
-   | `SUPABASE_ANON_KEY` | yes | The anon / publishable key. Turns on instant live updates; without it the app polls |
    | `ADMIN_KEY` | yes | A long passphrase of your choice. Unlocks the admin panel |
    | `LITE` | on small hosts | `1`: no engine on the server. Finished games' fair-play analysis and Damage Reports are done in players' browsers instead (no live in-game check) |
    | `GMAIL_SCRIPT_URL` | for email (easiest) | Sends through your own Gmail with a free Google Apps Script: no email service, card or domain, and it works on Render's free plan. Paste [`docs/gmail-script.js`](docs/gmail-script.js) into script.google.com and follow the steps at its top (about 5 minutes). Up to ~100 emails a day |
@@ -107,7 +106,7 @@ On Vercel the engine runs in `api/fairplay.js`, never in the function that serve
 ## How it works
 
 - **The server is authoritative.** Every move is checked with the shared chess code, and clocks run on the server. Game writes carry a version number (compare-and-swap), so simultaneous actions never overwrite each other.
-- **Live updates.** After a move the server pushes a ~40-byte event through Supabase Realtime (or Server-Sent Events locally). The opponent's browser applies it at once, then confirms with the server. If push drops, the client polls and resyncs.
+- **Live updates.** After a move the server pushes a ~40-byte event through Server-Sent Events (serverless hosts have none: pages poll there). The opponent's browser applies it at once, then confirms with the server. If push drops, the client polls and resyncs.
 - **Fast moves.** A move costs one database write on the critical path; ratings, the archive and everything else run after the push. Every API response carries a `Server-Timing` header.
 - **Storage.** Everything is JSON in one Supabase key-value table (`lib/store.js`), or in memory when no database is configured.
 
