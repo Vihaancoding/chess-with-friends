@@ -434,6 +434,7 @@ function onRtMove(ev) {
 }
 
 // ---------- sign in ----------
+const soloMe = () => { try { const s = JSON.parse(localStorage.getItem('chess:solo')); return s && user && s.n === user.name ? s : null; } catch { return null; } };   // signed up with only a name (public/solo.js)
 function finishAuth(r) {
   document.body.classList.remove('visitor');
   const adm = !!(user && user.name === r.name && user.admin);         // the check beside a page opened straight away: still the same admin (the server checks every call anyway)
@@ -446,13 +447,13 @@ function finishAuth(r) {
   if (r.w != null) $('#meRec').textContent = `${r.w}W ${r.l}L ${r.d}D`;
 }
 // ----- visitor log (lib/visits.js): tells the server this page is open, for the admin page's Visitors panel -----
-// When it opens, after signing in, and every 2 minutes while it is on screen. The browser id is random and says nothing about the person.
+// When it opens, after signing in, every 3 seconds in a visitor's first half minute, every 15 until two minutes, and every 2 minutes after that while it is on screen. The browser id is random and says nothing about the person.
 // With it goes what was used since the last one: seconds on each page, how often each kind of thing was done, what went wrong, and
 // where they are now. Only the fixed words below are sent: never what anyone typed, a chat, a move or a name.
 const VISIT = { at: 0, as: null, timer: 0, input: Date.now(), pg: {}, did: {},
   land: (() => { const p = location.pathname, q = new URLSearchParams(location.search); return /^\/(p\d+|puzzle)$/.test(p) ? 'puzzle' : /^\/learn-/.test(p) || q.has('learn') ? 'lesson' : q.has('play') ? 'invite' : q.has('join') ? 'join' : q.has('game') ? 'game' : 'home'; })() };
 const track = (k, n = 1) => { VISIT.did[k] = (VISIT.did[k] || 0) + n; };
-const TRACK = { guest_start: 'guest', guest_join: 'gjoin', guest_club_create: 'club', guest_club_join: 'club', signup: 'signup', login: 'login', signin_link: 'login', access_request: 'asked', create: 'newgame', join: 'joingame', challenge: 'challenge', accept: 'accept',
+const TRACK = { guest_start: 'guest', guest_join: 'gjoin', guest_club_create: 'club', guest_club_join: 'club', signup: 'signup', login: 'login', signin_link: 'login', signup_name: 'signup', signup_email: 'kept', access_request: 'asked', create: 'newgame', join: 'joingame', challenge: 'challenge', accept: 'accept',
   move: 'move', resign: 'resign', rematch: 'rematch', chat_send: 'chat', game_chat_send: 'chat', lounge_chat: 'chat', tour_chat_send: 'chat', puzzle_move: 'puzzle', reel_puzzle_try: 'puzzle', reel_puzzle_play: 'puzzle', study_ask: 'study', tour_join: 'tour', tour_create: 'tour', mm_join: 'anon', reel_react: 'react', poll_vote: 'vote', feat_vote: 'vote', feat_add: 'idea' };
 function trackApi(route, r, opts) {
   if (route === 'visit' || !r) return;
@@ -460,7 +461,7 @@ function trackApi(route, r, opts) {
   if (!r.status) { if (!document.hidden && !(opts && opts.signal && opts.signal.aborted)) track('f_net'); return; }
   const e = String(r.error || '');
   if (r.status >= 500) track('f_busy');
-  else if (route === 'signup') track(/server code|enter the/i.test(e) ? 'f_code' : /taken|already/i.test(e) ? 'f_taken' : 'f_signup');
+  else if (route === 'signup' || route === 'signup_name') track(/server code|enter the/i.test(e) ? 'f_code' : /taken|already/i.test(e) ? 'f_taken' : 'f_signup');
   else if (route === 'login') track('f_login');
   else if (route.startsWith('guest_') && TRACK[route]) track('f_guest');
 }
@@ -479,14 +480,16 @@ function visitState() {
   return st && st.over ? (st.result === snap.you ? 'won' : st.result === 'w' || st.result === 'b' ? 'lost' : 'drew') : p;
 }
 ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach((ev) => addEventListener(ev, () => { VISIT.input = Date.now(); }, { passive: true, capture: true }));
-setInterval(() => { try { if (document.hidden) return; const p = visitPage(); if (p === 'waiting' || Date.now() - VISIT.input < 120e3) VISIT.pg[p] = (VISIT.pg[p] || 0) + 1; } catch {} }, 1000);   // two minutes without a touch is not using it
+setInterval(() => { try { if (document.hidden) return; const p = visitPage(); if (p === 'waiting' || Date.now() - VISIT.input < (/^(game|bot|local|watch|analysis|puzzles)$/.test(p) ? 180e3 : 60e3)) VISIT.pg[p] = (VISIT.pg[p] || 0) + 1; } catch {} }, 1000);   // a minute without a touch is not using it (three at a board: thinking)
 addEventListener('error', (e) => { if (e.message && e.filename && !/extension:/.test(e.filename)) track('f_js'); });
 addEventListener('load', () => { if (performance.now() > 6000) track('f_slow'); });
 $('#authForm').addEventListener('input', () => { if (!VISIT.typed) { VISIT.typed = true; track('typed'); } });
 const visitId = () => { try { let v = localStorage.getItem('chess:vid'); if (!v) localStorage.setItem('chess:vid', (v = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => (x % 36).toString(36)).join(''))); return v; } catch { return ''; } };
 function visitPing(leaving) {
-  const v = visitId(), as = user ? user.name : '', gap = leaving ? 3e3 : as === VISIT.as ? 110e3 * SLOW : 0;
-  if (!v || (document.hidden && !leaving) || Date.now() - VISIT.at < gap) return;
+  const as = user ? user.name : '', gap = leaving ? 0 : as !== VISIT.as ? 0 : (!user || user.guest) && performance.now() < 120e3 ? (performance.now() < 32e3 ? 2900 : 14e3) * SLOW : 110e3 * SLOW;   // a visitor's first two minutes are told often: most leave in them, and phones often close a page without letting it say so
+  if (leaving && VISIT.at && !Object.keys(VISIT.pg).length && !Object.keys(VISIT.did).length) return;   // nothing new to tell
+  if ((document.hidden && !leaving) || (!VISIT.at && !leaving && performance.now() < 1200) || Date.now() - VISIT.at < gap) return;
+  const v = visitId(); if (!v) return;
   VISIT.at = Date.now(); VISIT.as = as;
   const from = (() => { try { const u = new URL(document.referrer); return u.host === location.host ? '' : u.hostname; } catch { return ''; } })();
   const pg = VISIT.pg, did = VISIT.did; VISIT.pg = {}; VISIT.did = {};
@@ -496,7 +499,8 @@ function visitPing(leaving) {
   });
 }
 function visitSoon() { clearTimeout(VISIT.timer); VISIT.timer = setTimeout(visitPing, 1200); }
-setInterval(() => visitPing(), 120e3);
+setInterval(() => visitPing(), 1e3);   // visitPing decides when one is due
+addEventListener('pagehide', () => visitPing(true));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) visitPing(); else visitPing(true); });
 async function login(name, token) {
   const r = await api('resume', { name, token });
@@ -625,7 +629,7 @@ $('#reqBox').addEventListener('submit', async (e) => {
   document.addEventListener('click', (e) => { if (!b.contains(e.target) && (!n.contains(e.target) || e.target.closest('button'))) set(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && s.classList.contains('open')) { set(false); b.focus(); } });
 })();
-$('#signout').onclick = () => { localStorage.removeItem('chess:user'); localStorage.removeItem('chess:me'); location.href = '/'; };
+$('#signout').onclick = () => { if (soloMe()) { if (!confirm('This account has no email, so if you sign out you can never get back in. Your streak and progress will be gone. Sign out anyway?')) return; localStorage.removeItem('chess:solo'); } localStorage.removeItem('chess:user'); localStorage.removeItem('chess:me'); location.href = '/'; };
 
 const HANDOFF_FROM = ['https://chess-30.netlify.app'];   // old addresses whose sign-in is taken along (public/moving.html)
 async function boot() {
@@ -1111,6 +1115,7 @@ let lobbyPainted = false;
 function meSave(r) { try { localStorage.setItem(ME_KEY, JSON.stringify({ n: user.name.toLowerCase(), at: Date.now(), r })); } catch {} }
 function meKept() { try { const k = JSON.parse(localStorage.getItem(ME_KEY)); return k && user && k.n === user.name.toLowerCase() && Date.now() - k.at < ME_MAX ? k.r : null; } catch { return null; } }
 function paintLobby(r, cached) {
+  if (soloMe()) Promise.all([loadScript('/solo.js'), loadDaily()]).then(() => Solo.paint($('#soloBox'), true)).catch(() => {});
   lobbyPainted = true;
   paintServerSwitch(r.user.srvOpts);
   $('#meName').textContent = r.user.name; user.avAt = r.user.avAt || 0; { const src = avSrc(user.name); if ($('#meAv').getAttribute('src') !== src) $('#meAv').src = src; }   // the same picture again would be fetched again

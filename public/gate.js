@@ -50,7 +50,7 @@
     const b = document.createElement('div'); b.id = 'vbox'; b.innerHTML = '<button type="button" class="primary" data-vjoin="up">Sign up</button><button type="button" data-vjoin="in">Log in</button>'; $('.side .userbox').after(b);
     document.addEventListener('click', (e) => {                                  // before the menu's own handlers: they need an account
       if (!document.body.classList.contains('visitor')) return;
-      const j = e.target.closest('[data-vjoin]'); if (j) { e.stopPropagation(); return join(j.dataset.vjoin); }
+      const j = e.target.closest('[data-vjoin]'); if (j) { e.stopPropagation(); if (j.dataset.vjoin === 'up' && window.Puzzles && Puzzles.reelName && Puzzles.reelName()) return; return join(j.dataset.vjoin === 'in' ? 'in' : 'up'); }
       if (e.target.closest('[data-vpz]')) return go('puzzles');
       const n = e.target.closest('.side .nav button'); if (!n) return;
       e.stopPropagation(); e.preventDefault(); if (n.id === 'navPuzzles') return go('puzzles'); if (n.id === 'navLearn') return go('learn');

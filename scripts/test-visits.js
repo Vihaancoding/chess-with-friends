@@ -38,6 +38,8 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
     ok('details add up over a visit', two[0].p.welcome === 10 && two[0].p.learn === 9 && two[0].u.bot === 1 && two[0].l === 'learn', two);
     const day = 86400e3, mid = V.people([{ v: vid('a'), n: 'ann', a: day - 5 * MIN, z: day - MIN }, { v: vid('a'), n: 'ann', a: day + MIN, z: day + 5 * MIN }], new Map([['ann', { created: 1 }]]), day * 2, MIN);
     ok('a visit over midnight counts once', mid.length === 1 && mid[0].n === 1 && mid[0].ms === 10 * MIN, mid);
+    const st = V.people([{ v: vid('a'), a: t, z: t + 20 * MIN, p: { welcome: 40, learn: 35 } }, { v: vid('b'), a: t, z: t + 3 * MIN }], new Map(), t + day, MIN);
+    ok('time on the site is the time on screen, not first to last check-in', st.find((x) => x.id === 'v:' + vid('a')).ms === 75e3 && st.find((x) => x.id === 'v:' + vid('b')).ms === 3 * MIN, st);
     ok('devices are named', V.device(UA) === 'Chrome on Windows' && V.device('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605 Version/18.0 Mobile/15E148 Safari/604.1') === 'Safari on iPhone', V.device(UA));
   }
   const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
@@ -75,9 +77,23 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
     ok('a real page reports its pages, the refused code and where it ended', /Front page/.test(t) && /Sign-up form/.test(t) && /Server code refused/.test(t) && e.visits[0].end === 'Sign-up form', e);
     ok('nothing they typed is stored', !/zed|WRONG1|password1/.test(t), t);
   }
+  { // a short visit: 5 seconds looked at, then hidden for 4, then closed
+    const w = await open(null), hide = (h) => w.evaluate((x) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => x }); document.dispatchEvent(new Event('visibilitychange')); return visitId(); }, h);
+    await sleep(5000); const id = await hide(true); await sleep(4000); await hide(false); await w.close({ runBeforeUnload: true }).catch(() => {}); await sleep(300);
+    const e = (await api('admin_visits', { days: 1 }, A)).rows.find((x) => x.id === 'v:' + id) || {};
+    ok('a 5 second visit shows about 5 seconds, not the time it was hidden', e.ms >= 3000 && e.ms <= 6500, e.ms);
+  }
+  { // phones and in-app browsers often close a page without telling it: the time must still be right, and differ between visits
+    const lens = [4, 9, 17, 34], got = await Promise.all(lens.map(async (s) => {
+      const cx = await br.newContext(), w = await cx.newPage();
+      await w.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', { get: () => false }); for (const ev of ['visibilitychange', 'pagehide', 'beforeunload', 'unload']) addEventListener(ev, (e) => e.stopImmediatePropagation(), true); });
+      await w.goto(`http://localhost:${PORT}/`); const id = await w.evaluate(() => visitId()); await sleep(s * 1000); await cx.close(); return id; }));
+    const rows = (await api('admin_visits', { days: 1 }, A)).rows, ms = got.map((id) => (rows.find((x) => x.id === 'v:' + id) || {}).ms / 1000);
+    ok('pages closed without warning after 4, 9, 17 and 34 s show different, close times', ms.every((m, i) => m <= lens[i] + 1.5 && m >= lens[i] - (lens[i] < 30 ? 4.5 : 16)) && new Set(ms).size === 4, ms);
+  }
   await open(null); await sleep(2200);
   const r2 = await api('admin_visits', { days: 7 }, A);
-  ok('opening the page signed out is logged by itself', r2.total === 7 && r2.stats.none === 5, r2.stats);
+  ok('opening the page signed out is logged by itself', r2.total === 12 && r2.stats.none === 10, r2.stats);
   const p = await open(A); await p.waitForFunction(() => user && !document.querySelector('#navAdmin').classList.contains('hidden'));
   await p.evaluate(() => enterAdmin('visitors')); await p.waitForSelector('#adVisList tbody tr');
   const txt = () => p.textContent('#adVisList');

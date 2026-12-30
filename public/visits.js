@@ -12,7 +12,7 @@
   const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const ago = (t, now) => { const m = Math.round((now - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
-  const dur = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? 'under 1 min' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
+  const dur = (ms) => { const s = Math.round(ms / 1000), m = Math.round(s / 60); return s < 1 ? 'under 1 s' : s < 60 ? s + ' s' : s < 600 ? Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '') : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
   const srvName = (id) => { const s = adServers.length > 1 && adServers.find((x) => x.id === id); return s ? s.name : ''; };
 
   async function load(force) {
@@ -22,7 +22,7 @@
     if (view !== 'admin' || seq !== Z.seq) return;
     if (r.ok) { Z.data = r; paint(); } else if (!Z.data) { Z.at = 0; setHTML($('#adVisList'), `<div class="muted">${esc(r.error || 'Could not load the visitors.')}</div>`); }
   }
-  const secs = (n) => (n < 60 ? n + ' s' : dur(n * 1000));
+  const secs = (n) => dur(n * 1000);
   const whyHTML = (w) => (w ? `<span title="${w.sure ? 'Something that was seen happening' : 'A guess from what they did last'}">${esc(w.t)}</span><div class="muted vsub">${esc(w.ev)}</div>` : '');
   const list = (xs, f) => xs.map(([t, n]) => `<span class="vchp">${esc(t)} <b>${f(n)}</b></span>`).join('');
   // one bar list: how many people, longest first. One measure, one colour; the number is always written out.
@@ -34,11 +34,11 @@
     return `<tr><td>${who}${r.auto ? '<span class="badge" title="A helper or test browser, not a person. Left out of the totals.">automated</span>' : ''}${sub ? `<div class="muted vsub">${sub}</div>` : ''}</td>
       <td><span class="badge vk ${cls}" title="${tip}">${label}</span></td>
       <td title="${esc(when(r.last))}">${r.on ? '<span class="von">Online now</span>' : esc(ago(r.last, now))}<div class="muted vsub">${esc(when(r.last))}</div></td>
-      <td class="r">${r.n}<div class="muted vsub">${dur(r.ms)}</div></td>
+      <td class="r">${r.n}<div class="muted vsub vdur" title="Time with the site on screen and in use">${dur(r.ms)}${r.on ? ' so far' : ''}</div></td>
       <td>${r.pages.length ? esc(r.pages.slice(0, 2).map((x) => x[0]).join(', ')) + (r.pages.length > 2 ? ` <span class="muted">+${r.pages.length - 2}</span>` : '') : '<span class="muted">Not recorded</span>'}${r.did.length ? `<div class="muted vsub">${esc(r.did.slice(0, 2).map(([t, n]) => t + (n > 1 ? ' ×' + n : '')).join(', '))}</div>` : ''}</td>
       <td>${r.on ? '<span class="muted">Still here</span>' : whyHTML(r.why) || '<span class="muted">Not recorded</span>'}</td>
       <td><div class="acts"><button class="small" data-vopen="${esc(r.id)}" aria-expanded="${open}">${open ? 'Hide' : 'Details'}</button></div></td></tr>`
-      + (open ? `<tr class="vtimes"><td colspan="7"><div class="muted">${r.devices.map(esc).join(', ')}${r.from ? ` · came from ${esc(r.from)}` : ''}${r.land ? ` · opened ${esc(r.land)}` : ''}</div>${r.visits.map((v) => `<div>${esc(when(v.a))}${v.z - v.a >= 60e3 ? ` to ${esc(clock(v.z))} <span class="muted">· ${dur(v.z - v.a)}</span>` : ''} ${v.end ? `<span class="muted">· last seen: ${esc(v.end)}</span>` : ''}${v.why ? ` <span class="muted">· ${esc(v.why.t)}</span>` : ''}<div>${list(v.pages, secs)}${list(v.did, (n) => '×' + n)}${v.bad.map(([t, n]) => `<span class="vchp bad">⚠ ${esc(t)} <b>×${n}</b></span>`).join('')}</div></div>`).join('')}${r.n > r.visits.length ? `<div class="muted">and ${r.n - r.visits.length} earlier</div>` : ''}</td></tr>` : '');
+      + (open ? `<tr class="vtimes"><td colspan="7"><div class="muted">${r.devices.map(esc).join(', ')}${r.from ? ` · came from ${esc(r.from)}` : ''}${r.land ? ` · opened ${esc(r.land)}` : ''}</div>${r.visits.map((v) => `<div>${esc(when(v.a))}${v.z - v.a >= 60e3 ? ` to ${esc(clock(v.z))}` : ''} <span class="muted">· ${dur(v.ms)} on the site</span> ${v.end ? `<span class="muted">· last seen: ${esc(v.end)}</span>` : ''}${v.why ? ` <span class="muted">· ${esc(v.why.t)}</span>` : ''}<div>${list(v.pages, secs)}${list(v.did, (n) => '×' + n)}${v.bad.map(([t, n]) => `<span class="vchp bad">⚠ ${esc(t)} <b>×${n}</b></span>`).join('')}</div></div>`).join('')}${r.n > r.visits.length ? `<div class="muted">and ${r.n - r.visits.length} earlier</div>` : ''}</td></tr>` : '');
   }
   function paint() {
     const d = Z.data; if (!d) return;
