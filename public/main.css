@@ -2021,6 +2021,7 @@
   .palhop { transform-origin: 50% 100%; animation: palHop .5s .35s 2 var(--ease-out); } .palhop.two { animation-delay: .5s; } @keyframes palHop { 50% { transform: translateY(-7px); } }
   .palnudge { animation: palNudge 4s 1s infinite; } @keyframes palNudge { 0%, 12%, 100% { transform: none; } 3%, 9% { transform: translateX(3px); } 6% { transform: translateX(-1px); } }
   .palempty { display: flex; align-items: center; gap: 16px; text-align: left; font-weight: 600; } .palempty .pals { flex: none; opacity: .9; }
+  .side .brand svg, #gland .glogo svg { cursor: grab; touch-action: none; user-select: none; } .palgrab, .palgrab * { cursor: grabbing !important; user-select: none; }   /* the logo can be poked and pulled */
   .palfloat { animation: palFloat 3.2s infinite var(--ease-in-out, ease-in-out); } @keyframes palFloat { 50% { transform: translateY(-4px); } }
   .bpal, .pzpal { display: flex; align-items: center; gap: 12px; } .bpal .pals, .pzpal .pals, .wc-champ > .pals, .tchamp .pals { flex: none; } .pzpal { margin-top: 10px; } .pzpal .pzmsg { margin-top: 0; }
   .tchamp { display: flex; align-items: center; gap: 14px; } .mmradar .pals { position: relative; z-index: 1; }

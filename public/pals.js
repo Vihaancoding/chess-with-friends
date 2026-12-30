@@ -48,21 +48,71 @@
     hop: (g, c) => [c, g].forEach((x, i) => x.animate([{ transform: 'none' }, { transform: 'translateY(-9px)' }, { transform: 'none' }], { duration: 380, delay: 300 + i * 190, iterations: 2, easing: EASE })),
     bump: (g, c) => { g.animate([{ transform: 'none' }, { transform: 'translate(-4px,-4px)', offset: 0.35 }, { transform: 'translate(3px,3px)', offset: 0.5 }, { transform: 'none' }], { duration: 800, delay: 350, easing: EASE }); c.animate([{ transform: 'none' }, { transform: 'translate(5px,4px) rotate(8deg)' }, { transform: 'none' }], { duration: 520, delay: 740, easing: EASE }); },
   };
-  let acting = false;
+  let acting = false, playing = false;
+  const LOGOS = '.side .brand svg, #gland .glogo svg', AT = [[11, 13], [35.5, 39]];   // where each one's eyes go
+  function ready(el) {                                                           // the logo's two squares as two figures with eyes, hidden until they are needed
+    if (el.querySelector('.lgeyes')) return true;
+    const [g, c] = el.querySelectorAll('rect'); if (!g || !c) return false;
+    el.style.overflow = 'visible'; el.innerHTML = [g, c].map((x) => `<g>${x.outerHTML}<g class="lgeyes" opacity="0"></g></g>`).join('');
+    el.querySelectorAll('g').forEach((x) => { x.style.transformBox = 'fill-box'; x.style.transformOrigin = '50% 100%'; });
+    face(el, 0, 'open'); face(el, 1, 'open'); return true;
+  }
+  function face(el, i, k, dx = 0, dy = 0) {
+    const [x, y] = AT[i], one = (cx) => k === 'open' || k === 'wide' ? `<ellipse cx="${cx + dx}" cy="${y + dy}" rx="${k === 'wide' ? 3.4 : 2.6}" ry="${k === 'wide' ? 5.2 : 4}" fill="${I}"/>` : eye(cx, y, k);
+    const e = el.children[i].querySelector('.lgeyes'); e.innerHTML = one(x) + one(x + 11); e.dataset.face = k;
+  }
   function act(name) {
-    const el = [...document.querySelectorAll('.side .brand svg, #gland .glogo svg')].find((x) => x.getBoundingClientRect().width); if (!el || acting || busy()) return false;
-    if (!el.querySelector('.lgeyes')) {
-      const [g, c] = el.querySelectorAll('rect'), pair = (x, y) => `<g class="lgeyes" opacity="0"><ellipse cx="${x}" cy="${y}" rx="2.6" ry="4" fill="${I}"/><ellipse cx="${x + 11}" cy="${y}" rx="2.6" ry="4" fill="${I}"/></g>`;
-      if (!g || !c) return false;
-      el.style.overflow = 'visible'; el.innerHTML = `<g>${g.outerHTML}${pair(11, 13)}</g><g>${c.outerHTML}${pair(35.5, 39)}</g>`;
-      el.querySelectorAll('g').forEach((x) => { x.style.transformBox = 'fill-box'; x.style.transformOrigin = '50% 100%'; });
-    }
+    const el = [...document.querySelectorAll(LOGOS)].find((x) => x.getBoundingClientRect().width); if (!el || acting || playing || busy() || !ready(el)) return false;
     const [g, c] = el.children, eyes = [...el.querySelectorAll('.lgeyes')], k = MOVES[name] ? name : Object.keys(MOVES)[Math.floor(Math.random() * 3)];
     acting = true; el.dataset.act = k; MOVES[k](g, c, eyes);
     eyes.forEach((e) => { e.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: 2300 }); });
     setTimeout(() => { acting = false; delete el.dataset.act; }, 2350);
     return true;
   }
+  // Poke one of them (click) and it reacts, more each time, until it falls flat; drag one away and let go, and it springs back into the
+  // other. This is the player's own doing, so it works during a game too. With less motion only their faces change.
+  let pokes = 0, last = 0, rest = 0, drag = null;
+  const SPRING = 'cubic-bezier(.3,1.7,.5,1)', K = (el) => 64 / (el.getBoundingClientRect().width || 34);   // screen pixels to the drawing's units
+  const move = (x, frames, o) => { if (!less.matches) x.animate(frames, { easing: EASE, ...o }); };
+  function start(el) {
+    playing = true; clearTimeout(rest); el.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    [...el.children].forEach((x) => { x.style.transform = ''; }); el.querySelectorAll('.lgeyes').forEach((e) => e.setAttribute('opacity', 1));
+  }
+  const end = (el, ms) => { clearTimeout(rest); rest = setTimeout(() => { playing = false; pokes = 0; delete el.dataset.poke; [0, 1].forEach((i) => { el.children[i].style.transform = ''; face(el, i, 'open'); }); el.querySelectorAll('.lgeyes').forEach((e) => e.setAttribute('opacity', 0)); }, ms); };
+  function poke(el, i) {
+    if (!ready(el) || el.dataset.poke === 'flat') return;                        // already down: let it get up first
+    start(el); const now = Date.now(); pokes = now - last < 2500 ? pokes + 1 : 1; last = now;
+    const x = el.children[i], o = 1 - i, y = el.children[o], way = i ? 1 : -1, say = (n, mine, theirs) => { el.dataset.poke = n; face(el, i, mine); face(el, o, theirs, o ? -2 : 2, o ? -2 : 2); };
+    if (pokes === 1) { say('squish', 'wide', 'open'); move(x, [{ transform: 'none' }, { transform: 'scale(1.16,.78)' }, { transform: 'scale(.94,1.1)' }, { transform: 'none' }], { duration: 420 }); }
+    else if (pokes === 2) { say('giggle', 'happy', 'open'); move(x, [0, -9, 9, -7, 6, 0].map((d) => ({ transform: `rotate(${d}deg)` })), { duration: 560 }); }
+    else if (pokes === 3) { say('jump', 'wide', 'happy'); move(x, [{ transform: 'none' }, { transform: 'translateY(-15px) scale(.95,1.08)' }, { transform: 'scale(1.12,.86)' }, { transform: 'none' }], { duration: 520 }); }
+    else if (pokes === 4) { say('spin', 'shut', 'wide'); x.style.transformOrigin = '50% 50%'; move(x, [{ transform: 'none' }, { transform: `rotate(${way * 360}deg)` }], { duration: 620 }); setTimeout(() => { x.style.transformOrigin = '50% 100%'; }, 640); }
+    else if (pokes === 5) { say('back', 'out', 'happy'); move(y, [{ transform: 'none' }, { transform: `translate(${way * 7}px,${way * 7}px)`, offset: 0.4 }, { transform: 'none' }], { duration: 420 }); move(x, [{ transform: 'none' }, { transform: `translate(${way * 8}px,${way * 3}px) rotate(${way * 14}deg)` }, { transform: 'none' }], { duration: 620, delay: 150 }); }   // its friend hits back for fun
+    else { say('flat', 'out', 'wide'); if (!less.matches) x.style.transform = 'scale(1.22,.42)'; move(x, [{ transform: 'none' }, { transform: 'scale(1.32,.3)' }, { transform: 'scale(1.22,.42)' }], { duration: 260 }); setTimeout(() => { x.style.transform = ''; move(x, [{ transform: 'scale(1.22,.42)' }, { transform: 'translateY(-10px) scale(.92,1.12)' }, { transform: 'none' }], { duration: 480 }); face(el, i, 'happy'); face(el, o, 'happy'); el.dataset.poke = 'up'; pokes = 0; }, 1900); return end(el, 3400); }
+    end(el, 2000);
+  }
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.button === 0 && e.target.closest && e.target.closest(LOGOS); if (!el || !ready(el)) return;
+    const i = [...el.children].findIndex((x) => x.contains(e.target)); if (i < 0) return;
+    e.preventDefault(); drag = { el, i, id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 };
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { el, i } = drag, dx = e.clientX - drag.x, dy = e.clientY - drag.y, d = Math.hypot(dx, dy);
+    if (!drag.on) { if (d < 5 || el.dataset.poke === 'flat') return; drag.on = true; start(el); el.dataset.poke = 'drag'; document.documentElement.classList.add('palgrab'); }
+    const pull = d ? 52 * (1 - Math.exp(-d / 60)) / d : 0, px = Math.max(-14, dx * pull), py = Math.max(-6, dy * pull);   // like elastic: harder the further it goes, and it stays inside the menu
+    drag.far = Math.hypot(px, py); drag.at = `translate(${px * K(el)}px,${py * K(el)}px) rotate(${px * 0.35}deg)`; el.children[i].style.transform = drag.at;
+    face(el, i, drag.far > 32 ? 'wide' : 'open', Math.sign(dx) * -1.5); face(el, 1 - i, drag.far > 32 ? 'wide' : 'open', Math.max(-3, Math.min(3, px / 6)), Math.max(-3, Math.min(3, py / 6)));   // the other one watches it go
+  });
+  const drop = (e) => {
+    if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; document.documentElement.classList.remove('palgrab');
+    if (!d.on) { if (e.type === 'pointerup') poke(d.el, d.i); return; }
+    const x = d.el.children[d.i], y = d.el.children[1 - d.i], way = d.i ? -1 : 1, hard = d.far > 32; x.style.transform = '';
+    move(x, [{ transform: d.at }, { transform: 'none' }], { duration: 480, easing: SPRING }); d.el.dataset.poke = 'snap'; face(d.el, d.i, 'happy'); face(d.el, 1 - d.i, hard ? 'out' : 'happy');
+    move(y, [{ transform: 'none' }, { transform: `translate(${way * (hard ? 8 : 3)}px,${way * (hard ? 6 : 2)}px) rotate(${way * (hard ? 12 : 4)}deg)` }, { transform: 'none' }], { duration: 560, delay: 130 });
+    end(d.el, 1900);
+  };
+  document.addEventListener('pointerup', drop); document.addEventListener('pointercancel', drop);
   (function next(first) { setTimeout(() => { act(); next(); }, first ? 7000 : 20000 + Math.random() * 25000); })(true);
   document.addEventListener('mouseover', (e) => { const b = e.target.closest && e.target.closest('.side .brand, #gland .glogo'); if (b && !b.contains(e.relatedTarget)) act(); });
   // The browser tab: the cream square looks surprised while something waits for you (your move, a challenge: titles that open with ● or a count)
