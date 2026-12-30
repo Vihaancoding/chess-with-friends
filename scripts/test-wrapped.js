@@ -114,6 +114,16 @@ function year(n) {
   if (process.env.OUT) for (const [k, v] of Object.entries(sh.pics)) require('fs').writeFileSync(`${process.env.OUT}/pic-${k}.jpg`, Buffer.from(v.split(',')[1], 'base64'));
   ok('every screen but the first can be shared, a guess only after its answer', sh.none.join() === 'start' && sh.ids.length === 11 && !sh.early, [sh.none, sh.ids, sh.early]); ok('the words fit on every picture', !sh.wide.length, sh.wide);
   ok('no opponent is named on any of them', !sh.words.some((t) => /\b(sam|mia|leo|ava)\b/i.test(t)), sh.words.filter((t) => /\b(sam|mia|leo|ava)\b/i.test(t)));
+  const odd = await p.evaluate((d) => { const q = JSON.parse(JSON.stringify(d)); Object.assign(q.odd, { ep: 0, under: 0, stroll: null, quickWin: null, day: null }); const n = Wrapped.slides(q).findIndex((x) => x.id === 'odd'); Wrapped.open(q, { at: n, preview: true }); const b = !!document.querySelector('#wrapped [data-share]'); document.querySelector('#wrapped .x').click(); return n > 0 && b; }, r.wrap);
+  ok('the small print can be shared with only castling and quick moves on it', odd);
+  const bad2 = await p.evaluate(async (d) => { const t = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = (f) => f(null); Wrapped.open(d, { at: 1, preview: true }); document.querySelector('#wrapped [data-share]').click(); await new Promise((q) => setTimeout(q, 700)); const a = [document.querySelector('.wyshm').textContent, document.querySelector('.wysh [data-save]').disabled]; HTMLCanvasElement.prototype.toBlob = t; document.querySelector('.wysh [data-shape=post]').click(); await new Promise((q) => setTimeout(q, 900)); a.push(document.querySelector('.wysh [data-save]').disabled); return a; }, r.wrap);
+  ok('a picture that cannot be made says so, and can be tried again', /could not be made/.test(bad2[0]) && bad2[1] && !bad2[2], bad2);
+  for (const [w, h] of [[320, 568], [360, 640], [390, 844], [844, 390]]) {
+    await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(200); await shot(p, `share-${w}`);
+    const cut = await p.evaluate(async () => { const o = [], bx = document.querySelector('.wyshb').getBoundingClientRect(); if (bx.top < 0 || bx.bottom > innerHeight || bx.left < 0 || bx.right > innerWidth) o.push('panel'); for (const b of document.querySelectorAll('.wysh button')) { b.scrollIntoView({ block: 'nearest' }); const q = b.getBoundingClientRect(); if (q.top < 0 || q.bottom > innerHeight || q.left < 0 || q.right > innerWidth) o.push(b.textContent); } return o; });
+    ok(`the sharing panel fits ${w}x${h}`, !cut.length, cut);
+  }
+  await p.setViewportSize({ width: 1366, height: 768 }); await p.evaluate(() => { document.querySelector('.wysh [data-shx]').click(); document.querySelector('#wrapped .x').click(); });
   ok('Send hands the picture and a link to the device', sh.sent && sh.sent[0] === 'my-chess-2026-walk.png' && sh.sent[1] === 'image/png' && sh.sent[2] && /http/.test(sh.sent[3]), sh.sent);
   await store.set('user:bob', { ...(await store.get('user:bob')), admin: true }); await p.evaluate(() => { user.admin = true; enterAdmin('site'); }); await p.click('#wrapPreview'); await p.waitForSelector('#wrapped', { timeout: 10000 }); ok('an admin can preview theirs again', true);
   await br.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

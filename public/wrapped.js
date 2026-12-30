@@ -120,7 +120,7 @@
   // one screen as a picture: its number (a), what it is (b), a line more (c), and a drawing: a piece, the board by visits, or the hours.
   // In the player's own words, and "a friend" where the screen names an opponent: they did not ask to be posted.
   function moment(id, d) {
-    const o = d.odd, day = o.day && o.day.n >= 4 ? o.day : null, M = {
+    const o = d.odd, cas = o.castleK + o.castleQ, day = o.day && o.day.n >= 4 ? o.day : null, M = {
       walk: () => ({ a: `${num(d.walk.m)} m`, b: 'walked by my pieces on a real board', c: like(d.walk.m), piece: 'w' + Object.entries(d.walk.by).sort((x, y) => y[1] - x[1])[0][0] }),
       square: () => ({ a: sq(d.square.fav), b: `my favourite square: ${s(d.square.n, 'visit')}`, heat: d.square }),
       mvp: () => ({ a: `My ${role(d.mvp.role)}`, b: `made ${num(d.mvp.n)} of my ${num(d.mvp.of)} captures`, piece: 'w' + d.mvp.role[0] }),
@@ -131,7 +131,8 @@
       escape: () => (d.escape.back ? { a: `−${d.escape.back.down}`, b: 'points down, and I still won', c: d.escape.backs > 1 ? `I came back from a piece or more behind ${d.escape.backs} times.` : '', piece: 'wK' } : { a: `${(d.escape.shave.ms / 1000).toFixed(1)} s`, b: 'left on my clock, and I still won', piece: 'wK' }),
       again: () => ({ a: `${d.again.n} times`, b: 'I lost and said “one more game”', c: `Within 10 minutes. I won ${d.again.won} of those.`, piece: 'wR' }),
       odd: () => (o.under ? { a: String(o.under), b: `${o.under === 1 ? 'pawn' : 'pawns'} turned down being a queen`, c: 'Show-off.', piece: 'wP' } : o.quickWin ? { a: s(Math.ceil(o.quickWin.plies / 2), 'move'), b: 'to my quickest checkmate', piece: 'wQ' } : o.ep ? { a: String(o.ep), b: 'en passant', c: o.ep === 1 ? 'Once is enough to brag.' : 'Yes, we counted.', piece: 'wP' }
-        : o.stroll ? { a: String(o.stroll.steps), b: 'steps by my king in one game', piece: 'wK' } : day ? { a: s(day.n, 'game'), b: `on ${day.d} ${MON[day.mo - 1]}`, c: 'What happened that day?', piece: 'wN' } : null),
+        : o.stroll ? { a: String(o.stroll.steps), b: 'steps by my king in one game', piece: 'wK' } : day ? { a: s(day.n, 'game'), b: `on ${day.d} ${MON[day.mo - 1]}`, c: 'What happened that day?', piece: 'wN' }
+        : cas ? { a: pct(o.castleQ, cas) + '%', b: 'of my castling was queenside', c: 'The spicy side.', piece: 'wK' } : d.think && d.think.quick ? { a: num(d.think.quick), b: `${d.think.quick === 1 ? 'move' : 'moves'} played in under a second`, c: 'No comment.', piece: 'wN' } : null),
     }; return M[id] ? M[id]() : null;
   }
   const BODY = '"Noto Sans", system-ui, sans-serif', FILL = { green: ['#fff', '#f7e27a'], cream: ['#262522', '#4f6b36'], dark: ['#fff', '#f7c631'], gold: ['#262522', '#5c4200'], red: ['#fff', '#ffd9a8'] };
@@ -192,10 +193,10 @@
   .wydots{display:flex;flex-wrap:wrap;gap:12px;width:min(100%,460px)}.wydots i{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 4px #fff;animation:wypop .35s calc(.2s + var(--i)*.04s) backwards}.wydots i.w{background:#f7c631;box-shadow:none}.wydots p{flex-basis:100%;display:flex;gap:20px;font-weight:800;margin:10px 0 0;font-size:1.05rem}.wydots span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 3px #fff;margin-right:8px}.wydots span.w::before{background:#f7c631;box-shadow:none}
   .wyodd{list-style:none;margin:0;padding:0;width:100%}.wyodd li{display:grid;grid-template-columns:130px 1fr;gap:20px;align-items:center;padding:12px 0;border-top:3px solid #262522;font-weight:700;font-size:1.12rem;line-height:1.35;animation:wyin .4s calc(.2s + var(--i)*.12s) backwards}.wyodd b{font:400 3rem/1.1 Anton,sans-serif;color:#4f6b36;text-align:right}
   .wycard canvas{display:block;height:min(74vh,680px);width:auto;max-width:100%;box-shadow:14px 14px 0 #262522}
-  .wysh{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:20px;background:#000a}.wyshb{display:flex;gap:32px;align-items:center;background:#262522;color:#fff;border-radius:10px;padding:26px;max-width:100%}.wyshb canvas{display:block;height:min(74vh,620px);width:auto;border-radius:6px;box-shadow:0 0 0 2px #ffffff40}
+  .wysh{position:absolute;inset:0;z-index:8;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:20px;background:#000a}.wyshb{display:flex;gap:32px;align-items:center;background:#262522;color:#fff;border-radius:10px;padding:26px;max-width:100%;max-height:100%;overflow:auto;box-sizing:border-box}.wyshb canvas{display:block;height:min(74vh,620px);width:auto;border-radius:6px;box-shadow:0 0 0 2px #ffffff40}
   .wysht{width:250px}.wysht h3{font:400 2.1rem/1.1 Anton,Impact,sans-serif;margin:0 0 8px}.wysht p{margin:0 0 18px;font-weight:600;line-height:1.4;color:#ffffffc9}.wysha{display:grid;gap:10px}.wysha button,.wyshs button{background:#fff;color:#262522;box-shadow:none;text-shadow:none;font-size:1.05rem;padding:11px 16px;border-radius:6px}.wysha .b{background:none;color:#fff;box-shadow:inset 0 0 0 2px #ffffff66}.wysha button:disabled{opacity:.5}
   .wyshs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#ffffff14;border-radius:8px;padding:4px;margin-bottom:14px}.wyshs button{background:none;color:#fff;padding:7px}.wyshs [aria-pressed=true]{background:#f7c631;color:#262522}.wysht .wyshm{margin:12px 0 0;min-height:2.8em;color:#f7e27a}
-  @media (max-width:820px) and (min-height:521px){.wyshb{flex-direction:column;gap:16px;padding:18px}.wyshb canvas{height:min(42vh,420px)}.wysht{width:min(300px,100%)}.wysht p{margin-bottom:10px}}
+  @media (max-width:820px) and (min-height:521px){.wysh{padding:12px}.wyshb{flex-direction:column;gap:12px;padding:16px}.wyshb canvas{height:min(calc(100vh - 390px),420px);min-height:150px}.wysht{width:min(300px,100%)}.wysht h3{font-size:1.6rem}.wysht p{margin-bottom:10px}.wysha{grid-template-columns:1fr 1fr}.wysha button{padding:8px 4px;font-size:.98rem}.wysht .wyshm{margin:8px 0 0}}
   @media (max-height:520px){.wysh{padding:8px}.wyshb{padding:12px 18px;gap:20px}.wyshb canvas{height:86vh}.wysht h3{font-size:1.3rem;margin:0}.wysht p{margin-bottom:6px;font-size:.85rem}.wysha{grid-template-columns:1fr 1fr;gap:6px}.wysha button{padding:6px;font-size:.9rem;min-height:36px}.wyshs{margin-bottom:6px}.wysht .wyshm{min-height:1.4em;margin-top:6px}}
   .wy .chk{position:absolute;inset:0;z-index:5;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(5,1fr);pointer-events:none}.wy .chk i{background:var(--n);transform:scale(0);animation:wychk .3s var(--d) ease-out forwards}.wy .chk.out i{transform:scale(1.02);animation:wychko .3s var(--d) ease-in forwards}
   @keyframes wychk{to{transform:scale(1.02)}}@keyframes wychko{to{transform:scale(0)}}@keyframes wyin{from{opacity:0}}@keyframes wypop{from{transform:scale(0)}}@keyframes wyup{from{transform:scaleY(0)}}@keyframes wyrun{from{width:64px}}
@@ -283,8 +284,9 @@
     me.el.querySelectorAll('[data-shape]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.shape === k)); me.el.querySelectorAll('[data-send],[data-copy],[data-save]').forEach((b) => { b.disabled = true; });
     cv.width = 1080; cv.height = k === 'story' ? 1920 : 1350; const x = S[at];
     if (document.fonts) await Promise.all([document.fonts.load('40px Anton'), document.fonts.load('800 40px "Noto Sans"')]).catch(() => {});
-    if (x.last) await card(cv, D); else await draw(cv, D, moment(x.id, D), x.c);
-    const f = await new Promise((ok) => cv.toBlob(ok, 'image/png')); if (SH !== me || me.shape !== k) return;   // closed, or the other shape was picked meanwhile
+    let f = null; try { if (x.last) await card(cv, D); else await draw(cv, D, moment(x.id, D), x.c); f = await new Promise((ok) => cv.toBlob(ok, 'image/png')); } catch {}
+    if (SH !== me || me.shape !== k) return;   // closed, or the other shape was picked meanwhile
+    if (!f) return note('The picture could not be made. Pick a shape to try again.');
     const on = me.el.querySelector('canvas'); on.width = cv.width; on.height = cv.height; on.getContext('2d').drawImage(cv, 0, 0); me.f = f;   // ready before the press: browsers only allow sharing straight from one
     me.el.querySelectorAll('button').forEach((b) => { b.disabled = false; });
   }
