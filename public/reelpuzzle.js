@@ -6,6 +6,8 @@
   const Z = window.Puzzles;
   let open = null, guest = false;                                               // the open puzzle's answer from reel_puzzle; an unfinished guest game in this browser
   const done = () => { try { return JSON.parse(localStorage.getItem('chess:reelpz') || '[]'); } catch { return []; } };
+  const won = () => { try { return JSON.parse(localStorage.getItem('chess:reelwon') || '[]'); } catch { return []; } };   // the ones solved here, not given up on
+  const ASK = 3;                                                                // solved puzzles before a visitor is asked for a name
   const goal = (r) => (r.mateIn ? `Checkmate in ${r.mateIn}` : r.piece ? `Win the ${r.piece}` : 'Find the best move');
 
   // back from one of the menu's other tabs: the puzzle as it was left
@@ -35,17 +37,44 @@
   Z.reelMove = (P, step, move) => api('reel_puzzle_try', { n: P.meta.reel.n, step, move, fresh: !P.wrongs && !P.usedHelp && !P.seen && !done().includes(P.meta.reel.n) });
 
   // ---------- after it ----------
+  const nameCard = (title) => `<section class="pzcard rpcta" id="rpUp"><h2>${title}</h2><p>Pick a name to start your daily streak. No email needed.</p>
+    <form id="rpJoin" novalidate><label class="gsr" for="rjName">Your name</label><input id="rjName" maxlength="16" placeholder="Pick a name" autocomplete="nickname" spellcheck="false"><div id="rjErr" class="pzmsg bad" role="alert"></div><button class="primary" type="submit">Start my streak</button></form></section>`;
+  // the menu's "Sign up" beside a puzzle: the same name box, not the form that wants a server code (public/gate.js). false: that form after all
+  Z.reelName = function () {
+    if (user || guest || view !== 'puzzles' || !open || !open.guest || !$('#pzResult')) return false;
+    if (!$('#rpJoin')) { $('#pzResult').insertAdjacentHTML('afterbegin', nameCard('Make a free account')); $('#rpJoin').onsubmit = join; }
+    if (!$('#rpCode')) $('#rpUp').insertAdjacentHTML('beforeend', '<div class="rpjoin">Got a server code? <button type="button" class="pzlink" id="rpCode" data-vjoin="code">Use it here</button></div>');
+    $('#rjName').focus(); return true;
+  };
+  async function join(e) {
+    e.preventDefault(); const b = $('#rpJoin button'), err = $('#rjErr'); if (b.disabled) return; b.disabled = true; err.textContent = '';
+    let r; try { await loadScript('/solo.js'); r = await Solo.create($('#rjName').value.trim()); } catch { r = { error: 'Could not save it. Check your connection and try again.' }; }
+    if (!r.ok) { err.textContent = r.error || 'Could not save it. Try again.'; b.disabled = false; return; }
+    $('#pzBtns').innerHTML = '';                                                 // one thing to do next
+    $('#pzResult').innerHTML = `<section class="pzcard rpcta" id="rpNew"><h2>You're in, ${esc(r.name)}</h2><p>Solve today's puzzle to start your streak.</p><button type="button" class="primary" data-dly="go">Solve today's puzzle</button>
+      <div class="rpjoin">${Solo.RISK} <button type="button" class="pzlink" id="rnMail">Add an email</button></div></section><div id="rnSrv"></div>`;
+    Solo.server($('#rnSrv'), 'You get a free private server. Send your friends one link and play them.');
+    $('#rnMail').onclick = () => Solo.form($('#pzResult'), 'Keep your progress safe', false);
+    dailyJs().then(() => DailyPz.load(true)).catch(() => {});
+  }
   Z.reelDone = function (r, P, solved) {
     const n = P.meta.reel.n; P.seen = true;
     localStorage.setItem('chess:reelpz', JSON.stringify([n, ...done().filter((x) => x !== n)].slice(0, 200)));
     const share = '<button type="button" id="rpShare">Send this puzzle to a friend</button>';
-    const cta = user ? `<p>Send it to them and find out${DailyPz.data && !DailyPz.data.off && !DailyPz.data.done ? ', then do today\'s puzzle and keep your streak going' : ''}.</p>${share}${DailyPz.data && !DailyPz.data.off && !DailyPz.data.done ? '<button type="button" class="primary" data-dly="go">Solve today\'s puzzle</button>' : ''}`
+    if (solved) { track('pzwin'); localStorage.setItem('chess:reelwon', JSON.stringify([n, ...won().filter((x) => x !== n)].slice(0, 200))); }
+    const w = won().length, ask = !user && !guest && P.meta.reel.guest && w >= ASK, due = window.DailyPz && DailyPz.data && !DailyPz.data.off && !DailyPz.data.done;
+    // nothing is asked of a visitor until they have solved ASK puzzles; then only a name
+    const top = ask ? nameCard(`🔥 You've solved ${w} puzzles`)
+      : !user && w ? `<section class="pzcard rpcta"><h2>🔥 ${w} solved</h2>${solved && r.pct != null ? `<p>${r.pct}% of people solve this one without a mistake.</p>` : ''}</section>` : '';
+    const friend = user ? `<h2>${solved ? 'Would your friend have seen it?' : 'Think your friend would have seen it?'}</h2>${solved && r.pct != null ? `<p>${r.pct}% of people solve it without a mistake.</p>` : ''}<p>Send it to them and find out${due ? ', then do today\'s puzzle and keep your streak going' : ''}.</p>${share}${due ? '<button type="button" class="primary" data-dly="go">Solve today\'s puzzle</button>' : ''}`
       : guest ? `<p>Your game with your friend is still open.</p><a class="gbtn rpgo" href="/">Back to your game</a>${share}`
-      : `${P.meta.reel.guest ? `<p>Pick a name and you get a link. Send it to a friend, they tap it, and you are playing. No account needed.</p>
-        <form id="rpForm" novalidate><label class="gsr" for="rpName">Your name</label><input id="rpName" maxlength="16" placeholder="Your name" autocomplete="nickname" spellcheck="false"><button class="primary" type="submit">Play a friend</button><div id="rpErr" class="pzmsg bad" role="alert"></div></form>` : ''}
-        ${share}<div class="rpjoin"><b>🔥 A new puzzle every day.</b> Join a server with your friends and keep a streak. <button type="button" class="pzlink" data-vjoin="up">Sign up</button></div>`;
-    $('#pzResult').innerHTML = `<section class="pzcard rpcta"><h2>${solved ? 'Would your friend have seen it?' : 'Think your friend would have seen it?'}</h2>${solved && r.pct != null ? `<p>${r.pct}% of people solve it without a mistake.</p>` : ''}${cta}</section>
+      : `${share}${P.meta.reel.guest ? `<button type="button" id="rpPlay" aria-expanded="false">Play a friend</button>
+        <form id="rpForm" class="hidden" novalidate><p>Pick a name and you get a link. Send it to a friend, they tap it, and you are playing. No account needed.</p><label class="gsr" for="rpName">Your name</label><input id="rpName" maxlength="16" placeholder="Your name" autocomplete="nickname" spellcheck="false"><button class="primary" type="submit">Get the link</button><div id="rpErr" class="pzmsg bad" role="alert"></div></form>` : ''}`;
+    $('#pzResult').innerHTML = `<div id="soloPz"></div>${top}<section class="pzcard rpcta">${friend}</section>
       <section class="pzcard pzresult"><div id="pzReview"></div></section>`;
+    if (ask) { track('pzask'); $('#rpJoin').onsubmit = join; }
+    if ($('#rpPlay')) $('#rpPlay').onclick = (e) => { e.currentTarget.classList.add('hidden'); $('#rpForm').classList.remove('hidden'); $('#rpName').focus(); };
+    if (user && soloMe()) loadScript('/solo.js').then(() => Solo.paint($('#soloPz'))).catch(() => {});
     if (r.facts) { P.words = r.text; Z.review(P, r.facts); if (!user && $('#pzEngine')) $('#pzEngine').remove(); }      // the engine is a big download: not for someone just passing by
     else $('#pzReview').innerHTML = `<div class="pzsect"><div class="pzsect-h"><span>The solution</span></div><div class="pzline"><span class="you">${esc(r.san)}</span></div></div>`;
     $('#rpShare').onclick = async (e) => {

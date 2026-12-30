@@ -3,7 +3,7 @@
 // in-memory storage. Run: node scripts/test-guest.js
 delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_KEY;
 process.env.CLOSED_SERVER1 = '1'; process.env.ADMIN_KEY = 'test-admin-key';
-process.env.GUEST_GAMES_PER_HOUR = '5'; process.env.CLUBS_PER_DAY = '1'; process.env.GUEST_JOINS_PER_HOUR = '30';
+process.env.GUEST_GAMES_PER_HOUR = '5'; process.env.CLUBS_PER_DAY = '1'; process.env.NAMES_PER_HOUR = '2'; process.env.GUEST_JOINS_PER_HOUR = '30';
 const handler = require('../lib/app');
 const Chess = require('../public/chess.js');
 
@@ -176,6 +176,25 @@ const settle = () => new Promise((r) => setTimeout(r, 60));
   await call('guest_keep', {}, P(c2));
   ok('a second club from the same network the same day is refused', (await call('guest_club_create', { clubName: 'Two', username: 'Tess', email: 't@x.io', password: 'password1' }, P(c2), '10.0.0.2')).status === 429);
   ok('…but a different network can make one', (await call('guest_club_create', { clubName: 'Two', username: 'Tess', email: 't@x.io', password: 'password1' }, P(c2), '10.6.6.6')).ok);
+
+  console.log('an account with only a name, then an email');
+  const nm = (n, ip) => call('signup_name', { username: n }, null, ip || '10.5.5.1'), srvs = async () => (await require('../lib/store').get('servers')).list, n0 = (await srvs()).length;
+  ok('a bad name and a taken one are refused', (await nm('x')).status === 400 && (await nm('Tess')).status === 409);
+  const n1 = await nm('Solo1'), n2 = await nm('Solo2');
+  ok('a name is enough, each alone in an area of their own, and no server is made', n1.status === 200 && n1.token && n1.srv !== n2.srv && n1.srv !== '1' && (await srvs()).length === n0, n1);
+  ok('too many from one network in an hour are refused, another network is not', (await nm('Solo3')).status === 429 && (await nm('Solo3', '10.5.5.2')).status === 200);
+  const m1 = await call('me', {}, P(n1)); ok('they see nobody else', m1.status === 200 && !m1.online.some((x) => (x.name || x) !== 'Solo1'), m1.online);
+  ok('the server link needs an account made this way', (await call('signup_server', {})).status === 401 && (await call('signup_server', {}, P(await call('login', { email: 't@x.io', password: 'password1' })))).status === 400);
+  const k1 = await call('signup_server', {}, P(n1)), k2 = await call('signup_server', {}, P(n1)), pal0 = await call('signup', { username: 'Pal0', email: 'pal0@x.io', password: 'password1', server: k1.code });
+  ok('they get a server with no email, the same one every time, and a friend joins it', k1.ok && k1.code === k2.code && (await srvs()).length === n0 + 1 && pal0.srv === n1.srv, [k1, k2, pal0]);
+  ok('the friend cannot hand out the link', (await call('signup_server', {}, P(pal0))).status === 403);
+  { const g = await call('create', { side: 'w', tc: { base: 300, inc: 0 } }, P(n1)), j = await call('join', { code: g.code }, P(pal0)); const n1White = (await require('../lib/store').inServer(n1.srv, () => require('../lib/store').get('room:' + g.code))).players.w.name === 'Solo1'; await play(g.code, ...(n1White ? [P(n1), P(pal0)] : [P(pal0), P(n1)]), ['e2e4', 'e7e5']); const st = await call('room', { code: g.code }, P(pal0)); ok('and the two can play', j.status === 200 && st.state.board[28] && st.state.board[36], [j.status, st.status, st.error]); }
+  const se = (o, who) => call('signup_email', { email: 'solo1@x.io', password: 'password1', ...o }, who || P(n1));
+  ok('an email needs the account, a real address, a password and one nobody uses', (await call('signup_email', { email: 'solo1@x.io', password: 'password1' })).status === 401 && (await se({ email: 'x' })).status === 400 && (await se({ password: 'x' })).status === 400 && (await se({ email: 't@x.io' })).status === 409);
+  const e1 = await se(), sv1 = (await srvs()).find((x) => x.id === n1.srv), lg = await call('login', { email: 'solo1@x.io', password: 'password1' });
+  ok('the email makes them the owner of the same area, now a server, and lets them log in', e1.ok && e1.recovery && sv1 && sv1.owner === 'Solo1' && lg.srv === n1.srv && lg.token === n1.token, [e1, sv1, lg]);
+  ok('a friend can join it with its code', (await call('signup', { username: 'Pal1', email: 'pal1@x.io', password: 'password1', server: sv1.code })).srv === n1.srv);
+  ok('the email cannot be replaced this way', (await se({ email: 'other@x.io' })).status === 400);
 
   console.log('challenge links and the club invite');
   ok('a signed-out visitor cannot make a challenge link', (await call('guest_challenge', {})).status === 401);

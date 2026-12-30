@@ -94,6 +94,7 @@ flowchart LR
     public_sandbox_js["sandbox.js"]
     public_sfengine_js["sfengine.js"]
     public_slides_js["slides.js"]
+    public_solo_js["solo.js"]
     public_study_js["study.js"]
     public_studysan_js["studysan.js"]
     public_style_js["style.js"]
@@ -236,7 +237,7 @@ flowchart LR
 | `api/fairplay.js` | 29 | The fair-play check, in its own function so that Stockfish never runs where moves and chat are served. |
 | `api/index.js` | 2 |  |
 | `server.js` | 97 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
-| `lib/app.js` | 7250 | API handler shared by local server.js and the Vercel function (api/index.js). |
+| `lib/app.js` | 7251 | API handler shared by local server.js and the Vercel function (api/index.js). |
 | `lib/autopost.js` | 233 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
 | `lib/backup.js` | 117 | Copies of the whole database (the kv table), made by the site itself about once a day and kept in a private Supabase |
 | `lib/browserjobs.js` | 126 | Engine work done in players' browsers instead of on the server (LITE hosts run no engine): the fair-play analysis of a finished |
@@ -255,7 +256,7 @@ flowchart LR
 | `lib/fairan.js` | 46 | The detector's plumbing: analyse a game with Stockfish (cached, resumable), assess each side with the statistical model |
 | `lib/fairmodel.js` | 215 | The fair-play statistical model. Pure functions: rows in (from lib/sfserver.js analyseGame), an assessment out. |
 | `lib/fairplay.js` | 68 | Fair play: how engine-like a player's moves are, for admins to review. Nothing here punishes anyone; it only flags. |
-| `lib/guestplay.js` | 349 | Guest-first play: two people with no account play each other, build a rivalry, and turn it into a private club (a server). |
+| `lib/guestplay.js` | 390 | Guest-first play: two people with no account play each other, build a rivalry, and turn it into a private club (a server). |
 | `lib/king.js` | 35 | KING OF THE SERVER. Pure: the server keeps the candidates (every player whose active win streak is at least MIN, with the time of  |
 | `lib/matchmaking.js` | 98 | Anonymous matchmaking (pure rules; lib/app.js keeps the queue document, creates the rooms and hides identities). |
 | `lib/movestats.js` | 76 | Move stats (brilliant moves, blunders, accuracy...) for EVERY finished game, judged by Stockfish. |
@@ -280,7 +281,7 @@ flowchart LR
 | `lib/streaks.js` | 70 | Win streaks, from each player's very first completed game. Pure and deterministic: the stats are always rebuilt from the player's |
 | `lib/studyai.js` | 96 | Study chat: a player asks about an opening, an endgame or a position and gets a short answer plus lines to play through. |
 | `lib/tribunal.js` | 76 | Fair-play tribunal: pure rules. When the engine check is sure enough a game is forfeited, a case opens, the community |
-| `lib/visits.js` | 228 | Visitor log for the admin page's Visitors panel: who opened the site, when, and whether they have an account. |
+| `lib/visits.js` | 232 | Visitor log for the admin page's Visitors panel: who opened the site, when, and whether they have an account. |
 | `lib/wc.js` | 154 | WORLD CHAMPIONSHIP: one title per server, contested every two weeks. Pure functions on the state document ("wc"); |
 | `lib/wrapped.js` | 120 | Your year, wrapped (public/wrapped.js shows it): opens by itself the first time a player is on the home page in 2027, once. |
 | `lib/youtube.js` | 26 | Posting a finished reel to the owner's YouTube channel as a Short, after Instagram or instead of it (lib/autopost.js). |
@@ -301,7 +302,7 @@ flowchart LR
 | `public/landing.js` | 88 | The front page for people who aren't signed in: the board beside the form is a real puzzle to play at once (no account, no server) |
 | `public/lessons.js` | 571 | Interactive lessons. Every move here is checked by scripts/check-lessons.js (legality + engine). |
 | `public/lounge.js` | 327 | Rooms (lounges): private rooms for a group of friends. Loaded the first time someone opens "Rooms". |
-| `public/main.js` | 8831 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
+| `public/main.js` | 8836 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
 | `public/match.js` | 92 | Head-to-head matches: two players play game after game in the same room until the format decides who is better. |
 | `public/matchmaking.js` | 164 | ANONYMOUS MATCHMAKING: the page where you search for an anonymous opponent (loaded on demand by index.html). |
 | `public/mistakes.js` | 95 | "Your mistakes" on the puzzle page: the positions from your own games where a move cost you most, to find a better one. |
@@ -314,10 +315,11 @@ flowchart LR
 | `public/promo.js` | 63 | The admin page's "Promotional email" panel: pick a starting text, change it, see it as it will arrive, test it, send it (lib/promo |
 | `public/puzzles.js` | 583 | Puzzle trainer: authentic Lichess puzzles from the server's local index, chosen by theme, difficulty, an AI search, your weak |
 | `public/records.js` | 106 | SERVER RECORDS: the Hall of Fame page and the record announcements (loaded on demand by index.html). |
-| `public/reelpuzzle.js` | 63 | The puzzle from a reel (/p12, the link in its caption; /puzzle opens the newest) on the site's own puzzle page: same board, panel  |
+| `public/reelpuzzle.js` | 92 | The puzzle from a reel (/p12, the link in its caption; /puzzle opens the newest) on the site's own puzzle page: same board, panel  |
 | `public/sandbox.js` | 175 | Sandbox room: one blank board shared by a room. Put any pieces anywhere, then play from that position; notes and the |
 | `public/sfengine.js` | 184 | Stockfish as an alternative analysis engine (Stockfish 19 lite, single-threaded WebAssembly, in public/stockfish/; |
 | `public/slides.js` | 318 | Swipe posts for Instagram: 2 to 10 pictures (JPEG, 1080x1440: 3:4, like the profile grid; and the same ones as 1080x1350 in case I |
+| `public/solo.js` | 57 | An account made after a few reel puzzles, with only a name (public/reelpuzzle.js): it opens in this browser only until an email is |
 | `public/study.js` | 267 | Study chat: ask about openings, endgames and positions, then play the suggested lines on a board. The answer comes from one |
 | `public/studysan.js` | 51 | Study chat helpers shared by the server (lib/studyai.js) and the browser (study.js): read a line of moves in SAN from a |
 | `public/style.js` | 507 | Play against a style: reads how someone plays from their archived games, and plays like them. |
@@ -327,9 +329,9 @@ flowchart LR
 | `public/visits.js` | 64 | VISITORS: the admin page's panel of the people without an account, or not signed in, who opened the site: when, what they used and |
 | `public/wc.js` | 178 | WORLD CHAMPIONSHIP: the page (current cycle, title match, Champions wall). Loaded on demand by index.html. |
 | `public/wrapped.js` | 306 | Your 2026, wrapped: a full-screen show of a player's own year, one idea per screen, with two guesses to make before the answer is |
-| `public/index.html` | 822 |  |
+| `public/index.html` | 823 |  |
 
-## API routes (254, in lib/app.js unless a file is named, called as POST /api?r=<name>)
+## API routes (257, in lib/app.js unless a file is named, called as POST /api?r=<name>)
 
 - **admin** (59): `admin_access_list`, `admin_access_decide`, `admin_pause_reports`, `admin_pause_report_close`, `admin_wc_start`, `admin_records_season`, `admin_avatar_clear`, `admin_feat_set`, `admin_claim`, `admin_analysis`, `admin_cycles`, `admin_features`, `admin_clip_games`, `admin_clip_moments`, `admin_clip_lines`, `admin_clip_social`, `admin_crowd`, `admin_reel_puzzle`, `admin_boost`, `admin_cycle_inactive`, `admin_cycle_settings`, `admin_cycle_void`, `admin_cycle_unpen`, `admin_cycle_pause`, `admin_cycle_resume`, `admin_visits`, `admin_overview`, `admin_fair`, `admin_unban`, `admin_mute`, `admin_reset`, `admin_reset_link`, `admin_delete`, `admin_servers`, `admin_dmg_server`, `admin_server_new`, `admin_server_edit`, `admin_server_access`, `admin_move`, `admin_abort`, `admin_clear_chat`, `admin_delete_msg`, `admin_fair_case`, `admin_fair_apply`, `admin_fair_decide`, `admin_fair_inv`, `admin_fair_inv_act`, `admin_fair_flag`, `admin_fair_phrases`, `admin_fair_exempt`, `admin_dmg_targets`, `admin_dmg_target`, `admin_signin_links`, `admin_email_all`, `admin_announce`, `admin_farm`, `admin_farm_undo`, `admin_backup (lib/backup.js)`, `admin_promo (lib/promo.js)`
 - **lounge** (18): `lounge_mine`, `lounge_create`, `lounge_get`, `lounge_invite`, `lounge_reply`, `lounge_leave`, `lounge_kick`, `lounge_rename`, `lounge_delete`, `lounge_chat`, `lounge_msgs`, `lounge_table`, `lounge_sit`, `lounge_board`, `lounge_study_pick`, `lounge_study_note`, `lounge_study_del`, `lounge_chat_delete`
@@ -344,6 +346,7 @@ flowchart LR
 - **reel** (5): `reel_get`, `reel_react`, `reel_save`, `reel_job`, `reel_submit`
 - **stats** (5): `stats_job`, `stats_submit`, `stats_sync`, `stats_board`, `stats_moves`
 - **fair** (5): `fair_report`, `fair_cases`, `fair_vote`, `fair_comment`, `fair_appeal`
+- **signup** (4): `signup`, `signup_name (lib/guestplay.js)`, `signup_email (lib/guestplay.js)`, `signup_server (lib/guestplay.js)`
 - **pause** (4): `pause_request`, `pause_respond`, `pause_emergency`, `pause_review`
 - **streak** (4): `streak_board`, `streak_hunt`, `streak_line`, `streak_report`
 - **poll** (4): `poll_get`, `poll_idea`, `poll_idea_vote`, `poll_vote`
@@ -359,7 +362,6 @@ flowchart LR
 - **avatar** (2): `avatar_set`, `avatar_clear`
 - **chat** (2): `chat_delete`, `chat_send`
 - **clone** (2): `clone_played`, `clone_dismiss`
-- **signup** (1): `signup`
 - **access** (1): `access_request`
 - **login** (1): `login`
 - **resume** (1): `resume`
