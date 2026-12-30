@@ -42,6 +42,11 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
     ok('time on the site is the time on screen, not first to last check-in', st.find((x) => x.id === 'v:' + vid('a')).ms === 75e3 && st.find((x) => x.id === 'v:' + vid('b')).ms === 3 * MIN, st);
     ok('devices are named', V.device(UA) === 'Chrome on Windows' && V.device('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605 Version/18.0 Mobile/15E148 Safari/604.1') === 'Safari on iPhone', V.device(UA));
   }
+  { // messages: the rules
+    const t = 1e12, a = V.sendMsg([], { t: 'one', b: '', to: [vid('a'), vid('b')] }, t), b = V.sendMsg(V.markMsg(a, vid('b'), a[0].i, 1), { t: 'two', b: '', to: [vid('a'), vid('b')] }, t);
+    ok('a new message replaces one not seen yet, and keeps the seen one', b.length === 2 && !b[1].to[vid('a')] && Object.keys(b[1].to).length === 1 && b[0].i !== b[1].i && V.waiting(b, vid('a'), t).t === 'two', b);
+    ok('a message is not handed over after 14 days', !V.waiting(a, vid('a'), t + 15 * 86400e3), null);
+  }
   const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
   const A = await su('ann'), B = await su('bob');
   await api('admin_claim', { key: 'k' }, A);
@@ -110,6 +115,40 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
     ok('the panel shows why people left and what was used', /Nobody joined their game/.test(await p.textContent('#adVisSum')) && /No working server code/.test(await txt()) && /Front page/.test(await p.textContent('#adVisSum')), await p.textContent('#adVisSum'));
     await p.click('[data-vopen^="v:oldp"]'); ok('details list what they did', /Puzzle moves|Server code refused|Front page/.test(await p.textContent('#adVisList [data-vopen^="v:oldp"] >> xpath=ancestor::tr/following-sibling::tr[1]')), null);
   }
+  { // messages, end to end
+    const X = vid('m'), msg = (b, who = A) => api('admin_visit_msg', b, who);
+    await api('visit', { v: X }); await api('visit', { v: vid('b') }, B);
+    ok('only admins can send one, and not an empty one', (await msg({ to: [X], text: 'hi' }, B)).http === 403 && (await msg({ to: [X], text: ' ' })).http === 400 && (await msg({ to: ['<b>'], text: 'x' })).http === 400, null);
+    await msg({ to: [X, vid('b')], text: 'first' });
+    ok('someone signed in to an account gets none, the visitor does', !(await api('visit', { v: vid('b') }, B)).msg && (await api('visit', { v: X })).msg.t === 'first', null);
+    await msg({ to: [X], cancel: true }); ok('an unseen one can be taken back', !(await api('visit', { v: X })).msg, null);
+    const w = await open(null); await sleep(1500); const id = await w.evaluate(() => visitId());
+    await p.evaluate(() => Visits.load(true)); await p.waitForSelector(`[data-vmsg="v:${id}"]`); await p.click(`[data-vmsg="v:${id}"]`);
+    await p.click('[data-vpre="2"]'); const pre = await p.inputValue('#vmText'); await p.fill('#vmText', pre + ' <img src=x onerror=window.bad=1>');
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '-compose.png') });
+    await p.click('#vmGo'); await p.waitForSelector('#adVisMsg', { state: 'hidden' });
+    await w.waitForSelector('#vnote', { timeout: 20000 }); await sleep(700);
+    ok('a preset reaches the visitor on the page, as plain text', (await w.textContent('#vnote p')).startsWith(pre) && !(await w.$('#vnote img')) && !(await w.evaluate(() => window.bad)), await w.textContent('#vnote'));
+    if (process.env.SHOT) await w.screenshot({ path: process.env.SHOT.replace('.png', '-note.png') });
+    const st = async () => ((await api('admin_visits', { days: 1 }, A)).rows.find((x) => x.id === 'v:' + id).msg || {}).s;
+    ok('the panel knows it was seen', (await st()) === 1, await st());
+    await w.click('#vnGo'); await sleep(700);
+    ok('its button opens the right page and counts as clicked', (await w.isVisible('#reqBox')) && /access/i.test(await w.textContent('#reqTitle')) && (await st()) === 3, await st());
+    await w.reload(); await sleep(3000); ok('it shows once', !(await w.$('#vnote')), null);
+    await w.evaluate(() => enterPuzzles({ reel: 0 })); await sleep(500);
+    await msg({ to: [id], text: 'want one?', btn: 'server' }); await w.evaluate(() => { VISIT.at = 0; visitPing(); }); await w.waitForSelector('#vnGo'); await w.click('#vnGo'); await w.waitForURL((u) => u.pathname === '/'); await w.waitForSelector('#reqBox:not(.hidden)');
+    ok('the button works from another page too', /server/i.test(await w.textContent('#reqTitle')), await w.textContent('#reqTitle'));
+    // in a live game it waits
+    const gp = await open(null); await sleep(1300); await gp.fill('#gName', 'gil'); await gp.click('#gStart'); await gp.waitForFunction(() => user && user.guest && visitPage() === 'waiting');
+    const gid = await gp.evaluate(() => visitId()); await msg({ to: [gid], text: 'hello guest', btn: 'signup' });
+    await gp.evaluate(() => { VISIT.at = 0; visitPing(); }); await sleep(1800); const early = await gp.$('#vnote');
+    await gp.evaluate(() => { window.visitPage = () => 'puzzles'; }); await gp.waitForSelector('#vnote');
+    ok('it never covers a game, and a guest gets no button that leaves it', !early && !(await gp.$('#vnGo')), null);
+    await gp.click('#vnX'); ok('it can be closed', !(await gp.$('#vnote')), null);
+    await msg({ to: [vid('b')], text: 'for bob' });
+    await p.evaluate(() => Visits.load(true)); await sleep(400); await p.click('[data-vall]');
+    ok('everyone in the list can be messaged at once', (await p.evaluate(() => Visits.to.length)) > 5 && /visitors/.test(await p.textContent('#adVisMsg h3')), null); await p.click('#vmNo');
+  }
   if (process.env.SHOT) { await p.click('[data-vkind="all"]'); await p.evaluate(() => document.querySelector('#adVis').scrollIntoView()); await sleep(400); await p.screenshot({ path: process.env.SHOT }); }
   await p.fill('#adVisQ', 'zzz'); await sleep(700); ok('search with no match says so', /Nobody matches/.test(await txt()), await txt());
   await p.fill('#adVisQ', ''); await p.selectOption('#adVisDays', '30'); await sleep(500); ok('the period can change', (await p.evaluate(() => Visits.data.days)) === 30, null);
@@ -122,6 +161,7 @@ const vid = (c) => c.repeat(16), MIN = 60e3;
   await api('visit', { v: vid('k') }, B);                                   // bob's old sign-in, straight after
   const r3 = await api('admin_visits', { days: 1 }, A);
   ok('deleting an account removes its visits, signed-out ones in its browser too, and they stay gone', !r3.rows.some((x) => x.name === 'bob' || x.id.includes(vid('b'))), r3.rows);
+  ok('...and its messages', !JSON.stringify(await store.get('visitmsgs')).includes(vid('b')), null);
   ok('no page errors', !errs.length, errs);
   await br.close();
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

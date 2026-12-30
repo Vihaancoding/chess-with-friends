@@ -487,17 +487,33 @@ $('#authForm').addEventListener('input', () => { if (!VISIT.typed) { VISIT.typed
 const visitId = () => { try { let v = localStorage.getItem('chess:vid'); if (!v) localStorage.setItem('chess:vid', (v = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => (x % 36).toString(36)).join(''))); return v; } catch { return ''; } };
 function visitPing(leaving) {
   const as = user ? user.name : '', gap = leaving ? 0 : as !== VISIT.as ? 0 : (!user || user.guest) && performance.now() < 120e3 ? (performance.now() < 32e3 ? 2900 : 14e3) * SLOW : 110e3 * SLOW;   // a visitor's first two minutes are told often: most leave in them, and phones often close a page without letting it say so
-  if (leaving && VISIT.at && !Object.keys(VISIT.pg).length && !Object.keys(VISIT.did).length) return;   // nothing new to tell
+  if (leaving && VISIT.at && !Object.keys(VISIT.pg).length && !Object.keys(VISIT.did).length && !VISIT.got) return;   // nothing new to tell
   if ((document.hidden && !leaving) || (!VISIT.at && !leaving && performance.now() < 1200) || Date.now() - VISIT.at < gap) return;
   const v = visitId(); if (!v) return;
   VISIT.at = Date.now(); VISIT.as = as;
   const from = (() => { try { const u = new URL(document.referrer); return u.host === location.host ? '' : u.hostname; } catch { return ''; } })();
-  const pg = VISIT.pg, did = VISIT.did; VISIT.pg = {}; VISIT.did = {};
+  const pg = VISIT.pg, did = VISIT.did, got = VISIT.got; VISIT.pg = {}; VISIT.did = {}; VISIT.got = null;
   let st = ''; try { st = visitState(); } catch {}
-  api('visit', { v, pg, did, st, land: VISIT.land, ...(from ? { from } : {}), ...(navigator.webdriver ? { auto: 1 } : {}) }, { keepalive: true }).then((r) => {
+  api('visit', { v, pg, did, st, land: VISIT.land, ...(got ? { got } : {}), ...(from ? { from } : {}), ...(navigator.webdriver ? { auto: 1 } : {}) }, { keepalive: true }).then((r) => {
     if (!r.ok) for (const [to, was] of [[VISIT.pg, pg], [VISIT.did, did]]) for (const k in was) to[k] = (to[k] || 0) + was[k];   // not received: sent with the next one
+    if (!r.ok) VISIT.got = VISIT.got || got;
+    else if (r.msg && r.msg.i > (VISIT.msgAt || 0)) { VISIT.msg = r.msg; vnote(); }
   });
 }
+// a message an admin sent to this visitor (admin page, Visitors): a card in the corner, once, and never over a game being played
+const VNOTE_GO = { friend: ['Play a friend', '/'], puzzle: ['Try a puzzle', '/puzzle'], learn: ['See the lessons', '/?learn'], signup: ['Sign up', '/?want=signup'], login: ['Log in', '/?want=login'], access: ['Request access', '/?want=access'], server: ['Request a server', '/?want=server'] };
+function visitWant(w) { if (w === 'login') return showAuth('in'); showAuth('up'); if (w === 'access') reqOpen('join'); if (w === 'server') reqOpen('server'); }
+function vnote() {
+  const m = VISIT.msg; if (!m || document.hidden || $('#vnote') || (user && !user.guest)) return;
+  if (/^(waiting|game|watch|bot|local)$/.test(visitPage()) && !(snap && snap.status && snap.status.over)) return;   // tried again every second, below
+  VISIT.msg = null; VISIT.msgAt = m.i;
+  const tell = (s) => { VISIT.got = { i: m.i, s }; VISIT.at = 0; visitPing(); }, go = user && !/^(puzzle|learn)$/.test(m.b) ? null : VNOTE_GO[m.b];   // a guest's own game is what those pages would open
+  document.body.insertAdjacentHTML('beforeend', `<div id="vnote" role="status"><div class="vnh"><b>Message from the site</b><button type="button" id="vnX" aria-label="Close">✕</button></div><p>${esc(m.t)}</p>${go ? `<button type="button" class="primary" id="vnGo">${go[0]}</button>` : ''}</div>`);
+  $('#vnX').onclick = () => { $('#vnote').remove(); tell(2); };
+  if (go) $('#vnGo').onclick = () => { $('#vnote').remove(); tell(3); const w = go[1].split('want=')[1]; if (document.body.dataset.view === 'welcome' && w) visitWant(w); else if (document.body.dataset.view === 'welcome' && go[1] === '/') $('#gName').focus(); else location.href = go[1]; };
+  tell(1);
+}
+setInterval(() => { if (VISIT.msg) vnote(); }, 1000);
 function visitSoon() { clearTimeout(VISIT.timer); VISIT.timer = setTimeout(visitPing, 1200); }
 setInterval(() => visitPing(), 1e3);   // visitPing decides when one is due
 addEventListener('pagehide', () => visitPing(true));
@@ -680,6 +696,8 @@ async function boot() {
   if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); $('#authPanel').classList.remove('hidden'); }
   show('welcome');
   Promise.all([loadScript('/boardkit.js'), loadScript('/landing.js')]).then(() => Landing.mount()).catch(() => {});   // without it the page is the form and a still board
+  const want = new URLSearchParams(location.search).get('want');      // the button of a message to a visitor
+  if (want) { history.replaceState(null, '', '/'); visitWant(want); }
   if (new URLSearchParams(location.search).has('game')) { showAuth('in'); $('#authIntro').textContent = 'A friend sent you a game. Log in or sign up and you go straight to it.'; $('#authIntro').classList.remove('hidden'); }
   if (new URLSearchParams(location.search).has('tour')) { showAuth('in'); $('#authIntro').textContent = 'You are invited to a tournament. Log in or sign up and you go straight to it.'; $('#authIntro').classList.remove('hidden'); }
 }
