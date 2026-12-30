@@ -101,5 +101,18 @@ const count = async (fn) => { const r0 = reqs; const v = await fn(); return { n:
   c = await count(() => store.inServer('2', () => store.set('pres:X1', { v: 1 })));
   ok('on other servers too', c.n === 0, c);
   ok('stats count hits and misses', store.cacheStats().hit > 5 && store.cacheStats().miss > 3, store.cacheStats());
+  console.log('games are packed');
+  { const hist = Array.from({ length: 80 }, (_, i) => ({ from: i % 64, to: (i * 7) % 64 })), room = { code: 'ABCDE', v: 4, state: { turn: 'w' }, hist, moves: hist.map((h) => 'N' + h.to) }, raw = () => JSON.parse(db.get('room:ABCDE').value), size = JSON.stringify(room).length;
+    const BW = require('../lib/bw'), b0 = BW.view().used;
+    await store.set('room:ABCDE', room);
+    ok('a game is saved much smaller, with its version readable', raw().v === 4 && !raw().hist && JSON.stringify(raw()).length < size / 2, [size, JSON.stringify(raw()).length]);
+    ok('what goes to the database counts towards the data meter', BW.view().used - b0 > 300 && BW.view().used - b0 < size, BW.view().used - b0);
+    await sleep(450); c = await count(() => store.get('room:ABCDE')); ok('and read back whole from the database', c.n === 1 && JSON.stringify(c.v) === JSON.stringify(room), c.n);
+    await sleep(450); c = await count(() => store.getMany(['room:ABCDE', 'a'], 'state')); ok('one part of it can be asked for', c.v[0] && c.v[0].turn === 'w', c.v);
+    await store.set('a', { x: 'one' }); await sleep(450); c = await count(() => store.getMany(['room:ABCDE', 'a'])); ok('and several at once', c.v[0].hist.length === 80 && c.v[1].x === 'one', null);
+    ok('a write on the right version wins, on an old one loses', (await store.cas('room:ABCDE', { ...room, v: 5 }, 4)) === true && raw().v === 5 && (await store.cas('room:ABCDE', { ...room, v: 5 }, 4)) === false, raw().v);
+    db.set('room:OLDER', { value: JSON.stringify(room), expires_at: null }); ok('a game saved before this is still read, and can be written', (await store.get('room:OLDER')).hist.length === 80 && (await store.cas('room:OLDER', { ...room, v: 5 }, 4)) === true, null);
+    await store.inServer('2', () => store.create('room:ABCDE', room)); await sleep(450); ok('on other servers too', !JSON.parse(db.get('srv2:room:ABCDE').value).hist && (await store.inServer('2', () => store.get('room:ABCDE'))).moves.length === 80, null);
+    await store.set('games:x', { v: 1, list: hist }); ok('nothing else is packed', JSON.parse(db.get('games:x').value).list.length === 80, null); }
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })();
