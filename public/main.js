@@ -173,7 +173,8 @@ function wakePaint() {
   const head = off ? 'You are offline' : !slow ? 'Loading…' : s < 90 ? 'Waking up the server…' : 'Still no answer from the server';
   const sub = off ? 'This page carries on by itself when your connection is back.' : !slow ? '' : s < 90 ? 'It goes to sleep when nobody is playing. This can take up to a minute.' : 'Check your internet connection. This page keeps trying.';
   let el = $('#wake');
-  if (!el) { el = document.createElement('div'); el.id = 'wake'; el.setAttribute('role', 'status'); el.innerHTML = `<div class="wktile" aria-hidden="true">${['wN', 'bB', 'wR', 'bQ', 'wK', 'bP'].map((p, i) => `<img src="${PIECE_HOME}${p}.svg" alt="" style="--i:${i}" ${pieceFallback(p)}>`).join('')}</div><div><b></b><span></span></div>`; document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'wake'; el.setAttribute('role', 'status'); el.innerHTML = `<div class="wkpals" aria-hidden="true"></div><div><b></b><span></span></div>`; document.body.appendChild(el); }
+  setHTML(el.querySelector('.wkpals'), Pals.svg(off ? 'wait' : slow ? 'asleep' : 'hello', blank ? 132 : 46));
   el.className = blank ? 'full' : 'note'; setText(el.querySelector('b'), head); setText(el.querySelector('span'), sub);
 }
 WAKE.timer = setInterval(wakePaint, 500);
@@ -900,17 +901,17 @@ function renderBanners() {
   let html = '';
   for (const c of curInbox) {
     const busy = busyIds.has(c.id);
-    html += `<div class="banner"><span>${c.place ? `<b>${esc(c.from)}</b> is new and needs placement game ${esc(c.place.k)} of ${esc(c.place.of)} — ${esc(tcLabel(c.tc))}. Your rating can't drop in it; first to accept plays.`
-      : `<b>${esc(c.from)}</b> (${esc(c.fromElo)}) challenges you — ${esc(tcLabel(c.tc))}${c.match ? ` · <b>${Match.label(c.match)}</b> match` : ''}`}</span>
+    html += `<div class="banner"><span class="bpal">${Pals.svg('poke', 46)}<span>${c.place ? `<b>${esc(c.from)}</b> is new and needs placement game ${esc(c.place.k)} of ${esc(c.place.of)} — ${esc(tcLabel(c.tc))}. Your rating can't drop in it; first to accept plays.`
+      : `<b>${esc(c.from)}</b> (${esc(c.fromElo)}) challenges you — ${esc(tcLabel(c.tc))}${c.match ? ` · <b>${Match.label(c.match)}</b> match` : ''}`}</span></span>
       <span><button class="primary small" data-a="accept" data-id="${esc(c.id)}" ${busy ? 'disabled' : ''}>${busy ? 'Joining…' : 'Accept'}</button>
       <button class="small" data-a="decline" data-id="${esc(c.id)}" ${busy ? 'disabled' : ''}>Decline</button></span></div>`;
   }
   if (o && o.status === 'pending')
-    html += `<div class="banner"><span>Challenge sent — waiting for <b>${esc(o.to)}</b> to accept…${st === 'offline' ? ` <span class="muted">${esc(o.to)} is offline and may not see it. It expires after 10 minutes.</span>` : st === 'playing' ? ` <span class="muted">${esc(o.to)} is in a game right now.</span>` : ''}</span><button class="small" data-a="cancel">Cancel</button></div>`;
+    html += `<div class="banner"><span class="bpal">${Pals.svg('wait', 46)}<span>Challenge sent — waiting for <b>${esc(o.to)}</b> to accept…${st === 'offline' ? ` <span class="muted">${esc(o.to)} is offline and may not see it. It expires after 10 minutes.</span>` : st === 'playing' ? ` <span class="muted">${esc(o.to)} is in a game right now.</span>` : ''}</span></span><button class="small" data-a="cancel">Cancel</button></div>`;
   if (chExpired && !o)
-    html += `<div class="banner warn"><span>No answer from <b>${esc(chExpired)}</b>: your challenge expired after 10 minutes.</span><span><button class="small" data-a="again">Challenge again</button> <button class="small" data-a="expired">OK</button></span></div>`;
+    html += `<div class="banner warn"><span class="bpal">${Pals.svg('asleep', 46)}<span>No answer from <b>${esc(chExpired)}</b>: your challenge expired after 10 minutes.</span></span><span><button class="small" data-a="again">Challenge again</button> <button class="small" data-a="expired">OK</button></span></div>`;
   if (o && o.status === 'declined')
-    html += `<div class="banner warn"><span><b>${esc(o.to)}</b> declined your challenge.</span><button class="small" data-a="dismiss">OK</button></div>`;
+    html += `<div class="banner warn"><span class="bpal">${Pals.svg('oops', 46)}<span><b>${esc(o.to)}</b> declined your challenge.</span></span><button class="small" data-a="dismiss">OK</button></div>`;
   $('#banners').innerHTML = html;
   paintPlace();                                                     // its button turns into "waiting" while a placement request is out
 }
@@ -1178,7 +1179,7 @@ function renderBoardTable() {
   $('#lb').innerHTML = rows.length ? rows.map((p, i) => `${i === firstIdle ? head('Inactive · no rated game in 14 days. One game puts you back in your place.') : ''}${i === firstProv ? head('Provisional · not ranked until their rating settles (about 10 games)') : ''}<tr class="${p.name === user.name ? 'you' : ''}">
       <td${p.prov || p.idle || p.banned || i > 2 ? '' : ` class="m${i + 1}"`}>${p.prov || p.idle || p.banned ? '–' : i + 1}</td><td><span class="who">${avImg(p.name, 28)}<span class="plink" tabindex="0" role="link" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.banned ? ' <span class="badge red">Banned</span>' : ''}</span></td><td class="r">${ratingTxt(p.r, p.prov)}</td><td class="r muted">${p.n}</td>
       <td class="r">${p.name === user.name ? '' : `<button class="small" data-ch="${esc(p.name)}">Challenge</button>`}</td></tr>`).join('')
-    : `<tr><td colspan="5" class="muted" style="padding:16px 10px">No rated ${CAT_NAME[lbCat].toLowerCase()} games yet.</td></tr>`;
+    : `<tr><td colspan="5" style="padding:16px 10px">${Pals.empty('look', `No rated ${CAT_NAME[lbCat].toLowerCase()} games yet.`)}</td></tr>`;
   paintChallengeButtons();
 }
 $('#lbtabs').addEventListener('click', (e) => {
@@ -1218,7 +1219,7 @@ function renderOnline(list) {
       <span class="onm">${avImg(p.name, 28)}<span class="plink" tabindex="0" role="link" data-name="${esc(p.name)}">${esc(p.name)}</span>${p.name === user.name ? '<span class="muted">&nbsp;(you)</span>' : ''}</span>
       <span class="os">${p.st === 'offline' ? (p.seen ? 'offline · seen ' + ago(p.seen) : 'offline') : ONLINE_ST[p.st] || ''}</span>
       ${p.name === user.name || p.st === 'offline' ? '' : `<button class="small" data-ch="${esc(p.name)}">Challenge</button>`}</div>`).join('')
-    : '<div class="muted empty">Nobody else is around yet.</div>';
+    : Pals.empty('wait', 'Nobody else is around yet.');
   paintChallengeButtons();
 }
 $('#onlinelist').addEventListener('click', (e) => {
@@ -1232,7 +1233,7 @@ function renderLive(list, me) {
   if (sig === liveSig) return;
   liveSig = sig;
   const el = $('#livelist');
-  if (!list.length) { el.innerHTML = '<div class="muted empty">No games in progress right now.</div>'; return; }
+  if (!list.length) { el.innerHTML = Pals.empty('asleep', 'No games in progress right now.'); return; }
   el.innerHTML = list.map((g) => {
     const mine = g.w.name === me || g.b.name === me;
     const side = (c) => { const p = g[c], st = !g.turn ? '' : g.turn === c ? ' turn' : ' wait';
@@ -1636,7 +1637,7 @@ function drawChat() {
     }
     return el;
   });
-  if (!nodes.length) log.innerHTML = '<div class="muted empty">No messages yet. Say hi!</div>';
+  if (!nodes.length) log.innerHTML = Pals.empty('hello', 'No messages yet. Say hi!');
   else if (nodes.length !== log.children.length || nodes.some((n, i) => log.children[i] !== n)) {
     const top = log.scrollTop;
     log.replaceChildren(...nodes);
@@ -1697,15 +1698,15 @@ async function rvLoad() {
     if (user && [pub.a, pub.b].some((x) => rvKey(x) === rvKey(user.name))) return enterRivals(rvKey(pub.a) === rvKey(user.name) ? pub.b : pub.a);   // it's yours
     const r = await api('rivalry_public', pub);
     if (view !== 'rivals' || RV.pub !== pub) return;
-    if (!r.ok) return setHTML($('#rvDetail'), `<button class="small rvback" data-rvhome>← Rivalries</button><div class="rvempty"><h2>This rivalry isn't available</h2><p>${esc(r.error || 'Try again in a moment.')}</p></div>`);
+    if (!r.ok) return setHTML($('#rvDetail'), `<button class="small rvback" data-rvhome>← Rivalries</button><div class="rvempty">${Pals.svg('look', 92)}<h2>This rivalry isn't available</h2><p>${esc(r.error || 'Try again in a moment.')}</p></div>`);
     RV.pubData = r; return paintPublicRivalry();
   }
   if (!name) api('rivalry_community').then((c) => { if (c.ok && view === 'rivals' && !RV.name && !RV.pub) { RV.comm = c; paintCommunity(); } });
   const r = name ? await api('rivalry', { name }) : await api('rivalries');
   if (view !== 'rivals' || RV.name !== name || RV.pub) return;
   if (!r.ok) {
-    if (name) setHTML($('#rvDetail'), `<button class="small rvback" data-rvhome>← Rivalries</button><div class="rvempty"><h2>${r.status === 404 ? 'No games yet' : 'Could not load this rivalry'}</h2><p>${esc(r.error || 'Try again in a moment.')}</p></div>`);
-    else if (!RV.data) setHTML($('#rvFeat'), `<div class="rvempty"><h2>Could not load your rivalries</h2><p>${esc(r.error || 'Try again in a moment.')}</p><div class="row"><button class="primary" data-rvretry>Try again</button></div></div>`);
+    if (name) setHTML($('#rvDetail'), `<button class="small rvback" data-rvhome>← Rivalries</button><div class="rvempty">${Pals.svg(r.status === 404 ? 'wait' : 'oops', 92)}<h2>${r.status === 404 ? 'No games yet' : 'Could not load this rivalry'}</h2><p>${esc(r.error || 'Try again in a moment.')}</p></div>`);
+    else if (!RV.data) setHTML($('#rvFeat'), `<div class="rvempty">${Pals.svg('oops', 92)}<h2>Could not load your rivalries</h2><p>${esc(r.error || 'Try again in a moment.')}</p><div class="row"><button class="primary" data-rvretry>Try again</button></div></div>`);
     return;
   }
   if (name) { RV.detail = r; paintRivalDetail(); } else { RV.data = r; paintRivals(); }
@@ -2764,10 +2765,20 @@ async function rpzAnswer(n, btn) {
   const a = await api('reel_puzzle_show', { n }); if (!a.ok) { $('#clipMsg').textContent = a.error || 'Could not get the answer.'; return; }
   slCopy(`answer to puzzle #${n}: ${a.pick ? a.pick + ', ' : ''}${a.facts ? a.facts.line.filter((m) => !m.setup).map((m) => m.san).join(' ') : a.san}`, btn);
 }
+// a post's caption with the offer of a free server above its hashtags, when that is switched on
+async function capOffer(cap) {
+  const r = await api('admin_reel_puzzle'); if (!r.ok || !r.offer) return cap;
+  return cap.replace('\n\n#', () => '\n\nwant a free private server to play your friends? comment or message me “server” and i’ll set one up\n\n#');
+}
+$('#capOffer').onchange = async (e) => {
+  const c = e.target, on = c.checked; c.disabled = true; const r = await api('admin_reel_puzzle', { offer: on }); c.disabled = false;
+  if (!r.ok) c.checked = !on; $('#clipMsg').textContent = r.ok ? `New posts ${on ? 'offer a free server' : 'no longer offer a server'}. The ones already made stay as they are.` : r.error || 'Could not save that.';
+};
 // the puzzles behind the cliffhanger reels: the one link that opens the newest, and how each is doing
 async function loadReelPz(pin) {
   if (pin !== undefined) await api('admin_reel_puzzle', { pin });
   const r = await api('admin_reel_puzzle'), box = $('#reelPz'); if (!r.ok || !box) return;
+  $('#capOffer').checked = r.offer; $('#capOffer').disabled = false;
   box.classList.toggle('hidden', !r.list.length); if (!r.list.length) return;
   setHTML(box, `<b>Each puzzle reel's caption has its own link.</b> One link for your profile, if you want it too: <code>${esc(location.origin)}/puzzle</code> <button type="button" class="small" id="rpzCopy">Copy</button>
     <div style="margin-top:6px"><label>It opens <select id="rpzPin" style="width:auto"><option value="0">the newest puzzle</option>${r.list.map((p) => `<option value="${p.n}"${p.n === r.pin ? ' selected' : ''}>puzzle #${p.n}</option>`).join('')}</select></label> <span class="muted" style="font-size:.8rem;font-weight:600">Set it to the number in the video you posted last, so nobody sees a puzzle early.</span></div>
@@ -2842,7 +2853,7 @@ async function clipOne(row, say, only, again = {}) {
     seed = out.seed;                                                          // both parts: the same three answers
     // the fast way already checked its mix was not silent; a live recording is played back to check it
     if (out.sound) { if (out.live) tell('Checking the sound…'); out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; }
-    made.push({ ...out, by, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}${part ? '-part-' + part : ''}.${out.ext}`, cap: Clips.caption(card, location.origin, ai, out) });
+    made.push({ ...out, by, url: URL.createObjectURL(out.blob), name: `chess-clip-${String(card.id).replace(/[^\w-]+/g, '-')}${part ? '-part-' + part : ''}.${out.ext}`, cap: await capOffer(Clips.caption(card, location.origin, ai, out)) });
   }
   api('admin_clip_games', { done: card.id }).catch(() => {});
   return { ...made[0], part2: made[1] || null, card, gid: g.game.id };
@@ -2857,7 +2868,7 @@ async function clipNoGame(fmt, say) {
     if (r.puzzle) loadReelPz();
     const out = await Versus.make({ ...r, num: r.puzzle ? r.num : 0, n: r.vs, url: location.origin, pieces: PIECE_HOME, ac: CLIP.ac, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
     if (out.sound) out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown';
-    return { ...out, by: '', url: URL.createObjectURL(out.blob), name: `chess-vs-${out.story}-${r.vs}.${out.ext}`, cap: Versus.caption(out, location.origin), part2: null, card: { id: 'vs-' + r.vs } };
+    return { ...out, by: '', url: URL.createObjectURL(out.blob), name: `chess-vs-${out.story}-${r.vs}.${out.ext}`, cap: await capOffer(Versus.caption(out, location.origin)), part2: null, card: { id: 'vs-' + r.vs } };
   }
   if (fmt === 'tip') {
     if (!window.COURSES) await loadScript('lessons.js'); if (!window.ChessTips) await loadScript('tips.js');
@@ -2866,12 +2877,12 @@ async function clipNoGame(fmt, say) {
   } else {
     say('Picking a puzzle…');
     const r = await api('admin_reel_puzzle', { make: true, level: $('#clipPzKind').value }); if (!r.ok) throw new Error(r.error || 'Could not put the puzzle on the site.');
-    loadReelPz(); num = r.n; card = { id: 'puzzle-' + num, puzzle: r.puzzle }; name = `chess-puzzle-${num}`;
+    loadReelPz(); num = r.n; card = { id: 'puzzle-' + num, puzzle: r.puzzle, offer: r.offer }; name = `chess-puzzle-${num}`;
   }
   Object.assign(card, { w: 'White', b: 'Black', result: null, reason: '' });
   const out = await Clips.make({ card, game: { hist: [], players: {} }, url: location.origin, pieces: PIECE_HOME, format: fmt, num, ac: CLIP.ac, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) });
   if (out.sound) out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown';
-  return { ...out, by: '', url: URL.createObjectURL(out.blob), name: `${name}.${out.ext}`, cap: Clips.caption(card, location.origin, null, out), part2: null, card };
+  return { ...out, by: '', url: URL.createObjectURL(out.blob), name: `${name}.${out.ext}`, cap: await capOffer(Clips.caption(card, location.origin, null, out)), part2: null, card };
 }
 // the sound is turned on during the click itself: many browsers keep it off when it starts later (live recording uses it)
 function clipAudioOn() {
@@ -5563,6 +5574,7 @@ function paintOver(r) {
   const kind = res === 'draw' ? 'draw' : r.local ? 'win' : mine ? (res === r.you ? 'win' : 'loss') : '';
   $('#otitle').textContent = res === 'draw' ? 'Draw' : r.local ? `${r.players[res].name} won` : mine ? (kind === 'win' ? 'You won' : 'You lost') : `${res === 'w' ? 'White' : 'Black'} won`;
   $('#otitle').className = kind;
+  $('#opals').classList.toggle('hidden', !mine || !!r.local); if (mine && !r.local) setHTML($('#opals'), Pals.svg(r.rematch.length && !r.rematch.includes(r.you) && (!r.match || r.match.done) ? 'poke' : { win: 'won', loss: 'lost' }[kind] || 'draw', 92));   // poke: they want another game
   $('#osub').textContent = r.fp ? `${r.fp.name} was forfeited for engine assistance (${Math.round(r.fp.conf * 100)}% sure)` : 'by ' + r.status.reason;
   $('#osub').style.textTransform = '';
   const M = r.match;
@@ -5629,6 +5641,7 @@ function updateOver() {
   paintOverMatch(snap);
   paintORival(snap);
 }
+setHTML($('#invPals'), Pals.svg('wait', 92));
 $('#oRematch').onclick = async () => {
   if (snap && snap.tour && snap.match && snap.match.done) { $('#over').classList.add('hidden'); return enterTours(snap.tour.id); }
   if (isBot()) { $('#over').classList.add('hidden'); return botRematch(); } return rematchPress(); };
@@ -7090,7 +7103,7 @@ function paintArchive() {
   if (!all.length) {
     setHTML($('#pfGames'), `<div class="muted gempty">${GA.name === user.name ? 'No finished games yet. Every game you finish from now on is saved here, ready to replay and analyze.' : 'No finished games yet.'}</div>`);
   } else if (!rows.length) {
-    setHTML($('#pfGames'), '<div class="muted gempty">No games match these filters.<br><button class="small" id="gaClear">Clear filters</button></div>');
+    setHTML($('#pfGames'), Pals.empty('look', 'No games match these filters.<br><button class="small" id="gaClear">Clear filters</button>'));
   } else setHTML($('#pfGames'), rows.slice(0, GA.shown).map(gaRow).join(''));
   const left = rows.length - GA.shown;
   $('#gaMore').classList.toggle('hidden', left <= 0);
@@ -7225,7 +7238,7 @@ async function loadTours() {
   const r = id ? await api('tour_get', { id }) : await api('tour_list');
   if (view !== 'tours' || tourId !== id) return;
   if (!r.ok) {
-    if (id && r.status === 404) { stopTour(); setHTML($('#tvHead'), '<div class="muted">This tournament no longer exists.</div>'); setHTML($('#tvBody'), ''); $('#tvChat').classList.add('hidden'); }
+    if (id && r.status === 404) { stopTour(); setHTML($('#tvHead'), Pals.empty('look', 'This tournament no longer exists.')); setHTML($('#tvBody'), ''); $('#tvChat').classList.add('hidden'); }
     else if (tourPainted !== (id || 'list')) setHTML($(id ? '#tvHead' : '#tourList'), `<div class="muted">${esc(r.error || (id ? 'Could not load this tournament.' : 'Could not load the tournaments.'))} <button class="small" data-tretry>Try again</button></div>`);
     return;
   }
@@ -7279,7 +7292,7 @@ function celebrate(id) {
   }
 }
 function paintTourList(list) {
-  if (!list.length) return setHTML($('#tourList'), '<div class="muted empty">No tournaments yet. Create the first one!</div>');
+  if (!list.length) return setHTML($('#tourList'), Pals.empty('look', 'No tournaments yet. Create the first one!'));
   const order = { signup: 0, groups: 1, ko: 1, done: 2 };
   setHTML($('#tourList'), [...list].sort((a, b) => order[a.phase] - order[b.phase] || b.created - a.created).map((x) => {
     const mine = (x.players || []).includes(user.name);
@@ -7480,7 +7493,7 @@ function paintTune() {
     <div class="tnwhy">${r.stale ? '<span class="muted">Not analysed yet</span>' : esc(r.why || 'Quiet for now.')}</div>
     <div class="muted tnmeta">${r.score != null ? `Excitement <b>${r.score}</b> · ` : ''}move ${Math.ceil((r.moves || 0) / 2)}${r.viewers ? ` · ${r.viewers} watching` : ''}${r.mx ? ` · ${esc(r.mx.t)} game ${r.mx.g}` : ''}</div></div>
     <button class="${r.hot ? 'primary' : ''} small" data-tnw="${esc(r.code)}">Watch live</button></div>`;
-  setHTML($('#tnList'), rows.length ? `${hot.map(row).join('')}${rest.length ? `${hot.length ? '<h3>Also live</h3>' : ''}${rest.map(row).join('')}` : ''}` : '<div class="muted" style="padding:8px 0">No public games are being played right now.</div>');
+  setHTML($('#tnList'), rows.length ? `${hot.map(row).join('')}${rest.length ? `${hot.length ? '<h3>Also live</h3>' : ''}${rest.map(row).join('')}` : ''}` : Pals.empty('asleep', 'No public games are being played right now.'));
   setText($('#tnSub'), `${TN.rows.length} live game${TN.rows.length === 1 ? '' : 's'}`);
 }
 async function watchLive(code) { const r = await api('join', { code }); if (r.ok) enterGame(r.code || code, r.snap); else showToast('⚠', `<span class="ct-t">${esc(r.error || 'That game is over.')}</span>`, ''); }
@@ -8217,7 +8230,7 @@ function paintIdeas(feats) {
   const box = $('#ideasBody'); if (!box) return;
   setHTML(box, feats.length ? feats.map((f) => `<div class="idea" data-id="${esc(f.id)}"><button class="vt${f.mine ? ' on' : ''}" data-ivote="${esc(f.id)}" aria-label="${f.mine ? 'Remove your vote' : 'Vote for this idea'}" aria-pressed="${f.mine}"><span>▲</span><span>${f.votes}</span></button>
     <div style="min-width:0;flex:1"><h3>${esc(f.t)}${f.st !== 'open' ? `<span class="stbadge ${f.st}">${IDEA_ST[f.st]}</span>` : ''}</h3><div class="by">${esc(f.by)} · ${new Date(f.at).toLocaleDateString()}</div>${f.d ? `<p>${esc(f.d)}</p>` : ''}${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}
-    ${ideasAdmin ? `<div class="acts" style="margin-top:8px"><select data-ist="${esc(f.id)}" aria-label="Status">${Object.entries(IDEA_ST).map(([k, v]) => `<option value="${k}"${k === f.st ? ' selected' : ''}>${v}</option>`).join('')}</select><input data-inote="${esc(f.id)}" value="${esc(f.note)}" maxlength="200" placeholder="Note for everyone (optional)" style="flex:1;min-width:120px"><button class="small" data-isave="${esc(f.id)}">Save</button><button class="small danger" data-idel="${esc(f.id)}">Delete</button></div>` : f.by === user.name ? `<div style="margin-top:6px"><button class="small" data-idel="${esc(f.id)}">Remove my idea</button></div>` : ''}</div></div>`).join('') : '<div class="muted" style="padding:8px 0">No ideas yet. Be the first.</div>');
+    ${ideasAdmin ? `<div class="acts" style="margin-top:8px"><select data-ist="${esc(f.id)}" aria-label="Status">${Object.entries(IDEA_ST).map(([k, v]) => `<option value="${k}"${k === f.st ? ' selected' : ''}>${v}</option>`).join('')}</select><input data-inote="${esc(f.id)}" value="${esc(f.note)}" maxlength="200" placeholder="Note for everyone (optional)" style="flex:1;min-width:120px"><button class="small" data-isave="${esc(f.id)}">Save</button><button class="small danger" data-idel="${esc(f.id)}">Delete</button></div>` : f.by === user.name ? `<div style="margin-top:6px"><button class="small" data-idel="${esc(f.id)}">Remove my idea</button></div>` : ''}</div></div>`).join('') : Pals.empty('look', 'No ideas yet. Be the first.'));
 }
 async function ideasLoad() { const r = await api('feat_list'); if (!$('#ideasBody')) return; if (!r.ok) return setText($('#ideasErr'), r.error || 'Could not load the ideas.'); ideasAdmin = r.admin; paintIdeas(r.feats); }
 const ideaDraft = { t: '', d: '' };   // kept when the box is closed before sending
@@ -8446,7 +8459,7 @@ function paintTour(t) {
   if (run && (t.phase === 'signup' || t.phase === 'done' || tourAdmin)) acts.push('<button class="danger tvdel" data-tact="delete">Delete</button>');
   setHTML($('#tvHead'), `<div class="tvtop"><h1 class="ptitle">${esc(t.name)}</h1><span class="tbadge ${t.phase}">${t.phase === 'groups' && t.cfg.kind === 'ko' ? 'Qualifying' : PHASE[t.phase]}</span></div>
     <div class="muted" style="font-weight:600">${tourKindLine(t)} · ${fmts} · ${t.players.length}${t.phase === 'signup' ? ' / ' + cfg.max : ''} players · organized by ${esc(t.by)}</div>
-    ${t.champion ? `<div class="tchamp">🏆 Champion: <b>${esc(t.champion)}</b></div>` : ''}
+    ${t.champion ? `<div class="tchamp">${Pals.svg('champ', 64)}<span>Champion: <b>${esc(t.champion)}</b></span></div>` : ''}
     ${t.phase === 'signup' && t.startAt ? `<div style="font-weight:700">⏰ Starts ${countdownHTML(t.startAt)} <span class="muted">(${new Date(t.startAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })})</span></div>` : ''}
     <div class="tvacts">${acts.join('')}</div><div id="tvErr" role="alert" style="color:var(--bad);font-weight:600"></div>`);
   if (t.champion) celebrate(t.id);

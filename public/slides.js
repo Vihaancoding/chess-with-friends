@@ -288,7 +288,7 @@
     const o = await (kind === 'swfeat' ? feature(pick) : kind === 'swtip' ? tip() : puzzle()), draw = async (h) => {
       const out = []; H = h; D = h - 1350; c.height = h; for (const d of o.draw) { X.setTransform(1, 0, 0, 1, 0, 0); d(); out.push(await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('This browser could not make the picture.'))), 'image/jpeg', 0.92))); } return out;
     };
-    return { pics: await draw(1440), low: await draw(1350), cap: o.cap, name: o.name };
+    return { pics: await draw(1440), low: await draw(1350), cap: await capOffer(o.cap), name: o.name };
   }
 
   // ---------- the admin page ----------

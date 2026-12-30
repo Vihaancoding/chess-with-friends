@@ -24,7 +24,6 @@
     navLb: ['Leaderboard', 'The leaderboard', 'your group is ranked against each other', () => panel('', many(8, line))],
     navRecords: ['Hall of Fame', 'The Hall of Fame', 'its players hold the records', () => tiles(9, 3)],
   };
-  const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg>';
   const Gate = window.Gate = { id: null, back: null };
   Gate.has = (id) => Object.hasOwn(PAGES, id);
   Gate.open = function (id, { join, back }) {
@@ -32,7 +31,7 @@
     Gate.id = id; view = 'gate'; show('gate'); document.title = `${title} · Chess With Friends`; window.scrollTo(0, 0);
     document.querySelectorAll('.side .nav button').forEach((b) => b.classList.toggle('gon', b.id === id));
     box.innerHTML = `<h1 class="ptitle">${esc(title)}</h1><div class="gwrap"><div class="gsk" aria-hidden="true">${body()}</div>
-      <section class="panel gcard" aria-labelledby="gateH"><div class="gic">${LOCK}</div><h2 id="gateH">${esc(what)} need${plural ? '' : 's'} a server</h2>
+      <section class="panel gcard" aria-labelledby="gateH"><div class="gpals">${Pals.svg('knock', 92)}</div><h2 id="gateH">${esc(what)} need${plural ? '' : 's'} a server</h2>
         <p>A server is your group’s own space here: a class, a club or just your friends. With one, ${esc(why)}.</p>
         <form id="gateForm" novalidate><label class="gsr" for="gateCode">Server code</label><input id="gateCode" maxlength="12" placeholder="Server code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="primary" type="submit">Join</button></form>
         <div class="gor"><span>No code?</span></div>
