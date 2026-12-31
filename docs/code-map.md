@@ -340,7 +340,7 @@ flowchart LR
 | `public/style.js` | 507 | Play against a style: reads how someone plays from their archived games, and plays like them. |
 | `public/tips.js` | 35 | Chess tip reels (the 'tip' format in public/clips.js): one idea each, shown on the board. The moves come from the lesson of the sa |
 | `public/tournament.js` | 278 | Server-wide tournaments: sign-ups, then group stages and/or a knockout bracket. |
-| `public/versus.js` | 138 | "The big chess app" against this site, side by side (the 'vs' format in the clip maker). Three stories, one after the other: revie |
+| `public/versus.js` | 141 | "The big chess app" against this site, side by side (the 'vs' format in the clip maker). Three stories, one after the other: revie |
 | `public/visits.js` | 112 | VISITORS: the admin page's panel of the people without an account, or not signed in, who opened the site: when, what they used and |
 | `public/wc.js` | 178 | WORLD CHAMPIONSHIP: the page (current cycle, title match, Champions wall). Loaded on demand by index.html. |
 | `public/wrapped.js` | 306 | Your 2026, wrapped: a full-screen show of a player's own year, one idea per screen, with two guesses to make before the answer is |
