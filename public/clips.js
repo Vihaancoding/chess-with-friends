@@ -46,7 +46,9 @@
   function puzzlePositions(z) {
     const st0 = z.pos || Chess.fromFEN(z.fen), first = { board: st0.board.slice(), last: null, san: '' }, m = z.setup && Chess.findUci(st0, z.setup);
     const st = Chess.apply(st0, m), after = { san: Chess.notate(st0, m), st, board: st.board.slice(), last: { from: m.from, to: m.to }, cap: !!st0.board[m.to], chk: Chess.inCheck(st, st.turn) };
-    return z.side === 'w' ? [first, first, after] : [first, after];
+    const out = z.side === 'w' ? [first, first, after] : [first, after], w = z.win && Chess.findUci(st, z.win.u);
+    if (w) { const st2 = Chess.apply(st, w); out.push({ san: z.win.san, st: st2, board: st2.board.slice(), last: { from: w.from, to: w.to }, cap: !!(st.board[w.to] || w.enPassant), chk: Chess.inCheck(st2, st2.turn) }); }   // the payoff
+    return out;
   }
 
   // a chess tip's positions, from the lesson it belongs to (public/tips.js)
@@ -235,7 +237,7 @@
     const plies = all.length - 1, mo = card.moment || null;
     // the format: 'full' (the moves around the key moment, then the end), 'cold' (opens on the blunder or the moment, then "how did we get
     // here?"), 'puzzle' (the position as a challenge: a countdown, then the answer), 'chat' / 'shutup' (the game chat)
-    const fmt = formats(card, game).includes(format) ? format : 'full', cliff = fmt === 'cliff', pz = cliff ? { key: all.length, kind: card.puzzle.mateIn ? 'mate' : 'find' } : fmt === 'puzzle' ? puzzleOf(card, all, game) : null, soc = SOCIAL.test(fmt), su = fmt === 'shutup', wa = fmt === 'watch', ep = fmt === 'pause', crn = fmt === 'crown', reign = crn ? reignOf(card) : 0, st = STORY.test(fmt), rec = card.record || null, cr = fmt === 'crowd' ? card.crowd : null, tip = fmt === 'tip' ? card.tip : null;
+    const fmt = formats(card, game).includes(format) ? format : 'full', cliff = fmt === 'cliff', win = (cliff && card.puzzle.win) || null, pz = cliff ? { key: win ? all.length - 1 : all.length, kind: (win ? card.puzzle.mateIn === 1 : card.puzzle.mateIn) ? 'mate' : 'find' } : fmt === 'puzzle' ? puzzleOf(card, all, game) : null, soc = SOCIAL.test(fmt), su = fmt === 'shutup', wa = fmt === 'watch', ep = fmt === 'pause', crn = fmt === 'crown', reign = crn ? reignOf(card) : 0, st = STORY.test(fmt), rec = card.record || null, cr = fmt === 'crowd' ? card.crowd : null, tip = fmt === 'tip' ? card.tip : null;
     const hitPly = hitOf(card, plies);                                // a highlight stops on its big moment instead of a blunder
     const low = cr || tip ? null : crn ? { ply: plies, label: '' } : wa ? { ply: hitPly || plies, label: '' } : soc || ep ? (su || ep ? { ply: -1, label: '' } : null) : pz ? { ply: pz.key, label: '' } : mo ? (hitPly > 0 ? { ply: hitPly, label: mo.cat } : null) : hitPly ? card.low : st ? { ply: plies, label: '' } : null;
     const plain = crn || ((st || wa) && !mo && !hitPly);                              // no blunder and no big moment: the finish is the action
@@ -259,7 +261,7 @@
     // the timeline: steps (ply k starts sliding in at t, over sl seconds; sl 0 is a cut) and pauses (ply k held with the
     // blunder or moment effects for len seconds)
     const steps = [], pauses = [], scn = ep ? (SCENES[story] && (story !== 'mate' || how === 'mate') ? story : 'class') : '', rules = ep ? SCENES[scn].rules.map((i) => RULES[i]) : [];
-    let k0 = 0, T2 = 0, coldEnd = 0, skipAt = -1, skipN = 0, QT = 0, RV = 0, slam = -9, msgs = [], EP = 0, EB = 0, UI = 0, UE = 0, SC = 0, A2 = 0, A3 = 0, says = [], VW = 0, VR = 0;
+    let k0 = 0, T2 = 0, coldEnd = 0, skipAt = -1, skipN = 0, QT = 0, RV = 0, slam = -9, msgs = [], EP = 0, EB = 0, UI = 0, UE = 0, SC = 0, A2 = 0, A3 = 0, says = [], VW = 0, VR = 0, XT = 0; const no = (win && card.puzzle.no) || [];
     const CUT = 4;                                                    // more moves left than this: cut to the end
     if (soc) {                                                        // the chat fills up while the moves play; SHUT UP opens on the slam, then rewinds
       const A = su ? 1.3 : 0, GAP = 1.15; coldEnd = A;
@@ -287,6 +289,9 @@
     } else if (tip) {                                                 // the hook, the moves with what each one does, then the tip itself
       let t = 1.9; for (let k = 1; k <= plies; k++) { steps.push({ k, t, sl: 0.25 }); t += tip.say[k - 1] ? (k === plies ? 2.3 : 1.9) : 0.95; }
       QT = t; T2 = t + 2.8;
+    } else if (win) {                                                 // the hook, two tempting moves crossed out, 3-2-1, and the right move lands
+      k0 = low.ply - 2; steps.push({ k: k0 + 1, t: 0.45, sl: 0.3 }); XT = 2.1; QT = XT + no.length * 1.05 + 0.1; RV = QT + 3;
+      steps.push({ k: low.ply, t: RV, sl: SLIDE }); pauses.push({ k: low.ply, at: RV + SLIDE + 0.02, len: 2.5 }); T2 = RV + SLIDE + 2.6;
     } else if (cliff) {                                               // the question, the countdown, and it stops right before the answer
       k0 = low.ply - 2; steps.push({ k: k0 + 1, t: 0.45, sl: 0.3 }); QT = 1.6; RV = QT + 5; T2 = RV;   // the opponent's move first
     } else if (fmt === 'puzzle') {
@@ -326,8 +331,8 @@
       else { for (let k = hit + 1; k <= plies; k++, t += PER) steps.push({ k, t, sl: SLIDE }); T2 = t + 1.1; }
     }
     const lastP = pauses[pauses.length - 1], kEnd = steps.length ? steps[steps.length - 1].k : k0;
-    const lowAt = cliff ? RV : ep ? EP : su ? slam : lastP ? lastP.at : 0, lowEnd = cliff ? RV + 0.8 : ep ? EB : su ? slam + 2.4 : lastP ? lastP.at + lastP.len : 0;
-    const T3 = T2 + (cr || tip || pz || soc || ep || st ? 0 : 2.6), TF = T3 + (feat ? (feat.id === 'tour' ? 2.9 : 2.2) : 0), TOTAL = TF + (cr ? (cr.abc && cr.abc.length ? 4.8 : 3.6) : cliff && card.offer ? 4.6 : cliff || tip ? 3.4 : pz || soc || ep || st ? 2.8 : 2);
+    const lowAt = cliff && !win ? RV : ep ? EP : su ? slam : lastP ? lastP.at : 0, lowEnd = cliff && !win ? RV + 0.8 : ep ? EB : su ? slam + 2.4 : lastP ? lastP.at + lastP.len : 0;
+    const T3 = T2 + (cr || tip || pz || soc || ep || st ? 0 : 2.6), TF = T3 + (feat ? (feat.id === 'tour' ? 2.9 : 2.2) : 0), TOTAL = TF + (cr ? (cr.abc && cr.abc.length ? 4.8 : 3.6) : cliff && card.offer ? (win ? 3.4 : 4.6) : win ? 2.6 : cliff || tip ? 3.4 : pz || soc || ep || st ? 2.8 : 2);
     const landAt = (k) => { for (let i = steps.length - 1; i >= 0; i--) if (steps[i].k === k) return steps[i].t + steps[i].sl; return -9; };
     const endAt = steps.length ? steps[steps.length - 1].t + steps[steps.length - 1].sl : 0;
     const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, ''), addr = host + (tip ? '/learn-' + tip.slug : '');
@@ -349,9 +354,9 @@
     const roast = card.line || `${winner} beat ${loser}.`;
     const side = pz ? (pz.key % 2 ? 'white' : 'black') : '', ans = pz && !cliff ? all[pz.key].san : '';
     const lv = cliff ? card.puzzle.lv : '', abc = (cliff && card.puzzle.abc) || null;
-    const pzHook = abc ? `${side} to move. A, B or C?` : lv === 'hard' ? `rated ${card.puzzle.rating}. ${side} to move. can you solve it?` : cliff ? (card.puzzle.mateIn ? pick([`${side} to move. mate in ${card.puzzle.mateIn}`, `there’s a mate in ${card.puzzle.mateIn} here. see it?`, `${side} can force checkmate. how?`]) : pick([`${side} to move. what would you play?`, `only one move wins here. ${side} to move`])) : pz ? (pz.kind === 'mate' ? pick([`${side} to move. mate in 1`, 'there’s a mate in 1 here. see it?', `${side} has checkmate. where?`])
+    const pzHook = cliff && card.puzzle.hook ? card.puzzle.hook : abc ? `${side} to move. A, B or C?` : lv === 'hard' ? `rated ${card.puzzle.rating}. ${side} to move. can you solve it?` : cliff ? (card.puzzle.mateIn ? pick([`${side} to move. mate in ${card.puzzle.mateIn}`, `there’s a mate in ${card.puzzle.mateIn} here. see it?`, `${side} can force checkmate. how?`]) : pick([`${side} to move. what would you play?`, `only one move wins here. ${side} to move`])) : pz ? (pz.kind === 'mate' ? pick([`${side} to move. mate in 1`, 'there’s a mate in 1 here. see it?', `${side} has checkmate. where?`])
       : pz.kind === 'punish' ? pick([`${side} to move. win the ${pz.piece}`, `${loser} just blundered. what now?`]) : pick([`${side} to move. what would you play?`])) : '';
-    const pzAns = pz ? (pz.kind === 'mate' ? `${ans}. checkmate` : `${ans}. did you get it?`) : '';
+    const pzAns = win ? win.close : pz ? (pz.kind === 'mate' ? `${ans}. checkmate` : `${ans}. did you get it?`) : '';
     const rewind = pick(['ok so how did this happen', 'let me go back a bit', 'so here’s what happened']), again = pick(['there. that one', 'still hurts', 'yep']);
     const fan = FIRST[(seed * 7) % FIRST.length] === nm.w || FIRST[(seed * 7) % FIRST.length] === nm.b ? 'Milo' : FIRST[(seed * 7) % FIRST.length];
     const mates = FIRST.filter((n) => n !== nm.w && n !== nm.b && n !== fan), whoIs = { me: winner, them: loser, fan, fan2: mates[(seed * 11) % mates.length], fan3: mates[(seed * 11 + 5) % mates.length] };
@@ -374,7 +379,7 @@
       : fmt === 'rival' ? rvHook : crn ? pick([`${loser} won ${reign} in a row. nobody could take the crown`, `${loser} was king for ${reign} wins`, `${reign} wins in a row, and then this`]) : pick([`i practised against a copy of ${loser}`, `${loser} doesn’t know i cloned them`, `i kept losing to ${loser} so i cloned them 😭`]));
     const stEnd = L.end || (fmt === 'rival' ? rvEnd : pick([`${loser} still has no idea`, 'the clone was harder honestly', 'nobody tell them 😭']));
     const stCta = (part === 1 && pick(['A, B or C? answer in part 2', 'comment your guess. answer in part 2'])) || L.cta || (fmt === 'rate' ? pick(['find out your own rating 👇', 'what’s yours? 👇']) : fmt === 'rival' ? pick(['who’s your rival? 👇', 'who do you always play? 👇']) : crn ? pick(['go take your friend’s crown 👇', 'who’d be king in your group? 👇', 'how long would you keep it? 👇']) : pick(['clone your own friends 👇', 'who would you clone? 👇']));
-    const pzCta = abc ? 'comment A, B or C. follow for a new puzzle every day' : cliff ? pick(['comment your move. follow for a new puzzle every day', 'got it? comment it. follow for a new puzzle every day']) : pick(['would you see it in a real game? 👇', 'try it on a friend 👇']);
+    const pzCta = win ? (card.puzzle.steps > 1 ? 'how does it end? comment the next move 👇' : 'did you see it in time? follow for a new puzzle every day') : abc ? 'comment A, B or C. follow for a new puzzle every day' : cliff ? pick(['comment your move. follow for a new puzzle every day', 'got it? comment it. follow for a new puzzle every day']) : pick(['would you see it in a real game? 👇', 'try it on a friend 👇']);
     const verdict = L.verdict || (mo ? pick(['it’s on the record now', 'the site saved it forever']) : null) || pick(['this is what the site said', 'the site was not kind', 'the report made it worse 😭']);
 
     // comments vs the computer: the captions, and the vote in an order that doesn't give the winner away
@@ -935,6 +940,7 @@
       if (crT && r.k === k0) for (const v of cr.votes.slice().reverse()) { const top = v === crT; if (t < VW || top) arrow(v.from, v.to, (0.35 + (0.5 * v.n) / crT.n) * ease((t + 0.25) / 0.6), top && t >= VW ? '#81b64c' : '#f7a531'); }   // the asked-for moves, drawn on the board
       if (cr && cr.abc && !card.result && !how && t >= T2) cr.abc.forEach((o, i) => { const a = ease((t - T2 - i * 0.25) / 0.25); if (a > 0) { arrow(o.from, o.to, 0.8 * a, ABC[i]); badge(o.to, 'ABC'[i], ABC[i], 1.6 * a); } });   // the comments' choices
       if (abc && t >= QT) abc.forEach((o, i) => { const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8, a = ease((t - QT - i * 0.25) / 0.25); if (a > 0) { arrow(sq(o.u), sq(o.u.slice(2)), 0.8 * a, ABC[i]); badge(sq(o.u.slice(2)), 'ABC'[i], ABC[i], 1.6 * a); } });   // three moves to pick from
+      no.forEach((u, i) => { const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8, from = XT + i * 1.05, a = t < RV ? ease((t - from) / 0.2) : 0; if (a > 0) { const old = t > from + 1.05 ? 0.35 : 0.85; arrow(sq(u), sq(u.slice(2)), old * a, BLUNDER); badge(sq(u.slice(2)), '✕', BLUNDER, 1.6 * pop((t - from) / 0.25)); } });   // tempting, and wrong
       if (tip && !done && tip.show && tip.show[r.k]) for (const u of tip.show[r.k]) { const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8, a = ease((t - landAt(r.k) - 0.15) / 0.25); if (a > 0) arrow(sq(u), sq(u.slice(2)), 0.85 * a, '#f7a531'); }   // what the move does
       if (low && !gold && r.k === low.ply && r.lowT >= 0) arrow(pos.last.from, pos.last.to, clamp01((r.lowT - 0.15) / 0.15));
       if (low && !plain && (!mo || good) && r.k === low.ply && pos.last) badge(pos.last.to, pz ? (pz.kind === 'mate' ? '#' : '!!') : good ? '!!' : '??', pz || good ? '#26c2a3' : BLUNDER, r.lowT >= 0 ? pop(r.lowT / 0.3) : 1);
@@ -950,7 +956,7 @@
       }
       if (soc) chatPanel(t);
       if (ep && !done) pauseUnder(t);
-      if (low && !soc && !ep && !cliff && !crn) burst(t - lowAt - 0.2, gold ? ['🔥', '👑', '😱', '🔥'] : ['💀', '😭', '💀', '🤡']);
+      if (low && !soc && !ep && (!cliff || win) && !crn) burst(t - lowAt - (win ? 0.7 : 0.2), gold ? ['🔥', '👑', '😱', '🔥'] : ['💀', '😭', '💀', '🤡'], win ? 6 : 14);
       if (fmt === 'cold' || (st && !crn)) burst(t - 0.15, gold ? ['🔥', '👑', '😱', '🔥'] : ['💀', '😭', '💀', '🤡']);
       if (!soc && !(st && low.ply === plies) && fmt !== 'rate' && kEnd === plies && (how === 'mate' || how === 'resign')) burst(t - endAt - 0.1, ['💀', '🔥', '👑', '💀'], 12);
 
@@ -1008,8 +1014,10 @@
         const o = { sizes: [96, 84, 72, 62, 54], maxLines: 3 }; let k = r.k; while (k > 0 && !tip.say[k - 1]) k--;   // a reply keeps the caption before it
         if (t >= QT) meme(ctx, tip.rule, 345, { ...o, age: t - QT }); else if (k > 0) meme(ctx, tip.say[k - 1], 330, { ...o, age: t - landAt(k) + 0.25 }); else meme(ctx, tip.hook, 330, { ...o, age: t + 0.25 });
       } else if (!done && pz) {
-        if (cliff) { ctx.save(); ctx.font = FONT(40, 900); spaced('4px'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f7c631'; ctx.fillText(`PUZZLE #${num}`, 44, card.puzzle.rating ? 134 : 150); spaced('0px'); if (card.puzzle.rating) { ctx.font = FONT(34, 700); ctx.fillStyle = '#d9d8d6'; ctx.fillText(`rated ${card.puzzle.rating}`, 44, 184); } ctx.restore(); }
-        if (t < RV) { meme(ctx, pzHook, 400, { sizes: [96, 84, 72, 60], maxLines: 2, age: t + 0.25 }); if (t >= QT) countdown(Math.ceil(RV - t), (t - QT) % 1); }
+        if (cliff) { ctx.save(); ctx.font = FONT(40, 900); spaced('4px'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f7c631'; ctx.fillText(`PUZZLE #${num}`, 44, card.puzzle.rating ? 134 : 150); spaced('0px'); if (card.puzzle.rating) { ctx.font = FONT(34, 700); ctx.fillStyle = '#d9d8d6'; ctx.fillText(`rated ${card.puzzle.rating}`, 44, 184); } if (win && t < RV) { ctx.font = FONT(38, 900); ctx.fillStyle = '#fff'; ctx.fillText(`you’re ${side}`, 44, 236); } ctx.restore(); }
+        if (win && no.length && t >= XT && t < QT) { const i = Math.min(no.length - 1, Math.floor((t - XT) / 1.05)); meme(ctx, i ? 'not this either' : 'not this', 400, { sizes: [104, 92], age: t - XT - i * 1.05 }); }
+        else if (win && t >= QT && t < RV) { meme(ctx, 'last chance. do you see it?', 400, { sizes: [96, 84, 72], maxLines: 2, age: t - QT }); countdown(Math.ceil(RV - t), (t - QT) % 1); }
+        else if (t < RV) { meme(ctx, pzHook, 400, { sizes: [96, 84, 72, 60], maxLines: 2, age: t + 0.25 }); if (t >= QT) countdown(Math.ceil(RV - t), (t - QT) % 1); }
         else if (r.lowT >= 0) meme(ctx, pzAns, 370, { sizes: [104, 92, 80, 68], age: r.lowT });
       } else if (!done) {
         if (fmt === 'cold' && t < coldEnd) meme(ctx, lowCap, 370, { sizes: [110, 96, 84, 72], age: t + 0.25 });
@@ -1045,7 +1053,7 @@
         meme(ctx, soc ? socCta : ep ? epCta : st ? stCta : pz ? pzCta : tip ? 'learn more on the chess website. link in the caption' : cta, cliff && card.offer ? 245 : part === 1 || cliff || tip ? 285 : 310, { sizes: [88, 78, 68], alpha: a, age: t - TF });
         // a puzzle asks for the follow, then offers a free server (card.offer); its link is in the caption
         if (cliff) {
-          const b = card.offer ? ease((t - TF - 1.2) / 0.3) : 0;
+          const b = card.offer ? ease((t - TF - (win ? 0.6 : 1.2)) / 0.3) : 0;
           if (b > 0) {
             ctx.save(); ctx.globalAlpha = b; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             rrect(ctx, (W - 860) / 2, 440, 860, 136, 40); ctx.fillStyle = '#fff'; ctx.fill(); ctx.fillStyle = '#1c1b19';
@@ -1073,7 +1081,8 @@
     if (fmt === 'rival') cues.push([SC, 1.2, 1600]);
     if (UE) { for (let i = 0; i < loser.length; i++) cues.push([UI + 0.35 + (i + 1) * 0.09, 0.45, 2600]); cues.push([UI + 1.55, 1.1, 900], [UI + 3.2, 0.9, 1600], [UI + 6.2, 1.2, 900]); }   // typing, taps
     if (crT) { for (let i = 0; i < 9; i++) cues.push([0.2 + i * 0.28, 0.4 + i * 0.05, 1500 + i * 120]); cues.push([VW, 1.2, 1600]); }   // the votes ticking up
-    if (pz) for (let i = 0; i < 5; i++) cues.push([QT + i, 0.7, 2200]);   // the countdown ticks
+    no.forEach((_, i) => cues.push([XT + i * 1.05, 1.1, 260], [XT + i * 1.05 + 0.09, 0.9, 200]));   // wrong, wrong
+    if (pz) for (let i = 0; i < Math.round(RV - QT); i++) cues.push([QT + i, 0.7, win ? 1600 + i * 400 : 2200]);   // the countdown ticks
     for (const st of steps) {
       if (!st.sl) continue;
       const land = st.t + st.sl, p = all[st.k];
@@ -1321,7 +1330,7 @@
     const where = `${any(['we play here, it’s free and there’s no ads', 'if you want to play your own friends, it’s free', 'you just send your friend a link and play, it’s free'])}: ${url}`;
     if (card.crowd) { const c = card.crowd, pick = c.abc && c.abc.length && !(card.result || card.reason) ? `\n\n${c.abc.map((o, i) => `${'ABC'[i]}: ${o.san}`).join('\n')}\n\ncomment A, B or C, or write your own move 👇` : ''; return `${card.result || card.reason ? `day ${c.day}. it’s over, new game tomorrow` : c.votes.length ? `day ${c.day}. comment your move, the most requested one gets played` : c.day > 1 ? `day ${c.day}. nobody picked a move so the computer did it for you. comment the next one` : 'my comments vs the computer. comment the first move'}${pick}\n\n(comments vs the computer: game ${c.no}, day ${c.day})\n\nplay your friends free, no ads: ${url}\n\n#chess #chesstok #chessgame #reels\n.\n.\n.\n${KEYWORDS}`; }
     if (card.tip) return `chess tip: ${card.tip.rule}\n\nlearn more on the chess website, you don’t need an account:\n\n${url}/learn-${card.tip.slug}\n\n#chess #chesstips #learnchess #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
-    if (out && out.format === 'cliff') return `puzzle #${out.num}. ${card.puzzle.side === 'b' ? 'black' : 'white'} to move${card.puzzle.mateIn ? `, mate in ${card.puzzle.mateIn}` : ''}. ${card.puzzle.abc ? `${card.puzzle.abc.map((o, i) => `${'ABC'[i]}: ${o.san}`).join(', ')}. comment A, B or C 👇` : `${card.puzzle.lv === 'hard' ? `it’s rated ${card.puzzle.rating}, can you solve it? ` : ''}comment your move 👇`}\n\nfollow for a new puzzle every day ♟️\n\nplay it free, no account needed:\n${url}/p${out.num}\n\n#chess #chesspuzzle #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
+    if (out && out.format === 'cliff') return `puzzle #${out.num}. ${card.puzzle.win ? `${card.puzzle.side === 'b' ? 'black' : 'white'} to move. ${card.puzzle.hook.replace(/([^?])$/, '$1.')} ${card.puzzle.steps > 1 ? 'the first move is in the video. comment the next one 👇' : 'did you see it in time? 👇'}` : `${card.puzzle.side === 'b' ? 'black' : 'white'} to move${card.puzzle.mateIn ? `, mate in ${card.puzzle.mateIn}` : ''}. ${card.puzzle.abc ? `${card.puzzle.abc.map((o, i) => `${'ABC'[i]}: ${o.san}`).join(', ')}. comment A, B or C 👇` : `${card.puzzle.lv === 'hard' ? `it’s rated ${card.puzzle.rating}, can you solve it? ` : ''}comment your move 👇`}`}\n\nfollow for a new puzzle every day ♟️\n\nplay it free, no account needed:\n${url}/p${out.num}\n\n#chess #chesspuzzle #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
     const pk = f === 'puzzle' ? out.puzzle : null;
     const ptop = pk === 'mate' ? 'mate in 1. how long did it take you?' : pk ? 'pause before the answer and tell me what you’d play' : null;
     const stop = { shutup: any(['yes the shut up button is real. yes we needed it', 'we all have a friend who needs this']), chat: any(['the chat is honestly the best part', 'typing before you’ve won is always a mistake']), watch: any(['watching your friends play is more stressful than playing', 'nobody plays well with the whole group watching', 'we all watch each other’s games now. it’s a problem']),
