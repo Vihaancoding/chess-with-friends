@@ -9,13 +9,15 @@
   let H = 1440, D = 90;                                                   // the height, and how much taller than 4:5: everything that stands on the floor moves down by it
   const W = 1080, M = 64, INK = '#fff', SOFT = '#c9d1bf', GREEN = '#8fce4f', YEL = '#ffd83d', RED = '#f03a2a', CARD = '#1d211a';
   const NAMES = { swpuz: 'puzzle', swfeat: 'site feature', swtip: 'chess tip' }, PIECE = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' }, cap1 = (s) => s.replace(/(^|[.?!] )(\p{L})/gu, (x) => x.toUpperCase());
-  let c = null, X = null, art = null, lettering = false; const solid = new Map();             // the canvas, the flat piece pictures, and the shaded ones
+  let c = null, X = null, art = null, lettering = false, film = false; const solid = new Map();             // the canvas, the flat piece pictures, and the shaded ones
 
   // ---------- drawing ----------
   const POSTER = (px) => `${px}px "Chess Poster", Impact, "Arial Narrow", sans-serif`;
   const grad = (x0, y0, x1, y1, ...stops) => { const g = X.createLinearGradient(x0, y0, x1, y1); stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s)); return g; };
   const glow = (x, y, r, col) => { const g = X.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); X.fillStyle = g; X.fillRect(0, 0, W, H); };
   const shade = (blur, dy, col = 'rgba(0,0,0,.6)') => { X.shadowColor = col; X.shadowBlur = blur; X.shadowOffsetY = dy; };
+  // what is drawn next in black is blurred. Safari's engine has no filter: there only the shadow of it shows, the thing itself is off the picture
+  const soft = (px) => { if ('filter' in X) X.filter = `blur(${px}px)`; else { X.shadowColor = '#000'; X.shadowBlur = px * 2; X.shadowOffsetX = 9000; X.translate(-9000, 0); } };
   const box = (x, y, w, h, r, fill) => { X.fillStyle = fill; Clips.rrect(X, x, y, w, h, r); X.fill(); };
   const at = (fn, x = 0, y = 0, rot = 0) => { X.save(); X.translate(x, y); X.rotate((rot * Math.PI) / 180); fn(); X.restore(); };
   const text = (s, x, y, px, { w = 600, col = INK, al = 'left', it = '' } = {}) => { X.font = it + Clips.FONT(px, w); X.fillStyle = col; X.textAlign = al; X.textBaseline = 'alphabetic'; X.fillText(s, x, y); return X.measureText(s).width; };
@@ -47,7 +49,7 @@
   }
   // standing with its foot at x, y; o: rot (fallen over), flip
   function stand(k, x, y, px, { rot = 0, sh = 1 } = {}) {
-    if (sh) at(() => { X.scale(1, 0.2); X.filter = `blur(${Math.round(px * 0.03)}px)`; X.fillStyle = `rgba(0,0,0,${0.6 * sh})`; X.beginPath(); X.arc(px * 0.09, 0, px * (rot ? 0.46 : 0.36), 0, 7); X.fill(); }, x, y - px * 0.03);
+    if (sh) at(() => { X.scale(1, 0.2); soft(Math.round(px * 0.03)); X.fillStyle = `rgba(0,0,0,${0.6 * sh})`; X.beginPath(); X.arc(px * 0.09, 0, px * (rot ? 0.46 : 0.36), 0, 7); X.fill(); }, x, y - px * 0.03);
     at(() => { X.drawImage(piece(k, px), -px / 2, rot ? -px / 2 : -px * 0.89, px, px); }, x, rot ? y - px * 0.36 : y, rot);
   }
   const quad = (p, fill) => { X.fillStyle = fill; X.beginPath(); p.forEach(([a, b], i) => (i ? X.lineTo(a, b) : X.moveTo(a, b))); X.closePath(); X.fill(); };
@@ -65,7 +67,7 @@
   // the board seen from the side, pieces standing on it. cx, cy: its middle on the picture; k: size; yaw: turned. bare: nobody on it, lights off
   function scene(st, { cx = W / 2, cy = 930, k = 1, yaw = -24, bare = false, last, cam = 11.5, up = 7.2 } = {}) {
     const a = (yaw * Math.PI) / 180, pit = Math.atan2(up, cam), D = Math.hypot(up, cam), P = (u, v, h = 0) => { const x = u - 4, z = v - 4, x1 = x * Math.cos(a) - z * Math.sin(a), z1 = x * Math.sin(a) + z * Math.cos(a), d = D - z1 * Math.cos(pit) - h * Math.sin(pit), y = z1 * Math.sin(pit) - h * Math.cos(pit), s = (1500 * k) / d; return [cx + x1 * s, cy + y * s, s, d]; };
-    at(() => { X.filter = 'blur(40px)'; quad([P(-0.6, -0.2, -1.4), P(8.6, -0.2, -1.4), P(8.9, 9.2, -1.4), P(-0.6, 9.2, -1.4)], 'rgba(0,0,0,.75)'); });
+    at(() => { soft(40); quad([P(-0.6, -0.2, -1.4), P(8.6, -0.2, -1.4), P(8.9, 9.2, -1.4), P(-0.6, 9.2, -1.4)], 'rgba(0,0,0,.75)'); });
     const e = 0.35, t = 0.55; quad([P(-e, 8 + e), P(8 + e, 8 + e), P(8 + e, 8 + e, -t), P(-e, 8 + e, -t)], '#2c2213'); if (yaw < 0) quad([P(-e, -e), P(-e, 8 + e), P(-e, 8 + e, -t), P(-e, -e, -t)], '#1c160c'); else quad([P(8 + e, -e), P(8 + e, 8 + e), P(8 + e, 8 + e, -t), P(8 + e, -e, -t)], '#1c160c');
     quad([P(-e, -e), P(8 + e, -e), P(8 + e, 8 + e), P(-e, 8 + e)], '#4a3a22');
     for (let v = 0; v < 8; v++) for (let u = 0; u < 8; u++) { const s = v * 8 + u, dark = (u + v) & 1; quad([P(u, v), P(u + 1, v), P(u + 1, v + 1), P(u, v + 1)], bare ? (dark ? '#20241c' : '#2f3429') : last && (s === last.from || s === last.to) ? (dark ? '#c9c431' : '#f5ee6d') : dark ? '#6f9150' : '#ecedd2'); }
@@ -95,7 +97,7 @@
   // a big round button, seen a little from above
   function arcade(label, cx = W / 2, cy = 960, r = 330, [hi, col, lo] = ['#ff7a62', RED, '#8d140b']) {
     const el = (y, a, b, f) => { X.fillStyle = f; X.beginPath(); X.ellipse(cx, y, a, b, 0, 0, 7); X.fill(); };
-    at(() => { X.filter = 'blur(34px)'; el(cy + 175, r * 1.35, r * 0.5, 'rgba(0,0,0,.8)'); });
+    at(() => { soft(34); el(cy + 175, r * 1.35, r * 0.5, 'rgba(0,0,0,.8)'); });
     el(cy + 150, r * 1.26, r * 0.62, '#0b0d09'); el(cy + 104, r * 1.26, r * 0.62, grad(cx - r, 0, cx + r, 0, '#5b6055', '#c6cbbd', '#484d43')); el(cy + 98, r * 1.13, r * 0.53, '#15180f');
     el(cy + 74, r, r * 0.5, lo); X.fillStyle = grad(cx - r, 0, cx + r, 0, lo, col, lo); X.fillRect(cx - r, cy - 30, 2 * r, 104); el(cy - 30, r, r * 0.5, grad(cx, cy - 30 - r * 0.5, cx, cy - 30 + r * 0.5, hi, col, col));
     at(() => { X.globalAlpha = 0.5; el(cy - 30 - r * 0.31, r * 0.62, r * 0.09, grad(0, cy - r * 0.45, 0, cy - r * 0.2, '#fff', 'rgba(255,255,255,0)')); });
@@ -119,7 +121,7 @@
   function versus(a, b) { stand('wK', 262, 1200, 560); stand('bK', W - 262, 1200, 560); at(() => { shade(40, 10); big(String(a), 262, 720, 300, { al: 'center', col: a > b ? GREEN : INK }); big(String(b), W - 262, 720, 300, { al: 'center', col: b > a ? GREEN : INK }); big('VS', W / 2, 1010, 130, { al: 'center', col: YEL }); }); for (const [t, x] of [['MIA', 262], ['TOM', W - 262]]) at(() => { shade(16, 6); box(x - 92, 1222, 184, 78, 14, CARD); X.shadowColor = 'transparent'; big(t, x, 1282, 54, { al: 'center' }); }); }
   function form(label, btn, y = 560) { at(() => { shade(70, 26, 'rgba(0,0,0,.8)'); box(-430, 0, 860, 430, 34, CARD); X.shadowColor = 'transparent'; box(-380, 50, 760, 140, 18, '#0f120c'); text(label, -340, 141, 60, { w: 700 }); box(-380, 232, 760, 150, 20, '#4d7a29'); box(-380, 220, 760, 146, 20, '#81b64c'); big(btn.toUpperCase(), 0, 324, 86, { al: 'center' }); }, W / 2, y, -3); }
   // the last picture: what to do now
-  function end(h, s, acct) { const y = head(h, s, { max: 210, y: 56 + D * 0.3, tall: 640 }); at(() => { shade(40, 12); box(-W / 2 + M, 0, W - 2 * M, 214, 26, YEL); X.shadowColor = 'transparent'; big('LINK IN THE CAPTION', 0, 112, 98, { al: 'center', col: '#14180f' }); text(acct ? 'Free. No ads. Needs an account.' : 'Free. No ads. Nothing to install.', 0, 174, 42, { w: 800, al: 'center', col: '#3c3a10' }); }, W / 2, Math.max(y + 50, 640 + D * 0.7)); }
+  function end(h, s, acct) { const y = head(h, s, { max: 210, y: 56 + D * 0.3, tall: 640 }); at(() => { shade(40, 12); box(-W / 2 + M, 0, W - 2 * M, 214, 26, YEL); X.shadowColor = 'transparent'; big(film ? 'LINK IN BIO' : 'LINK IN THE CAPTION', 0, 112, 98, { al: 'center', col: '#14180f' }); text(acct ? 'Free. No ads. Needs an account.' : 'Free. No ads. Nothing to install.', 0, 174, 42, { w: 800, al: 'center', col: '#3c3a10' }); }, W / 2, Math.max(y + 50, 640 + D * 0.7)); }
 
   function target(x, y, r) { at(() => { shade(50, 0, 'rgba(240,58,42,.55)'); for (let i = 0; i < 5; i++) { X.fillStyle = i % 2 ? '#f3f4ea' : RED; X.beginPath(); X.arc(x, y, r * (1 - i * 0.2), 0, 7); X.fill(); X.shadowColor = 'transparent'; } }); }
   // the Damage Report's score, 0 to 100, on a dial
@@ -240,7 +242,7 @@
     const n = S.pics.length + 1, last = i === n - 1, [h, sub, pic, light] = last ? [] : S.pics[i]; room(W / 2, 800, last ? undefined : light); floor(i, n);
     const edge = (k, x) => k && stand(k, x, 1300 + D, 470);
     if (last) end(S.end[0], S.end[1], S.acct); else { const o = { max: i ? 190 : 210, y: 56 + D * 0.3, tall: (i ? 400 : 480) + D * 0.4 }; X.save(); X.globalAlpha = 0; const y = head(h, sub, o); X.restore(); at(() => pic(y - D), 0, D); head(h, sub, o); }
-    edge(S.between[i - 1], 0); edge(S.between[i], W); if (!i) swipe(S.id === 'score' ? W / 2 - 113 : undefined);
+    edge(S.between[i - 1], 0); edge(S.between[i], W); if (!i && !film) swipe(S.id === 'score' ? W / 2 - 113 : undefined);
   }
 
   // ---------- making one ----------
@@ -269,7 +271,7 @@
     let i = SETS.findIndex((s) => s.id === pick); if (i < 0) { let r = await api('admin_reel_puzzle', { feat: true }); if (!r.ok) throw new Error(r.error || 'Could not pick a feature.'); i = (r.feat - 1) % SETS.length;
       for (let k = 0; k < SETS.length && (r.off || []).includes(SETS[i].sw); k++) { r = await api('admin_reel_puzzle', { feat: true }); if (!r.ok) throw new Error(r.error || 'Could not pick a feature.'); i = (r.feat - 1) % SETS.length; } }   // switched off in admin: the next one
     const S = SETS[i], draw = [...S.pics, 0].map((_, k) => () => feature1(S, k));
-    return { draw, name: `chess-swipe-${S.id}`, cap: `${S.post}\n\n${S.acct ? 'it’s free, you just make an account' : 'you just send your friend a link and play, it’s free'}: ${location.origin}${tail('#chess #chessmemes #chesstok #playchess')}` };
+    return { draw, id: S.id, title: S.name, name: `chess-swipe-${S.id}`, cap: `${S.post}\n\n${S.acct ? 'it’s free, you just make an account' : 'you just send your friend a link and play, it’s free'}: ${location.origin}${tail('#chess #chessmemes #chesstok #playchess')}` };
   }
   async function tip() {
     if (!window.COURSES) await loadScript('lessons.js'); if (!window.ChessTips) await loadScript('tips.js');
@@ -280,15 +282,35 @@
     const draw = [() => { strip(plain(x.hook), 'Swipe to see how.', 'rgba(214,164,40,.45)'); flat(x.st, { flip }); swipe(W - M - 226, H - W - 98); }, ...says.slice(0, 8).map(([t, s, m, arrows]) => () => { strip(plain(t)); flat(s, { last: m, flip, arrows }); }), () => { room(W / 2, 800, 'rgba(214,164,40,.45)'); floor(0, 1); stand(x.side + 'N', W / 2, 1310 + D, 420); end(plain(x.rule), 'Save this for your next game.'); }];
     return { draw, name: `chess-swipe-tip-${x.slug}`, cap: `chess tip: ${x.rule}\n\nsave it for your next game. the whole lesson, no account needed:\n\n${location.origin}/learn-${x.slug}${tail('#chess #chesstips #learnchess #chesstok')}` };
   }
-  async function make(kind, { say = () => {}, pick } = {}) {
-    if (!self.Clips) await loadScript('clips.js'); say('Making the pictures…');
+  async function ready() {
+    if (!self.Clips) await loadScript('clips.js');
     art = art || await Clips.loadPieces(PIECE_HOME); await document.fonts.load(Clips.FONT(40, 800)).catch(() => {});
     if (!lettering) { const f = new FontFace('Chess Poster', 'url(/fonts/anton.woff2)'); await f.load(); document.fonts.add(f); lettering = true; }
     if (!c) { c = document.createElement('canvas'); c.width = W; X = c.getContext('2d'); }
+  }
+  async function make(kind, { say = () => {}, pick } = {}) {
+    say('Making the pictures…'); await ready();
     const o = await (kind === 'swfeat' ? feature(pick) : kind === 'swtip' ? tip() : puzzle()), draw = async (h) => {
       const out = []; H = h; D = h - 1350; c.height = h; for (const d of o.draw) { X.setTransform(1, 0, 0, 1, 0, 0); d(); out.push(await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('This browser could not make the picture.'))), 'image/jpeg', 0.92))); } return out;
     };
     return { pics: await draw(1440), low: await draw(1350), cap: await capOffer(o.cap), name: o.name };
+  }
+
+  // one feature as a video (the 'feat' format in the clip maker): its pictures side by side on their one long floor, and the camera goes along it
+  async function movie({ pick, ac, onProgress } = {}) {
+    await ready(); const o = await feature(pick), was = [H, D], TALL = 1920, UP = 90, shots = [];
+    film = true; H = TALL - UP; D = 330; c.height = H;
+    try { for (const d of o.draw) { X.setTransform(1, 0, 0, 1, 0, 0); d(); const s = document.createElement('canvas'); s.width = W; s.height = H; s.getContext('2d').drawImage(c, 0, 0); shots.push(s); } } finally { film = false; [H, D] = was; }
+    const n = shots.length, STAY = n > 6 ? 1.6 : 2.3, GO = 0.4, END = 3, starts = shots.map((_, i) => i * STAY), TOTAL = starts[n - 1] + END;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = TALL; const x = cv.getContext('2d');
+    const shot = (i, t, dx) => { const z = 1 + 0.035 * Math.sin(Math.PI * Math.min(1, (t - starts[i]) / STAY))   /* back to 1 before it moves on, so the piece on the edge stays whole */; x.save(); x.beginPath(); x.rect(dx, 0, W, TALL); x.clip(); x.translate(dx + W / 2, TALL * 0.55); x.scale(z, z); x.drawImage(shots[i], -W / 2, UP - TALL * 0.55); x.restore(); };
+    function frame(t) {
+      let i = 0; while (i < n - 1 && t >= starts[i + 1]) i++; const k = i ? Clips.ease((t - starts[i]) / GO) : 1;
+      x.imageSmoothingQuality = 'high'; x.fillStyle = '#10150c'; x.fillRect(0, 0, W, TALL); if (k < 1) shot(i - 1, starts[i], -W * k); shot(i, t, W * (1 - k));
+    }
+    const cues = starts.map((s, i) => [s + 0.1, i === n - 1 ? 1.6 : 1.2, i === n - 1 ? 260 : 600 + i * 120]);
+    const out = await Clips.film({ TOTAL, frame, cv, ac, onProgress, cues, drop: starts[n - 1], seed: SETS.findIndex((s) => s.id === o.id) + 1, extra: { format: 'feat', num: 0, part: 0, story: o.id, title: o.title, seconds: Math.round(TOTAL), canvas: cv, frame } });
+    return { ...out, cap: o.cap };
   }
 
   // ---------- the admin page ----------
@@ -313,5 +335,5 @@
       b.disabled = false;
     };
   }
-  window.Slides = { make, panel, SETS };
+  window.Slides = { make, movie, panel, SETS };
 })();

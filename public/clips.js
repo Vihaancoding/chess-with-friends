@@ -71,6 +71,13 @@
   }
   // the caption people put on reels: white, heavy, a thick black outline, centred on y; it pops in (age = seconds
   // since it appeared) and its last real word is yellow
+  // an emoji as a picture, drawn once at full size: Safari's engine (the Mac app) stops drawing emoji text that was scaled up from nothing
+  const EMOJI = {};
+  function emoji(w, px) {
+    const k = w + px; if (EMOJI[k]) return EMOJI[k];
+    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = Math.ceil(px * 1.6 * [...w].length); c.height = Math.ceil(px * 1.6);
+    x.font = FONT(px, 900); x.textBaseline = 'top'; x.fillText(w, px * 0.2, px * 0.2); return (EMOJI[k] = c);
+  }
   function meme(ctx, text, cy, { sizes = [80, 70, 60, 52], maxLines = 3, maxW = 940, alpha = 1, age = 9 } = {}) {
     if (!text || alpha <= 0) return;
     const f = fit(ctx, text, maxW, maxLines, sizes, 900), lh = f.px * 1.18, y0 = cy - (f.l.length * lh) / 2;
@@ -85,7 +92,8 @@
     words.forEach((ws, i) => {
       let x = W / 2 - ctx.measureText(ws.join(' ')).width / 2;
       for (const w of ws) {
-        ctx.strokeText(w, x, y0 + i * lh); ctx.fillStyle = n === hiAt && flat.length > 1 ? '#ffd400' : INK; ctx.fillText(w, x, y0 + i * lh);
+        if (/^[\p{Extended_Pictographic}\u200d\ufe0f]+$/u.test(w)) ctx.drawImage(emoji(w, f.px), x - f.px * 0.2, y0 + i * lh - f.px * 0.2);
+        else { ctx.strokeText(w, x, y0 + i * lh); ctx.fillStyle = n === hiAt && flat.length > 1 ? '#ffd400' : INK; ctx.fillText(w, x, y0 + i * lh); }
         x += ctx.measureText(w).width + sp; n++;
       }
     });
