@@ -327,7 +327,7 @@
     }
     const lastP = pauses[pauses.length - 1], kEnd = steps.length ? steps[steps.length - 1].k : k0;
     const lowAt = cliff ? RV : ep ? EP : su ? slam : lastP ? lastP.at : 0, lowEnd = cliff ? RV + 0.8 : ep ? EB : su ? slam + 2.4 : lastP ? lastP.at + lastP.len : 0;
-    const T3 = T2 + (cr || tip || pz || soc || ep || st ? 0 : 2.6), TF = T3 + (feat ? (feat.id === 'tour' ? 2.9 : 2.2) : 0), TOTAL = TF + (cr ? 3.6 : cliff && card.offer ? 4.6 : cliff || tip ? 3.4 : pz || soc || ep || st ? 2.8 : 2);
+    const T3 = T2 + (cr || tip || pz || soc || ep || st ? 0 : 2.6), TF = T3 + (feat ? (feat.id === 'tour' ? 2.9 : 2.2) : 0), TOTAL = TF + (cr ? (cr.abc && cr.abc.length ? 4.8 : 3.6) : cliff && card.offer ? 4.6 : cliff || tip ? 3.4 : pz || soc || ep || st ? 2.8 : 2);
     const landAt = (k) => { for (let i = steps.length - 1; i >= 0; i--) if (steps[i].k === k) return steps[i].t + steps[i].sl; return -9; };
     const endAt = steps.length ? steps[steps.length - 1].t + steps[steps.length - 1].sl : 0;
     const host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, ''), addr = host + (tip ? '/learn-' + tip.slug : '');
@@ -381,6 +381,7 @@
     const crT = cr && cr.votes[0], crQ = !!cr && !crT && cr.day > 1, crShare = crT ? Math.round((100 * crT.n) / cr.total) : 0, crRows = cr ? cr.votes.slice().sort((a, b) => (a.san < b.san ? -1 : 1)) : [];
     const crWon = card.result === 'w' ? 'the comments WON 👑' : card.result === 'b' ? 'checkmate. the computer wins 🤖' : 'it ends in a draw 🤝';
     const crHook = !cr ? '' : crQ ? `day ${cr.day}: nobody picked a move 😭` : !crT ? 'my comments vs the computer. day 1' : `day ${cr.day}: ${cr.total === 1 ? '1 of you' : cr.total + ' of you'} voted`;
+    const crAsk = cr && cr.abc && cr.abc.length ? 'comment A, B or C 👇' : 'comment your move 👇';
     const crEnd = !cr ? '' : how || card.result ? crWon : crT || crQ ? `it played ${all[plies].san}. what now?` : 'you play white. first move?';
     // which move is on the board at time t, how far it has slid (0..1), and how far into the blunder (or moment) pause
     const at = (t) => {
@@ -821,7 +822,7 @@
       crRows.forEach((v, i) => {
         const yy = y + i * rh, top = v === crT, a = won && !top ? 0.4 : 1, bw = w - 300, f = (v.n / best) * e, z = won && top ? 1 + 0.05 * (1 - ease((t - VW) / 0.4)) : 1;
         ctx.save(); ctx.globalAlpha = a; ctx.translate(x + w / 2, yy + 28); ctx.scale(z, z); ctx.translate(-x - w / 2, -yy - 28); ctx.textBaseline = 'middle';
-        ctx.font = FONT(42, 900); ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText(v.san, x, yy + 30, 130);
+        ctx.font = FONT(42, 900); ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText((v.l ? v.l + ' ' : '') + v.san, x, yy + 30, 132);
         rrect(ctx, x + 140, yy + 4, bw, 50, 12); ctx.fillStyle = '#2f2d2a'; ctx.fill();
         rrect(ctx, x + 140, yy + 4, Math.max(24, bw * f), 50, 12); ctx.fillStyle = won && top ? '#81b64c' : won ? '#6b6966' : '#f7c631'; ctx.fill();
         ctx.textAlign = 'right'; ctx.fillStyle = won && top ? '#81b64c' : '#fff'; ctx.fillText(won ? `${Math.round((100 * v.n) / cr.total)}%` : String(Math.round(v.n * e)), x + w, yy + 30, 140);
@@ -932,6 +933,7 @@
       bar(bot, BY + BOARD + 20, r.k, (!over || cliff) && turn === bot);
       if (hid) pausedBoard(t); else drawBoard(pos, prev, r.s);
       if (crT && r.k === k0) for (const v of cr.votes.slice().reverse()) { const top = v === crT; if (t < VW || top) arrow(v.from, v.to, (0.35 + (0.5 * v.n) / crT.n) * ease((t + 0.25) / 0.6), top && t >= VW ? '#81b64c' : '#f7a531'); }   // the asked-for moves, drawn on the board
+      if (cr && cr.abc && !card.result && !how && t >= T2) cr.abc.forEach((o, i) => { const a = ease((t - T2 - i * 0.25) / 0.25); if (a > 0) { arrow(o.from, o.to, 0.8 * a, ABC[i]); badge(o.to, 'ABC'[i], ABC[i], 1.6 * a); } });   // the comments' choices
       if (abc && t >= QT) abc.forEach((o, i) => { const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8, a = ease((t - QT - i * 0.25) / 0.25); if (a > 0) { arrow(sq(o.u), sq(o.u.slice(2)), 0.8 * a, ABC[i]); badge(sq(o.u.slice(2)), 'ABC'[i], ABC[i], 1.6 * a); } });   // three moves to pick from
       if (tip && !done && tip.show && tip.show[r.k]) for (const u of tip.show[r.k]) { const sq = (q) => 'abcdefgh'.indexOf(q[0]) + (8 - +q[1]) * 8, a = ease((t - landAt(r.k) - 0.15) / 0.25); if (a > 0) arrow(sq(u), sq(u.slice(2)), 0.85 * a, '#f7a531'); }   // what the move does
       if (low && !gold && r.k === low.ply && r.lowT >= 0) arrow(pos.last.from, pos.last.to, clamp01((r.lowT - 0.15) / 0.15));
@@ -960,16 +962,16 @@
         const o = { sizes: [84, 76, 66, 58], maxLines: 2, maxW: 900 }, one = (s) => { ctx.font = FONT(62, 900); return ctx.measureText(s).width <= 900 ? { ...o, sizes: [84, 76, 70, 66, 62], maxLines: 1 } : o; }, say = (s, from) => meme(ctx, s, 275, { ...one(s), age: t - from }), fin = !VR && (crT || crQ);
         if (!crT && !crQ) say(t < T2 ? crHook : crEnd, t < T2 ? -0.25 : T2);
         else if (t < VW) say(crHook, -0.25);
-        else if (t < VW + 1.7) say(crQ ? `so the computer played ${all[k0 + 1].san} for you` : `${crT.san} wins with ${crShare}%`, VW);
+        else if (t < VW + 1.7) say(crQ ? `so the computer played ${all[k0 + 1].san} for you` : `${crT.l ? crT.l + ', ' : ''}${crT.san} wins with ${crShare}%`, VW);
         else if (fin) say(crEnd, VW + 1.7);
         else if (t < VR + 0.35) say('the computer is thinking… 🤖', VW + 1.7);
         else say(crEnd, VR + 0.35);
         if (crT && !done) votePanel(t);
         else if (!done) { if (t > 1.2) meme(ctx, 'the most requested move gets played every day', 1430, { ...o, maxW: 800, age: t - 1.2 }); }
         else {
-          meme(ctx, card.result || how ? 'new game tomorrow. follow so you’re in it' : 'comment your move 👇', 1385, { ...(card.result || how ? { ...o, maxW: 800 } : one('comment your move 👇')), age: t - T2 });
+          meme(ctx, card.result || how ? 'new game tomorrow. follow so you’re in it' : crAsk, 1385, { ...(card.result || how ? { ...o, maxW: 800 } : one(crAsk)), age: t - T2 });
           ctx.save(); ctx.globalAlpha = ease((t - T2) / 0.25); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          if (!card.result && !how) { ctx.font = FONT(40, 700); ctx.fillStyle = '#fff'; ctx.fillText('write it like e4 or Nf3', W / 2, 1470); }
+          if (!card.result && !how) { ctx.font = FONT(40, 700); ctx.fillStyle = '#fff'; ctx.fillText(cr.abc && cr.abc.length ? 'or write your own, like e4 or Nf3' : 'write it like e4 or Nf3', W / 2, 1470); }
           ctx.font = FONT(36, 800); const tw = Math.min(800, ctx.measureText(host).width + 60); rrect(ctx, (W - tw) / 2, 1518, tw, 66, 33); ctx.fillStyle = '#fff'; ctx.fill(); ctx.fillStyle = '#1c1b19'; ctx.fillText(host, W / 2, 1552, 740);
           ctx.restore();
         }
@@ -1317,7 +1319,7 @@
     const any = (a) => a[Math.floor(Math.random() * a.length)], f = out && out.format;
     const mtop = m ? ({ streak: any([`${m.len} wins in a row, then ${win} turned up`, `${win} ended a ${m.len} game win streak and won’t stop mentioning it`]), upset: `${m.gap} rating points between them and it didn’t matter at all`, tour: `the ${String(m.stage || 'big game').toLowerCase()} of ${m.tourName}. i was stressed just watching`, scramble: `won with ${m.secs} second${m.secs === 1 ? '' : 's'} left. never again` }[m.k] || `still thinking about this move from ${win}`) : null;
     const where = `${any(['we play here, it’s free and there’s no ads', 'if you want to play your own friends, it’s free', 'you just send your friend a link and play, it’s free'])}: ${url}`;
-    if (card.crowd) { const c = card.crowd; return `${card.result || card.reason ? `day ${c.day}. it’s over, new game tomorrow` : c.votes.length ? `day ${c.day}. comment your move, the most requested one gets played` : c.day > 1 ? `day ${c.day}. nobody picked a move so the computer did it for you. comment the next one` : 'my comments vs the computer. comment the first move'}\n\n(comments vs the computer: game ${c.no}, day ${c.day})\n\nplay your friends free, no ads: ${url}\n\n#chess #chesstok #chessgame #reels\n.\n.\n.\n${KEYWORDS}`; }
+    if (card.crowd) { const c = card.crowd, pick = c.abc && c.abc.length && !(card.result || card.reason) ? `\n\n${c.abc.map((o, i) => `${'ABC'[i]}: ${o.san}`).join('\n')}\n\ncomment A, B or C, or write your own move 👇` : ''; return `${card.result || card.reason ? `day ${c.day}. it’s over, new game tomorrow` : c.votes.length ? `day ${c.day}. comment your move, the most requested one gets played` : c.day > 1 ? `day ${c.day}. nobody picked a move so the computer did it for you. comment the next one` : 'my comments vs the computer. comment the first move'}${pick}\n\n(comments vs the computer: game ${c.no}, day ${c.day})\n\nplay your friends free, no ads: ${url}\n\n#chess #chesstok #chessgame #reels\n.\n.\n.\n${KEYWORDS}`; }
     if (card.tip) return `chess tip: ${card.tip.rule}\n\nlearn more on the chess website, you don’t need an account:\n\n${url}/learn-${card.tip.slug}\n\n#chess #chesstips #learnchess #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
     if (out && out.format === 'cliff') return `puzzle #${out.num}. ${card.puzzle.side === 'b' ? 'black' : 'white'} to move${card.puzzle.mateIn ? `, mate in ${card.puzzle.mateIn}` : ''}. ${card.puzzle.abc ? `${card.puzzle.abc.map((o, i) => `${'ABC'[i]}: ${o.san}`).join(', ')}. comment A, B or C 👇` : `${card.puzzle.lv === 'hard' ? `it’s rated ${card.puzzle.rating}, can you solve it? ` : ''}comment your move 👇`}\n\nfollow for a new puzzle every day ♟️\n\nplay it free, no account needed:\n${url}/p${out.num}\n\n#chess #chesspuzzle #chesstok #shorts\n.\n.\n.\n${KEYWORDS}`;
     const pk = f === 'puzzle' ? out.puzzle : null;

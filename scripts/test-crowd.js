@@ -5,7 +5,7 @@ process.env.PORT = String(4800 + Math.floor(Math.random() * 90)); process.env.SU
 const PORT = process.env.PORT, BASE = `http://localhost:${PORT}`, real = global.fetch; let failed = 0, passed = 0, IG = null; const asked = [];
 global.fetch = async (u, o) => { u = String(u); if (!u.startsWith('https://graph.facebook.com/')) return real(u, o); asked.push(u); const j = IG(new URL(u)); return { ok: !j.error, json: async () => j }; };
 const log = console.log; console.log = () => {}; require('../server.js'); console.log = log;
-const Chess = require('../public/chess.js'), { moveIn, tally } = require('../lib/crowd.js');
+const Chess = require('../public/chess.js'), { moveIn, tally, letterIn } = require('../lib/crowd.js');
 const ok = (n, c, g) => { if (c) { passed++; console.log('  ✓', n); } else { failed++; console.log('  ✗', n, '\n      got:', JSON.stringify(g)); } };
 const api = async (route, body, who) => { const r = await real(`${BASE}/api?r=${route}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { 'x-name': who.name, 'x-token': who.token } : {}) }, body: JSON.stringify(body || {}) }); return { status: r.status, ...(await r.json()) }; };
 const play = (...u) => { let st = Chess.initial(); for (const x of u) st = Chess.apply(st, Chess.findUci(st, x)); return st; };
@@ -18,6 +18,10 @@ const play = (...u) => { let st = Chess.initial(); for (const x of u) st = Chess
   ok('castling, and b for bishop or b-pawn', !bad.length, bad);
   const t = tally([{ text: 'e4', who: 'a', likes: 1 }, { text: 'd4', who: 'b', likes: 9 }, { text: 'd4', who: 'a', likes: 0 }, { text: 'e4', who: 'c' }, { text: 'lol', who: 'd' }], S0);
   ok('one vote each (the last one counts), most requested first', t.total === 3 && t.votes[0].san === 'd4' && t.votes[0].n === 2 && t.unclear === 1, t);
+
+  bad = [['B', 1], ['bbb 🔥', 1], ['option a', 0], ['c!!', 2], ['B for sure', 1], ['i say C', 2], ['its A', 0], ['a good move here', -1], ['WHAT A GAME', -1], ['pick a move', -1], ['B or C', -1], ['not B', -1], ['lol', -1], ['c’mon', -1], ['Reply', -1]].filter(([x, w]) => letterIn(x) !== w).map(([x]) => [x, letterIn(x)]);
+  ok('letters are found, and the word a is not a vote', !bad.length, bad);
+  { const L = Chess.legalMoves(S0), pick = ['e4', 'd4', 'g4'].map((x) => moveIn(x, S0, L)), v = tally(['A', 'a', 'e4', 'b', 'C?', 'Nf3'].map((text) => ({ text })), S0, pick); ok('a letter and its move are the same vote', v.total === 6 && v.votes[0].san === 'e4' && v.votes[0].n === 3 && v.votes.length === 4, v); ok('no letters on the reel: a letter is not a vote', tally([{ text: 'A' }], S0).total === 0); }
 
   const su = async (n) => { const r = await api('signup', { email: n + '@x.io', password: 'password1', username: n }); return { name: r.name, token: r.token }; };
   const ann = await su('annzz'), bob = await su('bobzz'); await api('admin_claim', { key: 'k' }, ann);
@@ -34,6 +38,9 @@ const play = (...u) => { let st = Chess.initial(); for (const x of u) st = Chess
     if (process.env.OUT) fs.writeFileSync(`${process.env.OUT}/day${day}.mp4`, Buffer.from(o.b64, 'base64')); delete o.b64; return o; };
   await p.click('#crNew'); let o = await made(1);
   ok('Day 1: a 9:16 reel asking for the first move', o.w === 1080 && o.h === 1920 && o.secs < 12 && /game 1, day 1\)/.test(o.cap) && /comment the first move/.test(o.cap), o);
+  let d1 = await api('admin_crowd', {}, ann); ok('Day 1 has three moves to pick from, also in the caption', d1.abc.length === 3 && new Set(d1.abc.map((m) => m.to)).size === 3 && d1.abc.every((m, i) => o.cap.includes(`${'ABC'[i]}: ${m.san}`)) && /comment A, B or C/.test(o.cap), [d1.abc, o.cap]);
+  await p.click('#crReel'); await p.waitForFunction(() => document.querySelectorAll('#clipList video').length === 2, null, { timeout: 60000 }); ok('made again, the letters stay the same', JSON.stringify((await api('admin_crowd', {}, ann)).abc) === JSON.stringify(d1.abc));
+  { const c = await api('admin_crowd', { op: 'count', text: 'B\nb!\nlol' }, ann); ok('B counts for the move marked B', c.total === 2 && c.votes[0].san === d1.abc[1].san && c.votes[0].l === 'B', c); }
   await p.fill('#crText', ['sam_99', 'e4', '2d', '3 likes', 'Reply', 'E4!!', 'pawn to e4', 'nf3', 'knight f3', 'd4', 'c4', 'g4 for the memes', 'lol'].join('\n')); await p.click('#crCount'); await p.waitForSelector('#crPlay');
   ok('pasted comments are counted', /Play e4 and make the Day 2 reel/.test(await p.textContent('#crPlay')) && /8 votes/.test(await p.textContent('#crowdBox')), await p.textContent('#crowdBox'));
   if (process.env.OUT) await (await p.$('#crowdBox')).screenshot({ path: process.env.OUT + '/panel.png' });
@@ -42,6 +49,10 @@ const play = (...u) => { let st = Chess.initial(); for (const x of u) st = Chess
   ok('the winner is played and the computer answers', d.hist.length === 2 && d.day === 2 && d.days[0].day === 2 && d.days[0].votes[0].san === 'e4' && d.days[0].votes.length === 4 && d.days[0].others === 1, d.days);
   ok('nobody\'s name or comment is kept', !/sam_99|memes/.test(JSON.stringify(d)));
   ok('Day 2: the vote reel', o.w === 1080 && o.h === 1920 && o.secs < 13 && /game 1, day 2\)/.test(o.cap), o);
+
+  await p.click('#crNone'); o = await made(3); d = await api('admin_crowd', {}, ann);
+  ok('Nobody commented: the computer picks for them and the reel says so', d.day === 3 && d.hist.length === 4 && !d.days[1].votes.length && /nobody picked a move/.test(o.cap) && /game 1, day 3\)/.test(o.cap), [d.days, o.cap]);
+  await api('admin_crowd', { op: 'undo' }, ann);
 
   // Instagram
   process.env.INSTAGRAM_TOKEN = 'secret-token'; const pages = { '': [[['Nf3', 'u1'], ['nf3', 'u2'], ['d4', 'u3']], 'P2'], P2: [[['Nf3!', 'u4'], ['d4', 'u1'], ['nice', 'u5']], ''] };
@@ -54,7 +65,7 @@ const play = (...u) => { let st = Chess.initial(); for (const x of u) st = Chess
   IG = () => ({ error: { message: 'Session has expired' } }); c = await api('admin_crowd', { op: 'count', ig: true }, ann);
   ok('an expired token is explained', c.status === 502 && /Session has expired\. Paste/.test(c.error), c);
   ok('an old tab can\'t play twice', (await api('admin_crowd', { op: 'play', at: 0, votes: [{ from: 52, to: 36, n: 3 }] }, ann)).status === 409);
-  ok('a day can be taken back', (await api('admin_crowd', { op: 'undo' }, ann)).day === 1);
+  ok('a day can be taken back', (await api('admin_crowd', { op: 'undo' }, ann)).day === 1); ok('and its A, B and C come back', JSON.stringify((await api('admin_crowd', {}, ann)).abc) === JSON.stringify(d1.abc));
 
   // to the end: the comments give checkmate, so there is no answer
   const uci = (s) => ({ from: (8 - +s[1]) * 8 + 'abcdefgh'.indexOf(s[0]), to: (8 - +s[3]) * 8 + 'abcdefgh'.indexOf(s[2]) });
