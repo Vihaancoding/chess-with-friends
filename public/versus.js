@@ -21,6 +21,9 @@
     const q = S / 8, xy = (i) => { const r = Math.floor(i / 8), c = i % 8; return [x + (flip ? 7 - c : c) * q, y + (flip ? 7 - r : r) * q]; };
     for (let i = 0; i < 64; i++) { const [u, v] = xy(i); ctx.fillStyle = (Math.floor(i / 8) + i) % 2 ? (them ? '#777' : '#739552') : them ? '#c9c9c9' : '#ebecd0'; ctx.fillRect(u, v, q + 0.5, q + 0.5); }
     if (p.last) for (const i of [p.last.from, p.last.to]) { const [u, v] = xy(i); ctx.fillStyle = them ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,51,0.5)'; ctx.fillRect(u, v, q, q); }
+    if (S >= 700) for (let v = 0; v < 8; v++) {                              // a full size board has its letters and numbers, so a move can be commented
+      text(String(flip ? v + 1 : 8 - v), x + 8, y + v * q + 20, 25, { a: 'left', w: 700, c: v % 2 ? '#ebecd0' : '#739552' }); text('abcdefgh'[flip ? 7 - v : v], x + (v + 1) * q - 24, y + S - 19, 25, { a: 'left', w: 700, c: v % 2 ? '#739552' : '#ebecd0' });
+    }
     p.st.board.forEach((k, i) => { if (!k || (p.last && i === p.last.to)) return; const [u, v] = xy(i); ctx.drawImage(pieces[k], u, v, q, q); });
     if (p.last) { const [u, v] = xy(p.last.from), [s, t] = xy(p.last.to), e = ease(a), k = p.st.board[p.last.to]; ctx.drawImage(pieces[k], u + (s - u) * e, v + (t - v) * e, q, q);
       if (mark && a >= 1) { ctx.beginPath(); ctx.arc(Math.min(x + S - 18, s + q * 0.92), Math.max(y + 18, t + q * 0.08), S / 18, 0, 7); ctx.fillStyle = { '✓': GREEN, '!!': GREEN, '?': '#e0a030' }[mark] || RED; ctx.fill(); text(mark, Math.min(x + S - 18, s + q * 0.92), Math.max(y + 18, t + q * 0.08) + 2, S / 16, { w: 900 }); } }

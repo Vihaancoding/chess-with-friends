@@ -424,7 +424,7 @@
       for (let v = 0; v < 8; v++) {
         const file = 'abcdefgh'[flip ? 7 - v : v], rank = flip ? v + 1 : 8 - v;
         ctx.textAlign = 'left'; ctx.fillStyle = v % 2 ? LIGHT : DARK; ctx.fillText(String(rank), BX + 6, BY + v * SQ + 4);
-        ctx.textAlign = 'right'; ctx.fillStyle = v % 2 ? LIGHT : DARK; ctx.fillText(file, BX + (v + 1) * SQ - 6, BY + BOARD - 30);
+        ctx.textAlign = 'right'; ctx.fillStyle = v % 2 ? DARK : LIGHT; ctx.fillText(file, BX + (v + 1) * SQ - 6, BY + BOARD - 30);
       }
       const moving = s < 1 && pos.last ? pos.last.to : -1;
       for (let i = 0; i < 64; i++) {
