@@ -13,7 +13,7 @@
   // ---------------------------------------------------------------- the Race tab
   Z.paintRaceTab = function (box) {
     const seg = (name, label, list, now) => `<div class="pzblock"><div class="pzlabel">${label}</div><div class="pzseg small" role="radiogroup" aria-label="${label}">${list.map(([v, l]) => `<button type="button" role="radio" aria-checked="${v === now}" class="${v === now ? 'on' : ''}" data-rc${name}="${v}">${l}</button>`).join('')}</div></div>`;
-    box.innerHTML = `<p class="pzp">Everyone gets the same puzzles, and they get harder as you go. Solve the most before the time runs out. A wrong move loses that puzzle. Your puzzle rating is safe.</p>
+    box.innerHTML = `<div class="rcintro">${Pals.svg('race', 104)}<p class="pzp">Everyone gets the same puzzles, and they get harder as you go. Solve the most before the time runs out. A wrong move loses that puzzle. Your puzzle rating is safe.</p></div>
       ${seg('level', 'Starts', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']], pick.level)}${seg('mins', 'Time', [[1, '1 minute'], [3, '3 minutes'], [5, '5 minutes']], pick.mins)}
       <div class="pzstart"><label class="pzcheck"><input type="checkbox" id="rcOpen" ${pick.open ? 'checked' : ''}> Anyone on this server can join</label>
         <div class="pzgo"><span class="pzcount" id="rcMine"></span><button class="primary" id="pzStart" data-rcnew>Create a race</button></div><div class="pzmsg bad" id="rcErr" role="alert"></div></div>
@@ -38,7 +38,7 @@
   Z.raceOpen = async function (code) {
     Z.raceHide(); clearTimeout(listT); $('#pzHome').classList.add('hidden'); $('#pzPlay').classList.add('hidden'); const b = box(); b.classList.remove('hidden'); b.innerHTML = '<div class="pzempty muted">Joining the race…</div>';
     const r = await api('race_join', { code }); if (view !== 'puzzles' || T) return;
-    if (!r.ok) { b.innerHTML = `<div class="pzempty"><b>${esc(r.error || 'Could not join the race.')}</b><div class="rcend"><button class="primary" data-rchome>Puzzle races</button></div></div>`; return; }
+    if (!r.ok) { b.innerHTML = `<div class="pzempty rcgone">${Pals.svg('oops', 92)}<b>${esc(r.error || 'Could not join the race.')}</b><div class="rcend"><button class="primary" data-rchome>Puzzle races</button></div></div>`; return; }
     begin(r);
   };
   function begin(r) {
@@ -60,7 +60,7 @@
   async function look() {
     const X = T; if (!X) return; if (X.asking) { X.more = true; return; } X.asking = true;
     const r = await api('race_get', { code: X.code }); X.asking = false; if (T !== X) return;
-    if (r.ok) take(r); else if (r.status === 404 && X.R.st !== 'over') { stop(); box().innerHTML = `<div class="pzempty"><b>${esc(r.error)}</b><div class="rcend"><button class="primary" data-rchome>Puzzle races</button></div></div>`; return; }
+    if (r.ok) take(r); else if (r.status === 404 && X.R.st !== 'over') { stop(); box().innerHTML = `<div class="pzempty rcgone">${Pals.svg('oops', 92)}<b>${esc(r.error)}</b><div class="rcend"><button class="primary" data-rchome>Puzzle races</button></div></div>`; return; }
     if (X.more) { X.more = false; look(); }
   }
   // what the server says now
@@ -73,7 +73,7 @@
     if (r.st === 'run' && r.puzzle && (!X.P || (r.puzzle.n > X.P.n && !X.P.busy))) puzzle(r.puzzle);
   }
   function clock() {
-    const X = T, now = Date.now(), st = X.R.st, c = $('#rcClock'), big = $('#rcCount');
+    const X = T, now = Date.now(), st = X.R.st, c = $('#rcClock'), big = $('#rcCount span');
     if (st === 'count') { const s = Math.ceil((X.startT - now) / 1000); if (big && s > 0) setText(big, String(s)); if (now >= X.startT && !X.due) { X.due = true; look(); } }
     if (c) { const left = X.endT - Math.max(now, X.startT); setText(c, mmss(left)); c.classList.toggle('low', st === 'run' && left < 15000); }
     if (st === 'run' && now >= X.endT) { if (X.P && !X.P.over) { X.P.over = true; if (X.kit) { X.kit.clearSel(); X.kit.paint(); } prompt(); } if (now >= X.endT + 500 && !X.due) { X.due = true; look(); } }
@@ -88,9 +88,9 @@
     if (T.shown !== 'race') {
       T.shown = 'race';
       box().innerHTML = `${bar(R)}<div class="pzplay"><div class="pzboardcol"><div class="pzplayer" id="rcTop">&nbsp;</div>
-          <div class="pzboardwrap"><div id="rcBoard" class="pzboard" role="grid" aria-label="Puzzle board"></div><div id="rcPromo" class="pzpromo hidden"></div><div id="rcFlash" class="pzflash" aria-hidden="true"></div><div id="rcCount" class="rccount" role="status"></div></div>
+          <div class="pzboardwrap"><div id="rcBoard" class="pzboard" role="grid" aria-label="Puzzle board"></div><div id="rcPromo" class="pzpromo hidden"></div><div id="rcFlash" class="pzflash" aria-hidden="true"></div><div id="rcCount" class="rccount">${Pals.svg('race', 150)}<span role="status"></span></div></div>
           <div class="pzplayer" id="rcBottom">&nbsp;</div></div>
-        <div class="pzpanel"><section class="pzcard"><div class="rcclock" id="rcClock" role="timer" aria-label="Time left"></div><div id="rcPrompt" aria-live="polite"></div></section><section class="pzcard" id="rcStand" aria-label="Standings"></section></div></div>`;
+        <div class="pzpanel"><section class="pzcard"><div class="rcclock" id="rcClock" role="timer" aria-label="Time left"></div><div id="rcPrompt" aria-live="polite"></div></section><section class="pzcard" aria-label="Standings"><div class="pzlabel">Solved</div><ol class="rcstand rctrack" id="rcTrack"></ol></section></div></div>`;
       T.kit = BoardKit.mount($('#rcBoard'), {
         state: () => (T && T.P ? T.P.st : EMPTY), last: () => T && T.P && T.P.last, flip: () => !!(T && T.P && T.P.side === 'b'),
         movable: (c) => { const P = T && T.P; return !!P && !P.busy && !P.over && c[0] === P.side && P.st.turn === P.side; },
@@ -103,18 +103,28 @@
   }
   function waiting(R) {
     T.shown = 'wait'; const host = isMe(R.host), n = R.players.length, there = new Set(R.players.map((p) => p.name)), on = (R.online || []).filter((x) => !there.has(x));
-    const h = `${bar(R)}<div class="rcwait"><header class="pzhead"><h1>Puzzle race</h1><p>${host ? n > 1 ? 'Start when everyone is here.' : 'Invite someone, or start on your own to set a score.' : `Waiting for ${esc(R.host)} to start.`}</p></header>
-      <section class="pzcard"><div class="pzlabel">Players <span class="pzhint">${n} of ${R.max}</span></div><ul class="rcpeople">${R.players.map((p) => `<li><b>${esc(p.name)}</b>${isMe(p.name) ? ' <span class="muted">you</span>' : ''}${p.name === R.host ? ' <span class="pzpill">host</span>' : ''}</li>`).join('')}</ul>
-        ${host ? '<button class="primary rcgo" data-rcstart>Start the race</button>' : ''}<div class="pzmsg bad" id="rcErr" role="alert"></div></section>
+    const h = `${bar(R)}<div class="rcwait"><header class="pzhead rctop">${Pals.svg(n > 1 ? 'race' : 'wait', 104)}<div><h1>Puzzle race</h1><p>${host ? n > 1 ? 'Start when everyone is here.' : 'Invite someone, or start on your own to set a score.' : `Waiting for ${esc(R.host)} to start.`}</p></div></header>
+      <section class="pzcard"><div class="pzlabel">Players <span class="pzhint">${n} of ${R.max}</span></div><ul class="rcpeople">${R.players.map((p) => `<li>${Pals.tile(p.c, 'open', 28)}<b>${esc(p.name)}</b>${isMe(p.name) ? ' <span class="muted">you</span>' : ''}${p.name === R.host ? ' <span class="pzpill">host</span>' : ''}</li>`).join('')}</ul>
+        ${host ? '<button class="primary rcwide" data-rcstart>Start the race</button>' : ''}<div class="pzmsg bad" id="rcErr" role="alert"></div></section>
       <section class="pzcard"><div class="pzlabel">Invite</div><div class="rclink"><input readonly value="${esc(link(R.code))}" aria-label="Link to this race"><button data-rccopy>Copy link</button></div>
         ${on.length ? `<div class="pzlabel rcon">Online now</div><div class="pzths">${on.map((x) => `<button type="button" class="pzth" data-rcinvite="${esc(x)}" ${T.asked && T.asked.has(x) ? 'disabled' : ''}>${T.asked && T.asked.has(x) ? 'Invited ' : ''}${esc(x)}</button>`).join('')}</div>` : ''}</section></div>`;
     if (T.html !== h) { T.html = h; box().innerHTML = h; }
   }
-  const rows = (R) => R.players.map((p) => `<li class="${isMe(p.name) ? 'me' : ''}${p.left ? ' gone' : ''}"><span class="rcpl">${p.place || ''}</span><span class="rcnm">${esc(p.name)}${p.left ? ' <span class="muted">left</span>' : ''}</span><span class="rcbad muted">${p.bad ? plural(p.bad, 'mistake') : ''}</span><b>${p.ok}</b></li>`).join('');
+  const rows = (R) => R.players.map((p) => `<li class="${isMe(p.name) ? 'me' : ''}${p.left ? ' gone' : ''}"><span class="rcpl">${p.place || ''}</span>${Pals.tile(p.c, p.left ? 'shut' : p.place === 1 && p.ok ? 'happy' : 'open', 26)}<span class="rcnm">${esc(p.name)}${p.left ? ' <span class="muted">left</span>' : ''}</span><span class="rcbad muted">${p.bad ? plural(p.bad, 'mistake') : ''}</span><b>${p.ok}</b></li>`).join('');
   function standings() {
-    const R = T.R, el = $('#rcStand'); let place = 0;
+    const R = T.R; let place = 0;
     R.players.sort((a, b) => b.ok - a.ok || a.bad - b.bad).forEach((p, i, l) => { if (!i || p.ok !== l[i - 1].ok || p.bad !== l[i - 1].bad) place = i + 1; p.place = place; });
-    if (el) el.innerHTML = `<div class="pzlabel">Solved</div><ol class="rcstand">${rows(R)}</ol>`;
+    track();
+  }
+  // beside the board: a lane for everyone, their tile as far along as their score. Lanes keep their order, only the tiles move, and only when someone solves one
+  function track() {
+    const el = $('#rcTrack'), l = T.R.players.slice().sort((a, b) => a.c - b.c); if (!el) return; const top = Math.max(...l.map((p) => p.ok)), far = Math.max(8, top + 2), key = l.map((p) => p.c).join();
+    if (el.dataset.key !== key) { el.dataset.key = key; el.classList.toggle('many', l.length > 4); el.innerHTML = l.map((p) => `<li class="${isMe(p.name) ? 'me' : ''}"><div class="rclane"><i></i></div><b></b><div class="rctag"><span class="rcnm">${esc(p.name)}</span>${isMe(p.name) ? ' <span class="muted">you</span>' : ''} <span class="rcbad muted"></span></div></li>`).join(''); }
+    l.forEach((p, i) => {
+      const li = el.children[i], fig = li.querySelector('i'), k = p.left ? 'shut' : !top || p.ok < top ? 'open' : 'happy';
+      li.classList.toggle('gone', p.left); if (fig.dataset.k !== k) { fig.dataset.k = k; fig.innerHTML = Pals.tile(p.c, k); }
+      fig.style.left = `calc(${(p.ok / far).toFixed(3)} * (100% - 34px))`; setText(li.querySelector('b'), String(p.ok)); setText(li.querySelector('.rcbad'), p.left ? 'left' : p.bad ? plural(p.bad, 'mistake') : '');
+    });
   }
   function prompt() {
     const P = T.P, el = $('#rcPrompt'); if (!el) return;
@@ -125,9 +135,10 @@
     if (T.kit) { T.kit.destroy(); T.kit = null; } T.shown = 'over';
     const me = R.players.find((p) => isMe(p.name)), top = R.players.filter((p) => p.place === 1), won = me && me.place === 1 && me.ok;
     const title = R.players.length < 2 ? `You solved ${me ? me.ok : 0}` : !top[0].ok ? 'Nobody solved one' : top.length > 1 ? (won ? 'You share first place' : `${top.map((p) => esc(p.name)).join(' and ')} share first place`) : won ? 'You won!' : `${esc(top[0].name)} won`;
-    const h = `${bar(R).replace('← Leave', '← Puzzle races')}<div class="rcwait"><header class="pzhead"><h1>${title}</h1>${me && R.players.length > 1 ? `<p>You solved ${plural(me.ok, 'puzzle')}${me.bad ? ` and missed ${me.bad}` : ', with no mistakes'}.</p>` : ''}</header>
+    const scene = !top[0].ok ? 'oops' : R.players.length < 2 ? 'happy' : top.length > 1 && won ? 'draw' : won ? 'champ' : me ? 'lost' : 'champ';
+    const h = `${bar(R).replace('← Leave', '← Puzzle races')}<div class="rcwait"><header class="pzhead rctop">${Pals.svg(scene, 104)}<div><h1>${title}</h1>${me && R.players.length > 1 ? `<p>You solved ${plural(me.ok, 'puzzle')}${me.bad ? ` and missed ${me.bad}` : ', with no mistakes'}.</p>` : ''}</div></header>
       <section class="pzcard"><div class="pzlabel">Solved</div><ol class="rcstand">${rows(R)}</ol>
-        ${me ? `<button class="primary rcgo" data-rcagain>${R.next ? `Join ${R.nextBy ? esc(R.nextBy) + "'s" : 'the'} rematch` : 'Race again'}</button><div class="pzmsg bad" id="rcErr" role="alert"></div>` : ''}</section>
+        ${me ? `<button class="primary rcwide" data-rcagain>${R.next ? `Join ${R.nextBy ? esc(R.nextBy) + "'s" : 'the'} rematch` : 'Race again'}</button><div class="pzmsg bad" id="rcErr" role="alert"></div>` : ''}</section>
       ${R.miss && R.miss.length ? `<section class="pzcard"><div class="pzlabel">The ones you missed</div>${R.miss.map((m) => `<div class="pzmiss"><span>${esc(m.theme)} <span class="muted">· ${m.rating}</span></span><button class="small" data-pzretry="${esc(m.id)}">Retry</button></div>`).join('')}</section>` : ''}</div>`;
     if (T.html !== h) { T.html = h; box().innerHTML = h; }
   }

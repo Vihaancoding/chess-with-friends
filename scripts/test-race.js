@@ -61,7 +61,7 @@ const real = Date.now; let skew = 0; Date.now = () => real() + skew;
     let got = null; const pub = RT.publish; RT.publish = (t, e, d) => { if (d && d.why === 'race') got = d; return pub(t, e, d); };
     const i1 = await call('race_invite', { code: z.code, name: 'cat' }, B), i2 = await call('race_invite', { code: z.code, name: 'cat' }, B); RT.publish = pub;
     ok('an invitation reaches the other player, once', i1.ok !== false && got && got.code === z.code && got.from === 'bob' && i2.http === 429, [i1, got, i2]);
-    for (let i = 0; i < Race.MAX - 1; i++) { const w = i ? await su('p' + i) : C; await call('race_join', { code: z.code }, w); } ok('eight at most', (await raw(z.code)).players.length === 8 && (await call('race_join', { code: z.code }, A)).http === 409); }
+    for (let i = 0; i < Race.MAX - 1; i++) { const w = i ? await su('p' + i) : C; await call('race_join', { code: z.code }, w); } ok('everyone has a tile in another colour', new Set((await raw(z.code)).players.map((p) => p.c)).size === 8); ok('eight at most', (await raw(z.code)).players.length === 8 && (await call('race_join', { code: z.code }, A)).http === 409); }
   { await store.set('featoff', ['race']); skew += 21e3; ok('an admin can switch races off', (await call('race_list', {}, A)).off && (await call('race_create', {}, A)).http === 403); }
   console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

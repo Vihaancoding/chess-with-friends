@@ -48,6 +48,7 @@ When a puzzle is over and its last position is not mate, **Play it out** goes on
 **Race** on the puzzle page (`/?race=<code>`): up to 8 players get the same 100 puzzles in the same order, each a little harder, for 1, 3 or 5 minutes. Most solved wins; fewer mistakes breaks a tie. A wrong move loses that puzzle. Friends join by link, from the list of open races, or from an invitation on their page. Rules and routes: `lib/race.js`; page: `public/race.js`; tests: `scripts/test-race.js`, `scripts/test-race-ui.js`.
 
 - A player gets one puzzle at a time, without its id, rating or solution. Every move is checked by the server.
+- Everyone has a tile in their own colour (the first two are the mascots) that runs on a track beside the board as they solve.
 - Races are not rated. What stays is `race: { n, w, best, miss }` in the player's `pz:<name>`; the missed ones can be retried in the trainer.
 - On a long-running server a race lives in memory only (no database traffic per move), so a restart ends the races in progress.
 - An admin can switch races off (`race` in the feature switches).
