@@ -12,24 +12,39 @@
   const line = (s) => { let st = Chess.initial(); const out = [{ st, last: null }]; for (const u of s.split(' ')) { const m = Chess.findUci(st, u); st = Chess.apply(st, m); out.push({ st, last: m }); } return out; };
   const LEGAL = 'e2e4 e7e5 g1f3 d7d6 f1c4 c8g4 b1c3 g7g6 f3e5 g4d1 c4f7 e8e7 c3d5', BLACKBURNE = 'e2e4 e7e5 g1f3 b8c6 f1c4 c6d4 f3e5 d8g5 e5f7 g5g2 h1f1 g2e4 c4e2 d4f3', CARO = 'e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 b8d7 d1e2 g8f6 e4d6';
   const KINDS = ['review', 'ads', 'puzzles'];
+  // what this, public/levels.js and public/beats.js draw with
+  function kit(ctx, pieces) {
+  const text = (s, x, y, px, o = {}) => { ctx.font = FONT(px, o.w || 800); ctx.textAlign = o.a || 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = o.c || '#fff'; ctx.fillText(s, x, y, o.max || CW - 24); };
+  const box = (x, y, w, h, r, fill) => { rrect(ctx, x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); };
+  // a board of side S. them: theirs is grey. a: how far the last move has slid (1: landed). mark: a round badge on the last move's square
+  function board(x, y, S, p, { them, flip, a = 1, mark, dim = 0 } = {}) {
+    const q = S / 8, xy = (i) => { const r = Math.floor(i / 8), c = i % 8; return [x + (flip ? 7 - c : c) * q, y + (flip ? 7 - r : r) * q]; };
+    for (let i = 0; i < 64; i++) { const [u, v] = xy(i); ctx.fillStyle = (Math.floor(i / 8) + i) % 2 ? (them ? '#777' : '#739552') : them ? '#c9c9c9' : '#ebecd0'; ctx.fillRect(u, v, q + 0.5, q + 0.5); }
+    if (p.last) for (const i of [p.last.from, p.last.to]) { const [u, v] = xy(i); ctx.fillStyle = them ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,51,0.5)'; ctx.fillRect(u, v, q, q); }
+    p.st.board.forEach((k, i) => { if (!k || (p.last && i === p.last.to)) return; const [u, v] = xy(i); ctx.drawImage(pieces[k], u, v, q, q); });
+    if (p.last) { const [u, v] = xy(p.last.from), [s, t] = xy(p.last.to), e = ease(a), k = p.st.board[p.last.to]; ctx.drawImage(pieces[k], u + (s - u) * e, v + (t - v) * e, q, q);
+      if (mark && a >= 1) { ctx.beginPath(); ctx.arc(Math.min(x + S - 18, s + q * 0.92), Math.max(y + 18, t + q * 0.08), S / 18, 0, 7); ctx.fillStyle = { '✓': GREEN, '!!': GREEN, '?': '#e0a030' }[mark] || RED; ctx.fill(); text(mark, Math.min(x + S - 18, s + q * 0.92), Math.max(y + 18, t + q * 0.08) + 2, S / 16, { w: 900 }); } }
+    if (dim) { ctx.fillStyle = `rgba(20,20,20,${dim})`; ctx.fillRect(x, y, S, S); }
+  }
+  function logo(x, y, s) { ctx.save(); ctx.translate(x, y); ctx.scale(s / 64, s / 64); box(4, 4, 38, 38, 7, '#769656'); box(22, 22, 38, 38, 7, '#eeeed2'); ctx.restore(); }
+    // the background of the puzzle reels: the board at x, y itself, blurred and dark, a few frames behind (the blur is slow). again(): the next frame blurs anew
+    function glass(cv, x, y, S) {
+      const soft = document.createElement('canvas'), sx = soft.getContext('2d'), dark = ctx.createRadialGradient(W / 2, H * 0.55, 200, W / 2, H * 0.55, H * 0.75); soft.width = 360; soft.height = 640; let n = 0;
+      dark.addColorStop(0, 'rgba(0,0,0,0.45)'); dark.addColorStop(1, 'rgba(0,0,0,0.85)');
+      const back = () => {
+        if (n++ % 3 === 0) { sx.filter = 'blur(18px)'; sx.drawImage(cv, x, y, S, S, -60, -60, 480, 760); sx.filter = 'none'; }
+        ctx.globalAlpha = 1; ctx.fillStyle = '#1b1a17'; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = 0.85; ctx.drawImage(soft, 0, 0, W, H); ctx.globalAlpha = 1; ctx.fillStyle = dark; ctx.fillRect(0, 0, W, H);
+      };
+      back.again = () => { n = 0; }; return back;
+    }
+    return { text, box, board, logo, glass };
+  }
 
   async function make({ n = 1, puzzle, num = 0, url, pieces: base, ac, onProgress }) {
     if (!C.canRecord()) throw new Error('This browser cannot record video. Use Chrome or Edge on a computer.');
     const kind = KINDS[(((n - 1) % 3) + 3) % 3], pieces = await C.loadPieces(base || '/piece/cburnett/'), host = String(url || location.origin).replace(/^https?:\/\//, '').replace(/\/$/, '');
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d'), cues = [];
-    const text = (s, x, y, px, o = {}) => { ctx.font = FONT(px, o.w || 800); ctx.textAlign = o.a || 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = o.c || '#fff'; ctx.fillText(s, x, y, o.max || CW - 24); };
-    const box = (x, y, w, h, r, fill) => { rrect(ctx, x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); };
-    // a board of side S. them: theirs is grey. a: how far the last move has slid (1: landed). mark: a round badge on the last move's square
-    function board(x, y, S, p, { them, flip, a = 1, mark, dim = 0 } = {}) {
-      const q = S / 8, xy = (i) => { const r = Math.floor(i / 8), c = i % 8; return [x + (flip ? 7 - c : c) * q, y + (flip ? 7 - r : r) * q]; };
-      for (let i = 0; i < 64; i++) { const [u, v] = xy(i); ctx.fillStyle = (Math.floor(i / 8) + i) % 2 ? (them ? '#777' : '#739552') : them ? '#c9c9c9' : '#ebecd0'; ctx.fillRect(u, v, q + 0.5, q + 0.5); }
-      if (p.last) for (const i of [p.last.from, p.last.to]) { const [u, v] = xy(i); ctx.fillStyle = them ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,51,0.5)'; ctx.fillRect(u, v, q, q); }
-      p.st.board.forEach((k, i) => { if (!k || (p.last && i === p.last.to)) return; const [u, v] = xy(i); ctx.drawImage(pieces[k], u, v, q, q); });
-      if (p.last) { const [u, v] = xy(p.last.from), [s, t] = xy(p.last.to), e = ease(a), k = p.st.board[p.last.to]; ctx.drawImage(pieces[k], u + (s - u) * e, v + (t - v) * e, q, q);
-        if (mark && a >= 1) { ctx.beginPath(); ctx.arc(Math.min(x + S - 18, s + q * 0.92), Math.max(y + 18, t + q * 0.08), 23, 0, 7); ctx.fillStyle = mark === '✓' ? GREEN : RED; ctx.fill(); text(mark, Math.min(x + S - 18, s + q * 0.92), Math.max(y + 18, t + q * 0.08) + 2, 26, { w: 900 }); } }
-      if (dim) { ctx.fillStyle = `rgba(20,20,20,${dim})`; ctx.fillRect(x, y, S, S); }
-    }
-    function logo(x, y, s) { ctx.save(); ctx.translate(x, y); ctx.scale(s / 64, s / 64); box(4, 4, 38, 38, 7, '#769656'); box(22, 22, 38, 38, 7, '#eeeed2'); ctx.restore(); }
+    const { text, box, board, logo } = kit(ctx, pieces);
     function columns() {
       box(X0 - 8, Y, CW + 16, CH, 20, '#3a3a3a'); box(X1 - 8, Y, CW + 16, CH, 20, '#211f1c'); ctx.lineWidth = 4; ctx.strokeStyle = GREEN; rrect(ctx, X1 - 8, Y, CW + 16, CH, 20); ctx.stroke();
       text('the big chess app', X0 + CW / 2, Y + 50, 36, { c: '#c4c4c4' });
@@ -118,5 +133,5 @@
     const top = { review: 'the big chess app gives you one free game review a day. i lose way more than once a day', ads: 'i just wanted to play chess', puzzles: `they stop you after 3. have a go at the fourth one, puzzle #${out.num}, no account needed` }[out.story];
     return `${top}\n\n${out.story === 'puzzles' ? `${url}/p${out.num}` : `we play here, it’s free and there’s no ads: ${url}`}\n\n#chess #chessmemes #chesstok #shorts\n.\n.\n.\n${C.KEYWORDS}`;
   }
-  self.Versus = { make, caption, KINDS };
+  self.Versus = { make, caption, KINDS, kit };
 })();

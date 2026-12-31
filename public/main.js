@@ -2826,7 +2826,7 @@ function clipMomentCard(m, game) {
 }
 // the clip's format (the setting under the clip maker): mixed picks one this game can be made in, puzzles and cold
 // opens most often (they hook in the first second); a format the game can't be made in falls back to the mix
-const NO_GAME = (f) => f === 'cliff' || f === 'tip' || f === 'vs';                                // made from a Lichess puzzle or a lesson: they need no game
+const NO_GAME = (f) => ['cliff', 'tip', 'vs', 'levels', 'feat', 'elo', 'send', 'blink', 'ask'].includes(f);                                // made from a Lichess puzzle or a lesson: they need no game
 function clipFormat(card, game) {
   const can = Clips.formats(card, game), want = $('#clipFmt') ? $('#clipFmt').value : 'mix';
   if (NO_GAME(want) || (want !== 'mix' && can.includes(want))) return want;
@@ -2893,6 +2893,21 @@ async function clipNoGame(fmt, say) {
     if (out.sound) out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown';
     return { ...out, by: '', url: URL.createObjectURL(out.blob), name: `chess-vs-${out.story}-${r.vs}.${out.ext}`, cap: await capOffer(Versus.caption(out, location.origin)), part2: null, card: { id: 'vs-' + r.vs } };
   }
+  const made = async (out, id, name, cap) => { if (out.sound) out.heard = out.live ? await clipHeard(out.blob) : out.heard || 'unknown'; return { ...out, by: '', url: URL.createObjectURL(out.blob), name: `${name}.${out.ext}`, cap: await capOffer(cap), part2: null, card: { id } }; };
+  const show = { url: location.origin, pieces: PIECE_HOME, ac: CLIP.ac, onProgress: (f) => say(`Making the video… ${Math.round(f * 100)}%${self.VideoEncoder && self.Mp4Muxer ? '' : ' (keep this tab in front)'}`) };
+  if (fmt === 'levels') {                                                      // three puzzles, each harder: the third is a new numbered one
+    if (!window.Versus) await loadScript('versus.js'); if (!window.Levels) await loadScript('levels.js');
+    say('Picking 3 puzzles…'); const r = await api('admin_reel_puzzle', { levels: true }); if (!r.ok) throw new Error(r.error || 'Could not pick the puzzles.');
+    loadReelPz(); const out = await Levels.make({ ...r, ...show }); return made(out, 'levels-' + r.num, 'chess-levels-' + r.num, Levels.caption(out, location.origin));
+  }
+  if (/^(elo|send|blink|ask)$/.test(fmt)) {
+    if (!window.Versus) await loadScript('versus.js'); if (!window.Beats) await loadScript('beats.js');
+    const r = await api('admin_reel_puzzle', { beat: fmt }); if (!r.ok) throw new Error(r.error || 'Could not pick a position.');
+    if (r.num) loadReelPz(); const out = await Beats.make({ ...r, ...show }); return made(out, `${fmt}-${r.num || r.turn}`, `chess-${fmt}-${r.num || r.turn}`, Beats.caption(out, location.origin));
+  }
+  if (fmt === 'feat') {                                                        // the next feature of the site, from the swipe posts' pictures
+    if (!window.Slides) await loadScript('slides.js'); const out = await Slides.movie(show); return made(out, 'feat-' + out.story, 'chess-feature-' + out.story, out.cap);
+  }
   if (fmt === 'tip') {
     if (!window.COURSES) await loadScript('lessons.js'); if (!window.ChessTips) await loadScript('tips.js');
     const r = await api('admin_reel_puzzle', { tip: true }); if (!r.ok) throw new Error(r.error || 'Could not pick a tip.');
@@ -2920,7 +2935,7 @@ async function clipHeard(blob) {
     return n && Math.sqrt(e / n) > 1e-4 ? 'yes' : 'silent';
   } catch { return 'unknown'; }
 }
-const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', watch: 'Friends watching live', pause: 'Teacher in class', crown: 'I took the crown', rate: 'Guess the rating', rival: 'Rivalry story', clone: 'Clone', cliff: 'Puzzle cliffhanger', tip: 'Chess tip', vs: 'Us vs the big chess app', crowd: 'Comments vs the computer' };
+const FMT_NAME = { full: 'Full game', cold: 'Cold open', puzzle: 'Puzzle', chat: 'Game chat', shutup: 'SHUT UP', watch: 'Friends watching live', pause: 'Teacher in class', crown: 'I took the crown', rate: 'Guess the rating', rival: 'Rivalry story', clone: 'Clone', cliff: 'Puzzle cliffhanger', tip: 'Chess tip', vs: 'Us vs the big chess app', levels: '3 levels', feat: 'A feature of the site', elo: 'What elo are they', send: 'Send this to a friend', blink: '3 second puzzle', ask: 'Beginner question', crowd: 'Comments vs the computer' };
 if ($('#clipFmt')) $('#clipFmt').onchange = () => $('#clipChatBox').classList.toggle('hidden', !/^(chat|shutup|watch)$/.test($('#clipFmt').value));
 const clipInfo = (o) => `${FMT_NAME[o.format] || 'Full game'}${o.part ? ` part ${o.part}` : ''}, ${o.by ? o.by + ', ' : ''}${o.seconds} s, ${(o.blob.size / 1048576).toFixed(1)} MB, ${o.ext.toUpperCase()}, ${o.sound && o.heard === 'silent' ? '⚠️ NO SOUND (the sound track came out silent: try Chrome)' : o.sound ? `🔊 music${o.heard === 'yes' ? ' (sound checked)' : ` (could not check the sound here${o.heard && o.heard !== 'unknown' ? ': ' + o.heard : ''})`}${o.sound === 'opus' ? ' (Opus sound: if a player is silent, make it in Chrome or Edge on Windows or Mac)' : ''}` : `⚠️ NO SOUND (${o.soundWhy || 'unknown'})`}${o.ext === 'webm' ? ' (Instagram needs MP4: make it in Chrome or Edge)' : ''}${o.note ? ` (${o.note})` : ''}`;
 $('#clipMake').onclick = async () => {
@@ -2946,7 +2961,7 @@ $('#clipMake').onclick = async () => {
 function clipAdd(o) {
   const el = document.createElement('div');
   el.className = 'clipItem'; el.style.cssText = 'display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start';
-  setHTML(el, `<video controls playsinline src="${o.url}" style="width:120px;border-radius:8px;background:#000"></video><div style="display:grid;gap:6px"><a data-clipdl href="${o.url}" download="${esc(o.name)}" style="text-align:center;padding:8px;border-radius:8px;background:#81b64c;color:#fff;font-weight:700;text-decoration:none">Download (${esc(clipInfo(o))})</a><textarea rows="4" style="width:100%">${esc(o.cap)}</textarea><button type="button" data-clipcopy>Copy the caption</button>${o.format === 'cliff' ? `<button type="button" data-clipans="${o.num}">Copy the answer</button>` : ''}</div>`);
+  setHTML(el, `<video controls playsinline src="${o.url}" style="width:120px;border-radius:8px;background:#000"></video><div style="display:grid;gap:6px"><a data-clipdl href="${o.url}" download="${esc(o.name)}" style="text-align:center;padding:8px;border-radius:8px;background:#81b64c;color:#fff;font-weight:700;text-decoration:none">Download (${esc(clipInfo(o))})</a><textarea rows="4" style="width:100%">${esc(o.cap)}</textarea><button type="button" data-clipcopy>Copy the caption</button>${/^(cliff|levels|blink)$/.test(o.format) ? `<button type="button" data-clipans="${o.num}">Copy the answer</button>` : ''}</div>`);
   $('#clipList').prepend(el);
   $('#clipAll').classList.remove('hidden');
 }

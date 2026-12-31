@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), { spawn } = require('child_pro
 // these record real videos: too slow to run whole, and their sections expect a fresh start, so each section runs by itself
 const SECTIONS = {
   'test-autopost': ['ONLY', 'reply,cliff,tip,vs,crowd,rate,mix,pause,crown,auto,now,tick,swipe,yt'],
-  'test-clip-formats': ['FMT', 'ai,ui,parts,pack,full,cold,puzzle,chat,shutup,watch,pause,rate,rival,clone,crown,cliff,tip,vs:1,vs:2,vs:3,pause:mate,pause:again,pause:plays'],
+  'test-clip-formats': ['FMT', 'ai,ui,parts,pack,full,cold,puzzle,chat,shutup,watch,pause,rate,rival,clone,crown,cliff,tip,vs:1,vs:2,vs:3,levels,feat,elo,send,blink,ask,pause:mate,pause:again,pause:plays'],
 };
 const LIMIT = 8, JOBS = +process.env.JOBS || 3, words = process.argv.slice(2);
 const [part, parts] = (process.env.SHARD || '1/1').split('/').map(Number);
