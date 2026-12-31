@@ -50,6 +50,7 @@ flowchart LR
     lib_seo_js["seo.js"]
     lib_sfserver_js["sfserver.js"]
     lib_showdown_js["showdown.js"]
+    lib_srvweek_js["srvweek.js"]
     lib_store_js["store.js"]
     lib_streakhunt_js["streakhunt.js"]
     lib_streaks_js["streaks.js"]
@@ -98,6 +99,7 @@ flowchart LR
     public_sfengine_js["sfengine.js"]
     public_slides_js["slides.js"]
     public_solo_js["solo.js"]
+    public_srvweek_js["srvweek.js"]
     public_study_js["study.js"]
     public_studysan_js["studysan.js"]
     public_style_js["style.js"]
@@ -161,6 +163,7 @@ flowchart LR
   lib_app_js --> lib_visits_js
   lib_app_js --> lib_guestplay_js
   lib_app_js --> lib_wrapped_js
+  lib_app_js --> lib_srvweek_js
   lib_app_js --> lib_reelpuz_js
   lib_app_js --> lib_crowd_js
   lib_app_js --> lib_autopost_js
@@ -244,7 +247,7 @@ flowchart LR
 | `api/fairplay.js` | 29 | The fair-play check, in its own function so that Stockfish never runs where moves and chat are served. |
 | `api/index.js` | 2 |  |
 | `server.js` | 100 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
-| `lib/app.js` | 7260 | API handler shared by local server.js and the Vercel function (api/index.js). |
+| `lib/app.js` | 7313 | API handler shared by local server.js and the Vercel function (api/index.js). |
 | `lib/autopost.js` | 233 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
 | `lib/backup.js` | 117 | Copies of the whole database (the kv table), made by the site itself about once a day and kept in a private Supabase |
 | `lib/browserjobs.js` | 126 | Engine work done in players' browsers instead of on the server (LITE hosts run no engine): the fair-play analysis of a finished |
@@ -284,6 +287,7 @@ flowchart LR
 | `lib/seo.js` | 34 | What search engines see: a title, description and address of its own for the home page, the puzzles, the lesson list and each less |
 | `lib/sfserver.js` | 178 | Stockfish 19 (lite, single thread, WebAssembly: the same files the browser uses, in public/stockfish/) running on the |
 | `lib/showdown.js` | 85 | STREAK SHOWDOWN: two players on the same active win streak (3+) settle it head to head. Pure: the server keeps the record |
+| `lib/srvweek.js` | 22 | A server's last seven days, from its players' own archive rows (games:<name>): the owner's weekly results card (public/srvweek.js) |
 | `lib/store.js` | 231 | Tiny JSON key-value store. Uses Supabase (PostgREST) when SUPABASE_URL + SUPABASE_SERVICE_KEY are set, |
 | `lib/streakhunt.js` | 98 | STREAK HUNT: ending someone's win streak is an event. Pure functions over the same archive rows as lib/streaks.js |
 | `lib/streaks.js` | 70 | Win streaks, from each player's very first completed game. Pure and deterministic: the stats are always rebuilt from the player's |
@@ -312,7 +316,7 @@ flowchart LR
 | `public/lessons.js` | 571 | Interactive lessons. Every move here is checked by scripts/check-lessons.js (legality + engine). |
 | `public/levels.js` | 46 | "3 levels" (the 'levels' format in the clip maker): three real puzzles, each harder than the last. The first two are answered in t |
 | `public/lounge.js` | 327 | Rooms (lounges): private rooms for a group of friends. Loaded the first time someone opens "Rooms". |
-| `public/main.js` | 8869 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
+| `public/main.js` | 8900 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
 | `public/match.js` | 92 | Head-to-head matches: two players play game after game in the same room until the format decides who is better. |
 | `public/matchmaking.js` | 164 | ANONYMOUS MATCHMAKING: the page where you search for an anonymous opponent (loaded on demand by index.html). |
 | `public/mistakes.js` | 95 | "Your mistakes" on the puzzle page: the positions from your own games where a move cost you most, to find a better one. |
@@ -330,25 +334,26 @@ flowchart LR
 | `public/sfengine.js` | 184 | Stockfish as an alternative analysis engine (Stockfish 19 lite, single-threaded WebAssembly, in public/stockfish/; |
 | `public/slides.js` | 340 | Swipe posts for Instagram: 2 to 10 pictures (JPEG, 1080x1440: 3:4, like the profile grid; and the same ones as 1080x1350 in case I |
 | `public/solo.js` | 57 | An account made after a few reel puzzles, with only a name (public/reelpuzzle.js): it opens in this browser only until an email is |
+| `public/srvweek.js` | 43 | The owner's weekly results card on "My server": a picture of the server's last seven days (lib/srvweek.js) to send to the group ch |
 | `public/study.js` | 267 | Study chat: ask about openings, endgames and positions, then play the suggested lines on a board. The answer comes from one |
 | `public/studysan.js` | 51 | Study chat helpers shared by the server (lib/studyai.js) and the browser (study.js): read a line of moves in SAN from a |
 | `public/style.js` | 507 | Play against a style: reads how someone plays from their archived games, and plays like them. |
 | `public/tips.js` | 35 | Chess tip reels (the 'tip' format in public/clips.js): one idea each, shown on the board. The moves come from the lesson of the sa |
 | `public/tournament.js` | 278 | Server-wide tournaments: sign-ups, then group stages and/or a knockout bracket. |
-| `public/versus.js` | 138 | "The big chess app" against this site, side by side (the 'vs' format in the clip maker). Three stories, one after the other: revie |
+| `public/versus.js` | 141 | "The big chess app" against this site, side by side (the 'vs' format in the clip maker). Three stories, one after the other: revie |
 | `public/visits.js` | 112 | VISITORS: the admin page's panel of the people without an account, or not signed in, who opened the site: when, what they used and |
 | `public/wc.js` | 178 | WORLD CHAMPIONSHIP: the page (current cycle, title match, Champions wall). Loaded on demand by index.html. |
 | `public/wrapped.js` | 306 | Your 2026, wrapped: a full-screen show of a player's own year, one idea per screen, with two guesses to make before the answer is |
-| `public/index.html` | 836 |  |
+| `public/index.html` | 838 |  |
 
-## API routes (258, in lib/app.js unless a file is named, called as POST /api?r=<name>)
+## API routes (261, in lib/app.js unless a file is named, called as POST /api?r=<name>)
 
 - **admin** (60): `admin_access_list`, `admin_access_decide`, `admin_pause_reports`, `admin_pause_report_close`, `admin_wc_start`, `admin_records_season`, `admin_avatar_clear`, `admin_feat_set`, `admin_claim`, `admin_analysis`, `admin_cycles`, `admin_features`, `admin_clip_games`, `admin_clip_moments`, `admin_clip_lines`, `admin_clip_social`, `admin_crowd`, `admin_reel_puzzle`, `admin_boost`, `admin_cycle_inactive`, `admin_cycle_settings`, `admin_cycle_void`, `admin_cycle_unpen`, `admin_cycle_pause`, `admin_cycle_resume`, `admin_visits`, `admin_visit_msg`, `admin_overview`, `admin_fair`, `admin_unban`, `admin_mute`, `admin_reset`, `admin_reset_link`, `admin_delete`, `admin_servers`, `admin_dmg_server`, `admin_server_new`, `admin_server_edit`, `admin_server_access`, `admin_move`, `admin_abort`, `admin_clear_chat`, `admin_delete_msg`, `admin_fair_case`, `admin_fair_apply`, `admin_fair_decide`, `admin_fair_inv`, `admin_fair_inv_act`, `admin_fair_flag`, `admin_fair_phrases`, `admin_fair_exempt`, `admin_dmg_targets`, `admin_dmg_target`, `admin_signin_links`, `admin_email_all`, `admin_announce`, `admin_farm`, `admin_farm_undo`, `admin_backup (lib/backup.js)`, `admin_promo (lib/promo.js)`
 - **lounge** (18): `lounge_mine`, `lounge_create`, `lounge_get`, `lounge_invite`, `lounge_reply`, `lounge_leave`, `lounge_kick`, `lounge_rename`, `lounge_delete`, `lounge_chat`, `lounge_msgs`, `lounge_table`, `lounge_sit`, `lounge_board`, `lounge_study_pick`, `lounge_study_note`, `lounge_study_del`, `lounge_chat_delete`
 - **tour** (17): `tour_list`, `tour_get`, `tour_create`, `tour_join`, `tour_vote`, `tour_leave`, `tour_add`, `tour_start`, `tour_play`, `tour_ok`, `tour_remind`, `tour_length`, `tour_award`, `tour_reverse`, `tour_chat_send`, `tour_delete`, `tour_chat_delete`
 - **puzzle** (14): `puzzle_meta`, `puzzle_count`, `puzzle_ai`, `puzzle_next`, `puzzle_daily`, `puzzle_load`, `puzzle_move`, `puzzle_hint`, `puzzle_solution`, `puzzle_review`, `puzzle_explain`, `puzzle_mine`, `puzzle_mine_done`, `puzzle_stats`
+- **owner** (12): `owner_server`, `owner_fair`, `owner_fair_ask`, `owner_week`, `owner_suspend`, `owner_abort`, `owner_announce`, `owner_clear_chat`, `owner_avatar_clear`, `owner_damage`, `owner_server_edit`, `owner_mute`
 - **guest** (10): `guest_start (lib/guestplay.js)`, `guest_invite (lib/guestplay.js)`, `guest_join (lib/guestplay.js)`, `guest_link (lib/guestplay.js)`, `guest_challenge (lib/guestplay.js)`, `guest_rivalry (lib/guestplay.js)`, `guest_keep (lib/guestplay.js)`, `guest_preview (lib/guestplay.js)`, `guest_club_create (lib/guestplay.js)`, `guest_club_join (lib/guestplay.js)`
-- **owner** (9): `owner_server`, `owner_suspend`, `owner_abort`, `owner_announce`, `owner_clear_chat`, `owner_avatar_clear`, `owner_damage`, `owner_server_edit`, `owner_mute`
 - **game** (7): `game_chat`, `game_chat_send`, `game_get`, `game_cancel`, `game_shutup`, `game_shutup_revoke`, `game_chat_delete`
 - **rivalry** (6): `rivalry`, `rivalry_community`, `rivalry_public`, `rivalry_brief`, `rivalry_archive`, `rivalry_season`
 - **cycle** (6): `cycle_get`, `cycle_enter`, `cycle_play`, `cycle_propose`, `cycle_report`, `cycle_pref`
@@ -416,6 +421,6 @@ flowchart LR
 - **cancel** (1): `cancel`
 - **club** (1): `club_invite (lib/guestplay.js)`
 
-## Tests (166)
+## Tests (167)
 
-`test-access-ui.js`, `test-access.js`, `test-admin-tabs.js`, `test-after-game-ui.js`, `test-analysis.js`, `test-anboard-ui.js`, `test-anon-boost.js`, `test-archive-ui.js`, `test-archive.js`, `test-autopost.js`, `test-avatar-cache.js`, `test-backup.js`, `test-beats.js`, `test-board-room.js`, `test-boardkit-ui.js`, `test-brilliant.js`, `test-bw.js`, `test-cdn.js`, `test-challenge-toast-ui.js`, `test-clip-ai.js`, `test-clip-formats.js`, `test-clips-ui.js`, `test-clock-lag.js`, `test-coach-ask.js`, `test-crowd.js`, `test-crunch-ui.js`, `test-cycle-reminders.js`, `test-cycles-inactive.js`, `test-cycles-rank.js`, `test-cycles-rules.js`, `test-cycles-server.js`, `test-cycles-ui.js`, `test-cycles.js`, `test-daily.js`, `test-damage-ui.js`, `test-damage.js`, `test-damagechat.js`, `test-drag.js`, `test-email-all.js`, `test-emergency-pause.js`, `test-engine.js`, `test-extras.js`, `test-fair-browser.js`, `test-fair-quadrant-ui.js`, `test-fairdetect.js`, `test-fairmodel.js`, `test-fairplay-ui.js`, `test-fairplay.js`, `test-fairworker.js`, `test-features.js`, `test-gamechat-private.js`, `test-gmail-mail.js`, `test-gold-names.js`, `test-guest-prop.js`, `test-guest-ui.js`, `test-guest.js`, `test-home-ui.js`, `test-ideas-ui.js`, `test-king-live.js`, `test-king-ui.js`, `test-king.js`, `test-landing.js`, `test-leaderboard-prov.js`, `test-longpoll.js`, `test-lounge-ui.js`, `test-lounge.js`, `test-lowtime-ui.js`, `test-match-tiles-ui.js`, `test-match-ui.js`, `test-match.js`, `test-matchmaking-ui.js`, `test-matchmaking.js`, `test-mentions-ui.js`, `test-mentions.js`, `test-mistakes-ui.js`, `test-movestats-ui.js`, `test-movestats.js`, `test-moving-ui.js`, `test-nav-ui.js`, `test-netlify.js`, `test-never-lose-move.js`, `test-no-camera-ui.js`, `test-nudge-ui.js`, `test-outage.js`, `test-pals.js`, `test-pass-play.js`, `test-phone-ui.js`, `test-phone.js`, `test-placement.js`, `test-playout-ui.js`, `test-premoves.js`, `test-presence-ui.js`, `test-promo-ui.js`, `test-promo.js`, `test-properties.js`, `test-puzzles-ui.js`, `test-puzzles.js`, `test-records-games.js`, `test-records-ui.js`, `test-records.js`, `test-reel-puzzle.js`, `test-reels-ui.js`, `test-reels.js`, `test-rejoin-ui.js`, `test-repetition.js`, `test-replay-clock.js`, `test-resume-expiry.js`, `test-review-brilliant-ui.js`, `test-rival-away.js`, `test-rivalries-ui.js`, `test-rivalries.js`, `test-same-answer.js`, `test-sandbox-ui.js`, `test-security.js`, `test-seo.js`, `test-server-owner-ui.js`, `test-server-owner.js`, `test-server-pause.js`, `test-server-switch-ui.js`, `test-server-switch.js`, `test-servers.js`, `test-sfserver.js`, `test-showdown.js`, `test-shutup-ui.js`, `test-shutup.js`, `test-site-stats.js`, `test-sitepoll-ui.js`, `test-small-fixes.js`, `test-splash-arrows-ui.js`, `test-stability-server.js`, `test-stability-ui.js`, `test-static-gzip.js`, `test-stats-boost-accounts.js`, `test-stats-boost-ui.js`, `test-stats-claim-deep.js`, `test-stats-sync-slow.js`, `test-stockfish-ui.js`, `test-store-cache.js`, `test-store-rollback.js`, `test-streakhunt.js`, `test-streaks-ui.js`, `test-streaks.js`, `test-study-ui.js`, `test-studychat-ui.js`, `test-studychat.js`, `test-style-ui.js`, `test-style.js`, `test-sync-delta.js`, `test-sync-stall.js`, `test-tour-add.js`, `test-tour-deadline.js`, `test-tour-host.js`, `test-tour-inactive.js`, `test-tour-resume.js`, `test-tour-reverse.js`, `test-tournament-ui.js`, `test-tournament.js`, `test-tribunal-ui.js`, `test-tribunal.js`, `test-tune-start.js`, `test-visits.js`, `test-waking-ui.js`, `test-wc-full.js`, `test-wc-perks.js`, `test-wc.js`, `test-wrapped.js`
+`test-access-ui.js`, `test-access.js`, `test-admin-tabs.js`, `test-after-game-ui.js`, `test-analysis.js`, `test-anboard-ui.js`, `test-anon-boost.js`, `test-archive-ui.js`, `test-archive.js`, `test-autopost.js`, `test-avatar-cache.js`, `test-backup.js`, `test-beats.js`, `test-board-room.js`, `test-boardkit-ui.js`, `test-brilliant.js`, `test-bw.js`, `test-cdn.js`, `test-challenge-toast-ui.js`, `test-clip-ai.js`, `test-clip-formats.js`, `test-clips-ui.js`, `test-clock-lag.js`, `test-coach-ask.js`, `test-crowd.js`, `test-crunch-ui.js`, `test-cycle-reminders.js`, `test-cycles-inactive.js`, `test-cycles-rank.js`, `test-cycles-rules.js`, `test-cycles-server.js`, `test-cycles-ui.js`, `test-cycles.js`, `test-daily.js`, `test-damage-ui.js`, `test-damage.js`, `test-damagechat.js`, `test-drag.js`, `test-email-all.js`, `test-emergency-pause.js`, `test-engine.js`, `test-extras.js`, `test-fair-browser.js`, `test-fair-quadrant-ui.js`, `test-fairdetect.js`, `test-fairmodel.js`, `test-fairplay-ui.js`, `test-fairplay.js`, `test-fairworker.js`, `test-features.js`, `test-gamechat-private.js`, `test-gmail-mail.js`, `test-gold-names.js`, `test-guest-prop.js`, `test-guest-ui.js`, `test-guest.js`, `test-home-ui.js`, `test-ideas-ui.js`, `test-king-live.js`, `test-king-ui.js`, `test-king.js`, `test-landing.js`, `test-leaderboard-prov.js`, `test-longpoll.js`, `test-lounge-ui.js`, `test-lounge.js`, `test-lowtime-ui.js`, `test-match-tiles-ui.js`, `test-match-ui.js`, `test-match.js`, `test-matchmaking-ui.js`, `test-matchmaking.js`, `test-mentions-ui.js`, `test-mentions.js`, `test-mistakes-ui.js`, `test-movestats-ui.js`, `test-movestats.js`, `test-moving-ui.js`, `test-nav-ui.js`, `test-netlify.js`, `test-never-lose-move.js`, `test-no-camera-ui.js`, `test-nudge-ui.js`, `test-outage.js`, `test-pals.js`, `test-pass-play.js`, `test-phone-ui.js`, `test-phone.js`, `test-placement.js`, `test-playout-ui.js`, `test-premoves.js`, `test-presence-ui.js`, `test-promo-ui.js`, `test-promo.js`, `test-properties.js`, `test-puzzles-ui.js`, `test-puzzles.js`, `test-records-games.js`, `test-records-ui.js`, `test-records.js`, `test-reel-puzzle.js`, `test-reels-ui.js`, `test-reels.js`, `test-rejoin-ui.js`, `test-repetition.js`, `test-replay-clock.js`, `test-resume-expiry.js`, `test-review-brilliant-ui.js`, `test-rival-away.js`, `test-rivalries-ui.js`, `test-rivalries.js`, `test-same-answer.js`, `test-sandbox-ui.js`, `test-security.js`, `test-seo.js`, `test-server-owner-ui.js`, `test-server-owner.js`, `test-server-pause.js`, `test-server-switch-ui.js`, `test-server-switch.js`, `test-servers.js`, `test-sfserver.js`, `test-showdown.js`, `test-shutup-ui.js`, `test-shutup.js`, `test-site-stats.js`, `test-sitepoll-ui.js`, `test-small-fixes.js`, `test-splash-arrows-ui.js`, `test-srvweek.js`, `test-stability-server.js`, `test-stability-ui.js`, `test-static-gzip.js`, `test-stats-boost-accounts.js`, `test-stats-boost-ui.js`, `test-stats-claim-deep.js`, `test-stats-sync-slow.js`, `test-stockfish-ui.js`, `test-store-cache.js`, `test-store-rollback.js`, `test-streakhunt.js`, `test-streaks-ui.js`, `test-streaks.js`, `test-study-ui.js`, `test-studychat-ui.js`, `test-studychat.js`, `test-style-ui.js`, `test-style.js`, `test-sync-delta.js`, `test-sync-stall.js`, `test-tour-add.js`, `test-tour-deadline.js`, `test-tour-host.js`, `test-tour-inactive.js`, `test-tour-resume.js`, `test-tour-reverse.js`, `test-tournament-ui.js`, `test-tournament.js`, `test-tribunal-ui.js`, `test-tribunal.js`, `test-tune-start.js`, `test-visits.js`, `test-waking-ui.js`, `test-wc-full.js`, `test-wc-perks.js`, `test-wc.js`, `test-wrapped.js`

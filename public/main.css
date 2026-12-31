@@ -285,6 +285,8 @@
   .stat b { display: block; font-size: 2rem; line-height: 1.1; font-weight: 800; }
   .stat span { color: var(--muted); font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
   #admin td .acts, #owner td .acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; } #adusers td.r { white-space: nowrap; } #adusers .acts .danger { margin-left: 10px; }
+  .owfair { display: grid; gap: 4px; padding: 4px 0 8px; font-size: .92rem; } .owfair .acts { margin-top: 6px; }
+  .owweek { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; } #owCard { width: 260px; border-radius: 12px; } .owweek .acts { display: flex; flex-wrap: wrap; gap: 8px; } .owfair .acts { justify-content: flex-start; } .owweek p { margin: 0 0 10px; font-weight: 600; } .owweek [role="status"] { margin-top: 8px; min-height: 1.3em; } .owact { display: block; font-size: .85rem; }
   .owset { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 0; border-top: 1px solid var(--line); } .owset:first-child { border-top: 0; padding-top: 2px; } .owset .muted { font-size: .88rem; font-weight: 600; } .owset button { flex: none; }
   .owlog { display: flex; gap: 14px; padding: 5px 0; font-size: .9rem; } .owlog .muted { flex: none; width: 130px; } #owFind { flex: 0 0 190px; width: 190px; text-align: left; } #owner td select { width: auto; } #owSrv .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   #admin .fpc .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
