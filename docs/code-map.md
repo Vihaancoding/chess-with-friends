@@ -271,7 +271,7 @@ flowchart LR
 | `lib/rating.js` | 91 | Ratings: Glicko-2 (Glickman, "Example of the Glicko-2 system"), one game per rating period like lichess. |
 | `lib/realtime.js` | 95 | Push events to browsers so opponents see moves immediately instead of waiting for a poll. |
 | `lib/records.js` | 191 | Server records (pure rules; lib/app.js stores the document and announces). Every value comes from the server's own |
-| `lib/reelpuz.js` | 135 | Reel puzzles: the numbered puzzle behind each cliffhanger reel (public/clips.js 'cliff'), solved by anyone at /p<number> on the si |
+| `lib/reelpuz.js` | 172 | Reel puzzles: the numbered puzzle behind each cliffhanger reel (public/clips.js 'cliff'), solved by anyone at /p<number> on the si |
 | `lib/reels.js` | 154 | REELS: the remarkable moments of finished games, for the vertical highlight feed. Pure functions. |
 | `lib/reelstory.js` | 124 | REELS commentary: what actually happened in the moment, in plain words. "THE ROOK SACRIFICE CHANGED EVERYTHING" says |
 | `lib/replies.js` | 68 | Replies to the comments on "guess the rating" part 1 reels: each one gets a short line that sends them to part 2 for the answer. |
@@ -294,7 +294,7 @@ flowchart LR
 | `public/boardkit.js` | 190 | Board kit: the play board from live games (public/index.html's #board), packaged for the Analysis and Study boards. |
 | `public/bot.js` | 266 | Chess bot: alpha-beta search over the shared engine (chess.js) for the computer opponents, and the analysis engine |
 | `public/chess.js` | 214 | Chess engine shared by server (authoritative) and browser (move hints). |
-| `public/clips.js` | 1338 | Clip maker (admin page): turns a Damage Report card and its game into a short portrait video (1080x1920) for |
+| `public/clips.js` | 1347 | Clip maker (admin page): turns a Damage Report card and its game into a short portrait video (1080x1920) for |
 | `public/coachask.js` | 256 | "Ask the coach": answers questions like "teach me the Caro-Kann" or "what is a pin?" with a short explanation and |
 | `public/crowd.js` | 109 | Comments vs the computer (admin page, in the clip maker): count the moves people asked for under the last reel, play the most |
 | `public/daily.js` | 43 | The daily puzzle's streak card: on the home page (#dailycard) and at the top of the puzzle page (#pzDaily), and the message after  |
