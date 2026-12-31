@@ -1140,7 +1140,7 @@ function paintLobby(r, cached) {
   myElo = r.user.elo; myRatings = r.user.ratings || myRatings; paintMyRating();
   $('#meRec').textContent = `${r.user.w}W ${r.user.l}L ${r.user.d}D`;
   $('#navAdmin').classList.toggle('hidden', !r.user.admin);
-  $('#navOwner').classList.toggle('hidden', !r.user.owner); user.owner = !!r.user.owner;
+  $('#navOwner').classList.toggle('hidden', !r.user.owner && !r.user.helper); user.owner = !!r.user.owner;
   mcHelper(!!r.user.boost);
   dmgPrefs(r.user);
   const outNote = r.user.outUntil ? `The server owner suspended you on this server until ${r.user.outUntil > 8e15 ? 'they lift it' : new Date(r.user.outUntil).toLocaleString()}. You can still finish your game, watch and do puzzles.` : '';
@@ -1156,8 +1156,8 @@ function paintLobby(r, cached) {
   if (r.wc) setWcs(r.wc);
   if (r.gold && JSON.stringify(r.gold) !== JSON.stringify(GOLD)) { GOLD = r.gold; paintKing(); }
   renderLive(r.live, r.user.name); renderMyGames(r.mine || []); if (!cached) { loadPlace(); loadCycles(); }
-  curMuted = !!r.user.muted; lastBoards = r.leaderboards || lastBoards;
-  renderChat(r.chat, r.user.admin || r.user.owner, r.user.muted);
+  lastBoards = r.leaderboards || lastBoards;
+  renderChat(r.chat, r.user.admin || r.user.owner || r.user.helper, r.user.muted || (r.user.chatLock && 'lock'));
   renderOnline(r.online || []);
   renderBoardTable();
 }
@@ -1632,9 +1632,9 @@ function renderChat(msgs, isAdmin, muted) {
     const extra = curChat.filter((m) => !have.has(m.id) && !chatGone.has(m.id) && m.ts > lastTs && Date.now() - m.ts < 15000);
     if (extra.length) msgs = msgs.concat(extra).slice(-50);
   }
-  curChat = msgs; curAdmin = isAdmin; curMuted = !!muted;
+  curChat = msgs; curAdmin = isAdmin; curMuted = muted || false;                       // 'lock': only the owner and helpers can write
   msgs.forEach((m) => knownName(m.name));
-  $('#chatIn').placeholder = muted ? 'You are muted' : 'Say something…';
+  $('#chatIn').placeholder = muted === 'lock' ? 'The owner has locked this chat' : muted ? 'You are muted' : 'Say something…';
   $('#chatIn').disabled = !!muted;
   drawChat();
 }
@@ -2330,30 +2330,52 @@ async function loadOwner() {
   if (view !== 'owner') return;
   if (!r.ok) { if (r.status === 403 || r.status === 401) enterLobby(); else if (!$('#owSrv').childElementCount || $('#owSrv [data-owretry]')) { setHTML($('#owSrv'), `<div class="muted">${esc(r.error || 'Could not load your server.')} <button class="small" data-owretry>Try again</button></div>`); $('#owSrv [data-owretry]').onclick = loadOwner; } return; }
   const s = r.server, link = s.code ? location.origin + '/?join=' + s.code : '';
-  setHTML($('#owSrv'), `<h2 class="ph">${esc(s.name)} <button class="small" data-ow="rename" data-v="${esc(s.name)}">Rename</button></h2>
-    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:10px">${user.admin ? `This is the page ${s.owner ? `${esc(s.owner)}, the owner,` : 'an owner'} gets for this server. As an admin you can use it too.` : 'You own this server. You also run every tournament on it (start them, add players, set or reverse results, delete them) and can delete chat messages. Site-wide bans, passwords and emails stay with the admins.'}</div>
-    <div class="acts">${s.code ? `<span>Join code <code class="srvcode">${esc(s.code)}</code></span> <button class="small" data-ow="link" data-v="${esc(link)}">Copy invite link</button> <button class="small" data-ow="code">New code</button> <button class="small" data-ow="off">Turn off code</button>`
+  setHTML($('#owSrv'), `<h2 class="ph">${esc(s.name)}${r.helper ? '' : ` <button class="small" data-ow="rename" data-v="${esc(s.name)}">Rename</button>`}</h2>
+    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:10px">${user.admin ? `This is the page ${s.owner ? `${esc(s.owner)}, the owner,` : 'an owner'} gets for this server. As an admin you can use it too.`  : r.helper ? 'You are a helper on this server. You can mute players, delete chat messages and end stuck games.' : 'You own this server. You also run every tournament on it (start them, add players, set or reverse results, delete them) and can delete chat messages. Site-wide bans, passwords and emails stay with the admins.'}</div>
+    <div class="acts">${r.helper ? '' : s.code ? `<span>Join code <code class="srvcode">${esc(s.code)}</code></span> <button class="small" data-ow="link" data-v="${esc(link)}">Copy invite link</button> <button class="small" data-ow="code">New code</button> <button class="small" data-ow="off">Turn off code</button>`
       : `<span class="muted">${s.id === '1' ? 'This server is closed to new players.' : 'No join code: nobody new can join.'}</span>${s.id === '1' ? '' : ' <button class="small" data-ow="code">Turn on code</button>'}`}</div>`);
-  owPl = r.players; paintOwPlayers();
+  document.querySelectorAll('#owner .owboss').forEach((e) => e.classList.toggle('hidden', !!r.helper));
+  owPl = r.players; owHelper = !!r.helper; paintOwPlayers();
+  if (!r.helper) loadOwFair();
+  Promise.all([api('owner_week'), loadScript('/srvweek.js')]).then(([w]) => {
+    if (view !== 'owner') return; if (!w.ok) { $('#owWeek').textContent = w.error || 'Could not load this week.'; return; }
+    owWeek = w.players; paintOwPlayers(); const key = JSON.stringify([w, s.name, s.code]); if (owKey !== key || !$('#owWeek').querySelector('canvas')) { owKey = key; SrvWeek.paint($('#owWeek'), w, s.name, s.code, link); }
+  }).catch(() => { $('#owWeek').textContent = 'Could not load this week. Open the page again.'; });
   setHTML($('#owLive'), r.live.length ? `<table><thead><tr><th>White</th><th>Black</th><th>Time</th><th class="r">Moves</th><th></th></tr></thead><tbody>${r.live.map((g) => `<tr><td><b>${esc(g.w)}</b></td><td><b>${esc(g.b)}</b></td><td>${tcLabel(g.tc)}</td><td class="r">${Math.ceil(g.moves / 2)}</td>
     <td><div class="acts"><button class="small" data-ow="watch" data-v="${esc(g.code)}">${g.mine ? 'Open' : 'Watch'}</button>${g.mine ? '' : `<button class="small danger" data-ow="abort" data-v="${esc(g.code)}">End game</button>`}</div></td></tr>`).join('')}</tbody></table>` : '<div class="muted">No games in progress.</div>');
   if (document.activeElement !== $('#owAnnIn')) $('#owAnnIn').value = r.announce;
   const row = (t, d, b) => `<div class="owset"><div><b>${t}</b><div class="muted">${d}</div></div>${b}</div>`;
   setHTML($('#owSet'), row(s.paused ? 'Competitions are paused' : 'Pause the competitions', s.paused ? (s.paused.own || user.admin ? 'Tournaments and the World Championship are on hold. No deadline runs out until you resume.' : 'An admin paused them, so only an admin can resume.') : 'For holidays or exams: tournament deadlines stop until you resume. Games can still be played.', s.paused ? (s.paused.own || user.admin ? '<button class="small primary" data-ow="resume">Resume</button>' : '') : '<button class="small" data-ow="pause">Pause</button>')
     + row('The Damage Report', s.dmgOff ? 'Off: no new cards on this server.' : 'On: it makes fun of the worst losses on this server.', `<button class="small${s.dmgOff ? ' primary' : ''}" data-ow="dmg" data-v="${s.dmgOff ? 0 : 1}">Turn ${s.dmgOff ? 'on' : 'off'}</button>`)
+    + row('Who can write in the lobby chat', s.chatLock ? 'Only you and your helpers.' : 'Everyone on the server.', `<button class="small${s.chatLock ? ' primary' : ''}" data-ow="chatlock" data-v="${s.chatLock ? 0 : 1}">${s.chatLock ? 'Open it to everyone' : 'Lock the chat'}</button>`)
+    + row('Who can start tournaments', s.tourLock ? 'Only you.' : 'Everyone on the server.', `<button class="small${s.tourLock ? ' primary' : ''}" data-ow="tourlock" data-v="${s.tourLock ? 0 : 1}">${s.tourLock ? 'Let everyone' : 'Only me'}</button>`)
+    + (s.id === '1' ? '' : row('Hand over the server', 'Someone else here becomes the owner. You can\'t undo this yourself.', '<button class="small danger" data-ow="hand">Hand it over</button>'))
     + row('Lobby chat', 'Delete every message in it.', '<button class="small danger" data-ow="chat">Clear the chat</button>'));
   setHTML($('#owLog'), r.log.length ? r.log.map((x) => `<div class="owlog"><span class="muted">${esc(new Date(x.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</span><span><b>${esc(x.by)}</b> ${esc(x.text)}</span></div>`).join('') : '<div class="muted">Nothing yet.</div>');
 }
-let owPl = [];
+// fair play for the owner: who stands out first, the rest counted
+let owFair = null, owFairOpen = null;
+async function loadOwFair() { const r = await api('owner_fair'); if (view !== 'owner') return; if (!r.ok) { $('#owFair').textContent = r.error || 'Could not load fair play.'; return; } owFair = r.players; paintOwFair(); }
+function paintOwFair() {
+  const odd = owFair.filter((p) => p.level >= 2 || p.reports || (owFairOpen && p.name === owFairOpen.name)), rest = owFair.filter((p) => !odd.includes(p)), when = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const detail = (d) => `<tr><td colspan="3"><div class="owfair">${d.recent.length ? d.recent.map((g) => `<div>${esc(when(g.at))}: ${g.result} against ${esc(g.opp)}${g.match == null ? ' <span class="muted">not checked yet</span>' : `, <b>${g.match}%</b> engine moves`}</div>`).join('') : '<div class="muted">No long games to check yet.</div>'}
+    <div class="acts"><button class="small" data-ow="fairask" data-v="${esc(d.name)}">Ask the admins to look</button></div></div></td></tr>`;
+  setHTML($('#owFair'), (odd.length ? `<table><thead><tr><th>Player</th><th>Looks</th><th></th></tr></thead><tbody>${odd.map((p) => { const on = owFairOpen && owFairOpen.name === p.name; return `<tr><td><b>${esc(p.name)}</b>${p.out ? '<span class="badge red">suspended</span>' : ''}</td><td>${fairLvBadge(p) || '<span class="badge">Normal</span> '}<span class="muted">${p.games} game${p.games === 1 ? '' : 's'} checked${p.reports ? `, ${p.reports} possible helper program report${p.reports === 1 ? '' : 's'}` : ''}</span></td><td><button class="small" data-ow="fair" data-v="${esc(p.name)}">${on ? 'Hide' : 'See games'}</button></td></tr>${on ? detail(owFairOpen) : ''}`; }).join('')}</tbody></table>` : '')
+    + (rest.length ? `<div class="acts" style="margin-top:10px"><span class="muted">${odd.length ? `${rest.length} more: nothing unusual.` : 'Nothing unusual.'}</span> <select class="small" data-owfair aria-label="Look at a player"><option value="">Look at a player…</option>${rest.map((p) => `<option>${esc(p.name)}</option>`).join('')}</select></div>` : odd.length ? '' : '<div class="muted">Nobody else here yet.</div>'));
+}
+async function openOwFair(n) { if (owFairOpen && owFairOpen.name === n) { owFairOpen = null; return paintOwFair(); } const r = await api('owner_fair', { name: n }); if (!r.ok) return alert(r.error); owFairOpen = r; paintOwFair(); }
+let owPl = [], owWeek = {}, owHelper = false, owKey = '';
+const owActive = (n) => { const w = owWeek[n]; if (!w) return ''; const d = Math.floor((Date.now() - w.last) / 864e5); return `<span class="muted owact">${!w.last ? 'No games yet' : w.n ? `${w.n} game${w.n === 1 ? '' : 's'} this week` : `Last played ${d} days ago`}</span>`; };
 function paintOwPlayers() {
   const q = $('#owFind').value.trim().toLowerCase(), l = owPl.filter((p) => p.name.toLowerCase().includes(q));
-  setHTML($('#owPlayers'), l.length ? `<table><thead><tr><th>Player</th><th></th></tr></thead><tbody>${l.map((p) => `<tr><td><b>${esc(p.name)}</b>${p.admin ? '<span class="badge gold">admin</span>' : ''}${p.muted ? '<span class="badge red">muted</span>' : ''}${p.out ? `<span class="badge red">suspended ${p.out > 8e15 ? 'until lifted' : 'until ' + esc(new Date(p.out).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</span>` : ''}</td>
-    <td>${p.admin ? '' : `<div class="acts"><button class="small" data-owmute="${esc(p.name)}" data-v="${p.muted ? 0 : 1}">${p.muted ? 'Unmute' : 'Mute'}</button>${p.out ? `<button class="small primary" data-ow="back" data-v="${esc(p.name)}">Lift suspension</button>`
-      : `<select class="small" data-owout="${esc(p.name)}" aria-label="Suspend ${esc(p.name)}"><option value="">Suspend…</option><option value="1">1 hour</option><option value="24">1 day</option><option value="168">7 days</option><option value="720">30 days</option><option value="-1">Until I lift it</option></select>`}${p.pic ? `<button class="small" data-ow="pic" data-v="${esc(p.name)}">Remove picture</button>` : ''}</div>`}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">${q ? 'Nobody matches.' : 'Nobody else here yet.'}</div>`);
+  setHTML($('#owPlayers'), l.length ? `<table><thead><tr><th>Player</th><th></th></tr></thead><tbody>${l.map((p) => `<tr><td><b>${esc(p.name)}</b>${p.admin ? '<span class="badge gold">admin</span>' : ''}${p.boss ? '<span class="badge gold">owner</span>' : ''}${p.helper ? '<span class="badge">helper</span>' : ''}${p.muted ? '<span class="badge red">muted</span>' : ''}${p.out ? `<span class="badge red">suspended ${p.out > 8e15 ? 'until lifted' : 'until ' + esc(new Date(p.out).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</span>` : ''}${owActive(p.name)}</td>
+    <td>${p.admin || (owHelper && (p.boss || p.helper)) ? '' : `<div class="acts"><button class="small" data-owmute="${esc(p.name)}" data-v="${p.muted ? 0 : 1}">${p.muted ? 'Unmute' : 'Mute'}</button>${owHelper ? '' : `${p.boss ? '' : `<button class="small" data-ow="helper" data-v="${esc(p.name)}" data-on="${p.helper ? 0 : 1}">${p.helper ? 'Remove helper' : 'Make helper'}</button>`}${p.out ? `<button class="small primary" data-ow="back" data-v="${esc(p.name)}">Lift suspension</button>`
+      : `<select class="small" data-owout="${esc(p.name)}" aria-label="Suspend ${esc(p.name)}"><option value="">Suspend…</option><option value="1">1 hour</option><option value="24">1 day</option><option value="168">7 days</option><option value="720">30 days</option><option value="-1">Until I lift it</option></select>`}${p.pic ? `<button class="small" data-ow="pic" data-v="${esc(p.name)}">Remove picture</button>` : ''}`}</div>`}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">${q ? 'Nobody matches.' : 'Nobody else here yet.'}</div>`);
 }
 $('#owFind').addEventListener('input', paintOwPlayers);
 $('#owAnn').addEventListener('submit', async (e) => { e.preventDefault(); const r = await api('owner_announce', { text: $('#owAnnIn').value }); if (!r.ok) return alert(r.error); $('#owAnnIn').blur(); loadOwner(); });
 $('#owner').addEventListener('change', async (e) => {
+  if (e.target.matches('[data-owfair]')) return e.target.value && openOwFair(e.target.value);
   const x = e.target.closest('[data-owout]'); if (!x || !x.value) return;
   if (!confirm(`Suspend ${x.dataset.owout} on this server ${x.value === '-1' ? 'until you lift it' : 'for ' + x.selectedOptions[0].textContent}?`)) { x.value = ''; return; }
   const r = await api('owner_suspend', { name: x.dataset.owout, hours: +x.value }); if (!r.ok) alert(r.error); loadOwner();
@@ -2365,12 +2387,21 @@ $('#owner').addEventListener('click', async (e) => {
   const act = b.dataset.ow, v = b.dataset.v;
   if (act === 'link') { try { await navigator.clipboard.writeText(v); b.textContent = 'Copied!'; setTimeout(() => (b.textContent = 'Copy invite link'), 1500); } catch { prompt('Invite link (anyone with it can join this server):', v); } return; }
   if (act === 'watch') { const r = await api('join', { code: v }); if (r.ok) enterGame(r.code, r.snap); else alert(r.error); return; }
+  if (act === 'fair') return openOwFair(v);
   let body = null, route = 'owner_server_edit';
+  if (act === 'fairask') { const n = prompt(`What looked wrong about ${v}? Only the admins see this.`); if (!n) return; route = 'owner_fair_ask'; body = { name: v, note: n }; }
   if (act === 'rename') { const n = prompt('New name:', v); if (!n) return; body = { name: n }; }
   if (act === 'code') { if (b.textContent === 'New code' && !confirm('Make a new code? The old one stops working.')) return; body = { code: 'new' }; }
   if (act === 'off') { if (!confirm('Turn off the code? Nobody new can join until you make a new one.')) return; body = { code: 'off' }; }
   if (act === 'pause') { if (!confirm('Pause the competitions? Tournament deadlines, forfeits and the World Championship stop until you resume.')) return; body = { pause: true }; }
   if (act === 'resume') body = { pause: false };
+  if (act === 'chatlock') body = { chatLock: v === '1' };
+  if (act === 'tourlock') body = { tourLock: v === '1' };
+  if (act === 'helper') body = { helper: v, on: b.dataset.on === '1' };
+  if (act === 'hand') {
+    const n = (prompt('Who gets the server? Type their name.') || '').trim(); if (!n || !confirm(`Hand the server to ${n}? You stop being the owner at once.`)) return;
+    const r = await api(route, { owner: n }); if (!r.ok) return alert(r.error); return user.admin ? loadOwner() : enterLobby();
+  }
   if (act === 'dmg') { route = 'owner_damage'; body = { off: v === '1' }; }
   if (act === 'chat') { if (!confirm('Delete every message in the lobby chat?')) return; route = 'owner_clear_chat'; body = {}; }
   if (act === 'back') { route = 'owner_suspend'; body = { name: v, hours: 0 }; }
