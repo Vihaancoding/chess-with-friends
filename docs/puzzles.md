@@ -43,6 +43,15 @@ Results are cached in memory, and a player can make 20 AI searches an hour.
 
 When a puzzle is over and its last position is not mate, **Play it out** goes on from there against Stockfish in the browser, to mate or a draw (`public/playout.js`). Three levels, take back, start over. Nothing is sent to the server and nothing is rated.
 
+## Races
+
+**Race** on the puzzle page (`/?race=<code>`): up to 8 players get the same 100 puzzles in the same order, each a little harder, for 1, 3 or 5 minutes. Most solved wins; fewer mistakes breaks a tie. A wrong move loses that puzzle. Friends join by link, from the list of open races, or from an invitation on their page. Rules and routes: `lib/race.js`; page: `public/race.js`; tests: `scripts/test-race.js`, `scripts/test-race-ui.js`.
+
+- A player gets one puzzle at a time, without its id, rating or solution. Every move is checked by the server.
+- Races are not rated. What stays is `race: { n, w, best, miss }` in the player's `pz:<name>`; the missed ones can be retried in the trainer.
+- On a long-running server a race lives in memory only (no database traffic per move), so a restart ends the races in progress.
+- An admin can switch races off (`race` in the feature switches).
+
 ## Progress
 
 One document per player, `pz:<name>`: puzzle rating (Elo-style against the puzzle's rating, K 40/24/16), attempts, solved, average solving time, results per theme, the last 300 puzzles, recent mistakes (each can be retried), days, and the rating history. No migration: the document is created on first use. Modes:

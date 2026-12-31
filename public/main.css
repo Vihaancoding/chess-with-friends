@@ -1147,7 +1147,7 @@
   .pzseg { display: flex; flex-wrap: wrap; gap: 6px; } .pzseg button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 52px; padding: 8px 14px; background: #ffffff0a; box-shadow: none; border: 1px solid var(--line); border-radius: 10px; font-weight: 700; transition: background .15s, border-color .15s; }
   .pzseg button small { font-size: .7rem; font-weight: 600; color: var(--muted); } .pzseg button:hover { background: #ffffff14; }
   .pzseg button.on { background: #81b64c26; border-color: var(--green); } .pzseg button.on small { color: #cfe8b6; }
-  .pzseg.small button { min-height: 36px; flex-direction: row; padding: 4px 13px; font-size: .86rem; }
+  .pzseg.small button { min-height: 36px; flex-direction: row; align-items: center; padding: 4px 13px; font-size: .86rem; }
   .pzrange { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; } .pzrange label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; }
   .pzrange input { width: 96px; min-height: 40px; padding: 0 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; }
   .pzrel { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
@@ -1200,6 +1200,15 @@
   .pzline { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 1.02rem; display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; } .pzline .you { color: #fff; font-weight: 700; } .pzline .opp { color: var(--muted); }
   .pzfactlist { margin: 6px 0; padding-left: 18px; color: #d4d3d1; font-size: .9rem; } .pzfactlist li { margin: 5px 0; } .pzthemedefs { font-size: .84rem; display: grid; gap: 5px; margin-top: 10px; }
   .pzmini { margin-top: 12px; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; font-weight: 800; } .pzexplain { margin: 0; line-height: 1.55; } .pzsrc { margin-top: 18px; font-size: .78rem; color: var(--muted); }
+  /* puzzle races (public/race.js) */
+  .rclist:not(:empty) { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); } .rcrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); } .rclist .pzlabel + .rcrow { border-top: 0; padding-top: 2px; }
+  .rcwait { max-width: 620px; margin: 22px auto 0; display: grid; gap: 16px; } .rcwait .pzcard { padding: 20px 22px; } .rcgo { width: 100%; min-height: 50px; margin-top: 16px; } .rcend { margin-top: 16px; }
+  .rcpeople, .rcstand { list-style: none; margin: 0; padding: 0; } .rcpeople li { padding: 8px 0; border-top: 1px solid var(--line); } .rcpeople li:first-child, .rcstand li:first-child { border-top: 0; }
+  .rclink { display: flex; gap: 8px; } .rclink input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; } .rclink button { min-width: 112px; } .rcon { margin-top: 18px; }
+  .rcstand li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 38px; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); } .rcstand b { font-size: 1.25rem; text-align: right; font-variant-numeric: tabular-nums; } .rcstand .rcnm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .rcstand .rcpl { color: var(--muted); font-weight: 700; } .rcstand .rcbad { font-size: .8rem; } .rcstand li.me .rcnm, .rcstand li.me b { color: #b5de86; } .rcstand li.gone { opacity: .5; }
+  .rcclock { font-size: 3.1rem; font-weight: 700; line-height: 1; margin-bottom: 14px; font-variant-numeric: tabular-nums; } .rcclock.low { color: #fa7c6d; }
+  .rccount { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; font-size: 8rem; font-weight: 800; background: #0008; border-radius: 6px; } .rccount.hidden { display: none; }
   @media (max-width: 1000px) { .pzgrid { grid-template-columns: 1fr; } .pzside { position: static; } .pzplay { grid-template-columns: 1fr; gap: 16px; } .pzboardcol { width: 100%; } }
   @media (max-width: 560px) { .pztabs button { padding: 14px 7px 12px; white-space: nowrap; font-size: .86rem; } .pztabs { gap: 0; flex-wrap: wrap; }
     #puzzles { padding: 16px 12px 40px; } .pzhead h1 { font-size: 1.75rem; } .pzaskrow { flex-direction: column; } .pzaskrow button { min-height: 50px; } .pzseg button { flex: 1 1 calc(50% - 6px); } .pzmodes, .pzask { padding-left: 16px; padding-right: 16px; } .pztabs { margin: 0 -16px 16px; padding: 0 16px; } .pzbig { font-size: 2.6rem; } }

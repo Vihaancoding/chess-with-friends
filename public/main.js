@@ -79,7 +79,7 @@ let prevMoves = null, prevOver = false, prevCode = null;
 let drag = null, lastDragEnd = 0, myElo = 1200, myRatings = null, lbCat = 'blitz', curMuted = false;
 let pollGen = 0, sending = false, pending = null, sendSeq = 0;
 
-const QUIET = new Set(['visit', 'admin_visits', 'nudge_get', 'cam_signal', 'puzzle_move', 'puzzle_hint', 'puzzle_count', 'puzzle_mine', 'puzzle_mine_done', 'sync', 'ping', 'me', 'room', 'config', 'move', 'chat_send', 'profile', 'games', 'game_get', 'admin_overview', 'admin_servers', 'admin_fair', 'fair_report', 'game_chat', 'game_chat_send', 'rtc_signal', 'cam_poll', 'engine_job', 'engine_submit']);   // background work or already shown instantly
+const QUIET = new Set(['visit', 'admin_visits', 'nudge_get', 'cam_signal', 'puzzle_move', 'race_move', 'race_get', 'race_list', 'race_leave', 'puzzle_hint', 'puzzle_count', 'puzzle_mine', 'puzzle_mine_done', 'sync', 'ping', 'me', 'room', 'config', 'move', 'chat_send', 'profile', 'games', 'game_get', 'admin_overview', 'admin_servers', 'admin_fair', 'fair_report', 'game_chat', 'game_chat_send', 'rtc_signal', 'cam_poll', 'engine_job', 'engine_submit']);   // background work or already shown instantly
 let busyCount = 0, busyTimer = null, lastBtn = null, lastBtnAt = 0;
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) { lastBtn = b; lastBtnAt = Date.now(); } }, true);
 const API_TIMEOUT = { sync: 5000, ping: 5000, move: 6000 };   // heartbeats are tiny and a move is quick: retry sooner (move retries are safe)
@@ -286,7 +286,7 @@ function sseEnsure() {
     for (const t of SSE.topics.values()) t.onState && t.onState(false);
     if (es.readyState === 2) setTimeout(sseEnsure, 1000);               // closed for good: reopen
   };
-  for (const ev of ['m', 's', 'c', 'cd', 'r', 'ping', 'chat', 'chatdel', 'tbl', 'mem', 'sbreak', 'tune', 'kingfall', 'king', 'showdown', 'record', 'mmwait', 'wc']) es.addEventListener(ev, (e) => {
+  for (const ev of ['m', 's', 'c', 'cd', 'r', 'ping', 'chat', 'chatdel', 'tbl', 'mem', 'sbreak', 'tune', 'kingfall', 'king', 'showdown', 'record', 'mmwait', 'wc', 'race']) es.addEventListener(ev, (e) => {
     let d; try { d = JSON.parse(e.data); } catch { return; }
     for (const t of SSE.topics.values()) if (t.handlers[ev]) t.handlers[ev](d);
   });
@@ -336,6 +336,7 @@ function onUserPing(d) {
   if (d.why === 'loungegone') { loungeBadge(); if (window.Lounge && Lounge.id === d.id && (view === 'lounge' || (view === 'sandbox' && window.Sandbox && Sandbox.room === d.id))) { if (window.Sandbox) Sandbox.leaveRoom(); showToast('🏠', 'You were removed from a room', ''); Lounge.enter(null); } return; }
   if (d.why === 'moved') return location.reload();                    // an admin moved this player to another server
   if (d.why === 'rematch' && d.code) { if (view === 'game' && gameCode === d.code) return; sfx('challenge'); return showToast('♟', `<span class="ct-n">${esc(d.from)}</span> <span class="ct-t">wants a ${d.bo3 ? 'best of 3' : 'rematch'}</span>`, 'Tap to answer', d.code); }
+  if (d.why === 'race' && d.code) { if (view === 'puzzles' && new URLSearchParams(location.search).get('race') === d.code) return; sfx('challenge'); showToast('🏁', `<span class="ct-n">${esc(d.from)}</span> <span class="ct-t">wants to race you in puzzles</span>`, `${esc(d.label)}, ${+d.mins} min. Click to join`); $('#chatToast').dataset.race = d.code; clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 15000); return; }
   if (d.why === 'result' && view === 'lobby') return pollLobby(true);
   if (d.why === 'mention' && d.m) return onMention([d.m]);
   if (d.why === 'showdown' && d.sd) return showdownMine(d);
@@ -699,6 +700,7 @@ async function boot() {
   const want = new URLSearchParams(location.search).get('want');      // the button of a message to a visitor
   if (want) { history.replaceState(null, '', '/'); visitWant(want); }
   if (new URLSearchParams(location.search).has('game')) { showAuth('in'); $('#authIntro').textContent = 'A friend sent you a game. Log in or sign up and you go straight to it.'; $('#authIntro').classList.remove('hidden'); }
+  if (new URLSearchParams(location.search).has('race')) { showAuth('in'); $('#authIntro').textContent = 'You are invited to a puzzle race. Log in or sign up and you go straight to it.'; $('#authIntro').classList.remove('hidden'); }
   if (new URLSearchParams(location.search).has('tour')) { showAuth('in'); $('#authIntro').textContent = 'You are invited to a tournament. Log in or sign up and you go straight to it.'; $('#authIntro').classList.remove('hidden'); }
 }
 const lessonPath = () => { const m = /^\/learn-([a-z]+)$/.exec(location.pathname); return m ? m[1] : new URLSearchParams(location.search).has('learn') ? '' : null; };   // the lesson a tip reel links to; '' is the list, null: neither
@@ -712,6 +714,7 @@ async function openAddress() {   // the page this address stands for
   const params = new URLSearchParams(location.search);
   if (reelPath() !== null) return enterPuzzles({ reel: reelPath() });
   if (params.has('daily')) return enterPuzzles({ daily: true });
+  if (params.get('race')) return enterPuzzles({ race: params.get('race') });
   if (params.has('puzzles')) return enterPuzzles();
   if (params.has('records')) return enterRecords();
   if (params.has('wc')) return enterWc();
@@ -4056,7 +4059,7 @@ function showToast(icon, html, more, awayCode) {
   if (crunch()) { CRUNCH.q = [...CRUNCH.q, [icon, html, more, awayCode]].slice(-5); return; }   // the latest few, shown after
   const t = $('#chatToast');
   t.dataset.say = icon === '💬' ? '1' : '';
-  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.streaks = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.dataset.nudge = ''; t.dataset.mmcall = ''; t.classList.remove('shbig', 'chmid'); t.removeAttribute('role'); t.removeAttribute('aria-label');
+  t.dataset.code = awayCode || ''; t.dataset.lobby = ''; t.dataset.tour = ''; t.dataset.chat = ''; t.dataset.profile = ''; t.dataset.game = ''; t.dataset.watch = ''; t.dataset.streaks = ''; t.dataset.ch = ''; t.dataset.tst = ''; t.dataset.nudge = ''; t.dataset.mmcall = ''; t.dataset.race = ''; t.classList.remove('shbig', 'chmid'); t.removeAttribute('role'); t.removeAttribute('aria-label');
   t.innerHTML = `<span class="ct-i">${icon}</span><div>${html}<div class="ct-more">${more}</div></div>`;
   t.classList.add('show');
   clearTimeout(chatToastTimer); chatToastTimer = setTimeout(hideChatToast, 5000);
@@ -4075,6 +4078,7 @@ function turnAlert(opp, awayCode) {
 function hideChatToast() { clearTimeout(chatToastTimer); $('#chatToast').classList.remove('show'); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#chatToast').classList.contains('chmid') && $('#chatToast').classList.contains('show')) { e.stopImmediatePropagation(); hideChatToast(); } }, true);   // only the pop-up: a dialog under it stays
 $('#chatToast').onclick = (e) => {
+  { const rc = $('#chatToast').dataset.race; if (rc) { hideChatToast(); return enterPuzzles({ race: rc }); } }
   const mc = e && e.target.closest('button[data-mmcall]');
   if (mc) return mmCallAct(mc.dataset.mmcall);
   const cyp = e && e.target.closest('button[data-cyplay]');
