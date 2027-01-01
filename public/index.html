@@ -313,9 +313,11 @@
   <div id="learnHome">
     <h1 class="ptitle">Learn</h1>
     <div class="muted" style="font-weight:600">Short interactive lessons. You play the moves; the board answers.</div>
+    <a class="wkcard" href="/7days" id="wkCard"><span><b>Beat your friend in 7 days</b><span>One trick a day, then you play them</span></span><i>Open</i></a>
     <div class="ccards" id="ccards"></div>
     <div class="panel" id="lessonList"></div>
   </div>
+  <div id="weekHome" class="hidden"></div>
   <div id="lessonView" class="hidden">
     <div class="lgrid">
       <div class="lboardcol"><div id="lboard"></div></div>
@@ -477,18 +479,20 @@
 <div id="owner" class="hidden">
   <h1 class="ptitle">My server</h1>
   <div class="panel" id="owSrv" style="margin-top:14px"><div class="muted">Loading…</div></div>
+  <div class="panel"><h2 class="ph">This week</h2><div id="owWeek"><div class="muted">Loading…</div></div></div>
   <div class="panel">
     <div class="vhead" style="margin-bottom:8px"><h2 class="ph">Players</h2><input id="owFind" maxlength="16" placeholder="Find a player" aria-label="Find a player" autocomplete="off"></div>
-    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:8px">Muted: can play, but can't write in the chats. Suspended: can't start games or write on this server, but can finish the game they're in, watch and do puzzles. Other servers are not affected.</div>
+    <div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:8px">Muted: can play, but can't write in the chats. Suspended: can't start games or write on this server, but can finish the game they're in, watch and do puzzles. Other servers are not affected. Helper: can mute players, delete chat messages and end stuck games. You can have 3.</div>
     <div id="owPlayers"><div class="muted">Loading…</div></div>
   </div>
   <div class="panel"><h2 class="ph">Live games</h2><div id="owLive"><div class="muted">Loading…</div></div></div>
-  <div class="panel">
+  <div class="panel owboss"><h2 class="ph">Fair play</h2><div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:8px">How each player's moves compare with a chess engine. It is a hint, not proof: strong players and lucky games can look unusual. Talk to the player before you do anything, and don't post it in the chat.</div><div id="owFair"><div class="muted">Loading…</div></div></div>
+  <div class="panel owboss">
     <h2 class="ph">Announcement</h2>
     <form id="owAnn" class="row"><input id="owAnnIn" aria-label="Announcement" maxlength="200" placeholder="Shown on this server's home page (leave empty to take it down)" autocomplete="off" style="text-align:left"><button class="primary" type="submit">Post</button></form>
   </div>
-  <div class="panel"><h2 class="ph">Settings</h2><div id="owSet"><div class="muted">Loading…</div></div></div>
-  <div class="panel"><h2 class="ph">What was done here</h2><div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:8px">The owner's actions on this server. Admins can see this list too.</div><div id="owLog"></div></div>
+  <div class="panel owboss"><h2 class="ph">Settings</h2><div id="owSet"><div class="muted">Loading…</div></div></div>
+  <div class="panel"><h2 class="ph">What was done here</h2><div class="muted" style="font-size:.9rem;font-weight:600;margin-bottom:8px">What the owner and the helpers did on this server. Admins can see this list too.</div><div id="owLog"></div></div>
 </div>
 <div id="admin" class="hidden">
   <h1 class="ptitle">Admin</h1>
