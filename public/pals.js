@@ -1,6 +1,6 @@
 // The mascots: the logo's two squares as you (cream) and your friend (green). They act out what is happening.
 // Pals.svg(scene, size) is a picture; Pals.empty(scene, text) an empty list's message. Decoration only: the words beside
-// them say the same, so screen readers skip them. Not for the board during a game, puzzles, or for reports and fair play pages.
+// them say the same, so screen readers skip them. Not on the board during a game or a puzzle (a puzzle race has them on a track beside it), or for reports and fair play pages.
 (function () {
   const G = '#769656', C = '#eeeed2', I = '#262522', ZG = '#565b4c', ZC = '#b5b5a2';
   const line = (d, w = 3, c = I) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -35,9 +35,11 @@
     poke: () => sq(G, 28, 98, { k: 'happy', rot: 7, cls: 'palnudge' }) + sq(C, 80, 98, { k: 'wide', rot: 4, fx: -3 }),
     // that did not work: one is down, the other looks
     oops: () => sq(G, 27, 98, { fx: 6, fy: 4 }) + sq(C, 78, 98, { w: 52, h: 34, k: 'out' }),
+    // a puzzle race: both lean into it, the finish flag ahead
+    race: () => line('M3 66 h7 M0 77 h9 M4 88 h6', 2.6, '#7d7b77') + `<path d="M97 98 V44" stroke="#7d7b77" stroke-width="3" stroke-linecap="round"/><path d="M97 44 H79 V58 H97 Z" fill="${C}"/><path d="M88 44 h9 v7 h-9 Z M79 51 h9 v7 h-9 Z" fill="${I}"/>` + sq(G, 27, 96, { w: 32, h: 32, k: 'wide', rot: 12, fx: 4, gap: 6, cls: 'palhop' }) + sq(C, 63, 98, { w: 32, h: 32, k: 'happy', rot: 12, fx: 4, gap: 6, cls: 'palhop two' }),
     look: () => sq(G, 27, 98, { fx: -9, fy: -3 }) + sq(C, 77, 98, { fx: 9, fy: -3 }),
   };
-  const TOP = { wait: 48, danger: 26, draw: 46, happy: 40, asleep: 12, look: 48, hello: 28, won: 22, lost: 22, search: 48, knock: 14, crown: 10, champ: 12, saved: 13, poke: 46, oops: 48 };   // where the drawing starts: no empty space above it
+  const TOP = { wait: 48, danger: 26, draw: 46, happy: 40, asleep: 12, look: 48, hello: 28, won: 22, lost: 22, search: 48, knock: 14, crown: 10, champ: 12, saved: 13, poke: 46, oops: 48, race: 41 };   // where the drawing starts: no empty space above it
   const svg = (scene, size = 84) => { const s = SCENES[scene] ? scene : 'hello', h = 102 - TOP[s]; return `<svg class="pals" data-pals="${s}" viewBox="0 ${TOP[s]} 106 ${h}" width="${size}" height="${Math.round(size * h / 106)}" aria-hidden="true">${SCENES[s]()}</svg>`; };
   // The logo at the top of the side menu and on the front page: when the mouse comes over it, the two squares open their eyes and look around, hop or
   // bump each other. Never by itself: something moving in the corner pulls the eye away. Still during a live game, in a tab nobody looks at, and for people who ask for less motion.
@@ -136,5 +138,8 @@
   const wake = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="36" height="36" rx="7" fill="${G}"/><rect x="14" y="14" width="48" height="48" rx="9" fill="${C}"/><ellipse cx="29" cy="33" rx="5" ry="7.5" fill="${I}"/><ellipse cx="47" cy="33" rx="5" ry="7.5" fill="${I}"/><ellipse cx="38" cy="51" rx="4" ry="4.5" fill="${I}"/></svg>`);
   const tabIcon = () => { const h = /^(●|\(\d+\))/.test(document.title) ? wake : calm; if (tab.getAttribute('href') !== h) tab.setAttribute('href', h); };
   if (tab && title) { new MutationObserver(tabIcon).observe(title, { childList: true, characterData: true, subtree: true }); tabIcon(); }
-  window.Pals = { svg, act, empty: (scene, text) => `<div class="muted empty palempty">${svg(scene, 72)}<div>${text}</div></div>` };
+  // the tiles of a puzzle race: everyone has their own colour, the first two are the mascots themselves; k: the eyes
+  const TILES = [C, G, '#f0b941', '#6aa9e0', '#ec7a68', '#b48be0', '#4fc0ad', '#ef9ac0'];
+  const tile = (c, k = 'open', size = 34) => `<svg viewBox="0 48 54 52" width="${size}" height="${Math.round(size * 52 / 54)}" aria-hidden="true">${sq(TILES[c] || C, 26, 98, { k, rot: 4, fx: 4 })}</svg>`;
+  window.Pals = { svg, act, tile, empty: (scene, text) => `<div class="muted empty palempty">${svg(scene, 72)}<div>${text}</div></div>` };
 })();

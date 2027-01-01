@@ -14,7 +14,7 @@
   try {
     const k = JSON.parse(localStorage.getItem('chess:pzset'));
     if (k && k.sel) { for (const x of Object.keys(Z.sel)) if (typeof k.sel[x] === typeof Z.sel[x]) Z.sel[x] = k.sel[x]; if (!Array.isArray(Z.sel.themes)) Z.sel.themes = []; if (!BANDS.some((b) => b[0] === Z.sel.band)) Z.sel.band = 'intermediate'; }
-    if (k && ['custom', 'weakness', 'mixed', 'mine'].includes(k.mode)) Z.mode = k.mode;
+    if (k && ['custom', 'weakness', 'mixed', 'mine', 'race'].includes(k.mode)) Z.mode = k.mode;
     if (k && ['easier', 'same', 'harder'].includes(k.mixRel)) Z.mixRel = k.mixRel;
   } catch {}
   const THEME_MAX = 6;
@@ -29,6 +29,7 @@
   // ---------------------------------------------------------------- entering
   Z.enter = async function (opts = {}) {
     if (opts.reel != null) { if (!Z.reel) await loadScript('/reelpuzzle.js'); if (user) DailyPz.load(); return Z.reel(opts.reel, opts.guest); }   // the puzzle from a reel
+    if (Z.raceHide) Z.raceHide();
     stopLobby(); stopGame(); stopAdmin(); if (typeof stopTour === 'function') stopTour(); if (window.Lounge) Lounge.stop();
     view = 'puzzles'; gameCode = null; setUrl('/?puzzles'); show('puzzles');
     document.title = user ? 'Puzzles · Chess' : viewTitle();
@@ -37,6 +38,7 @@
     }
     $('#pzPlay').classList.add('hidden'); $('#pzHome').classList.remove('hidden');
     Z.run = null; Z.P = null;
+    if (opts.race) { await raceJs(); if (view === 'puzzles') Z.raceOpen(opts.race); return; }
     if (!Z.meta) {
       const m = await pzMetaTake();
       if (view !== 'puzzles') return;
@@ -73,7 +75,7 @@
             <div id="pzAskRes" aria-live="polite"></div>
           </section>
           <section class="pzmodes" aria-label="Training mode">
-            <div class="pztabs" role="tablist">${[['custom', 'Custom'], ['weakness', 'Weakness'], ['mixed', 'Mixed'], ['mine', 'Your mistakes']].map(([id, l]) => `<button role="tab" data-pzmode="${id}" aria-selected="false">${l}</button>`).join('')}</div>
+            <div class="pztabs" role="tablist">${[['custom', 'Custom'], ['weakness', 'Weakness'], ['mixed', 'Mixed'], ['mine', 'Your mistakes'], ['race', 'Race']].map(([id, l]) => `<button role="tab" data-pzmode="${id}" aria-selected="false">${l}</button>`).join('')}</div>
             <div id="pzModeBody"></div>
           </section>
         </div>
@@ -98,6 +100,7 @@
     const back = at && box.querySelector(at); if (back) back.focus({ preventScroll: true });
   };
   const mineJs = async () => { if (!Z.mineNext) { if (!window.MSRules) await loadScript('/msrules.js'); await loadScript('/mistakes.js'); } };   // the positions from your own games
+  const raceJs = () => (Z.raceOpen ? Promise.resolve() : loadScript('/race.js'));   // puzzle races
   function paintSetup(box) {
     const S = Z.sel, m = Z.meta;
     if (m.themes) S.themes = S.themes.filter((id) => m.themes.some((t) => t.id === id));
@@ -121,6 +124,7 @@
           <div class="pzgo"><span id="pzCount" class="pzcount" aria-live="polite"></span><button class="primary" id="pzStart" data-pzstart="custom">Start training</button></div></div>`;
       Z.count();
     } else if (Z.mode === 'mine') { box.innerHTML = '<div class="pzblock"><p class="pzp">Loading…</p></div>'; mineJs().then(() => { if (Z.mode === 'mine' && box.isConnected) Z.paintMine(box); }, () => { if (Z.mode === 'mine') box.innerHTML = '<div class="pzblock"><p class="pzp">Could not load. Check your connection and try again.</p></div>'; });
+    } else if (Z.mode === 'race') { if (Z.paintRaceTab) return Z.paintRaceTab(box); box.innerHTML = '<p class="pzp">Loading…</p>'; raceJs().then(() => { if (Z.mode === 'race' && box.isConnected) Z.paintRaceTab(box); }, () => { if (Z.mode === 'race') box.innerHTML = '<p class="pzp">Could not load. Check your connection and try again.</p>'; });
     } else if (Z.mode === 'weakness') {
       const w = (Z.stats && Z.stats.weak) || [], n = Z.stats ? Z.stats.n : 0;
       box.innerHTML = `<div class="pzblock"><div class="pzlabel">Weakness training</div>
@@ -230,6 +234,7 @@
 
   // ---------------------------------------------------------------- the play screen
   Z.buildPlay = function () {
+    if (Z.raceHide) Z.raceHide();
     $('#pzHome').classList.add('hidden'); const p = $('#pzPlay'); p.classList.remove('hidden');
     p.innerHTML = `
       <div class="pzbar-top"><button class="small" data-pzback>← Training setup</button><div class="pzsession" id="pzSession" aria-live="polite"></div></div>
