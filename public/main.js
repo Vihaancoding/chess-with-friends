@@ -482,7 +482,9 @@ function visitState() {
 }
 ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach((ev) => addEventListener(ev, () => { VISIT.input = Date.now(); }, { passive: true, capture: true }));
 setInterval(() => { try { if (document.hidden) return; const p = visitPage(); if (p === 'waiting' || Date.now() - VISIT.input < (/^(game|bot|local|watch|analysis|puzzles)$/.test(p) ? 180e3 : 60e3)) VISIT.pg[p] = (VISIT.pg[p] || 0) + 1; } catch {} }, 1000);   // a minute without a touch is not using it (three at a board: thinking)
-addEventListener('error', (e) => { if (e.message && e.filename && !/extension:/.test(e.filename)) { track('f_js'); VISIT.err = `${e.message} (${e.filename.split(/[?#]/)[0].split('/').pop() || 'page'}:${e.lineno})`.slice(0, 160); } });
+// only errors of the site's own files: an extension, or the scripts that Instagram's and Facebook's browser adds to every page ("Java object is gone"), break without the page noticing
+const ourFile = (f) => [location.origin + '/', self.CDN].some((x) => x && f.startsWith(x)) && !/navigation_performance_logger/.test(f);
+addEventListener('error', (e) => { if (e.message && e.filename && ourFile(e.filename) && !/Java object is gone/.test(e.message)) { track('f_js'); VISIT.err = `${e.message} (${e.filename.split(/[?#]/)[0].split('/').pop() || 'page'}:${e.lineno})`.slice(0, 160); } });
 addEventListener('load', () => { if (performance.now() > 6000) track('f_slow'); });
 $('#authForm').addEventListener('input', () => { if (!VISIT.typed) { VISIT.typed = true; track('typed'); } });
 const visitId = () => { try { let v = localStorage.getItem('chess:vid'); if (!v) localStorage.setItem('chess:vid', (v = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => (x % 36).toString(36)).join(''))); return v; } catch { return ''; } };
