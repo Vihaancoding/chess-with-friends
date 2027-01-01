@@ -66,6 +66,7 @@ All data lives in Supabase, so the site can move between hosts without losing an
    | `BREVO_API_KEY`, `MAIL_FROM` | for email | A free [Brevo](https://www.brevo.com) API key and a sender verified in Brevo, e.g. `Chess <you@gmail.com>`. Works on hosts that block SMTP, like Render's free plan |
    | `SMTP_USER`, `SMTP_PASS` | email, alternative | Send from a mailbox (Gmail: your address and an [app password](https://myaccount.google.com/apppasswords)); `SMTP_HOST` / `SMTP_PORT` for other providers |
    | `RESEND_API_KEY`, `MAIL_FROM` | email, alternative | [Resend](https://resend.com); needs a domain you own |
+   | `GOOGLE_CLIENT_ID` | optional | Turns on "Continue with Google" for sign-up and log-in. Free, about 5 minutes: [`docs/google-signin.md`](docs/google-signin.md) |
    | `BW_LIMIT_GB` | optional | The host's free monthly data cap in GB (default 5, Render free). Admins get a warning at 60 %; pages check in less often from 75 % (`lib/bw.js`) |
    | `STORE_PACK` | optional | `1`: saves games, chats and histories compressed, about 70 % less data to the database. Can be taken away again at any time. Set it only once this version is live, and while anything is compressed don't go back to a version from before this setting (`lib/store.js`) |
    | `APP_URL` | optional | The site's address for emailed links (found automatically on Render and Vercel) |
