@@ -534,6 +534,7 @@ const AUTH_INTRO = {
 };
 function setMode(m) {
   authMode = m;
+  if ($('#gooBox')) return;                              // finishing a Google sign-in: that form stays
   const recovering = m === 'forgot' || m === 'mail' || m === 'reset';
   $('#authTabs').classList.toggle('hidden', m === 'reset');
   $('#tabUp').classList.toggle('on', m === 'up'); $('#tabIn').classList.toggle('on', m !== 'up');
@@ -551,7 +552,7 @@ function setMode(m) {
   $('#backLink').classList.toggle('hidden', !recovering);
   $('#mailLink').classList.toggle('hidden', m !== 'forgot' || !mailReset);
   $('#mailLink').textContent = 'Email me a reset link instead';
-  $('#werr').textContent = ''; $('#wok').textContent = '';
+  $('#werr').textContent = ''; $('#wok').textContent = ''; if (window.Goo) Goo.visible();
 }
 setMode('up');                                                    // the first paint matches the Sign up tab
 // the landing page: one name box and "Play a friend now"; the account forms open from the two small links
@@ -561,14 +562,15 @@ $('#ctaUp').onclick = () => showAuth('up'); $('#ctaIn').onclick = () => showAuth
   const el = $('#gBoard'); if (!el) return;
   '2r1r2k/1b1n3q/p3pNp1/1p1pP1P1/2pP1P2/2P1B3/P1P3K1/3B3R'.split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { for (let k = 0; k < +ch; k++, f++) el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"></i>`); } else { const p = (ch === ch.toUpperCase() ? 'w' : 'b') + ch.toUpperCase(); el.insertAdjacentHTML('beforeend', `<i class="${(r + f) % 2 ? 'd' : ''}"><img alt="" src="${PIECE_HOME}${p}.svg" ${pieceFallback(p)}></i>`); f++; } } });
 })();
-let guestLoad = null, clubInv;
+let guestLoad = null, gooLoad = null, clubInv;
+const gooJs = () => gooLoad || (gooLoad = loadScript('/google.js').catch((e) => { gooLoad = null; throw e; }));   // once: it remembers the sign-in being finished
 const guestJs = () => guestLoad || (guestLoad = loadScript('/guest.js').catch((e) => { guestLoad = null; throw e; }));
 $('#gForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   try { await guestJs(); } catch { $('#gErr').textContent = 'Could not load. Check your connection.'; return; }
   Guest.start($('#gName').value);
 });
-api('guest_status').then((r) => { if (r.ok && r.on === false) { $('#gForm').classList.add('hidden'); $('#gForm').insertAdjacentHTML('afterend', '<p class="muted" id="gOff">Playing without an account is switched off right now. Log in or sign up to play.</p>'); } });
+api('guest_status').then((r) => { if (r.ok && r.google && !(user && !user.guest)) gooJs().then(() => Goo.mount(r.google)).catch(() => {}); if (r.ok && r.on === false) { $('#gForm').classList.add('hidden'); $('#gForm').insertAdjacentHTML('afterend', '<p class="muted" id="gOff">Playing without an account is switched off right now. Log in or sign up to play.</p>'); } });
 $('#tabUp').onclick = () => setMode('up');
 $('#tabIn').onclick = () => setMode('in');
 $('#backLink').onclick = () => { resetToken = null; history.replaceState(null, '', '/'); setMode('in'); };
@@ -616,14 +618,14 @@ $('#recDone').onclick = () => {
 };
 // ---- request access / request a server (no code needed): an admin decides which server ----
 function reqOpen(kind) {
-  $('#authForm').classList.add('hidden'); $('#authTabs').classList.add('hidden'); $('#reqBox').classList.remove('hidden');
+  $('#authForm').classList.add('hidden'); if (window.Goo) Goo.visible(); $('#authTabs').classList.add('hidden'); $('#reqBox').classList.remove('hidden');
   $('#reqBox').dataset.kind = kind; $('#reqErr').textContent = ''; $('#reqOk').textContent = ''; $('#reqGo').disabled = false;
   $('#reqTitle').textContent = kind === 'server' ? 'Request a server' : 'Request access';
   $('#reqIntro').textContent = kind === 'server' ? 'Want a space for your own group? Tell us who you are and what to call it. When it is approved you get an invite link to share.' : 'No server code? Ask to be let in. An admin picks the server for you; once approved, just sign up with this email address (no code needed).';
   $('#reqSrvRow').classList.toggle('hidden', kind !== 'server');
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-req]'); if (b) reqOpen(b.dataset.req); });
-$('#reqBack').onclick = () => { $('#reqBox').classList.add('hidden'); $('#authForm').classList.remove('hidden'); $('#authTabs').classList.remove('hidden'); };
+$('#reqBack').onclick = () => { $('#reqBox').classList.add('hidden'); $('#authForm').classList.remove('hidden'); $('#authTabs').classList.remove('hidden'); if (window.Goo) Goo.visible(); };
 $('#reqBox').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('#reqErr').textContent = ''; $('#reqOk').textContent = ''; $('#reqGo').disabled = true;
@@ -661,6 +663,9 @@ async function boot() {
       try { const h = JSON.parse(decodeURIComponent(hand[1])); if (h && h.name && h.token) await login(String(h.name), String(h.token)); } catch {}
     }
   }
+  // back from "Continue with Google" (public/google.js): signed in, or one more question on the front page
+  const goo = /^#(?=.*\bstate=)(?=.*\b(?:id_token|error)=)(.+)$/.exec(location.hash);
+  if (goo) { if (localStorage.getItem('chess:user') && !JSON.parse(localStorage.getItem('chess:user')).guest) history.replaceState(null, '', '/'); else try { await gooJs(); await Goo.back(new URLSearchParams(goo[1])); } catch { history.replaceState(null, '', '/'); $('#werr').textContent = 'Could not load. Check your connection and try again.'; } }
   // a personal sign-in link from an email to everyone (?signin=…, works once): signs you in, unless you already are
   const sl = new URLSearchParams(location.search).get('signin');
   if (sl) {
@@ -696,6 +701,7 @@ async function boot() {
   if (join) { $('#srvIn').value = join.toUpperCase().slice(0, 12); history.replaceState(null, '', '/'); $('#authPanel').classList.remove('hidden'); }
   show('welcome');
   Promise.all([loadScript('/boardkit.js'), loadScript('/landing.js')]).then(() => Landing.mount()).catch(() => {});   // without it the page is the form and a still board
+  if (goo && window.Goo) Goo.finish();
   const want = new URLSearchParams(location.search).get('want');      // the button of a message to a visitor
   if (want) { history.replaceState(null, '', '/'); visitWant(want); }
   if (new URLSearchParams(location.search).has('game')) { showAuth('in'); $('#authIntro').textContent = 'A friend sent you a game. Log in or sign up and you go straight to it.'; $('#authIntro').classList.remove('hidden'); }

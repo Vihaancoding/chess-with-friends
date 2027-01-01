@@ -1833,6 +1833,9 @@
   #gOff { margin-top: 10px; }
   .gsr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   #authPanel { margin-top: 18px; }
+  #gooBtn { width: 100%; min-height: 48px; margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 12px; background: #fff; color: #1f1f1f; font-weight: 700; } #gooBtn:hover { background: #f1f1f1; } #gooApp { margin: 14px 0 0; font-size: .88rem; }
+  .gooor { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; color: var(--muted); font-size: .8rem; font-weight: 700; } .gooor::before, .gooor::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .gooin { font-size: .92rem; line-height: 1.5; margin-bottom: 6px; overflow-wrap: anywhere; } .gooin b { color: #fff; } #gooErr { color: #fa7c6d; font-weight: 600; margin: 10px 0; } #gooErr:empty { margin: 16px 0 0; } .goolinks { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; }
 
   /* a guest sees only their game */
   body.guest .side { display: none; }
