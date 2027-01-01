@@ -451,7 +451,7 @@ function finishAuth(r) {
 // With it goes what was used since the last one: seconds on each page, how often each kind of thing was done, what went wrong, and
 // where they are now. Only the fixed words below are sent, and the browser's own message when the page broke: never what anyone typed, a chat, a move or a name.
 const VISIT = { at: 0, as: null, timer: 0, input: Date.now(), pg: {}, did: {},
-  land: (() => { const p = location.pathname, q = new URLSearchParams(location.search); return /^\/(p\d+|puzzle)$/.test(p) ? 'puzzle' : /^\/learn-/.test(p) || q.has('learn') ? 'lesson' : q.has('play') ? 'invite' : q.has('join') ? 'join' : q.has('game') ? 'game' : 'home'; })() };
+  land: (() => { const p = location.pathname, q = new URLSearchParams(location.search); return /^\/(p\d+|puzzle)$/.test(p) ? 'puzzle' : /^\/(learn-|7days$)/.test(p) || q.has('learn') ? 'lesson' : q.has('play') ? 'invite' : q.has('join') ? 'join' : q.has('game') ? 'game' : 'home'; })() };
 const track = (k, n = 1) => { VISIT.did[k] = (VISIT.did[k] || 0) + n; };
 const TRACK = { guest_start: 'guest', guest_join: 'gjoin', guest_club_create: 'club', guest_club_join: 'club', signup: 'signup', login: 'login', signin_link: 'login', signup_name: 'signup', signup_email: 'kept', access_request: 'asked', create: 'newgame', join: 'joingame', challenge: 'challenge', accept: 'accept',
   move: 'move', resign: 'resign', rematch: 'rematch', chat_send: 'chat', game_chat_send: 'chat', lounge_chat: 'chat', tour_chat_send: 'chat', puzzle_move: 'puzzle', reel_puzzle_try: 'puzzle', reel_puzzle_play: 'puzzle', study_ask: 'study', tour_join: 'tour', tour_create: 'tour', mm_join: 'anon', reel_react: 'react', poll_vote: 'vote', feat_vote: 'vote', feat_add: 'idea' };
@@ -701,7 +701,7 @@ async function boot() {
   if (new URLSearchParams(location.search).has('game')) { showAuth('in'); $('#authIntro').textContent = 'A friend sent you a game. Log in or sign up and you go straight to it.'; $('#authIntro').classList.remove('hidden'); }
   if (new URLSearchParams(location.search).has('tour')) { showAuth('in'); $('#authIntro').textContent = 'You are invited to a tournament. Log in or sign up and you go straight to it.'; $('#authIntro').classList.remove('hidden'); }
 }
-const lessonPath = () => { const m = /^\/learn-([a-z]+)$/.exec(location.pathname); return m ? m[1] : new URLSearchParams(location.search).has('learn') ? '' : null; };   // the lesson a tip reel links to; '' is the list, null: neither
+const lessonPath = () => { const m = /^\/(?:learn-([a-z]+)|(7days))$/.exec(location.pathname); return m ? m[1] || m[2] : new URLSearchParams(location.search).has('learn') ? '' : null; };   // the lesson a tip reel links to; '' is the list, null: neither
 const reelPath = () => { const m = /^\/(?:puzzle|p(\d{1,6}))$/.exec(location.pathname); return m ? +(m[1] || new URLSearchParams(location.search).get('n')) || 0 : null; };   // null: not a reel puzzle's address
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.addEventListener('popstate', () => { if (user && !user.guest && !document.body.classList.contains('visitor')) start(); });
@@ -4568,12 +4568,13 @@ let LS = null, learnCourse = 'openings';
 const learnDone = () => { try { return JSON.parse(localStorage.getItem('chess:learn')) || {}; } catch { return {}; } };
 function markLessonDone(id) { const d = learnDone(); d[id] = Date.now(); try { localStorage.setItem('chess:learn', JSON.stringify(d)); } catch {} }
 const uciOf = (m) => Chess.sqName(m.from) + Chess.sqName(m.to) + (m.promo ? m.promo.toLowerCase() : '');
-async function enterLearn(courseId, slug) {   // slug: straight to that lesson (/learn-fork)
+async function enterLearn(courseId, slug) {   // slug: straight to that lesson (/learn-fork), or '7days': the 7-day course
   stopLobby(); stopGame(); stopAdmin();
   view = 'learn'; gameCode = null; LS = null;
-  setUrl('/?learn');
+  inWeek = slug === '7days'; setUrl(inWeek ? '/7days' : '/?learn');
   show('learn');
-  $('#lessonView').classList.add('hidden'); $('#learnHome').classList.remove('hidden');
+  $('#lessonView').classList.add('hidden'); $('#learnHome').classList.toggle('hidden', inWeek); $('#weekHome').classList.toggle('hidden', !inWeek);
+  if (inWeek) { if (!user) document.title = 'Beat Your Friend at Chess in 7 Days: Free Course'; paintWeek(); }
   if (courseId) learnCourse = courseId;
   if (!window.COURSES) {
     $('#ccards').innerHTML = [0, 1, 2].map(() => '<div class="ccard"><h3><span class="sk" style="width:110px"></span></h3><p><span class="sk" style="width:90%"></span></p><div class="pbar"></div></div>').join('');
@@ -4595,13 +4596,44 @@ function paintCourses() {
 $('#ccards').addEventListener('click', (e) => { const c = e.target.closest('[data-course]'); if (c) { learnCourse = c.dataset.course; paintCourses(); } });
 $('#lessonList').addEventListener('click', (e) => { if (e.target.closest('a')) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); } const r = e.target.closest('[data-lesson]'); if (r) openLesson(learnCourse, +r.dataset.lesson); });
 
+// ----- the 7-day course (/7days, the link in the Instagram bio): six of the lessons, then a game with a friend -----
+// The clock is each visitor's own: seven days from the first day they open, kept in this browser
+let inWeek = false, weekTimer = 0;
+const WEEK_MS = 7 * 864e5, WEEK = [['scholar', 'op-scholar', 'Survive the opening', 'Stop getting checkmated early'], ['fork', 'mg-fork', 'Hit two pieces at once', 'They can only save one'], ['pin', 'mg-pin', 'Freeze their pieces', 'Make a piece that can’t run'],
+  ['discovered', 'mg-discovered', 'The move that flipped the board', 'Move one piece, a different one attacks'], ['backrank', 'mg-backrank', 'Trap their king', 'Use their own pawns against them'], ['queen', 'eg-queen', 'Finish them', 'Checkmate with just a queen and king']];
+const weekStart = () => { try { return +localStorage.getItem('chess:week') || 0; } catch { return 0; } };
+const weekSet = () => { try { localStorage.setItem('chess:week', Date.now()); } catch {} };
+function paintWeek() {
+  const done = learnDone(), days = [...WEEK.map(([s, id, t, d]) => ({ href: '/learn-' + s, t, d, ok: !!done[id] })), { href: '/', t: 'Play them', d: 'Send your friend one link and start' }], next = days.findIndex((x) => !x.ok);
+  $('#weekHome').innerHTML = `${new Date().getMonth() === 0 ? '<div class="wktag">New Year challenge</div>' : ''}<h1>Beat your friend in 7 days</h1><div class="muted" style="font-weight:600">One trick a day, played on a real board. Free, no account needed.</div>
+    <div class="wkclock" id="wkClock"></div><a class="wkgo" href="${days[next].href}">${next === 6 ? 'Day 7: play your friend' : `${next || weekStart() ? 'Go to' : 'Start'} day ${next + 1}`}</a>
+    <ol class="wkdays">${days.map((x, i) => `<li class="${x.ok ? 'done' : i === 3 ? 'star' : ''}"><a href="${x.href}"><i>${x.ok ? '✓' : i + 1}</i><span><b>${x.t}</b><span>${x.d}</span></span></a></li>`).join('')}</ol>`;
+  const tick = () => {
+    const box = $('#wkClock'); if (!box || $('#weekHome').classList.contains('hidden') || view !== 'learn') return clearInterval(weekTimer);
+    const at = weekStart(), left = at ? Math.min(WEEK_MS, at + WEEK_MS - Date.now()) : WEEK_MS;
+    if (next === 6 || left <= 0) { clearInterval(weekTimer); box.innerHTML = next === 6 ? '<p>All six tricks done. Now go and win.</p>' : `<p>Your 7 days are up, with ${days.filter((x) => x.ok).length} of 6 tricks done. <button type="button" class="pzlink" id="wkAgain">Give me 7 more</button></p>`; return; }
+    const s = Math.floor(left / 1000), two = (n) => String(n).padStart(2, '0');
+    box.innerHTML = `<div class="wktime" role="timer">${[[Math.floor(s / 86400), 'days'], [two(Math.floor(s / 3600) % 24), 'hours'], [two(Math.floor(s / 60) % 60), 'minutes'], [two(s % 60), 'seconds']].map(([n, w]) => `<div><b>${n}</b><span>${w}</span></div>`).join('')}</div><p>${at ? 'left to learn all six tricks' : 'Your clock starts when you open day 1'}</p>`;
+  };
+  clearInterval(weekTimer); weekTimer = setInterval(tick, 1000); tick();
+}
+$('#weekHome').addEventListener('click', (e) => {
+  if (e.target.closest('#wkAgain')) { weekSet(); return paintWeek(); }
+  const a = e.target.closest('a'), w = a && WEEK.find((x) => '/learn-' + x[0] === a.getAttribute('href')); if (!w) return;
+  if (!weekStart()) weekSet();
+  if (e.metaKey || e.ctrlKey || e.shiftKey || !window.COURSES) return;   // the lessons are still loading: the link opens the lesson's own page
+  e.preventDefault(); for (const [cid, c] of Object.entries(COURSES)) { const i = c.lessons.findIndex((l) => l.id === w[1]); if (i >= 0) { learnCourse = cid; window.scrollTo(0, 0); return openLesson(cid, i); } }
+});
+$('#wkCard').onclick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); window.scrollTo(0, 0); enterLearn(null, '7days'); };
+
 function openLesson(cid, idx, L0) {   // cid 'ask': an opening trainer from Ask the coach, passed in as L0
   const L = L0 || COURSES[cid].lessons[idx];
   LS = { cid, idx, L, part: 0, step: 0, st: null, sel: null, legal: [], last: null, tries: 0, busy: false, mark: [], flip: L.side === 'b' };
-  $('#learnHome').classList.add('hidden'); $('#lessonView').classList.remove('hidden');
+  if (cid === 'ask') inWeek = false;
+  $('#learnHome').classList.add('hidden'); $('#weekHome').classList.add('hidden'); $('#lessonView').classList.remove('hidden');
   $('#lcrumb').textContent = cid === 'ask' ? `Coach · opening trainer${L.trainer.memory ? ' · from memory' : ''}` : `${COURSES[cid].title} · lesson ${idx + 1} of ${COURSES[cid].lessons.length}`;
   $('#ltitle').textContent = L.title;
-  $('#lBack').textContent = cid === 'ask' ? (trainFrom === 'study' ? 'Back to Study' : 'Back to coach') : 'Back to course';
+  $('#lBack').textContent = cid === 'ask' ? (trainFrom === 'study' ? 'Back to Study' : 'Back to coach') : inWeek ? 'Back to your 7 days' : 'Back to course';
   if (cid !== 'ask') { setUrl('/learn-' + L.id.replace(/^\w+-/, '')); if (!user) document.title = `${L.title}: Free Interactive Chess Lesson`; }
   const k = cid === 'ask' ? null : lessonKept(), P = k && k.id === L.id && L.parts[k.part];
   if (!P || !(k.step < P.steps.length) || !(k.part || k.step)) return startPart(0);
@@ -4738,7 +4770,7 @@ function nextLessonStep() {
   lsay('Lesson complete! ' + (LS.L.outro || ''), 'done');
   if (document.body.classList.contains('visitor')) $('#lmsgs').insertAdjacentHTML('beforeend', `<div class="lm lmgo">${offFeat('guest') ? '' : 'Try it on a friend: <a class="pzlink" href="/">play one now, no account needed</a>. '}Or do a real puzzle: <button type="button" class="pzlink" data-vpz>open one</button></div>`), $('#lmsgs').scrollTop = 1e6;
   const more = LS.idx + 1 < COURSES[LS.cid].lessons.length;
-  $('#lNext').textContent = more ? 'Next lesson' : 'Back to course'; $('#lNext').classList.remove('hidden'); $('#lNext').dataset.go = more ? 'lesson' : 'home';
+  $('#lNext').textContent = inWeek ? 'Back to your 7 days' : more ? 'Next lesson' : 'Back to course'; $('#lNext').classList.remove('hidden'); $('#lNext').dataset.go = more && !inWeek ? 'lesson' : 'home';
   paintLesson();
 }
 function lessonSolution() {
@@ -4749,13 +4781,13 @@ function lessonSolution() {
 $('#lHint').onclick = () => { if (!LS || LS.busy) return; const m = lessonSolution(); if (!m) return; LS.mark = [m.from]; lsay('Hint: move the highlighted piece.', 'tip'); paintLesson(); };
 $('#lShow').onclick = () => { if (!LS || LS.busy) return; const m = lessonSolution(); if (!m) return; LS.mark = [m.from, m.to]; lsay('Play the highlighted move: from the first square to the second.', 'tip'); paintLesson(); };
 $('#lRestart').onclick = () => { if (LS) { lessonKeep(0, 0); startPart(0); } };
-$('#lBack').onclick = () => (LS && LS.cid === 'ask' ? (trainFrom === 'study' ? enterStudy() : enterCoach()) : enterLearn(LS ? LS.cid : learnCourse));
+$('#lBack').onclick = () => (LS && LS.cid === 'ask' ? (trainFrom === 'study' ? enterStudy() : enterCoach()) : enterLearn(LS ? LS.cid : learnCourse, inWeek ? '7days' : undefined));
 $('#lNext').onclick = () => {
   const go = $('#lNext').dataset.go;
   if (go === 'part') startPart(LS.part + 1);
   else if (go === 'memory') openLesson('ask', 0, CoachAsk.trainer(LS.L.trainer.name, LS.L.trainer.side, true));
   else if (go === 'lesson') openLesson(LS.cid, LS.idx + 1);
-  else enterLearn(LS.cid);
+  else enterLearn(LS.cid, inWeek ? '7days' : undefined);
 };
 $('#navLearn').onclick = () => enterLearn();
 let puzzlesP = null, dailyP = null;

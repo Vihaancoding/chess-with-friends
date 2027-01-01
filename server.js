@@ -68,7 +68,7 @@ const server = http.createServer((req, res) => {
     return wait ? wait.then(() => handler(req, res)) : handler(req, res);
   }
   const bot = seo.file(url.pathname, ORIGIN); if (bot) { res.writeHead(200, { 'Content-Type': bot.type }); return res.end(req.method === 'HEAD' ? undefined : bot.body); }
-  const file = url.pathname === '/' || /^\/(puzzle|p\d{1,6}|learn-[a-z]{1,20})$/.test(url.pathname) ? '/index.html' : url.pathname;
+  const file = url.pathname === '/' || /^\/(puzzle|p\d{1,6}|learn-[a-z]{1,20}|7days)$/.test(url.pathname) ? '/index.html' : url.pathname;
   const full = path.join(PUBLIC, path.normalize(file));
   if (!full.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   serveStatic(req, res, full, seo.pageOf(url));
