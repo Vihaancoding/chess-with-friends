@@ -22,7 +22,7 @@
         <div class="pmtwo"><button type="button" id="pmTest" ${mail ? '' : 'disabled'}>Send me a test</button><button class="primary" id="pmSend" disabled>Send</button></div>
         <div id="pmOut" role="status">${mail ? '' : 'No email service is set up on this server, so nothing can be sent yet.'}</div>
       </form><div id="pmView" role="img" aria-label="Preview of the email"></div></div>`);
-    $('#pmView').attachShadow({ mode: 'open' });                                // the site's own styles stay out of the preview
+    if (!$('#pmView').shadowRoot) $('#pmView').attachShadow({ mode: 'open' });                                // the site's own styles stay out of the preview
     use(T[0]);
     $('#pmTpl').onchange = (e) => use(T.find((t) => t.id === e.target.value));
     $('#pmForm').addEventListener('input', (e) => { if (e.target.id !== 'pmTpl') soon(); });

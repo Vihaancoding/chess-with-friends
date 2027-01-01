@@ -67,7 +67,7 @@ async function seed(a, b, results, { start, gapDays = 1, tc = { base: 300, inc: 
     page.on('pageerror', (e) => { failed++; console.log('  ✗ page error:', e.message); });
     page.on('dialog', (d) => d.accept());
     await page.route(/cdn\.jsdelivr\.net/, (r) => r.abort());
-    await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); }, u);
+    await ctx.addInitScript((x) => { localStorage.setItem('chess:user', JSON.stringify(x)); localStorage.setItem('chess:wrap26', x.name); }, u);   // the year's wrap-up was seen: in January 2027 it opens by itself, over the page
     return page;
   };
   const shot = (page, name, full) => SHOTS && page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: !!full });
