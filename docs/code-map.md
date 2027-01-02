@@ -253,9 +253,9 @@ flowchart LR
 |---|---|---|
 | `api/fairplay.js` | 29 | The fair-play check, in its own function so that Stockfish never runs where moves and chat are served. |
 | `api/index.js` | 2 |  |
-| `server.js` | 100 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
+| `server.js` | 97 | Local dev server: node server.js  (on Vercel, api/index.js + public/ are used instead) |
 | `lib/app.js` | 7360 | API handler shared by local server.js and the Vercel function (api/index.js). |
-| `lib/autopost.js` | 233 | Automatic Instagram posting: which reel is due, and publishing the finished file. The reel itself is made in a real browser on Git |
+| `lib/autopost.js` | 235 | SINCE 2 JAN 2027 NOTHING STARTS THIS BY ITSELF: the GitHub job and the site's own timer are gone, to save the host's monthly data. |
 | `lib/backup.js` | 117 | Copies of the whole database (the kv table), made by the site itself about once a day and kept in a private Supabase |
 | `lib/browserjobs.js` | 126 | Engine work done in players' browsers instead of on the server (LITE hosts run no engine): the fair-play analysis of a finished |
 | `lib/bw.js` | 34 | Monthly data meter, for a host whose free plan stops the site once a month's data passes a cap (Render free). |
@@ -308,7 +308,7 @@ flowchart LR
 | `lib/youtube.js` | 27 | Posting a finished reel to the owner's YouTube channel as a Short, after Instagram or instead of it (lib/autopost.js). |
 | `public/analysis.js` | 369 | Analysis board core: SAN, the move tree (variations, comments, NAGs), PGN import/export, and the Game Review |
 | `public/anboard.js` | 425 | Analysis board: a free board with variations, comments, PGN/FEN, live Stockfish lines and a Game Review that labels |
-| `public/autopost.js` | 93 | Automatic Instagram posting. Auto.make(job) makes the reel that is due: scripts/autopost.js opens the site in a browser on GitHub' |
+| `public/autopost.js` | 82 | Posting reels to Instagram and YouTube from the admin page. Auto.make(job) makes the reel; Auto.now() posts it (Post now); Auto.pa |
 | `public/beats.js` | 98 | Four short reels, each a list of beats on one board (the clip maker's 'elo', 'send', 'blink' and 'ask' formats): |
 | `public/boardkit.js` | 190 | Board kit: the play board from live games (public/index.html's #board), packaged for the Analysis and Study boards. |
 | `public/bot.js` | 266 | Chess bot: alpha-beta search over the shared engine (chess.js) for the computer opponents, and the analysis engine |
@@ -326,7 +326,7 @@ flowchart LR
 | `public/lessons.js` | 571 | Interactive lessons. Every move here is checked by scripts/check-lessons.js (legality + engine). |
 | `public/levels.js` | 46 | "3 levels" (the 'levels' format in the clip maker): three real puzzles, each harder than the last. The first two are answered in t |
 | `public/lounge.js` | 327 | Rooms (lounges): private rooms for a group of friends. Loaded the first time someone opens "Rooms". |
-| `public/main.js` | 8965 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
+| `public/main.js` | 8968 | The page's main script (was inline in index.html; a separate file so a CDN can serve it). A classic script: |
 | `public/match.js` | 92 | Head-to-head matches: two players play game after game in the same room until the format decides who is better. |
 | `public/matchmaking.js` | 164 | ANONYMOUS MATCHMAKING: the page where you search for an anonymous opponent (loaded on demand by index.html). |
 | `public/mistakes.js` | 95 | "Your mistakes" on the puzzle page: the positions from your own games where a move cost you most, to find a better one. |
