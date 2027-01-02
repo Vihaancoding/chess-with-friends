@@ -1,4 +1,4 @@
-// The posting timer's job (.github/workflows/autopost.yml). `check` asks the site what is due and writes it to JOB_FILE; `make` opens the site in
+// The posting timer's job. Its GitHub workflow was removed on 2 Jan 2027, so only scripts/test-autopost.js runs this now. `check` asks the site what is due and writes it to JOB_FILE; `make` opens the site in
 // Chrome, makes that reel (public/autopost.js), turns it into the H.264 + AAC file Instagram takes, and hands it to the site, which posts it.
 // This runs in public logs: print no names, captions or keys. Env: SITE, AUTOPOST_KEY, TEST (a kind: make it, don't post), OUT (keep the video there).
 const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');

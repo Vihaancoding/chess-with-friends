@@ -2311,7 +2311,7 @@ function enterAdmin(tab) {
   adOpen(typeof tab === 'string' ? tab : 'home');
   show('admin');
   loadAdmin();
-  clearInterval(adminTimer); adminTimer = setInterval(() => { if (!document.hidden) loadAdmin(); }, 10000);   // about a dozen requests each time: every 10 s, and not while the tab is hidden
+  clearInterval(adminTimer); adminTimer = setInterval(() => { if (!document.hidden) loadAdmin(); }, 60e3);   // about 17 requests each time, and they count towards the host's monthly data: once a minute, and not while the tab is hidden
 }
 // Admin: emergency pauses an opponent reported as used for an advantage
 function paintAdPrep(list) {
@@ -2634,6 +2634,7 @@ async function loadAdmin() {
       <button class="small${x.paused ? ' primary' : ''}" data-act="srvpause" data-id="${x.id}" data-v="${x.paused ? 0 : 1}">${x.paused ? 'Paused: resume' : 'Pause'}</button>
       <button class="small" data-act="srvdmg" data-id="${x.id}" data-off="${x.dmgOff ? 0 : 1}">Damage Report: ${x.dmgOff ? 'off (turn on)' : 'on (turn off)'}</button>
       ${x.code ? `<button class="small" data-act="srvlink" data-code="${esc(x.code)}">Copy invite link</button>` : ''}
+      ${x.code && x.hand && !x.owner ? `<button class="small primary" data-act="srvmsg" data-code="${esc(x.code)}" data-v="${esc(x.name)}">Copy message</button>` : ''}
       ${x.id === '1' ? '' : `<button class="small" data-act="srvcode" data-id="${x.id}">${x.code ? 'New code' : 'Turn on code'}</button>${x.code ? `<button class="small" data-act="srvoff" data-id="${x.id}">Turn off code</button>` : ''}`}</div></td></tr>`).join('');
   }
   const bwGb = (n) => (n / 1e9).toFixed(n < 1e9 ? 2 : 1) + ' GB';
@@ -2713,10 +2714,12 @@ $('#admin').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-act]');
   if (!b) return;
   const { act, name, code } = b.dataset;
-  if (act === 'srvlink') {
-    const link = location.origin + '/?join=' + code;
-    try { await navigator.clipboard.writeText(link); b.textContent = 'Copied!'; setTimeout(() => (b.textContent = 'Copy invite link'), 1500); }
-    catch { prompt('Invite link (anyone with it can join this server):', link); }
+  if (act === 'srvlink' || act === 'srvmsg') {                        // srvmsg: the whole DM for the person the server is for
+    const link = location.origin + '/?join=' + code, was = b.textContent;
+    const text = act === 'srvlink' ? link : `done 🔥 ${b.dataset.v} is ready. sign up with this link FIRST, before u share it, bc the first person in becomes the owner 👑\n\n${link}\n\nonce ur in, send the link to ur friends and see who's actually the best`;
+    if (was === 'Copied!') return;
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied!'; setTimeout(() => (b.textContent = was), 1500); }
+    catch { prompt(act === 'srvlink' ? 'Invite link (anyone with it can join this server):' : 'Copy this message:', text); }
     return;
   }
   if (act === 'srvpage') return enterOwner();
