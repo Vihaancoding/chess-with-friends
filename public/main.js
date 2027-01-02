@@ -1152,6 +1152,7 @@ function paintLobby(r, cached) {
   $('#meRec').textContent = `${r.user.w}W ${r.user.l}L ${r.user.d}D`;
   $('#navAdmin').classList.toggle('hidden', !r.user.admin);
   $('#navOwner').classList.toggle('hidden', !r.user.owner && !r.user.helper); user.owner = !!r.user.owner;
+  if (r.user.crown && !cached) crownShow(r.user.crown);
   mcHelper(!!r.user.boost);
   dmgPrefs(r.user);
   const outNote = r.user.outUntil ? `The server owner suspended you on this server until ${r.user.outUntil > 8e15 ? 'they lift it' : new Date(r.user.outUntil).toLocaleString()}. You can still finish your game, watch and do puzzles.` : '';
@@ -2629,6 +2630,7 @@ async function loadAdmin() {
       <td><div class="acts">${x.id === sv.current ? '<button class="small" data-act="srvpage">Owner\'s page</button>' : `<button class="small primary" data-act="srvswitch" data-id="${x.id}">Switch here</button>`}
       <button class="small" data-act="srvrename" data-id="${x.id}" data-v="${esc(x.name)}">Rename</button>
       <button class="small" data-act="srvowner" data-id="${x.id}" data-v="${esc(x.owner || '')}">${x.owner ? 'Owner: ' + esc(x.owner) : 'Set owner'}</button>
+      ${x.id === '1' ? '' : x.hand ? `<span class="badge" style="align-self:center">${x.owner ? 'handed over' : 'first to sign up owns it'}</span>` : `<button class="small" data-act="srvhand" data-id="${x.id}">Hand over</button>`}
       <button class="small${x.paused ? ' primary' : ''}" data-act="srvpause" data-id="${x.id}" data-v="${x.paused ? 0 : 1}">${x.paused ? 'Paused: resume' : 'Pause'}</button>
       <button class="small" data-act="srvdmg" data-id="${x.id}" data-off="${x.dmgOff ? 0 : 1}">Damage Report: ${x.dmgOff ? 'off (turn on)' : 'on (turn off)'}</button>
       ${x.code ? `<button class="small" data-act="srvlink" data-code="${esc(x.code)}">Copy invite link</button>` : ''}
@@ -2702,7 +2704,8 @@ $('#admin').addEventListener('change', async (e) => {
 $('#adNewSrv').onclick = async () => {
   const name = prompt('Name for the new server:', 'Server ' + (adServers.length + 1));
   if (!name) return;
-  const r = await api('admin_server_new', { name });
+  const hand = confirm(`Is "${name}" for someone else?\n\nOK: yes. The first person to sign up with its link becomes the owner, and you are never on its player list.\nCancel: no, it is mine.`);
+  const r = await api('admin_server_new', { name, ...(hand ? { hand: true } : {}) });
   if (!r.ok) alert(r.error || 'Could not create it.');
   loadAdmin();
 };
@@ -2719,6 +2722,10 @@ $('#admin').addEventListener('click', async (e) => {
   if (act === 'srvpage') return enterOwner();
   if (act === 'srvswitch') { const r = await api('admin_move', { to: b.dataset.id }); if (!r.ok) return alert(r.error || 'Could not switch.'); return location.reload(); }
   if (act === 'srvrename') { const n = prompt('New name:', b.dataset.v); if (!n) return; const r = await api('admin_server_edit', { id: b.dataset.id, name: n }); if (!r.ok) alert(r.error); return loadAdmin(); }
+  if (act === 'srvhand') {
+    if (!confirm('Hand this server over? You come off its player list and stay off it. If nobody owns it yet, the player already there, or else the first person to sign up with its link, becomes the owner.')) return;
+    const r = await api('admin_server_edit', { id: b.dataset.id, hand: true }); if (!r.ok) alert(r.error); return loadAdmin();
+  }
   if (act === 'srvowner') {
     const n = prompt('Owner of this server (a player on it). They can rename it, manage its code, mute or suspend players, end games, post its announcement, pause it and run its tournaments. Leave empty for no owner.', b.dataset.v);
     if (n === null) return;
@@ -7403,6 +7410,20 @@ function celebrate(id) {
     document.body.appendChild(c);
     setTimeout(() => c.remove(), 5000);
   }
+}
+// someone made this server for them and they are its first player: a crown drops in, once per browser
+function crownShow(name) {
+  const key = 'chess:crown:' + user.srv + ':' + user.name;
+  try { if (localStorage.getItem(key)) return; localStorage.setItem(key, 1); } catch { return; }
+  const d = document.createElement('dialog');
+  d.id = 'crownBox'; d.setAttribute('aria-labelledby', 'crownT');
+  d.innerHTML = `<div class="crrays" aria-hidden="true"></div><div class="crking" aria-hidden="true"><svg class="crown" viewBox="0 0 100 62"><path d="M8 54 3 14l25 19L50 3l22 30 25-19-5 40z"/><circle cx="3" cy="12" r="4"/><circle cx="50" cy="5" r="5"/><circle cx="97" cy="12" r="4"/></svg><img src="/piece/cburnett/wK.svg" alt=""></div>
+    <h2 id="crownT">${esc(name)} is yours</h2><p>You run this server, ${esc(user.name)}. Send your friends the link and see who ends up on top.</p>
+    <div class="row"><button class="primary" id="crGo">Get my invite link</button><button id="crLater">Look around first</button></div>`;
+  document.body.appendChild(d); d.onclose = () => d.remove();
+  d.querySelector('#crLater').onclick = () => d.close();
+  d.querySelector('#crGo').onclick = () => { d.close(); enterOwner(); };
+  d.showModal(); setTimeout(() => celebrate(key), 700);               // as the crown lands
 }
 function paintTourList(list) {
   if (!list.length) return setHTML($('#tourList'), Pals.empty('look', 'No tournaments yet. Create the first one!'));

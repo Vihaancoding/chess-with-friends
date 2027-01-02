@@ -1376,6 +1376,22 @@
   .confetti { position: fixed; top: -12px; width: 8px; height: 14px; z-index: 30; pointer-events: none; border-radius: 2px; animation: cfall linear forwards; }
   @keyframes cfall { to { transform: translate3d(var(--dx), 105vh, 0) rotate(var(--r)); opacity: .9; } }
   @media (prefers-reduced-motion: reduce) { .confetti { display: none; } .tlive .dotlive { animation: none; } }
+  #crownBox { width: min(430px, 92vw); padding: 34px 28px 26px; border: 0; border-radius: 16px; background: var(--panel); color: inherit; text-align: center; overflow: hidden; box-shadow: 0 24px 70px rgba(0,0,0,.6); animation: crin .35s cubic-bezier(.2,.9,.3,1.2); }
+  #crownBox::backdrop { background: rgba(0,0,0,.72); }
+  #crownBox > * { position: relative; }
+  #crownBox .crrays { position: absolute; left: 50%; top: 118px; width: 760px; height: 760px; margin: -380px; background: repeating-conic-gradient(rgba(247,198,49,.13) 0 12deg, transparent 12deg 24deg); -webkit-mask: radial-gradient(circle, #000 8%, transparent 46%); mask: radial-gradient(circle, #000 8%, transparent 46%); animation: crspin 24s linear infinite; }
+  #crownBox .crking { width: 150px; height: 170px; margin: 0 auto 10px; }
+  #crownBox .crking img { position: absolute; left: 0; bottom: 0; width: 150px; height: 150px; animation: crsquash .4s .72s ease-out; transform-origin: 50% 100%; }
+  #crownBox .crown { position: absolute; z-index: 1; left: 39px; top: 14px; width: 72px; fill: var(--gold); stroke: #7a5a08; stroke-width: 2.5; stroke-linejoin: round; filter: drop-shadow(0 3px 6px rgba(0,0,0,.45)); animation: crdrop .75s cubic-bezier(.5,0,.9,.6) both, crrock .6s .75s ease-out; transform-origin: 50% 100%; }
+  #crownBox h2 { margin: 0 0 8px; font-size: 1.7rem; overflow-wrap: anywhere; }
+  #crownBox p { margin: 0 0 20px; font-weight: 600; line-height: 1.45; }
+  #crownBox .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  @keyframes crin { from { transform: scale(.85); opacity: 0; } }
+  @keyframes crspin { to { transform: rotate(360deg); } }
+  @keyframes crdrop { from { transform: translateY(-230px) rotate(-28deg); } to { transform: none; } }
+  @keyframes crrock { 25% { transform: rotate(9deg); } 55% { transform: rotate(-6deg); } 80% { transform: rotate(2deg); } }
+  @keyframes crsquash { 35% { transform: scale(1.07,.9); } }
+  @media (prefers-reduced-motion: reduce) { #crownBox, #crownBox * { animation: none !important; } }
   .tpollpick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .tpollpick label { display: flex; align-items: center; gap: 6px; background: var(--panel2); border-radius: 8px; padding: 6px 10px; font-weight: 700; font-size: .9rem; cursor: pointer; }
   .tpollpick input { width: 16px; height: 16px; min-height: 0; accent-color: var(--green); }
